@@ -268,3 +268,14 @@
    - Fix `RsImportHelper` / `defer-ui` / `runconfig` / `resources` / `F01` dependencies (`pulldown-cmark`, `unicode-ident`) (*P1.2*).
    - Add data-driven runner for `rover/testdata/intellij/` + 638 external resources + missing test annotations/dumb mode (*P2.1*).
    - Update `ARCHITECTURE.md` §6 for Zed remote proto proxy, existing `rust-analyzer` extensions, `TOML` registration, `default.json` override, and `rover-lsp` binary discovery (*P2.2*).
+
+---
+
+## Chief Architect Revision Response
+
+All P0, P1, P2, and P3 findings were cross-checked against `~/src/intellij-rust`, `~/port/tools/{validate_plan,expand}.py`, `Cargo.lock`, and Zed `crates/`, and resolved in `ARCHITECTURE.md`, `CONVENTIONS.md`, and `rover/plan/{crates,mapping_rules,foundation_tasks,phases}.json`, with the following specific rejections/adaptations:
+
+1. **P0.2 — Rejected adding `"action": "foundation"` to `mapping_rules.json`**: `~/port/tools/validate_plan.py` enforces `action in ("port", "drop", "defer-ui", "defer")`, and `~/port/tools/expand.py` (`ported_headers()`) already skips any Kotlin file claimed via `//! Ported from intellij-rust: <path>` headers in `rover/crates/**/*.rs`. Instead, all foundation tasks (`F02`–`F14`) now mandate accurate `//! Ported from intellij-rust:` headers and align their filenames with `CONVENTIONS.md` §1.1 / `expand.py`.
+2. **P0.5 — Rejected placing post-Body `F14b`/`F15b` inside `foundation_tasks.json` and splitting `F04`**: `expand.py` emits all of `foundation_tasks.json` into `05-foundation` (phase `0-foundation`) and `validate_plan.py` forbids dependencies outside `foundation_tasks.json`. Instead, `F14`/`F15` use pluggable `TestEngineHooks` / handler hooks against Phase 0 crates, with post-Body wiring (`W-harness-wiring`, `W-lsp-wiring`) specified in `ARCHITECTURE.md` §7 and `phases.json` for Phase 3. `F09` (`F09a`/`F09b`/`F09c`) and `F11` (`F11a`/`F11b`/`F11c`) were split as recommended; `F04` was kept single-task (now depending on `F05`, with `F07` permitted to fix parser-codegen edge cases sequentially in `rover-grammar-gen/src`) to avoid unnecessary foundation churn.
+3. **P1.2 — Rejected dropping `ShareInPlaygroundIntention.kt`, `CargoProjectGenerationTest.kt`, and `runconfig/producers` tests**: Per the project owner's requirement to preserve all non-UI RustRover features in Zed, we instead split `cargo/runconfig/`, `ide/actions/`, `cargo/util/`, `ide/newProject/`, `ide/console/`, and `ide/refactoring/*ui.kt` per file—porting all non-UI engine logic (runnables/command config, libtest & cargo JSON parsers, CLI completion, playground URL builder, crate creation/validation, doctest enter handler, console folding/REPL context, headless refactoring `*Ui` traits) and marking user-facing UI panels/banners as `defer-ui` rather than `drop`.
+

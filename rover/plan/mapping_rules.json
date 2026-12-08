@@ -284,29 +284,26 @@
       "module": "util"
     },
     {
-      "prefix": "src/main/kotlin/org/rust/cargo/util/InstallUtils.kt",
-      "action": "drop",
-      "reason": "IntelliJ Swing download progress dialog wrapper."
-    },
-    {
       "prefix": "src/main/kotlin/org/rust/cargo/util/RsCommandLineEditor.kt",
       "action": "drop",
       "reason": "IntelliJ Swing command-line editor text field."
     },
     {
       "prefix": "src/main/kotlin/org/rust/cargo/util/CargoCommandCompletionProvider.kt",
-      "action": "drop",
-      "reason": "IntelliJ Swing run-configuration command-line popup completer."
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::completion"
     },
     {
       "prefix": "src/main/kotlin/org/rust/cargo/util/RsCommandCompletionProvider.kt",
-      "action": "drop",
-      "reason": "IntelliJ Swing run-configuration command-line popup completer."
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::completion"
     },
     {
       "prefix": "src/main/kotlin/org/rust/cargo/runconfig/",
       "action": "drop",
-      "reason": "IntelliJ RunConfiguration/ProgramRunner/ExecutionEnvironment/BuildTool UI framework; Zed uses its own Tasks and Terminal."
+      "reason": "Pure IntelliJ ProgramRunner/ExecutionEnvironment/RunContentDescriptor/Swing editor glue; non-UI runconfig engine files (producers, command config, test/build output parsers, filters, target args) are ported via specific rules."
     },
     {
       "prefix": "src/main/kotlin/org/rust/cargo/runconfig/RsAnsiEscapeDecoder.kt",
@@ -882,13 +879,13 @@
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/status/",
-      "action": "drop",
-      "reason": "IntelliJ Swing status bar widget; replaced by LSP experimental/serverStatus."
+      "action": "defer-ui",
+      "reason": "External linter status bar indicator; to be implemented in GPUI (crates/rover_ui) backed by experimental/serverStatus."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/actions/",
       "action": "drop",
-      "reason": "IntelliJ AnAction menu/toolbar/VCS/RunAnything/Playground UI wrappers; Zed dispatches editor commands via LSP."
+      "reason": "Pure IntelliJ AnAction/ToggleAction/RunAnything menu plumbing; non-UI action logic (join lines, movers, macro expansion, enter handler, playground URL, create crate, rustfmt, build, linter, diagnostics) is ported via specific rules."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/actions/RsJoinLinesHandler.kt",
@@ -922,8 +919,9 @@
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/actions/macroExpansion/RsShowMacroExpansionActions.kt",
-      "action": "defer-ui",
-      "reason": "Macro expansion popup/preview UI action; to be built in GPUI (crates/rover_ui) backed by rover/expandMacro."
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions::macro_expansion"
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/actions/macroExpansion/RsShowMacroExpansionGroup.kt",
@@ -1162,21 +1160,6 @@
       "module": "refactoring"
     },
     {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsMemberSelectionPanel.kt",
-      "action": "defer-ui",
-      "reason": "Swing member selection table dialog; to be implemented in GPUI (crates/rover_ui)."
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extraxtExpressionUi.kt",
-      "action": "defer-ui",
-      "reason": "Swing expression/occurrences chooser popup; to be implemented in GPUI (crates/rover_ui) via RefactoringUi trait."
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineUtils.kt",
-      "action": "defer-ui",
-      "reason": "Swing RsInlineDialog base class; to be implemented in GPUI (crates/rover_ui)."
-    },
-    {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsBaseEditorRefactoringAction.kt",
       "action": "drop",
       "reason": "IntelliJ BaseRefactoringAction Swing wrapper."
@@ -1221,11 +1204,6 @@
       "module": "refactoring::extract_function"
     },
     {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractFunction/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing Extract Function dialog; to be implemented in GPUI (crates/rover_ui) via RefactoringUi trait."
-    },
-    {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractFunction/ExtractFunctionParameterTablePanel.kt",
       "action": "defer-ui",
       "reason": "Swing Extract Function parameter table; to be implemented in GPUI (crates/rover_ui)."
@@ -1235,11 +1213,6 @@
       "action": "port",
       "crate": "rover-ide",
       "module": "refactoring::extract_struct_fields"
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractStructFields/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing Extract Struct Fields dialog; to be implemented in GPUI (crates/rover_ui)."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractTrait/",
@@ -1252,11 +1225,6 @@
       "action": "port",
       "crate": "rover-ide",
       "module": "refactoring::generate"
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing StructMemberChooser dialog; to be implemented in GPUI (crates/rover_ui)."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/constructor/",
@@ -1281,11 +1249,6 @@
       "action": "port",
       "crate": "rover-ide",
       "module": "refactoring::implement_members"
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/implementMembers/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing TraitMemberChooser dialog; to be implemented in GPUI (crates/rover_ui)."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineFunction/",
@@ -1327,20 +1290,10 @@
       "module": "refactoring::introduce_constant"
     },
     {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceConstant/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing Introduce Constant insertion chooser; to be implemented in GPUI (crates/rover_ui)."
-    },
-    {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceParameter/",
       "action": "port",
       "crate": "rover-ide",
       "module": "refactoring::introduce_parameter"
-    },
-    {
-      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceParameter/ui.kt",
-      "action": "defer-ui",
-      "reason": "Swing enclosing function chooser; to be implemented in GPUI (crates/rover_ui)."
     },
     {
       "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceVariable/",
@@ -1693,13 +1646,15 @@
     },
     {
       "prefix": "src/test/kotlin/org/rust/cargo/util/CargoCommandCompletionProviderTest.kt",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ command-line popup completer."
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig::completion"
     },
     {
       "prefix": "src/test/kotlin/org/rust/cargo/util/CargoWithToolchainCommandCompletionProviderTest.kt",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ command-line popup completer."
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig::completion"
     },
     {
       "prefix": "src/test/kotlin/org/rust/cargo/runconfig/",
@@ -1857,16 +1812,6 @@
       "module": "ide::actions"
     },
     {
-      "prefix": "src/test/kotlin/org/rust/ide/actions/ShareInPlaygroundActionTest.kt",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ ShareInPlaygroundAction."
-    },
-    {
-      "prefix": "src/test/kotlin/org/rust/ide/actions/RsCreateCrateActionTest.kt",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ RsCreateCrateAction."
-    },
-    {
       "prefix": "src/test/kotlin/org/rust/ide/actions/macroExpansion/",
       "action": "port",
       "crate": "rover-tests",
@@ -1906,11 +1851,6 @@
       "action": "port",
       "crate": "rover-tests",
       "module": "ide::commenter"
-    },
-    {
-      "prefix": "src/test/kotlin/org/rust/ide/console/",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ Evcxr REPL console."
     },
     {
       "prefix": "src/test/kotlin/org/rust/ide/docs/",
@@ -2037,11 +1977,6 @@
       "action": "port",
       "crate": "rover-tests",
       "module": "ide::navigation::goto"
-    },
-    {
-      "prefix": "src/test/kotlin/org/rust/ide/newProject/",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ New Project Wizard."
     },
     {
       "prefix": "src/test/kotlin/org/rust/ide/refactoring/",
@@ -2248,8 +2183,8 @@
     },
     {
       "prefix": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ RunConfiguration/BuildTool execution."
+      "action": "defer",
+      "reason": "Toolchain-dependent Cargo test/build runner integration tests; to be ported in Phase 6 (Integration & QA)."
     },
     {
       "prefix": "src/test/kotlin/org/rustSlowTests/console/",
@@ -2258,8 +2193,8 @@
     },
     {
       "prefix": "src/test/kotlin/org/rustSlowTests/ide/actions/RsBuildActionTest.kt",
-      "action": "drop",
-      "reason": "Tests dropped IntelliJ BuildAction."
+      "action": "defer",
+      "reason": "Toolchain-dependent build action integration test; to be ported in Phase 6 (Integration & QA)."
     },
     {
       "prefix": "src/test/kotlin/org/rustSlowTests/ide/lineMarkers/CargoTestLineMarkerStatusTest.kt",
@@ -2319,6 +2254,226 @@
       "action": "port",
       "crate": "rover-syntax",
       "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/RsImportHelper.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/Utils.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/CargoTestRunState.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/command/CargoCommandConfiguration.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::command"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/command/CargoRunConfigurationProducer.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::command"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/command/CompositeCargoRunConfigurationProducer.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::command"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/test/CargoTestEventsConverter.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::test"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/buildtool/RsBuildEventsConverter.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::buildtool"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/buildtool/CargoBuildResult.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::buildtool"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/buildtool/CargoBuildContext.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::buildtool"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/buildtool/Utils.kt",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "util"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/target/Utils.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::target"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/CargoTestRunStatePatchArgsTest.kt",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/command/TestCargoCommandConfiguration.kt",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig::command"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsEnterHandler.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/ShareInPlaygroundAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsCreateCrateAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsBuildAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RustfmtFileAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RustfmtCargoProjectAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsRunExternalLinterAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RefreshCargoProjectsAction.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/diagnostic/CreateNewGithubIssue.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions::diagnostic"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/newProject/RsPackageNameValidator.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "new_project"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/newProject/RsProjectTemplate.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "new_project"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/newProject/Utils.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "new_project"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/newProject/ui/",
+      "action": "defer-ui",
+      "reason": "New Rust Project & user template dialog UI; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/newProject/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::new_project"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleCodeFragmentContext.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "console"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleFolding.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "console"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleRunner.kt",
+      "action": "defer-ui",
+      "reason": "Evcxr Rust REPL interactive console panel; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleView.kt",
+      "action": "defer-ui",
+      "reason": "Evcxr Rust REPL interactive console panel; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleCommunication.kt",
+      "action": "defer-ui",
+      "reason": "Evcxr Rust REPL interactive console panel; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/RsConsoleVariablesView.kt",
+      "action": "defer-ui",
+      "reason": "Evcxr Rust REPL interactive console panel; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/console/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::console"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/notifications/NoCargoProjectNotificationProvider.kt",
+      "action": "defer-ui",
+      "reason": "User-facing editor banner notification for Cargo/toolchain/linter state; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/notifications/MissingToolchainNotificationProvider.kt",
+      "action": "defer-ui",
+      "reason": "User-facing editor banner notification for Cargo/toolchain/linter state; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/notifications/RsExternalLinterSlowRunNotifier.kt",
+      "action": "defer-ui",
+      "reason": "User-facing editor banner notification for Cargo/toolchain/linter state; to be implemented in GPUI (crates/rover_ui)."
     }
   ]
 }
