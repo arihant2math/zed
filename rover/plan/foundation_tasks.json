@@ -1,0 +1,272 @@
+[
+  {
+    "id": "F01-workspace-scaffold",
+    "title": "Create rover Cargo workspace, licensing notices, and all crate skeletons",
+    "difficulty": "easy",
+    "deps": [],
+    "scope": [
+      "rover/Cargo.toml",
+      "rover/LICENSE-MIT",
+      "rover/NOTICE-APACHE",
+      "rover/crates"
+    ],
+    "verify": "cd rover && cargo check --workspace --tests",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `rover/plan/crates.json` first.\n\nCreate the `rover/` Cargo workspace with all 11 crates defined in `rover/plan/crates.json`, plus licensing notices:\n1. Copy `~/src/intellij-rust/LICENSE` to `rover/LICENSE-MIT` and copy `~/src/intellij-community/NOTICE.txt` (with Apache-2.0 header noting IntelliJ Platform derivative infrastructure) to `rover/NOTICE-APACHE`.\n2. Create `rover/Cargo.toml` as a standalone Cargo workspace (`resolver = \"2\"`, `edition = \"2024\"`, matching the repository's `rust-toolchain.toml` `rustc 1.100.0`). Pin shared `[workspace.dependencies]` aligning versions with Zed's `Cargo.lock` where possible (`smol_str`, `rustc-hash`, `dashmap`, `parking_lot`, `triomphe`, `serde`, `serde_json`, `indexmap`, `bitflags`, `smallvec`, `regex`, `tracing`, `tracing-subscriber`, `anyhow`, `thiserror`, `camino`, `semver`, `rayon`, `crossbeam-channel`, `lsp-types`, `lsp-server`, `tempfile`, `walkdir`, `toml`, `toml_edit`, `md-5`, `sha2`). Also list every internal `rover-*` crate in `[workspace.dependencies]`.\n3. Create every crate's `Cargo.toml` and `src/lib.rs` (plus `rover-lsp/src/main.rs`, `rover-grammar-gen/src/main.rs`, and `rover-tests/tests/{syntax,cargo,core,ide,toml}.rs`). Do NOT use `mod.rs` files anywhere — use Rust 2018+ `src/foo.rs` + `src/foo/bar.rs` layout.\n4. Pre-declare ALL foundation module files as empty placeholder `.rs` files and `pub mod ...;` declarations in each crate's `src/lib.rs` so that parallel foundation tasks (F02–F15) never need to edit `Cargo.toml` or `src/lib.rs`:\n   - `rover-base/src/lib.rs`: `text`, `ids`, `cancel`, `user_data`, `mod_tracker`, `stdext`, `graph`, `vfs`, `bundle`, `experiments`, `icons`, `colors`, `settings`, `notifications`, `testmark`, `task_queue`, `constants`, `openapiext`.\n   - `rover-syntax/src/lib.rs`: `green`, `red`, `ptr`, `token_set`, `ast_traits`, `builder`, `pattern`, `text_edit`, `ast_ext`, `generated`, `lexer`, `token_type`, `literal`, `escapes`, `doc_syntax`, `names_validator`, `parser`, `toml_syntax`.\n   - `rover-cargo/src/lib.rs`: `cargo`, `project`, `toolchain`, `util`, `manifest_edit`.\n   - `rover-db/src/lib.rs`: `db`, `revision`, `cache`, `files`, `stubs`, `index`, `edit`, `events`, `services`, `macro_overlay`.\n   - `rover-core/src/lib.rs`: `lang_core`, `psi`, `stubs`, `crate_`, `resolve`, `resolve2`, `macros`, `types`, `dfa`, `thir`, `mir`, `doc`, `utils`, `presentation`, `import`, `check_match`, `injected`.\n   - `rover-core/src/psi.rs`: pre-declare `element`, `file`, `psi_manager`, `psi_factory`, `code_fragment`, `completion_utils`, `ext`, `openapiext`.\n   - `rover-core/src/stubs.rs`: pre-declare `stub_tree`, `stub_interfaces`, `stub_builder`, `indexing`, `common`, `index`.\n   - `rover-core/src/macros.rs`: pre-declare `tt`, `proc_client`, `range_map`, `expansion_fs`, `builtin`, `decl`, `errors`, `proc`.\n   - `rover-ide/src/lib.rs`: `framework`, `completion`, `annotator`, `colors`, `commenter`, `docs`, `fixes`, `folding`, `formatter`, `highlight`, `hints`, `inspections`, `intentions`, `line_markers`, `navigation`, `refactoring`, `runconfig`, `search`, `settings`, `ssr`, `structure`, `surround_with`, `template`, `todo`, `typing`, `utils`, `word_selection`, `actions` (with `colors.rs` re-exporting `rover_base::colors::*` and `settings.rs` re-exporting `rover_base::settings::*`).\n   - `rover-toml/src/lib.rs`: `toml`, `completion`, `crates`, `inspections`, `intentions`, `json_schema`, `resolve`, `search`.\n   - `rover-test-harness/src/lib.rs`: `fixture`, `file_tree`, `markers`, `descriptors`, `harness`, `util`.\n   - `rover-tests/tests/{syntax,cargo,core,ide,toml}.rs`: minimal compiling test harnesses.\n5. Run `cd rover && cargo check --workspace --tests` and ensure zero errors and zero warnings."
+  },
+  {
+    "id": "F02-base-primitives",
+    "title": "Implement rover-base core primitives, stdext, cancellation, and graph",
+    "difficulty": "normal",
+    "deps": [
+      "F01-workspace-scaffold"
+    ],
+    "scope": [
+      "rover/crates/rover-base/src/text.rs",
+      "rover/crates/rover-base/src/ids.rs",
+      "rover/crates/rover-base/src/cancel.rs",
+      "rover/crates/rover-base/src/user_data.rs",
+      "rover/crates/rover-base/src/mod_tracker.rs",
+      "rover/crates/rover-base/src/stdext.rs",
+      "rover/crates/rover-base/src/stdext",
+      "rover/crates/rover-base/src/graph.rs"
+    ],
+    "verify": "cd rover && cargo test -p rover-base",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` and `rover/docs/CONVENTIONS.md` first.\n\nImplement the pure primitive modules of `rover-base` (do NOT touch `Cargo.toml` or `src/lib.rs`):\n1. `text.rs`: `TextSize(u32)`, `TextRange { start, end }` (with full arithmetic, containment, intersection, cover, ordering, slicing helpers matching `text-size` / IntelliJ `TextRange`), and `LineIndex` (fast UTF-8 byte offset <-> `(line, utf16_col)` and `(line, utf8_col)` conversions for LSP and test markers).\n2. `ids.rs`: Compact `Copy + Clone + Eq + Hash + Ord` newtype IDs: `FileId(u32)`, `CratePersistentId(u32)`, `MacroCallId(u32)`, `StubId(u32)`, `LocalNodeId(u32)`, `IndexId(u16)`, plus a thread-safe string interner wrapper over `SmolStr`.\n3. `cancel.rs`: `CancellationToken`, `CancellationSource`, `Cancelled` unwind marker, `check_canceled(&CancellationToken)` and thread-local active token `with_cancellation_token` / `check_canceled_current()` (replaces IntelliJ `ProgressManager.checkCanceled()` / `ProcessCanceledException`).\n4. `user_data.rs`: Type-safe `Key<T: Send + Sync + 'static>` and `UserDataMap` (backed by `parking_lot::RwLock<FxHashMap<TypeId, Arc<dyn Any + Send + Sync>>>` with `get`, `put`, `get_or_insert_with`) replacing IntelliJ `UserDataHolderEx`.\n5. `mod_tracker.rs`: `Revision(u64)`, `ModificationTracker` trait (`modification_count(&self) -> u64`), `AtomicModificationCounter`, and `CompositeModificationTracker`.\n6. `stdext.rs` & `stdext/`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/stdext/` (`HashCode` 128-bit deterministic hash + binary read/write, `BitFlagsBuilder`, `RsResult` extension helpers, `Timings`/`Statistics` profiling helpers, `AsyncValue`, `CancellableOnceLock`, `recursion_guard` thread-local cycle detection mirroring `RecursionManager.doPreventingRecursion`, varint `io` helpers, `MultiMap` & collection helpers).\n7. `graph.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/lang/utils/Graph.kt` (`Graph`, `Node`, `PresentableNodeData`, `PresentableGraph`).\n8. Add focused unit tests for `TextRange`/`LineIndex`, `CancellationToken`, `UserDataMap`, `HashCode`, `recursion_guard`, and `Graph`. Verify with `cd rover && cargo test -p rover-base`."
+  },
+  {
+    "id": "F03-base-vfs-bundle-platform",
+    "title": "Implement rover-base VFS, RsBundle, experiments, icons, colors, settings, testmarks, and openapiext",
+    "difficulty": "normal",
+    "deps": [
+      "F02-base-primitives"
+    ],
+    "scope": [
+      "rover/crates/rover-base/src/vfs.rs",
+      "rover/crates/rover-base/src/vfs",
+      "rover/crates/rover-base/src/bundle.rs",
+      "rover/crates/rover-base/src/experiments.rs",
+      "rover/crates/rover-base/src/icons.rs",
+      "rover/crates/rover-base/src/colors.rs",
+      "rover/crates/rover-base/src/settings.rs",
+      "rover/crates/rover-base/src/notifications.rs",
+      "rover/crates/rover-base/src/testmark.rs",
+      "rover/crates/rover-base/src/task_queue.rs",
+      "rover/crates/rover-base/src/constants.rs",
+      "rover/crates/rover-base/src/openapiext.rs",
+      "rover/crates/rover-base/src/openapiext",
+      "rover/crates/rover-base/resources"
+    ],
+    "verify": "cd rover && cargo test -p rover-base",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` and `rover/docs/CONVENTIONS.md` first.\n\nImplement the platform services and resource layers of `rover-base` (do NOT touch `Cargo.toml` or `src/lib.rs`):\n1. `vfs.rs` & `vfs/`: Thread-safe `Vfs` supporting real local paths, in-memory overlays (for unsaved LSP buffers and unit tests), and virtual macro-expansion paths (`macro://...`). Assigns stable `FileId` per normalized `VfsPath`, provides `VirtualFile` handle (path, name, extension, parent, children, is_directory, is_valid, read_text, content_hash, length, modification_stamp), directory listing, and file create/update/delete notifications.\n2. `bundle.rs` + `resources/`: Copy `~/src/intellij-rust/src/main/resources/messages/RsBundle.properties` and `RsTomlBundle.properties` into `rover/crates/rover-base/resources/`. Embed them via `include_str!` and implement a `.properties` parser + Java `MessageFormat` `{0}`/`{1}`/`''` substitution in `RsBundle::message(key, args)` and `RsTomlBundle::message(key, args)`.\n3. `experiments.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/ide/experiments/RsExperiments.kt` with runtime per-project/thread-local overrides for tests (`WithExperimentalFeatures` / `WithoutExperimentalFeatures`).\n4. `icons.rs`: Port `RsIcons.kt` constants as a pure `IconKind` enum + modifiers (`IconBadge::Test`, `Final`, `Abstract`, etc.) with zero Swing dependency.\n5. `colors.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/ide/colors/RsColors.kt` (`RsColor` semantic highlighting enum with human-readable names from `RsBundle`, zero Swing dependency).\n6. `settings.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/ide/settings/{RsCodeInsightSettings.kt, RsProjectCodeInsightSettings.kt}` (`ExclusionType`, excluded paths, auto-import/completion flags) as pure `serde`-serializable structs.\n7. `notifications.rs`: `NotificationSeverity`, `Notification`, `NotificationSink` trait, plus `Severity` and `HighlightKind` enums.\n8. `testmark.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/openapiext/Testmark.kt` with thread-local hit tracking for `CheckTestmarkHit` tests.\n9. `task_queue.rs`: Port `RsBackgroundTaskQueue.kt` and `RsProjectTaskQueueService.kt` using `rayon` / bounded worker threads + `CancellationToken`.\n10. `constants.rs`: Port `RsConstants.kt`, `RsFileType.kt`, `RsLanguage.kt` (`MAIN_RS_FILE`, `LIB_RS_FILE`, `MOD_RS_FILE`, `RUST_FILE_SIZE_LIMIT_FOR_INTELLISENSE`, `is_rust_file`).\n11. `openapiext.rs` & `openapiext/`: Port non-PSI utilities (`RsProcessResult`, `CommandLineExt`, `JsonUtils`, `RsPathManager`, `Query`, `TaskResult`, `is_unit_test_mode`, `test_assert` — note `ProjectCache` lives in `rover-db::cache`).\n12. Add unit tests covering VFS overlays/directory queries, `RsBundle` message formatting, `RsColor`, `RsCodeInsightSettings`, `Testmark` hit assertions, and `RsBackgroundTaskQueue`. Verify with `cd rover && cargo test -p rover-base`."
+  },
+  {
+    "id": "F04-grammar-generator",
+    "title": "Build Grammar-Kit BNF parser and Rust code generator (rover-grammar-gen)",
+    "difficulty": "hard",
+    "deps": [
+      "F01-workspace-scaffold"
+    ],
+    "scope": [
+      "rover/crates/rover-grammar-gen/src"
+    ],
+    "verify": "cd rover && cargo test -p rover-grammar-gen",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/grammars/RustParser.bnf` carefully.\n\nBuild `rover-grammar-gen`, a deterministic Rust code generator that parses `~/src/intellij-rust/src/main/grammars/RustParser.bnf` (Grammar-Kit BNF format) and emits Rust syntax/AST/parser modules into `rover-syntax`.\n1. Parse the entire Grammar-Kit BNF syntax used in `RustParser.bnf`:\n   - Global `{ ... }` header: `tokens = [...]`, `extends(...)`, `elementType(...)`, `extraRoot(...)`, `generateTokenAccessors`, `consumeTokenMethod(...)`, `psiClassPrefix`, etc.\n   - Rule modifiers: `private`, `external`, `meta`, `left`, `inner`, `fake`, `upper`.\n   - Rule expressions: sequence, choice `|`, grouping `(...)`, quantifiers `?`, `*`, `+`, predicates `&expr`, `!expr`, external/meta rule calls `<<name arg1 arg2>>`, token references, string literals.\n   - Rule attributes `{ pin=..., recoverWhile=..., mixin=..., implements=..., extends=..., elementType=..., stubClass=..., hooks=[...], name=... }`.\n2. Emit two cleanly separated output targets (both with `//! Generated by rover-grammar-gen from RustParser.bnf. Do not edit.` headers) so AST generation (F06) compiles before `rust_parser_util` (F07) is written:\n   - `--out-ast <dir>` emits 3 files:\n     - `syntax_kind.rs`: `#[repr(u16)] #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)] pub enum SyntaxKind` containing all lexer tokens (from `RustLexer.flex` + `RustParserDefinition` + BNF `tokens` + `RsDocElementTypes` doc comment/markdown tokens), all composite PSI element types, `ERROR`, `EOF`, and helper methods (`is_trivia`, `is_keyword`, `from_u16`, `to_u16`).\n     - `nodes.rs`: Typed `#[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct RsFoo(SyntaxNode)` wrappers for every non-private composite rule, `AstNode` impls, sum enums for `extends` hierarchies (`RsExpr`, `RsPat`, `RsTypeReference`, etc.), generated child/token accessor methods (`fn ident(&self) -> Option<SyntaxToken>`, `fn block(&self) -> Option<RsBlock>`, `fn expr_list(&self) -> Vec<RsExpr>`, etc., strictly matching Grammar-Kit accessor names converted to snake_case per `CONVENTIONS.md`), and marker trait impls from `implements`.\n     - `stub_kinds.rs`: Const table mapping every `SyntaxKind` with `stubClass` to its stub metadata.\n   - `--out-parser <file>` (optional if omitted) emits `generated_parser.rs`:\n     - Recursive-descent + Pratt expression parser functions operating on `crate::builder::PsiBuilder`, honoring `pin` (both integer and token/pattern pins), `recoverWhile`, `left`/`inner`/`upper`, `meta` rule instantiation, `hooks` (`leftBinder`/`rightBinder`), `external` calls to `crate::parser::rust_parser_util::*`, and all `extraRoot` entry points (`File`, `ExpressionCodeFragmentElement`, `StatementCodeFragmentElement`, `TypeReferenceCodeFragmentElement`, `ValuePathCodeFragmentElement`, `TypePathCodeFragmentElement`, `ReplCodeFragmentElement`).\n3. Support CLI flags: `--bnf <path> --out-ast <dir> [--out-parser <file>] [--check]` (when `--check` is passed, verify whichever outputs are specified match files on disk without writing, exiting non-zero on drift).\n4. Add unit tests verifying that `rover-grammar-gen` parses the real `~/src/intellij-rust/src/main/grammars/RustParser.bnf` cleanly with zero skipped rules and produces valid Rust syntax for all generated files (test generation into a tempdir and assert rule/token/node counts). Verify with `cd rover && cargo test -p rover-grammar-gen`."
+  },
+  {
+    "id": "F05-syntax-tree-core",
+    "title": "Implement lossless green/red syntax tree, PsiBuilder, PsiPattern, and TextEdit",
+    "difficulty": "normal",
+    "deps": [
+      "F02-base-primitives"
+    ],
+    "scope": [
+      "rover/crates/rover-syntax/src/green.rs",
+      "rover/crates/rover-syntax/src/red.rs",
+      "rover/crates/rover-syntax/src/ptr.rs",
+      "rover/crates/rover-syntax/src/token_set.rs",
+      "rover/crates/rover-syntax/src/ast_traits.rs",
+      "rover/crates/rover-syntax/src/builder.rs",
+      "rover/crates/rover-syntax/src/pattern.rs",
+      "rover/crates/rover-syntax/src/text_edit.rs",
+      "rover/crates/rover-syntax/src/ast_ext.rs"
+    ],
+    "verify": "cd rover && cargo test -p rover-syntax",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` and `rover/docs/CONVENTIONS.md` first.\n\nImplement the lossless green/red syntax tree and parser builder runtime in `rover-syntax` (do NOT touch `Cargo.toml` or `src/lib.rs`):\n1. `green.rs`: Immutable structurally-shared green tree (`GreenNode`, `GreenToken`, `GreenElement`, `GreenNodeBuilder`) using `triomphe::Arc` and `SmolStr`. Uses a raw `u16` `RawSyntaxKind` so both Rust (`SyntaxKind`) and TOML (`TomlSyntaxKind`) trees share the exact same green/red engine. Supports lazy-parseable chameleon nodes (`GreenLazyNode` holding unparsed token slice/text until forced) for stub-only mode.\n2. `red.rs`: Ephemeral parent-linked red tree (`SyntaxNode`, `SyntaxToken`, `SyntaxElement`, `TreeRoot`, `TreeOrigin` carrying `FileId` / `MacroCallId` / `CodeFragment` / `Doctest` origin and `UserDataMap`). Every `SyntaxNode` knows its exact `TextRange`, parent, siblings, children, tokens, `text()`, `ancestors()`, `descendants()`, `token_at_offset()`, `covering_element()`, and `file_id()`.\n3. `ptr.rs`: `SyntaxNodePtr` (`raw_kind`, `range`) and `AstPtr<N: AstNode>` for lightweight, Send+Sync handles across queries and macro range maps; `to_node(&root)` resolves back to `SyntaxNode` in O(depth).\n4. `token_set.rs`: Compact bitset `TokenSet` (supporting >= 512 syntax kinds via `[u64; 8]`) with `const fn` constructors and `contains`/`union`.\n5. `ast_traits.rs`: `AstNode` (`can_cast`, `cast`, `syntax`), `AstToken`, `AstChildren<N>`, `support` child/token lookup helpers used by generated nodes.\n6. `builder.rs`: `PsiBuilder` implementing IntelliJ `PsiBuilder` + `GeneratedParserUtilBase` semantics needed by the generated parser: trivia skipping (whitespace & comments automatically attached according to `WhitespacesAndCommentsBinder` left/right binders), `Marker` (`done`, `drop`, `rollback_to`, `precede`, `collapse`, `error`, `set_custom_edge_token_binders`), `token_type()`, `raw_lookup()`, `look_ahead()`, `eof()`, `remap_current_token()`, `advance_lexer()`, `current_offset()`, `original_text()`, `latest_done_marker()`, plus parser-state stack (`RecursionGuard`, `ErrorReportingState`, `LighterASTNode` inspection).\n7. `pattern.rs`: Composable `PsiPattern` combinators (`psi_element`, `with_parent`, `with_super_parent`, `inside`, `with_prev_sibling_skipping`, `and`, `or`, `with`) replacing `com.intellij.patterns.PsiElementPattern`.\n8. `text_edit.rs`: `Indel`, `TextEdit`, `TextEditBuilder` (non-overlapping range validation, sorting, `apply(&str) -> String`, `apply_to_offset`).\n9. `ast_ext.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/openapiext/ast.kt`.\n10. Add thorough unit tests for green/red round-trip losslessness, `SyntaxNodePtr`, `PsiBuilder` rollback/precede/collapse/binders, `PsiPattern`, and `TextEdit`. Verify with `cd rover && cargo test -p rover-syntax`."
+  },
+  {
+    "id": "F06-rust-lexer-and-doc-syntax",
+    "title": "Generate Rust AST files and port Rust lexer, literals, escapes, and RustDoc syntax",
+    "difficulty": "normal",
+    "deps": [
+      "F05-syntax-tree-core",
+      "F04-grammar-generator"
+    ],
+    "scope": [
+      "rover/crates/rover-syntax/src/generated",
+      "rover/crates/rover-syntax/src/generated.rs",
+      "rover/crates/rover-syntax/src/lexer.rs",
+      "rover/crates/rover-syntax/src/lexer",
+      "rover/crates/rover-syntax/src/token_type.rs",
+      "rover/crates/rover-syntax/src/literal.rs",
+      "rover/crates/rover-syntax/src/escapes.rs",
+      "rover/crates/rover-syntax/src/doc_syntax.rs",
+      "rover/crates/rover-syntax/src/doc_syntax",
+      "rover/crates/rover-syntax/src/names_validator.rs"
+    ],
+    "verify": "cd rover && cargo run -p rover-grammar-gen -- --check --bnf ~/src/intellij-rust/src/main/grammars/RustParser.bnf --out-ast crates/rover-syntax/src/generated && cargo test -p rover-syntax",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/grammars/RustLexer.flex` first.\n\n1. Run `rover-grammar-gen --bnf ~/src/intellij-rust/src/main/grammars/RustParser.bnf --out-ast crates/rover-syntax/src/generated` to emit `rover/crates/rover-syntax/src/generated/{syntax_kind.rs, nodes.rs, stub_kinds.rs}` and wire `generated.rs` to re-export them. (Do NOT emit `generated_parser.rs` here — F07 owns `src/parser/` and emits `generated_parser.rs` alongside `rust_parser_util.rs` so both F06 and F07 compile cleanly!)\n2. Port `~/src/intellij-rust/src/main/grammars/RustLexer.flex` and `src/main/kotlin/org/rust/lang/core/lexer/` (`RsLexer`, `RsHighlightingLexer`, `RustEscapesLexer`, `RsRawEscapeLexer`) into `lexer.rs` & `lexer/`. Preserve exact IntelliJ-Rust lexing semantics: shebangs (`#!` not `#![`), nested block comments & inner/outer doc comments (`/*!`, `/**`, `//!`, `///`), raw/byte/c-string literals with arbitrary `#` strides, char literals vs lifetimes (including `'static`, `'a`, `'\\n'`, `b'x'`), numeric literals (dec/hex/oct/bin, underscores, float exponents, suffixes), raw identifiers (`r#ident`), and all punctuation tokens.\n3. Port `RsTokenType.kt` & `RsCompositeElementType.kt` into `token_type.rs` (`RS_KEYWORDS`, `RS_COMMENTS`, `RS_DOC_COMMENTS`, `RS_OPERATORS`, `RS_STRING_LITERALS`, `RS_BLOCK_LIKE_EXPRESSIONS`, etc.).\n4. Port `RsLiteralKind.kt`, `LiteralOffsets.kt`, `MacroBraces.kt`, `RsRawIdentifiers.kt` into `literal.rs`, `RsEscapesUtils.kt`, `LiteralTextEscaperBase.kt`, `SimpleMultiLineTextEscaper.kt` into `escapes.rs`, and `RsNamesValidator.kt` into `names_validator.rs`.\n5. Port `RsDocTokenType.kt`, `RsDocKind.kt`, `RsDocLine.kt`, `RsDocLinkDestinationParser.kt`, `RsDocElementTypes.kt`, `RsDocCommentElementType.kt`, and `lang/doc/psi/ext/IElementType.kt` into `doc_syntax.rs` & `doc_syntax/` (doc comment line stripping, markdown/fenced code blocks, intra-doc links, `is_doc_comment_leaf_token`).\n6. Add comprehensive lexer/literal/escape/doc-syntax unit tests. Verify with `cd rover && cargo run -p rover-grammar-gen -- --check --bnf ~/src/intellij-rust/src/main/grammars/RustParser.bnf --out-ast crates/rover-syntax/src/generated && cargo test -p rover-syntax`."
+  },
+  {
+    "id": "F07-rust-parser-and-util",
+    "title": "Generate Rust parser, port RustParserUtil, and wire error recovery and code fragments",
+    "difficulty": "hard",
+    "deps": [
+      "F06-rust-lexer-and-doc-syntax"
+    ],
+    "scope": [
+      "rover/crates/rover-syntax/src/parser.rs",
+      "rover/crates/rover-syntax/src/parser"
+    ],
+    "verify": "cd rover && cargo run -p rover-grammar-gen -- --check --bnf ~/src/intellij-rust/src/main/grammars/RustParser.bnf --out-ast crates/rover-syntax/src/generated --out-parser crates/rover-syntax/src/parser/generated_parser.rs && cargo test -p rover-syntax parser",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/kotlin/org/rust/lang/core/parser/{RustParserUtil.kt, RustParserDefinition.kt}` carefully.\n\n1. Run `rover-grammar-gen --bnf ~/src/intellij-rust/src/main/grammars/RustParser.bnf --out-ast crates/rover-syntax/src/generated --out-parser crates/rover-syntax/src/parser/generated_parser.rs` (note: only `parser/generated_parser.rs` is written inside your scope; `generated/` should already match F06).\n2. Port `RustParserUtil.kt` in full into `rover/crates/rover-syntax/src/parser/rust_parser_util.rs`:\n   - All parser mode flags & bitmask stack (`PathParsingMode`, `TypeQualsMode`, `StructLiteralsMode`, `StmtMode`, `RestrictedConstExprMode`, `ConditionMode`, `MacroCallParsingMode`, `SpecialMacroParsingMode`).\n   - Contextual keyword recognition (`union`, `default`, `auto`, `dyn`, `async`, `try`, `raw`, `macro_rules`) and composite multi-token operator collapsing (`>>`, `>>=`, `>=`, `<<`, `<<=`, `<=`, `||`, `&&`, `..=`, `...`).\n   - Macro call / macro body / macro argument parsing (including `format_args!`, `vec!`, `include!`, `concat!`, `env!`, `asm!`, etc.) and lazy block / chameleon parsing support.\n   - Custom `WhitespacesAndCommentsBinder` implementations (`ADJACENT_LINE_COMMENTS`, doc comment attachment to items/fields/variants, trailing comment handling).\n   - All `external` predicate and parsing methods called by `crate::parser::generated_parser`.\n3. Port `RustParserDefinition.kt` entry points into `parser.rs`:\n   - `parse_file(text: &str, file_id: FileId) -> Parse<RsFile>` (with `syntax_errors: Vec<SyntaxError>`)\n   - `parse_expression_code_fragment`, `parse_statement_code_fragment`, `parse_type_reference_code_fragment`, `parse_value_path_code_fragment`, `parse_type_path_code_fragment`, `parse_repl_code_fragment`\n   - `parse_macro_expansion(text: &str, kind: MacroExpansionContext, file_id: FileId)`\n4. Write extensive parser tests covering complete Rust 2015/2018/2021/2024 constructs (items, generics, HRTB, const generics, patterns, match/if-let/let-else, async/try/const blocks, macros, attributes, doc comments) AND incomplete/broken code recovery (`fn foo\\nstruct Bar { f: f32 }`, unclosed braces, incomplete paths `foo::`). Verify with the full `--check` + `cargo test -p rover-syntax parser` command."
+  },
+  {
+    "id": "F08-toml-syntax",
+    "title": "Implement lossless green/red TOML lexer, parser, and typed AST for Cargo.toml",
+    "difficulty": "normal",
+    "deps": [
+      "F05-syntax-tree-core"
+    ],
+    "scope": [
+      "rover/crates/rover-syntax/src/toml_syntax.rs",
+      "rover/crates/rover-syntax/src/toml_syntax"
+    ],
+    "verify": "cd rover && cargo test -p rover-syntax toml",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and inspect how `~/src/intellij-rust/src/main/kotlin/org/rust/toml/` uses `org.toml.lang.psi.*`.\n\nImplement a lossless green/red TOML syntax tree in `rover/crates/rover-syntax/src/toml_syntax.rs` (reusing `rover-syntax`'s green/red engine from F05):\n1. `TomlSyntaxKind`: tokens (whitespace, newline, comment, bare key, basic string, multiline basic string, literal string, multiline literal string, integer, float, boolean, datetime, `=`, `.`, `,`, `[`, `]`, `[[`, `]]`, `{`, `}`, `ERROR`, `EOF`) and composite nodes (`TOML_FILE`, `TOML_TABLE`, `TOML_ARRAY_TABLE`, `TOML_TABLE_HEADER`, `TOML_KEY_VALUE`, `TOML_KEY`, `TOML_KEY_SEGMENT`, `TOML_LITERAL`, `TOML_ARRAY`, `TOML_INLINE_TABLE`).\n2. Lexer & error-recovering recursive-descent TOML parser (`parse_toml_file(text: &str, file_id: FileId)`).\n3. Typed AST wrappers matching every `org.toml.lang.psi.*` type used by `org.rust.toml`: `TomlFile`, `TomlElement`, `TomlKeyValueOwner`, `TomlHeaderOwner`, `TomlTable`, `TomlArrayTable`, `TomlTableHeader`, `TomlKeyValue`, `TomlKey`, `TomlKeySegment`, `TomlValue` (enum), `TomlLiteral` + `TomlLiteralKind` (String/Number/Boolean/DateTime with unescaping & value extraction), `TomlArray`, `TomlInlineTable`, plus `TomlPsiFactory` for constructing TOML snippets.\n4. Add thorough unit tests parsing real `Cargo.toml` files (workspace members, dotted keys, inline dependency tables, target-specific dependencies, arrays, malformed incomplete entries while typing). Verify with `cd rover && cargo test -p rover-syntax toml`."
+  },
+  {
+    "id": "F09-cargo-model-and-toolchain",
+    "title": "Implement rover-cargo workspace model, toolchain discovery, metadata, and settings",
+    "difficulty": "normal",
+    "deps": [
+      "F03-base-vfs-bundle-platform",
+      "F08-toml-syntax"
+    ],
+    "scope": [
+      "rover/crates/rover-cargo/src"
+    ],
+    "verify": "cd rover && cargo check -p rover-cargo && cargo test -p rover-cargo",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` (especially §3.9 Cross-Layer Decoupling Seams), `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/kotlin/org/rust/cargo/` carefully.\n\nImplement the core Cargo project model and toolchain layer in `rover/crates/rover-cargo/src/` (all top-level modules pre-declared by F01):\n1. `cargo/`: Port `CargoConstants.kt`, `CargoConfig.kt`, `CfgOptions.kt` (full `cfg(...)` predicate representation and evaluation).\n2. `project/workspace/`: Port `PackageOrigin.kt`, `PackageFeature.kt`, `FeatureGraph.kt`, `CargoWorkspaceData.kt`, `CargoWorkspace.kt` (`Workspace`, `Package`, `Target`, `TargetKind`, `Edition`, `Dependency`, `DepKind`, `norm_name`, `find_package_by_id`, `with_edition`, `with_cfg_options`), and `StandardLibrary.kt` (stdlib discovery from `rustc --print sysroot` / `rust-src` and `as_package_data`).\n3. `toolchain/`: Port `RustChannel.kt`, `BacktraceMode.kt`, `ExternalLinter.kt`, `CommandLine.kt` (`CargoCommandLine`), `RsToolchainBase.kt`, `RsLocalToolchain.kt`, `RsToolchainProvider.kt`, `flavors/*` (Unix/Mac/Win/SysPath/Cargo), `impl_/*` (`CargoMetadata.kt` JSON deserialization & conversion to `CargoWorkspaceData`, `RustcVersion.kt`, `RustcMessage.kt` including `RustcSpan::is_valid()`, `BuildMessages.kt`, `CargoMetadataException.kt`), and `tools/*` (`RsTool`, `Cargo`, `Rustc`, `Rustup`, `Rustfmt` taking `(Edition, &VfsPath, &str)` directly).\n4. `project/settings/`: Port `RustProjectSettingsService`, `RustfmtProjectSettingsService`, `RsExternalLinterProjectSettingsService`, `RustAdvancedSettings` as plain `serde`-serializable structs + service wrappers.\n5. `project/model/`: Port `CargoProjectsService` trait, `CargoProject` (with `working_directory()`), `CargoProjectsServiceImpl`, `TestCargoProjectsServiceImpl` (used heavily by tests!), `CargoPackageIndex`, `CargoTomlWatcher`, `CargoSettingsFilesService`, `UserDisabledFeatures`, `UserDisabledFeaturesHolder`, `CargoSyncTask` (using registered `CargoEventListener` callbacks instead of direct PSI/macro calls per §3.9).\n6. `util/`: Port `CargoArgsParser`, `CargoOptions`, `ParametersListLexer`, `RustCrateUtil` (`AutoInjectedCrates`, `StdLibInfo`), `ToolchainUtil`, `UnitTestRustcCacheService`, `RsAnsiEscapeDecoder`.\n7. `manifest_edit.rs`: Pure Cargo.toml dependency helpers (`find_dependency_features`, `add_cargo_dependency`, `toml_file`) operating on `rover_syntax::toml_syntax::TomlFile` (breaks the `ide <-> toml` cycle cleanly).\n8. Add unit tests for `CargoMetadata` parsing, `CargoWorkspace`, `CfgOptions`, `RustcVersion` parsing, `FeatureGraph`, `CargoArgsParser`, `manifest_edit`, and `TestCargoProjectsServiceImpl`. Verify with `cd rover && cargo check -p rover-cargo && cargo test -p rover-cargo`."
+  },
+  {
+    "id": "F10-incremental-db-and-indexing",
+    "title": "Implement RoverDb incremental query database, CachedValue/ProjectCache engine, and StubIndex",
+    "difficulty": "hard",
+    "deps": [
+      "F03-base-vfs-bundle-platform",
+      "F07-rust-parser-and-util",
+      "F09-cargo-model-and-toolchain"
+    ],
+    "scope": [
+      "rover/crates/rover-db/src"
+    ],
+    "verify": "cd rover && cargo check -p rover-db && cargo test -p rover-db",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` (especially §3.2–3.8) and `rover/docs/CONVENTIONS.md` carefully.\n\nImplement `rover-db` — the incremental query database and IntelliJ platform replacement:\n1. `revision.rs`: `DbRevisions` holding monotonic `AtomicModificationCounter`s: `global_rev`, `rust_structure_rev` (bumped on non-body Rust structural edits), `deps_structure_rev` (bumped on non-workspace dependency edits), `psi_rev` (bumped on any PSI/file edit), `cargo_rev` (bumped on Cargo workspace/cfg/feature changes), plus per-`FileId` content & structure revision stamps.\n2. `db.rs`: `RoverDb` (aliased as `Project` in ported code via `Arc<RoverDb>`) with `RwLock`-coordinated mutation epochs: `snapshot()` returns a read-only `DbSnapshot` carrying a `CancellationToken`; `apply_change(...)` cancels the active token, acquires the write lock, updates VFS/documents/revisions/indices, and emits events on `EventBus`.\n3. `cache.rs`: `CachedValue` memoization engine (`db.cached(key, dep_stamps, compute)`) backed by `DashMap` with stamp validation (`Deps`: `RustStructure`, `RustStructureInDeps`, `PsiAny`, `File(FileId)`, `Cargo`, or custom `Revision` pairs), `recursion_guard` cycle protection, configurable soft capacity eviction, AND port `~/src/intellij-rust/src/main/kotlin/org/rust/openapiext/ProjectCache.kt` (`ProjectCache<K, V>` keyed on `Deps::RUST_STRUCTURE`).\n4. `files.rs`: Per-file source text, `LineIndex`, lazy Rust/TOML green+red tree cache, and `AstLoadGuard` (`set_ast_load_filter` / `check_ast_not_loaded`) that panics if a forbidden file's full AST is materialized during `stubOnlyResolve` / `stubOnlyTypeInfer` tests!\n5. `stubs.rs`: Generic compact `StubTree` / `StubNode` storage (`Vec<StubNodeData>` arena indexed by `StubId`) cached per `FileId` and built via a pluggable `StubBuilderFn` so stub trees can be queried without retaining or loading full ASTs.\n6. `index.rs`: Incremental `StubIndex<K, V>` and `FileBasedIndex<K, V>` engine supporting per-file inverted index updates (when `file_id` changes, only `file_id`'s old entries are removed and replaced with its newly indexed entries!), scope filtering (`GlobalSearchScope`: `AllScope`, `ProjectScope`, `WithMacrosScope`, `FileSetScope`), and key enumeration.\n7. `edit.rs`: `Document`, `WorkspaceEdit`, `PsiTransaction` (applies `TextEdit` batches atomically to VFS/files and bumps the appropriate revision counters — replacing IntelliJ `WriteCommandAction`).\n8. `events.rs` & `services.rs`: Typed `EventBus` (`CargoProjectsChanged`, `RustStructureChanged`, `RustPsiChanged`, `SettingsChanged`) and typed `ServiceRegistry` (`db.register_service::<T>(Arc<T>)` / `db.service::<T>()`) so higher crates register `CrateGraphService`, `DefMapService`, `MacroExpansionManager`, `RsPsiManager`, etc. cleanly.\n9. `macro_overlay.rs`: `MacroExpansionOverlay` storing synthetic expanded Rust files under virtual `FileId`s in `Vfs`, automatically indexed by `StubIndex` when registered.\n10. Add unit tests verifying revision invalidation, `CachedValue` & `ProjectCache` hit/miss/eviction, `check_ast_not_loaded` enforcement, incremental `StubIndex` add/update/delete, `WorkspaceEdit`, and read-snapshot cancellation on write. Verify with `cd rover && cargo check -p rover-db && cargo test -p rover-db`."
+  },
+  {
+    "id": "F11-core-psi-stubs-foundation",
+    "title": "Implement rover-core PSI handle layer, RsFile, RsPsiManager, RsPsiFactory, and Stub plumbing",
+    "difficulty": "hard",
+    "deps": [
+      "F10-incremental-db-and-indexing"
+    ],
+    "scope": [
+      "rover/crates/rover-core/src/psi/element.rs",
+      "rover/crates/rover-core/src/psi/file.rs",
+      "rover/crates/rover-core/src/psi/psi_manager.rs",
+      "rover/crates/rover-core/src/psi/psi_factory.rs",
+      "rover/crates/rover-core/src/psi/code_fragment.rs",
+      "rover/crates/rover-core/src/psi/completion_utils.rs",
+      "rover/crates/rover-core/src/stubs/stub_tree.rs",
+      "rover/crates/rover-core/src/stubs/stub_interfaces.rs",
+      "rover/crates/rover-core/src/stubs/stub_builder.rs",
+      "rover/crates/rover-core/src/stubs/indexing.rs"
+    ],
+    "verify": "cd rover && cargo check -p rover-core && cargo test -p rover-core",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/kotlin/org/rust/lang/core/{psi/RsFile.kt, psi/RsPsiManager.kt, psi/RsPsiFactory.kt, psi/RsCodeFragment.kt, psi/ext/RsElement.kt, completion/Utils.kt, stubs/StubInterfaces.kt, stubs/StubIndexing.kt}` carefully.\n\nImplement the core PSI + Stub foundation in `rover-core` that all skeleton and body agents will build against:\n1. `psi/element.rs`: Core `PsiElement` / `RsElement` traits, closed polymorphic enums (`AnyRsElement`, `AnyRsNamedElement`, `AnyRsItemElement`, `AnyRsInferenceContextOwner`, `AnyRsMod`), and `PsiNode<N: AstNode>` dual stub-or-AST handle (`PsiNodeRepr::Ast(SyntaxNode)` vs `PsiNodeRepr::Stub { file_id: FileId, stub_id: StubId }`). Accessing stub-backed properties reads from `db.file_stub(file_id)` WITHOUT forcing AST load; calling `.syntax(db)` transparently upgrades to AST (respecting `AstLoadGuard`). Provide all core PSI navigation helpers: `ancestors`, `ancestors_of_type`, `ancestor_strict`, `ancestor_or_self`, `descendants_of_type`, `child_of_type`, `children_of_type`, `context_strict`, `containing_file`, `text_range`, `text`.\n2. `psi/completion_utils.rs`: Port `~/src/intellij-rust/src/main/kotlin/org/rust/lang/core/completion/Utils.kt` (`original_or_self`, `original_element`, `safe_get_original_element`).\n3. `psi/file.rs`: `RsFile` handle wrapping `FileId` + optional `SyntaxNode` / `RsFileStub`, with cached file metadata (`cargo_project`, `cargo_workspace`, `crate_`, `crates`, `crate_root`, `is_deeply_enabled_by_cfg`, `is_included_by_include_macro`, `macro_expansion_depth`, `forced_cached_data` for in-memory macro expansions).\n4. `psi/psi_manager.rs`: `RsPsiManager` service registered in `RoverDb`, exposing `rust_structure_modification_tracker`, `rust_structure_modification_tracker_in_dependencies`, `inc_rust_structure_modification_count`, and event subscription helpers.\n5. `psi/psi_factory.rs`: `RsPsiFactory` constructing typed Rust AST snippets (`create_ident`, `create_path`, `create_expr`, `create_type`, `create_use_item`, `create_function`, `create_struct`, `create_mod_decl_item`, `create_block`, `create_attr`, etc.) via `rover-syntax` parser + `TreeOrigin::Synthetic`.\n6. `psi/code_fragment.rs`: `RsCodeFragment` (`Expression`, `Statement`, `TypeReference`, `ValuePath`, `TypePath`, `Repl`) with context element tracking so resolution/type inference works inside completion and refactoring fragments.\n7. `stubs/{stub_tree.rs, stub_interfaces.rs, stub_builder.rs, indexing.rs}`: Define `RsStubPayload` enum, `RsNamedStub`, `RsAttributeOwnerStub`, `RsAttrProcMacroOwnerStub`, `RsFileStub`, `RsStubBuilder` (building stub trees from parsed files without retaining full ASTs, including `BlockMayHaveStubsHeuristic`), and `IndexSink` wiring into `rover-db`'s 8 stub indices (`RS_MODULES_INDEX`, `RS_NAMED_ELEMENT_INDEX`, `RS_GOTO_CLASS_INDEX`, `RS_FEATURE_INDEX`, `RS_CFG_NOT_TEST_INDEX`, `RS_IMPL_INDEX`, `RS_LANG_ITEM_INDEX`, `RS_MACRO_INDEX`) and `RS_ALIAS_INDEX`.\n8. Add unit tests verifying dual stub/AST handles (confirming `check_ast_not_loaded` passes when reading stub properties!), `original_or_self`, `RsPsiFactory` creation, `RsCodeFragment`, and stub indexing/lookup. Verify with `cd rover && cargo check -p rover-core && cargo test -p rover-core`."
+  },
+  {
+    "id": "F12-proc-macro-client-and-tt",
+    "title": "Implement TokenTree, FlatTree, RangeMap, MacroExpansionOverlay FS, and proc-macro JSON-RPC pool",
+    "difficulty": "normal",
+    "deps": [
+      "F10-incremental-db-and-indexing"
+    ],
+    "scope": [
+      "rover/crates/rover-core/src/macros/tt.rs",
+      "rover/crates/rover-core/src/macros/tt",
+      "rover/crates/rover-core/src/macros/proc_client.rs",
+      "rover/crates/rover-core/src/macros/range_map.rs",
+      "rover/crates/rover-core/src/macros/expansion_fs.rs"
+    ],
+    "verify": "cd rover && cargo check -p rover-core && cargo test -p rover-core macros::",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and `~/src/intellij-rust/src/main/kotlin/org/rust/lang/core/macros/{tt/, proc/, RangeMap.kt, MacroExpansionFileSystem.kt}` carefully.\n\nImplement the macro infrastructure foundation in `rover-core::macros` (do NOT touch files outside the listed scope):\n1. `tt.rs` & `tt/`: Port `TokenTree`, `Subtree`, `Leaf` (`Ident`, `Punct`, `Literal`), `Delimiter`, `DelimiterKind`, `Spacing`, `TokenId`, `MappedSubtree`, `FlatTree` (including exact serde JSON serialization/deserialization compatible with `rust-analyzer-proc-macro-srv` / `rustc`'s `proc-macro-srv`), `TokenTreeParser` (`parse_subtree`), and `TokenTreeToText` (`to_debug_string`, `to_mapped_text`).\n2. `range_map.rs`: Port `RangeMap` / `MappedText` supporting bidirectional offset mapping between macro call source ranges and expanded output ranges (`map_offset_from_call_to_expansion`, `map_offset_from_expansion_to_call`, `merge`, binary serialization).\n3. `expansion_fs.rs`: Implement `MacroExpansionFileSystem` over `rover_db::macro_overlay::MacroExpansionOverlay` (create/update/delete synthetic macro files, content-hash deduplication, path layout).\n4. `proc_client.rs`: Port `ProcMacroServerPool`, `ProcMacroServerProcess`, `Request` (`ApiVersionCheck`, `ListMacros`, `ExpandMacro`), `Response`, `ProcMacroExpanderVersion`, and `RequestSendError` using `std::process::Command` piped stdio JSON-lines IPC, bounded worker pool (default 4 processes), per-request timeouts, and automatic process respawn on crash.\n5. Add unit tests for `TokenTree` <-> `FlatTree` JSON round-trip, `RangeMap` bidirectional mapping & merging, `MacroExpansionFileSystem`, and `ProcMacroServerPool` protocol framing (using a mock/echo test process or in-memory pipe test). Verify with `cd rover && cargo check -p rover-core && cargo test -p rover-core macros::`."
+  },
+  {
+    "id": "F13-ide-framework-primitives",
+    "title": "Implement headless IDE framework traits, formatting engine, completion, and RefactoringUi",
+    "difficulty": "normal",
+    "deps": [
+      "F11-core-psi-stubs-foundation"
+    ],
+    "scope": [
+      "rover/crates/rover-ide/src/framework.rs",
+      "rover/crates/rover-ide/src/framework"
+    ],
+    "verify": "cd rover && cargo check -p rover-ide && cargo test -p rover-ide framework",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` and `rover/docs/CONVENTIONS.md` carefully.\n\nImplement the headless IDE platform traits and data types in `rover/crates/rover-ide/src/framework/` replacing IntelliJ's `com.intellij.codeInsight.*`, `codeInspection.*`, `lang.annotation.*`, `refactoring.*`, and `formatting.*`:\n1. `annotator.rs`: `Annotator` trait, `RsAnnotationHolder`, `Annotation` (`range`, `severity`, `message`, `tooltip`, `highlight_kind`, `error_code`, `fixes: Vec<Box<dyn LocalQuickFix>>`), `LocalInspection` trait, `RsProblemsHolder`, `ProblemDescriptor`.\n2. `action.rs`: `LocalQuickFix` trait (`name`, `family_name`, `apply`), `IntentionAction` trait (`text`, `family_name`, `find_applicable_ctx`, `invoke`), `RsElementBaseIntentionAction` helper trait mirroring IntelliJ-Rust's typed context pattern.\n3. `completion.rs`: `CompletionParameters`, `CompletionResultSet`, `LookupElement` (`lookup_string`, `presentable_text`, `tail_text`, `type_text`, `icon`, `priority`, `insert_handler`), `InsertionContext` (document + caret + tail offset), `CompletionContributor` & `CompletionProvider` traits, `CompletionType`.\n4. `editor.rs` & `editor_ext.rs`: Headless `Editor` facade (file, document text, caret offset, selection range, `move_caret_to_offset`, `set_selection`, `insert_string`, `replace_string`, template placeholder state for `RsTemplateBuilder` and postfix templates), porting `openapiext/Editor.kt`.\n5. `hints.rs`: `InlayHint`, `InlayHintPresentation` (text, clickable target, tooltip, collapsible list), `CodeVisionEntry`, `ParameterInfo`, `FoldingDescriptor`, `StructureViewElement`, `LineMarkerInfo`, `HighlightRange`, `NavigationTarget`, `UsageInfo`, `UsageType`, `ReadWriteAccess`.\n6. `refactoring.rs`: `RefactoringContext`, `RefactoringHandler` trait (replacing `RsBaseEditorRefactoringAction`), `RefactoringPlan` (produces `WorkspaceEdit` + file creates/moves/deletes + optional caret/template targets), `RefactoringConflict`, and `RefactoringUi` trait (abstracting interactive prompts like Extract Function config, Change Signature config, Member Chooser, Expression Chooser, Occurrences Chooser, Move target — with a `MockRefactoringUi` for tests and serde-serializable request/response schemas for `rover/refactoring/prepare` & `rover/refactoring/apply` in LSP!).\n7. `formatting.rs`: Clean headless IntelliJ-compatible `FormattingBlock` layout engine (`Block`, `Spacing`, `SpacingBuilder`, `Indent`, `Wrap`, `Alignment`, `ChildAttributes`, `format_file` -> `TextEdit`) so `rover-ide::formatter` blocks port directly with identical indentation/spacing/wrapping semantics.\n8. Add unit tests for `RsAnnotationHolder`, `CompletionResultSet`, `Editor` edits/caret tracking, `RefactoringUi` mock flow, and the `FormattingBlock` layout engine. Verify with `cd rover && cargo check -p rover-ide && cargo test -p rover-ide framework`."
+  },
+  {
+    "id": "F14-test-harness",
+    "title": "Implement rover-test-harness mirroring RsTestBase and all IntelliJ-Rust test bases",
+    "difficulty": "hard",
+    "deps": [
+      "F11-core-psi-stubs-foundation",
+      "F12-proc-macro-client-and-tt",
+      "F13-ide-framework-primitives"
+    ],
+    "scope": [
+      "rover/crates/rover-test-harness/src"
+    ],
+    "verify": "cd rover && cargo check -p rover-test-harness && cargo test -p rover-test-harness",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md`, `rover/docs/CONVENTIONS.md`, and inspect `~/src/intellij-rust/src/test/kotlin/org/rust/{RsTestBase.kt, FileTree.kt, InlineFile.kt, RustProjectDescriptors.kt, TestWrapping.kt}` and key `*TestBase.kt` files.\n\nImplement `rover-test-harness` so the ~700 IntelliJ-Rust tests can be ported mechanically:\n1. `markers.rs`: Parse and strip inline test markers:\n   - `/*caret*/` (and `<caret>`), `<selection>...</selection>`\n   - `//^` (with optional data after `//^ <data>`) and `//X` target markers, computing exact line-above column offsets matching `InlineFile.kt`!\n   - XML highlight annotations `<error descr=\"...\">...</error>`, `<warning ...>`, `<weak_warning ...>`, `<info ...>`, `<hint text=\"...\"/>` (with nesting & attribute matching).\n2. `file_tree.rs`: Port `FileTree.kt` (`file_tree_from_text` parsing `//- path/to/file.rs` multi-file fixtures, directory trees, `Cargo.toml`, `lib.rs`, `main.rs`, and returning `TestProject` with `file_with_caret`, `psi_file`, `root_file`, `find_element_in_editor`, `find_element_and_data_in_editor`).\n3. `descriptors.rs`: Port `RustProjectDescriptors.kt` (`EmptyDescriptor`, `DefaultDescriptor`, `WithStdlibRustProjectDescriptor`, `WithDependencyRustProjectDescriptor`, `WithProcMacroRustProjectDescriptor`) wiring `TestCargoProjectsServiceImpl` + `CrateGraphService` + `MacroExpansionManager` into a fresh `RoverDb` per test.\n4. `fixture.rs`: `TestFixture` / `RsTestBase` builder supporting `.edition(...)`, `.cfg_options(...)`, `.cargo_features(...)`, `.experimental_feature(...)`, `.rustc_version(...)`, `.disabled_macro_expansion()`, `.check_ast_not_loaded(...)`, `.check_testmark_hit(...)`, `.test_wrapping(...)`.\n5. `harness.rs` & `util.rs`: Typed base helper structs/functions mirroring every major test base:\n   - `RsLexerTestBase`, `RsParsingTestBase`\n   - `RsResolveTestBase` (`check_by_code`, `stub_only_resolve`, `check_by_tree`)\n   - `RsTypificationTestBase` (`test_expr`, `stub_only_type_infer`)\n   - `RsCompletionTestBase` (`do_single_completion`, `check_contains_completion`, `check_not_contains_completion`, `check_no_completion`)\n   - `RsAnnotationTestBase` (`check_errors`, `check_warnings`, `check_highlighting`, `check_fix_by_text`)\n   - `RsInspectionsTestBase` (`check_by_text`, `check_fix_by_text`, `check_fix_is_unavailable`)\n   - `RsIntentionTestBase` (`do_available_test`, `do_unavailable_test`)\n   - `RsFormatterTestBase`, `RsRefactoringTestBase`, `RsInlayHintsTestBase`, `RsFoldingTestBase`, `RsStructureViewTestBase`, `RsDocumentationTestBase`, `CargoTomlTestBase`.\n   (For IDE passes not yet implemented before body phase, accept pluggable runner callbacks or call the trait interfaces in `rover-ide::framework` so the harness compiles cleanly right now!)\n6. Add comprehensive self-tests verifying `//^`/`//X`/`/*caret*/`/`<error>` parsing, `//-` multi-file `FileTree`, `check_ast_not_loaded`, and `CheckTestmarkHit`. Verify with `cd rover && cargo check -p rover-test-harness && cargo test -p rover-test-harness`."
+  },
+  {
+    "id": "F15-lsp-server-skeleton",
+    "title": "Implement rover-lsp server main loop, VFS sync, worker pool cancellation, and custom rover/* protocol",
+    "difficulty": "normal",
+    "deps": [
+      "F13-ide-framework-primitives"
+    ],
+    "scope": [
+      "rover/crates/rover-lsp/src"
+    ],
+    "verify": "cd rover && cargo check -p rover-lsp && cargo test -p rover-lsp",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ARCHITECTURE.md` (Zed Integration & LSP section) and `rover/docs/CONVENTIONS.md` carefully.\n\nImplement the `rover-lsp` binary architecture in `rover/crates/rover-lsp/src/`:\n1. `main.rs`: CLI entry point (`rover-lsp`, `--version`, `--stdio`, tracing subscriber writing to stderr so stdout stays pure JSON-RPC).\n2. `server.rs`: Main event loop built on `lsp-server::Connection::stdio()` and `crossbeam-channel`:\n   - Owns `Arc<RoverDb>` and a bounded worker thread pool (`rayon::ThreadPool`).\n   - Handles `initialize` / `initialized` / `shutdown` / `exit`, advertising full LSP 3.17 capabilities (incremental text sync, completion + resolve, hover, signatureHelp, definition, typeDefinition, implementation, references, documentHighlight, documentSymbol, workspaceSymbol, codeAction, codeLens, formatting, rangeFormatting, onTypeFormatting, rename + prepareRename, foldingRange, selectionRange, semanticTokens, inlayHint, callHierarchy, executeCommand).\n   - Synchronizes `didOpen`, `didChange` (incremental UTF-16 range edits via `LineIndex`), `didClose`, `didSave`, `didChangeWatchedFiles` into `RoverDb` via `apply_change`, cancelling stale in-flight read requests and replying with LSP `RequestCancelled (-32800)`.\n   - Runs background diagnostics publishing (`textDocument/publishDiagnostics`) and `experimental/serverStatus` notifications compatible with Zed's `crates/project/src/lsp_store/rust_analyzer_ext.rs`.\n3. `protocol.rs`: Typed `serde` request/response structs for all custom `rover/*` LSP extensions:\n   - `rover/expandMacro`, `rover/gotoSuper`, `rover/joinLines`, `rover/moveStatement`, `rover/surroundWith`\n   - `rover/refactoring/prepare` & `rover/refactoring/apply` (interactive refactoring schema for Zed GPUI dialogs)\n   - `rover/cargo/refresh`, `rover/cargo/workspace`, `rover/externalLinter/run`, `rover/ssr`\n   - `experimental/serverStatus`\n4. `convert.rs`: Conversions between `rover-base`/`rover-ide` types (`FileId`, `TextRange`, `LineIndex`, `Annotation`, `CompletionItem`, `InlayHint`, `WorkspaceEdit`, `FoldingDescriptor`, `StructureViewElement`) and `lsp-types`.\n5. `handlers.rs`: Clean handler dispatcher delegating to `rover-ide` / `rover-toml` entry points (using graceful empty/stub responses where `rover-ide` bodies are still pending in Phase 2/3, so `rover-lsp` compiles and passes protocol tests immediately).\n6. Add in-memory `lsp_server::Connection::memory()` round-trip integration tests for `initialize`, `didOpen`, `didChange` cancellation, `shutdown`, and custom `rover/*` JSON-RPC framing. Verify with `cd rover && cargo check -p rover-lsp && cargo test -p rover-lsp`."
+  }
+]

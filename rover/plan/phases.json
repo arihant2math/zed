@@ -1,0 +1,50 @@
+{
+  "skeleton_deps": [
+    "F01-workspace-scaffold",
+    "F02-base-primitives",
+    "F03-base-vfs-bundle-platform",
+    "F04-grammar-generator",
+    "F05-syntax-tree-core",
+    "F06-rust-lexer-and-doc-syntax",
+    "F07-rust-parser-and-util",
+    "F08-toml-syntax",
+    "F09-cargo-model-and-toolchain",
+    "F10-incremental-db-and-indexing",
+    "F11-core-psi-stubs-foundation",
+    "F12-proc-macro-client-and-tt",
+    "F13-ide-framework-primitives"
+  ],
+  "body_deps": [
+    "F01-workspace-scaffold",
+    "F02-base-primitives",
+    "F03-base-vfs-bundle-platform",
+    "F04-grammar-generator",
+    "F05-syntax-tree-core",
+    "F06-rust-lexer-and-doc-syntax",
+    "F07-rust-parser-and-util",
+    "F08-toml-syntax",
+    "F09-cargo-model-and-toolchain",
+    "F10-incremental-db-and-indexing",
+    "F11-core-psi-stubs-foundation",
+    "F12-proc-macro-client-and-tt",
+    "F13-ide-framework-primitives"
+  ],
+  "test_port_deps": [
+    "F01-workspace-scaffold",
+    "F02-base-primitives",
+    "F03-base-vfs-bundle-platform",
+    "F04-grammar-generator",
+    "F05-syntax-tree-core",
+    "F06-rust-lexer-and-doc-syntax",
+    "F07-rust-parser-and-util",
+    "F08-toml-syntax",
+    "F09-cargo-model-and-toolchain",
+    "F10-incremental-db-and-indexing",
+    "F11-core-psi-stubs-foundation",
+    "F12-proc-macro-client-and-tt",
+    "F13-ide-framework-primitives",
+    "F14-test-harness",
+    "F15-lsp-server-skeleton"
+  ],
+  "notes": "F01-F13 establish the entire engine foundation (workspace, base primitives, VFS/bundle/colors/settings, grammar generator with split --out-ast/--out-parser targets, green/red syntax tree, Rust lexer/parser/AST/doc-syntax, TOML syntax, Cargo workspace/toolchain/manifest_edit, RoverDb incremental database & ProjectCache & stub indexing, rover-core PSI/stubs & proc-macro client, and rover-ide headless framework traits). Once F01-F13 complete, the Skeleton phase fans out across all Kotlin packages in parallel while F14 (test harness) and F15 (LSP server skeleton) run concurrently. The Body phase starts after Skeletons type-check; Test Porting starts once F14 and F15 are also complete. Phase 5 (Zed LSP + GPUI crates/rover_ui for defer-ui items) and Phase 6 (Performance & Slow integration tests marked defer) follow test-fix."
+}

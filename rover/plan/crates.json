@@ -1,0 +1,120 @@
+[
+  {
+    "name": "rover-base",
+    "path": "rover/crates/rover-base",
+    "deps": [],
+    "purpose": "Foundation primitives with zero Rust-syntax or UI dependencies: TextSize/TextRange/LineIndex, typed interned IDs (FileId, CratePersistentId, MacroCallId, StubId), CancellationToken, UserDataMap/Key<T>, ModificationTracker, VFS (local/in-memory/macro overlay), RsBundle/RsTomlBundle message formatting, RsExperiments, IconKind, RsColor, pure code-insight settings (RsCodeInsightSettings, RsProjectCodeInsightSettings), NotificationSink, Testmark registry, TaskQueue, generic Graph, stdext, and non-PSI openapiext utilities."
+  },
+  {
+    "name": "rover-grammar-gen",
+    "path": "rover/crates/rover-grammar-gen",
+    "deps": [],
+    "purpose": "Standalone Grammar-Kit BNF parser and Rust code generator that reads RustParser.bnf and emits SyntaxKind, typed AST node wrappers, and stub metadata tables into rover-syntax/src/generated/ (--out-ast) plus recursive-descent/Pratt parser functions into rover-syntax/src/parser/generated_parser.rs (--out-parser)."
+  },
+  {
+    "name": "rover-syntax",
+    "path": "rover/crates/rover-syntax",
+    "deps": [
+      "rover-base"
+    ],
+    "purpose": "Pure lossless green/red syntax tree (GreenNode, SyntaxNode, SyntaxNodePtr, PsiBuilder), Rust lexer (ported from RustLexer.flex), generated Rust AST nodes (src/generated/), generated Rust parser + RustParserUtil (src/parser/), token sets, literals/escapes/raw-identifiers/names-validator, RustDoc syntax & element types (RsDocElementTypes, RsDocCommentElementType), PsiPattern combinators, TextEdit builder, and lossless TOML syntax tree for Cargo.toml."
+  },
+  {
+    "name": "rover-cargo",
+    "path": "rover/crates/rover-cargo",
+    "deps": [
+      "rover-base",
+      "rover-syntax"
+    ],
+    "purpose": "Cargo project model and toolchain layer: CargoWorkspace (Package, Target, Edition, PackageOrigin, PackageFeature, FeatureGraph), StandardLibrary, CfgOptions, CargoConfig, RsToolchain discovery/flavors, CargoMetadata JSON parsing, RustcVersion/RustcMessage, Cargo/Rustc/Rustup/Rustfmt command wrappers, CargoProjectsService (prod & test impls), project settings, CargoArgsParser, and Cargo.toml manifest editing utilities (manifest_edit)."
+  },
+  {
+    "name": "rover-db",
+    "path": "rover/crates/rover-db",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo"
+    ],
+    "purpose": "Incremental query database and IntelliJ platform replacement: RoverDb/Project with monotonic modification trackers (rust_structure_rev, deps_structure_rev, psi_rev, cargo_rev), snapshot read/write concurrency with cancellation on write, DashMap-backed CachedValue memoization and ProjectCache with recursion guards, lazy AST loading with check_ast_not_loaded guards, incremental per-file StubIndex & FileBasedIndex engine, Document/WorkspaceEdit transactions, EventBus, typed Service registry, and MacroExpansionOverlay."
+  },
+  {
+    "name": "rover-core",
+    "path": "rover/crates/rover-core",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db"
+    ],
+    "purpose": "Rust semantic analysis engine: PSI semantic traits & 108 psi::ext mixins, completion_utils (original_or_self), RsFile/RsCodeFragment/RsPsiManager/RsPsiFactory, stub tree implementations & all 8 stub indices + RsAliasIndex, CrateGraphService, incremental resolve2 DefMapService/DefCollector/ModData, name resolution & ImplLookup & RsReference implementations, declarative/builtin/proc-macro expansion (with format_parser & out-of-process proc-macro-srv JSON-RPC pool), type inference (Ty/Const/Region/UnificationTable/ObligationForest), DFA/borrowck/liveness, THIR, MIR & MIR dataflow/borrowck, RustDoc semantic PSI, RsDiagnostic data model, type/PSI presentation rendering, import candidate collection (ImportCandidate/ImportCandidatesCollector), checkMatch exhaustiveness, and doctest injection metadata."
+  },
+  {
+    "name": "rover-ide",
+    "path": "rover/crates/rover-ide",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db",
+      "rover-core"
+    ],
+    "purpose": "Headless IDE intelligence features: IDE framework traits (Annotator, LocalInspection, IntentionAction, LocalQuickFix, CompletionContributor, FormattingBlock, RefactoringUi), all 14 annotators + diagnostic quick-fix wiring, 88 quick fixes, 70+ inspections & lints, 70+ intentions, completion (keyword, common, lint, sorting, variants_collector), refactorings (rename, import optimizer, extract/inline/introduce/change-signature/move/generate/implement-members), formatter, typing handlers & smart enter & paste processors, folding, structure view & breadcrumbs, inlay hints & parameter info & code vision, documentation hover, goto navigation, find usages, line markers, highlighting, commenter, word selection, surround-with, postfix templates, SSR, TODO search, RsDefaultValueBuilder, and headless Cargo test/run discovery & console link filters."
+  },
+  {
+    "name": "rover-toml",
+    "path": "rover/crates/rover-toml",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db",
+      "rover-core",
+      "rover-ide"
+    ],
+    "purpose": "Cargo.toml intelligence: CargoTomlPsiPattern, local crates.io index reader, Cargo.toml completion (crates, versions, features, paths, keys), inspections, intentions, cross-language Cargo.toml <-> Rust reference resolution, find usages, line markers, and JSON schema support."
+  },
+  {
+    "name": "rover-test-harness",
+    "path": "rover/crates/rover-test-harness",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db",
+      "rover-core",
+      "rover-ide",
+      "rover-toml"
+    ],
+    "purpose": "Mechanical test harness mirroring RsTestBase and all specialized IntelliJ-Rust test bases: /*caret*/, //^, //X, <selection>, <error>/<warning>/<info>/<hint>, //- multi-file FileTree fixture parser, TestProject/RustProjectDescriptors, MockEdition/MockCfgOptions/MockCargoFeatures, CheckTestmarkHit, check_ast_not_loaded, TestWrapping, and base assertion helpers for lexer, parser, resolve, type inference, completion, annotator, inspections, intentions, refactorings, formatter, hints, folding, docs, and Cargo.toml tests."
+  },
+  {
+    "name": "rover-tests",
+    "path": "rover/crates/rover-tests",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db",
+      "rover-core",
+      "rover-ide",
+      "rover-toml",
+      "rover-test-harness"
+    ],
+    "purpose": "Ported intellij-rust test suite (~702 test files) organized into 5 fast-linking integration test binaries (tests/syntax.rs, tests/cargo.rs, tests/core.rs, tests/ide.rs, tests/toml.rs) with deterministic module trees."
+  },
+  {
+    "name": "rover-lsp",
+    "path": "rover/crates/rover-lsp",
+    "deps": [
+      "rover-base",
+      "rover-syntax",
+      "rover-cargo",
+      "rover-db",
+      "rover-core",
+      "rover-ide",
+      "rover-toml"
+    ],
+    "purpose": "Standalone LSP 3.17 server binary (rover-lsp) over stdio with worker-pool request cancellation and custom rover/* LSP extensions (expandMacro, gotoSuper, joinLines, moveStatement, surroundWith, refactoring prepare/apply schemas for Zed GPUI dialogs, cargo workspace/refresh, ssr, experimental/serverStatus)."
+  }
+]

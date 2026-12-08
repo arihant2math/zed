@@ -1,0 +1,2324 @@
+{
+  "rules": [
+    {
+      "prefix": "clion/",
+      "action": "drop",
+      "reason": "CLion-specific CMake/GDB/Valgrind/project-view integration; not applicable to Zed."
+    },
+    {
+      "prefix": "debugger/",
+      "action": "drop",
+      "reason": "IntelliJ/CLion native debugger integration; Zed has its own DAP debugger architecture."
+    },
+    {
+      "prefix": "coverage/",
+      "action": "drop",
+      "reason": "IntelliJ Coverage plugin integration (CoverageEngine); IDE-specific."
+    },
+    {
+      "prefix": "ml-completion/",
+      "action": "drop",
+      "reason": "JetBrains ML completion ranking plugin glue; JVM/JetBrains-specific."
+    },
+    {
+      "prefix": "grazie/",
+      "action": "drop",
+      "reason": "JetBrains Grazie natural-language grammar checker glue; IntelliJ-specific."
+    },
+    {
+      "prefix": "js/",
+      "action": "drop",
+      "reason": "IntelliJ WebStorm/JavaScript plugin wasm-bindgen glue; IntelliJ-specific."
+    },
+    {
+      "prefix": "idea/",
+      "action": "drop",
+      "reason": "IntelliJ IDEA Java project structure detector and project view glue."
+    },
+    {
+      "prefix": "copyright/",
+      "action": "drop",
+      "reason": "IntelliJ Copyright plugin test; IntelliJ-specific."
+    },
+    {
+      "prefix": "intelliLang/",
+      "action": "drop",
+      "reason": "IntelliJ IntelliLang plugin test; IntelliJ-specific."
+    },
+    {
+      "prefix": "duplicates/",
+      "action": "drop",
+      "reason": "IntelliJ Code Duplicates plugin glue; IntelliJ-specific."
+    },
+    {
+      "prefix": "grammar-kit-fake-psi-deps/",
+      "action": "drop",
+      "reason": "Fake Kotlin stub classes used only to satisfy JetBrains Grammar-Kit Gradle compilation; replaced by rover-grammar-gen."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/RsBundle.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "bundle"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/RsProjectTaskQueueService.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "task_queue"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/stdext/",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "stdext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/util/RsBackgroundTaskQueue.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "task_queue"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/util/RsJacksonSerializer.kt",
+      "action": "drop",
+      "reason": "JVM Jackson serializer; replaced by Rust serde."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/util/RsJacksonDeserializer.kt",
+      "action": "drop",
+      "reason": "JVM Jackson deserializer; replaced by Rust serde."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "openapiext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/ui.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing UI file chooser and UiDebouncer widgets."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/DelayedBackgroundableProcessIndicator.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing background progress indicator."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/ast.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "ast_ext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/psi.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "psi::openapiext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/Editor.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "framework::editor_ext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "cargo"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/RustfmtWatcher.kt",
+      "action": "drop",
+      "reason": "IntelliJ FileDocumentManagerListener auto-format-on-save hook; Zed invokes formatting via LSP textDocument/formatting."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/icons/",
+      "action": "drop",
+      "reason": "IntelliJ Swing icon loader; replaced by rover_base::icons::IconKind."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/CargoProjectOpenProcessor.kt",
+      "action": "drop",
+      "reason": "IntelliJ ProjectOpenProcessor UI hook; Zed opens directories directly."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/RsToolchainPathChoosingComboBox.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing combo box widget for toolchain selection."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/configurable/",
+      "action": "drop",
+      "reason": "IntelliJ Swing Settings/Configurable panels; Zed uses JSON settings and GPUI UI."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/settings/ui/",
+      "action": "drop",
+      "reason": "IntelliJ Swing RustProjectSettingsPanel."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/settings/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "project::settings"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/toolwindow/",
+      "action": "defer-ui",
+      "reason": "Cargo workspace tree and feature toggle panel; to be implemented in GPUI (crates/rover_ui) backed by rover/cargo/workspace LSP."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "project::model"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/impl/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "project::model::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/AttachCargoProjectAction.kt",
+      "action": "drop",
+      "reason": "IntelliJ AnAction and Swing file chooser for attaching Cargo.toml; handled via rover/cargo/refresh LSP."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/DetachCargoProjectAction.kt",
+      "action": "drop",
+      "reason": "IntelliJ AnAction for detaching a Cargo project."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/CargoProjectActionBase.kt",
+      "action": "drop",
+      "reason": "IntelliJ AnAction base class for Cargo project actions."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/RsGeneratedSourcesFilter.kt",
+      "action": "drop",
+      "reason": "IntelliJ GeneratedSourcesFilter VFS UI hook; underlying is_generated_file lives in CargoProjectsService."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/RsTestSourcesFilter.kt",
+      "action": "drop",
+      "reason": "IntelliJ TestSourcesFilter VFS hook; test target detection lives in CargoWorkspace."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/RsGeneratedSourcesWritingAccessProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ WritingAccessProvider Swing read-only dialog hook."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/impl/CargoExternalSystemIconProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ ExternalSystem icon provider."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/model/impl/CargoExternalSystemProjectAware.kt",
+      "action": "drop",
+      "reason": "IntelliJ ExternalSystem auto-reload bridge; replaced by LSP didChangeWatchedFiles."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/workspace/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "project::workspace"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/project/workspace/RsAdditionalLibraryRootsProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ AdditionalLibraryRootsProvider JVM project model hook."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "toolchain"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/flavors/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "toolchain::flavors"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/impl/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "toolchain::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/tools/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "toolchain::tools"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/tools/Evcxr.kt",
+      "action": "drop",
+      "reason": "Evcxr REPL tool wrapper; IntelliJ REPL console is dropped."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/tools/WasmPack.kt",
+      "action": "drop",
+      "reason": "IntelliJ wasm-pack run configuration tool wrapper."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/ProxyHelper.kt",
+      "action": "drop",
+      "reason": "IntelliJ HttpConfigurable JVM proxy helper."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/toolchain/wsl/",
+      "action": "drop",
+      "reason": "IntelliJ WSLDistribution Java bridge; Zed uses native remote server architecture for WSL/SSH."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/util/",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "util"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/util/InstallUtils.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing download progress dialog wrapper."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/util/RsCommandLineEditor.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing command-line editor text field."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/util/CargoCommandCompletionProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing run-configuration command-line popup completer."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/util/RsCommandCompletionProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing run-configuration command-line popup completer."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/",
+      "action": "drop",
+      "reason": "IntelliJ RunConfiguration/ProgramRunner/ExecutionEnvironment/BuildTool UI framework; Zed uses its own Tasks and Terminal."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/RsAnsiEscapeDecoder.kt",
+      "action": "port",
+      "crate": "rover-cargo",
+      "module": "util::ansi"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/filters/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::filters"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/test/CargoTestLocator.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::test"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/test/CargoTestRunConfigurationProducerBase.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::test"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/test/CargoTestRunConfigurationProducer.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::test"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/test/CargoBenchRunConfigurationProducer.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::test"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/cargo/runconfig/command/CargoExecutableRunConfigurationProducer.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "runconfig::command"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/RsConstants.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "constants"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/RsFileType.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "constants"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/RsLanguage.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "constants"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/RsDebugInjectionListener.kt",
+      "action": "drop",
+      "reason": "IntelliJ native debugger expression injection listener."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "lang_core"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/lexer/",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "lexer"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/parser/",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "parser"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "psi"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/ext/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "psi::ext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsTokenType.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "token_type"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsCompositeElementType.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "token_type"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsLiteralKind.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "literal"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/LiteralOffsets.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "literal"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/MacroBraces.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "literal"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsRawIdentifiers.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "literal"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/LiteralTextEscaperBase.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "escapes"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/SimpleMultiLineTextEscaper.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "escapes"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsFileViewProviderFactory.kt",
+      "action": "drop",
+      "reason": "IntelliJ FileViewProviderFactory JVM glue; file size limit constant lives in rover-base::constants."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/psi/RsDefaultValueBuilder.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "utils"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/crate/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "crate_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/crate/impl/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "crate_::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/stubs/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "stubs"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/stubs/common/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "stubs::common"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/stubs/index/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "stubs::index"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/indexing/",
+      "action": "drop",
+      "reason": "IntelliJ IndexableSetContributor glue; macro expansion roots are indexed directly by rover-db."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve/indexes/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve::indexes"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve/ref/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve::ref_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve2/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve2"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve2/util/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve2::util"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/resolve2/actions/",
+      "action": "drop",
+      "reason": "IntelliJ internal debug action for reloading DefMap."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/builtin/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros::builtin"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/decl/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros::decl"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/errors/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros::errors"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/proc/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros::proc"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/macros/tt/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "macros::tt"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/types/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "types"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/types/consts/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "types::consts"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/types/infer/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "types::infer"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/types/regions/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "types::regions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/types/ty/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "types::ty"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/dfa/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "dfa"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/dfa/borrowck/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "dfa::borrowck"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/dfa/borrowck/gatherLoans/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "dfa::borrowck::gather_loans"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/dfa/liveness/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "dfa::liveness"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/thir/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "thir"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/borrowck/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::borrowck"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/building/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::building"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::dataflow::framework"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/dataflow/impls/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::dataflow::impls"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/dataflow/move/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::dataflow::move_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/schemas/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::schemas"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/schemas/impls/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::schemas::impls"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/mir/util/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "mir::util"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/completion/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "completion"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/completion/lint/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "completion::lint"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/completion/sort/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "completion::sort"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "doc"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "doc::psi"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/ext/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "doc::psi::ext"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/impl/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "doc::psi::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocTokenType.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocKind.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocLine.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocLinkDestinationParser.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/utils/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "utils"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/utils/evaluation/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "utils::evaluation"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/utils/snapshot/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "utils::snapshot"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/utils/Graph.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "graph"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/utils/RsEscapesUtils.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "escapes"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/experiments/",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "experiments"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/icons/RsIcons.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "icons"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/icons/RsIconProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing IconProvider; icon kinds are computed directly via rover_base::icons::IconKind."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/presentation/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "presentation"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/checkMatch/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "check_match"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/injected/",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "injected"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/search/RsWithMacrosProjectScope.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "resolve::scope"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsNamesValidator.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "names_validator"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/console/",
+      "action": "drop",
+      "reason": "IntelliJ Evcxr REPL ConsoleView Swing UI integration."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/debugger/",
+      "action": "drop",
+      "reason": "IntelliJ debugger advertising runner and native debugger plugin bridge."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/dynamic/",
+      "action": "drop",
+      "reason": "IntelliJ DynamicPluginListener JVM unload hook."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/focusMode/",
+      "action": "drop",
+      "reason": "IntelliJ Focus Mode editor UI extension."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/miscExtensions/",
+      "action": "drop",
+      "reason": "IntelliJ EditorTabTitleProvider UI extension."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/module/",
+      "action": "drop",
+      "reason": "IntelliJ ModuleType/ModuleBuilder wizard; Zed opens Cargo workspaces directly."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/newProject/",
+      "action": "drop",
+      "reason": "IntelliJ New Project Wizard Swing UI; Zed uses cargo new via terminal/tasks."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/notifications/",
+      "action": "drop",
+      "reason": "IntelliJ EditorNotificationProvider and Swing balloon popups; replaced by rover_base::notifications::NotificationSink and LSP window/showMessage."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/projectView/",
+      "action": "drop",
+      "reason": "IntelliJ Project View tree decorator."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/security/",
+      "action": "drop",
+      "reason": "IntelliJ TrustedProjectsListener; Zed handles workspace trust natively."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/spelling/",
+      "action": "drop",
+      "reason": "IntelliJ Spellchecker dictionary and tokenizer plugin glue."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/status/",
+      "action": "drop",
+      "reason": "IntelliJ Swing status bar widget; replaced by LSP experimental/serverStatus."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/",
+      "action": "drop",
+      "reason": "IntelliJ AnAction menu/toolbar/VCS/RunAnything/Playground UI wrappers; Zed dispatches editor commands via LSP."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsJoinLinesHandler.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsJoinRawLinesHandler.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/RsMoveLeftRightHandler.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/mover/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions::mover"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/macroExpansion/MacroExpansionViewUtils.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "actions::macro_expansion"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/macroExpansion/RsShowMacroExpansionActions.kt",
+      "action": "defer-ui",
+      "reason": "Macro expansion popup/preview UI action; to be built in GPUI (crates/rover_ui) backed by rover/expandMacro."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/macroExpansion/RsShowMacroExpansionGroup.kt",
+      "action": "defer-ui",
+      "reason": "Macro expansion UI action group; to be built in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/actions/ui/",
+      "action": "defer-ui",
+      "reason": "New Cargo Crate modal dialog; to be built in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/annotator/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "annotator"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/annotator/format/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "annotator::format"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/colors/RsColors.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "colors"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/colors/RsColorSettingsPage.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing ColorSettingsPage preview panel."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/commenter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "commenter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/docs/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "docs"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/fixes/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "fixes"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/folding/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "folding"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/folding/impl/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "folding::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/folding/RsCodeFoldingOptionsProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing code folding settings checkbox panel."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "formatter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/blocks/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "formatter::blocks"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/impl/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "formatter::impl_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/processors/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "formatter::processors"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/settings/RsCodeStyleSettings.kt",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "formatter::settings"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/settings/RsLanguageCodeStyleSettingsProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing code style settings preview/options UI."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/formatter/settings/RsCodeStyleMainPanel.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing code style main panel UI."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/highlight/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "highlight"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "hints"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/codeVision/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "hints::code_vision"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/codeVision/RsVcsCodeVisionContext.kt",
+      "action": "drop",
+      "reason": "IntelliJ VCS Code Vision author blame UI hook; Zed has native git blame."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/parameter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "hints::parameter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/type/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "hints::type_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/hints/value/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "hints::value"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/inspections/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "inspections"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/inspections/checkMatch/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "inspections::check_match"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/inspections/import/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "inspections::import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/inspections/lints/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "inspections::lints"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/intentions/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "intentions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/intentions/addFmtStringArgument/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "intentions::add_fmt_string_argument"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/intentions/createFromUsage/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "intentions::create_from_usage"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/intentions/util/macros/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "intentions::util::macros"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/intentions/visibility/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "intentions::visibility"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/lineMarkers/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "line_markers"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/lineMarkers/ImplsGutterIconBuilderBase.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing NavigationGutterIconBuilder UI helper; replaced by headless LineMarkerInfo."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/navigation/goto/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "navigation::goto"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/navigation/goto/RsGoToImplRenderer.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing PsiElementListCellRenderer for Goto Implementations popup."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/navigation/goto/RsGotoTargetRendererProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing GotoTargetRendererProvider popup cell renderer."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsMemberSelectionPanel.kt",
+      "action": "defer-ui",
+      "reason": "Swing member selection table dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extraxtExpressionUi.kt",
+      "action": "defer-ui",
+      "reason": "Swing expression/occurrences chooser popup; to be implemented in GPUI (crates/rover_ui) via RefactoringUi trait."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineUtils.kt",
+      "action": "defer-ui",
+      "reason": "Swing RsInlineDialog base class; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsBaseEditorRefactoringAction.kt",
+      "action": "drop",
+      "reason": "IntelliJ BaseRefactoringAction Swing wrapper."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsRefactoringSupportProvider.kt",
+      "action": "drop",
+      "reason": "IntelliJ RefactoringSupportProvider registry glue."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/RsInPlaceVariableIntroducer.kt",
+      "action": "defer-ui",
+      "reason": "In-place variable rename template UI; to be driven by LSP snippet/linked-editing in Zed."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/changeSignature/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::change_signature"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/changeSignature/RsChangeSignatureDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Change Signature dialog; to be implemented in GPUI (crates/rover_ui) via rover/refactoring/* LSP."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/convertStruct/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::convert_struct"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractEnumVariant/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::extract_enum_variant"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractFunction/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::extract_function"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractFunction/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing Extract Function dialog; to be implemented in GPUI (crates/rover_ui) via RefactoringUi trait."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractFunction/ExtractFunctionParameterTablePanel.kt",
+      "action": "defer-ui",
+      "reason": "Swing Extract Function parameter table; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractStructFields/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::extract_struct_fields"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractStructFields/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing Extract Struct Fields dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/extractTrait/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::extract_trait"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::generate"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing StructMemberChooser dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/constructor/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::generate::constructor"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/getter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::generate::getter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/generate/setter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::generate::setter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/implementMembers/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::implement_members"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/implementMembers/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing TraitMemberChooser dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineFunction/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::inline_function"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineFunction/RsInlineFunctionDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Inline Function dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineTypeAlias/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::inline_type_alias"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineTypeAlias/RsInlineTypeAliasDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Inline Type Alias dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineValue/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::inline_value"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/inlineValue/RsInlineValueDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Inline Value dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceConstant/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::introduce_constant"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceConstant/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing Introduce Constant insertion chooser; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceParameter/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::introduce_parameter"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceParameter/ui.kt",
+      "action": "defer-ui",
+      "reason": "Swing enclosing function chooser; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/introduceVariable/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::introduce_variable"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/move/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::move_"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/move/RsMoveTopLevelItemsDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Move Top-Level Items dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/move/RsMoveFilesOrDirectoriesDialog.kt",
+      "action": "defer-ui",
+      "reason": "Swing Move Files/Directories dialog; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/move/RsMoveMemberSelection.kt",
+      "action": "defer-ui",
+      "reason": "Swing Move member selection tree; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/move/common/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::move_::common"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/suggested/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "refactoring::suggested"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/refactoring/suggested/RsSuggestedRefactoringUI.kt",
+      "action": "defer-ui",
+      "reason": "Swing Suggested Refactoring gutter popup; to be implemented in GPUI (crates/rover_ui)."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/search/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "search"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsCodeInsightSettings.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "settings"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsProjectCodeInsightSettings.kt",
+      "action": "port",
+      "crate": "rover-base",
+      "module": "settings"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsPathsExcludeTable.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing auto-import excluded paths table UI."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsAutoImportOptions.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing Auto Import settings panel."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsCodeCompletionOptions.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing Code Completion settings panel."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/settings/RsVcsConfiguration.kt",
+      "action": "drop",
+      "reason": "IntelliJ VCS commit-time rustfmt checkbox state."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/ssr/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "ssr"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/structure/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "structure"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/surroundWith/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "surround_with"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/surroundWith/expression/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "surround_with::expression"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/surroundWith/statement/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "surround_with::statement"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/template/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "template"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/template/macros/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "template::macros"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/template/postfix/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "template::postfix"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/template/postfix/editable/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "template::postfix::editable"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/template/postfix/editable/RsPostfixTemplateEditor.kt",
+      "action": "drop",
+      "reason": "IntelliJ Swing postfix template editor dialog."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/todo/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "todo"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/typing/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "typing"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/typing/assist/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "typing::assist"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/typing/paste/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "typing::paste"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "utils"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "utils::import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/template/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "utils::template"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/wordSelection/",
+      "action": "port",
+      "crate": "rover-ide",
+      "module": "word_selection"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "toml"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/completion/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "completion"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/crates/local/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "crates::local"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/inspections/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "inspections"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/intentions/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "intentions"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/jsonSchema/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "json_schema"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/resolve/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "resolve"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/toml/search/",
+      "action": "port",
+      "crate": "rover-toml",
+      "module": "search"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/",
+      "action": "port",
+      "crate": "rover-test-harness",
+      "module": "harness"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/RsJUnit4TestRunner.kt",
+      "action": "drop",
+      "reason": "JVM JUnit4 runner; replaced by Rust #[test] harness."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/RsJUnit4ParameterizedTestRunner.kt",
+      "action": "drop",
+      "reason": "JVM JUnit4 parameterized runner; replaced by Rust macro/loop tests."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/IgnoreInPlatform.kt",
+      "action": "drop",
+      "reason": "IntelliJ platform version test-ignore annotation."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/MockServerFixture.kt",
+      "action": "drop",
+      "reason": "JVM HTTP mock server fixture used only by IntelliJ playground/crates.io HTTP tests."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/test/util/",
+      "action": "port",
+      "crate": "rover-test-harness",
+      "module": "util"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/stdext/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::stdext"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/lexer/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "syntax::lexer"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/parser/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "syntax::parser"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/commands/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::commands"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::project"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/CargoProjectOpenProcessorTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ CargoProjectOpenProcessor."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/model/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::project::model"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/model/AttachCargoProjectActionTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ AttachCargoProjectAction."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/model/impl/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::project::model::impl_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/model/impl/CargoExternalSystemProjectAwareTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ ExternalSystemProjectAware."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/project/model/impl/SyncToolWindowTest.kt",
+      "action": "drop",
+      "reason": "Tests IntelliJ Build Sync ToolWindow UI."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/toolchain/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::toolchain"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/util/CargoArgsParserTest.kt",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::util"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/util/CargoCommandCompletionProviderTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ command-line popup completer."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/util/CargoWithToolchainCommandCompletionProviderTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ command-line popup completer."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ RunConfiguration/RunState framework."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/RsAnsiEscapeDecoderTest.kt",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "cargo::ansi"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/filters/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig::filters"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/cargo/runconfig/producers/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::runconfig::producers"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/psi/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::psi"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/ext/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::ext"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/stubs/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::stubs"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/stubs/index/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::stubs::index"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/resolve/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::resolve"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/resolve/ref/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::resolve::ref_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/resolve2/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::resolve2"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/macros/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::macros"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/macros/builtin/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::macros::builtin"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/macros/decl/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::macros::decl"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/macros/proc/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::macros::proc"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/macros/tt/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::macros::tt"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/type/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::type_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/dfa/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::dfa"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/mir/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::mir"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::mir::dataflow::impls"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/doc/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::doc"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/utils/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::utils"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/utils/snapshot/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "core::utils::snapshot"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/lang/core/completion/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::completion"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::actions"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/ShareInPlaygroundActionTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ ShareInPlaygroundAction."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/RsCreateCrateActionTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ RsCreateCrateAction."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/macroExpansion/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::actions::macro_expansion"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/mover/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::actions::mover"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/actions/runAnything/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ RunAnything actions."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/annotator/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::annotator"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/annotator/fixes/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::annotator::fixes"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/colors/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::colors"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/commenter/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::commenter"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/console/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ Evcxr REPL console."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/docs/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::docs"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/folding/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::folding"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/formatter/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::formatter"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/highlight/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::highlight"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/hints/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::hints"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/hints/codeVision/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::hints::code_vision"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/hints/parameter/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::hints::parameter"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/hints/type/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::hints::type_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/hints/value/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::hints::value"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/borrowck/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::borrowck"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/fixes/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::fixes"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/import/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::import"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/lints/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::lints"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/lints/naming/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::lints::naming"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/match/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::match_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/inspections/typecheck/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::inspections::typecheck"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/intentions/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::intentions"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/intentions/visibility/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::intentions::visibility"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/lineMarkers/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::line_markers"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/navigation/goto/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::navigation::goto"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/newProject/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ New Project Wizard."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/extractTrait/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::extract_trait"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/generate/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::generate"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/implementMembers/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::implement_members"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/inlineFunction/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::inline_function"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/move/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::move_"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/refactoring/suggested/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::refactoring::suggested"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/search/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::search"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/spellchecker/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ Spellchecker integration."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/ssr/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::ssr"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/structure/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::structure"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/surroundWith/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::surround_with"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/surroundWith/expression/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::surround_with::expression"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/surroundWith/statement/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::surround_with::statement"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/template/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::template"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/template/postfix/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::template::postfix"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/template/postfix/editable/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::template::postfix::editable"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/todo/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::todo"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/typing/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::typing"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/typing/assist/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::typing::assist"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/typing/paste/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::typing::paste"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/ide/wordSelection/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "ide::word_selection"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/completion/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::completion"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/crates/local/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::crates::local"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/inspections/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::inspections"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/intentions/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::intentions"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/resolve/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::resolve"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rust/toml/search/",
+      "action": "port",
+      "crate": "rover-tests",
+      "module": "toml::search"
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustPerformanceTests/",
+      "action": "defer",
+      "reason": "Real-world corpus benchmarks and performance profiling tests; to be ported in Phase 6 (Performance & QA)."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/",
+      "action": "defer",
+      "reason": "Toolchain/cargo/rustc end-to-end integration tests; to be ported in Phase 6 (Integration & QA)."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/RsGcSoftlyReachableObjectsCacheTest.kt",
+      "action": "drop",
+      "reason": "JVM SoftReference garbage collection cache test; Rust uses deterministic bounded caches."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/RsProjectViewTestBase.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ Project View tree."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/CargoProjectsTreeTest.kt",
+      "action": "drop",
+      "reason": "Tests IntelliJ Cargo ToolWindow Swing tree."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/RsContentRootsTest.kt",
+      "action": "drop",
+      "reason": "Tests IntelliJ Module/ContentRoot project model."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ RunConfiguration/BuildTool execution."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/console/",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ Evcxr REPL console."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/ide/actions/RsBuildActionTest.kt",
+      "action": "drop",
+      "reason": "Tests dropped IntelliJ BuildAction."
+    },
+    {
+      "prefix": "src/test/kotlin/org/rustSlowTests/ide/lineMarkers/CargoTestLineMarkerStatusTest.kt",
+      "action": "drop",
+      "reason": "Tests IntelliJ test-runner gutter pass/fail status icons."
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/openapiext/ProjectCache.kt",
+      "action": "port",
+      "crate": "rover-db",
+      "module": "cache"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/ImportCandidate.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/ImportContext.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/ImportCandidatesCollector.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/ide/utils/import/UseItemWrapper.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "import"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/core/completion/Utils.kt",
+      "action": "port",
+      "crate": "rover-core",
+      "module": "psi::completion_utils"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocElementTypes.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/RsDocCommentElementType.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    },
+    {
+      "prefix": "src/main/kotlin/org/rust/lang/doc/psi/ext/IElementType.kt",
+      "action": "port",
+      "crate": "rover-syntax",
+      "module": "doc_syntax"
+    }
+  ]
+}
