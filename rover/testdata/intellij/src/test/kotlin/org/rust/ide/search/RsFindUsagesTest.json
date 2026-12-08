@@ -1,0 +1,406 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/search/RsFindUsagesTest.kt",
+ "package": "org.rust.ide.search",
+ "class": "RsFindUsagesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test variable usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) -> i32 {\n             //^\n            let y = x * 2;// - expr\n            let x = x * 3 + y;// - expr\n            x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern binding usages 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S{x:i32}\n        fn foo() -> i32 {\n            let S{x} = S{x:0};\n                //^\n            let y = x * 3;// - expr\n            let x = y;\n            x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern binding usages 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S{x:i32}\n               //^\n        fn foo() -> i32 {\n            let y = S{x:0};// - init field\n            let S{x} = y;// - variable binding\n            x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         fn foo() {}\n           //^\n\n         fn bar() { foo() } // - function call\n\n         mod a {\n             use super::foo;// - use\n\n             fn baz() { foo() } // - function call\n         }\n\n         mod b {\n             fn foo() {}\n             fn bar() { foo() }\n         }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod b {\n          //^\n            fn bar() { foo() }\n        }\n\n        mod a {\n            use super::b;// - use\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B;\n             //^\n\n        impl B {// - impl\n            fn new() -> B {// - type reference\n                B// - null\n            }\n        }\n\n        fn test() {\n            let b = B::new();// - function call\n        }\n        mod a {\n            use super::B;// - use\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with fields usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n             //^\n            test: u32\n        }\n        trait A {}\n\n        impl B {// - impl\n            fn new() -> B {// - type reference\n                B {// - init struct\n                    test: 0\n                }\n            }\n        }\n        impl A for B {}// - impl\n\n        fn bar<T: A>() {}\n\n        fn test() {\n            let b = B::new();// - function call\n            bar::<B>();// - type reference\n        }\n        mod a {\n            use super::B;// - use\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait B {}\n            //^\n        struct A;\n        impl B for A {}// - trait reference\n\n        fn bar<T: B>() {}// - trait reference\n\n        mod a {\n            use super::B;// - use\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n            test: u32\n            //^\n        }\n\n        impl B {\n            fn new() -> B {\n                B {\n                    test: 0// - init field\n                }\n            }\n        }\n\n        fn test() {\n            let mut b = B::new();\n            println!(\"{}\", b.test);// - field\n            b.test = 10;// - field\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable 2 usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B;\n\n        impl B {\n            fn new() -> B {\n                B\n            }\n            fn foo(&self) {}\n        }\n        fn bar(b: B) {\n\n        }\n\n        fn test() {\n            let b = B::new();\n              //^\n            b.foo();// - dot expr\n            println!(\"{:?}\", b);// - macro argument\n            bar(b);// - argument\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n                   //^\n            () => { }\n        }\n        foo!();// - macro call\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct defined by macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        foo! {\n            struct X;\n                 //^\n            type T1 = X; // - type reference\n        }\n        type T2 = X; // - type reference\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime defined in a macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        foo! {\n            fn foo<'a>() {\n                  //^\n                let a: &'a i32; // - null\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable defined by a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ t:tt)*) => { $($ t)* }; }\n        fn main() {\n            foo! {\n                let a = 2;\n            }     //^\n            let _ = a; // - null\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method from trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B1; struct B2;\n        trait A { fn foo(self, x: i32); }\n                    //^\n        impl A for B1 { fn foo(self, x: i32) {} }\n        impl A for B2 { fn foo(self, x: i32) {} }\n        fn foo(s: impl A) {\n            B1.foo(); // - method call\n            B2.foo(); // - method call\n            s.foo();  // - method call\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method from impl (use base declaration)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "withTestDialog",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TestDialog.OK"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        doTestByText(\"\"\"\n            struct B1;\n            struct B2;\n            trait A { fn foo(self, x: i32); }\n            impl A for B1 { fn foo(self, x: i32) {} }\n                              //^\n            impl A for B2 { fn foo(self, x: i32) {} }\n            fn foo(s: impl A) {\n                B1.foo(); // - method call\n                B2.foo(); // - method call\n                s.foo();  // - method call\n            }\n        \"\"\")\n    }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test method from impl (use base declaration)`() = withTestDialog(TestDialog.OK) {\n        doTestByText(\"\"\"\n            struct B1;\n            struct B2;\n            trait A { fn foo(self, x: i32); }\n            impl A for B1 { fn foo(self, x: i32) {} }\n                              //^\n            impl A for B2 { fn foo(self, x: i32) {} }\n            fn foo(s: impl A) {\n                B1.foo(); // - method call\n                B2.foo(); // - method call\n                s.foo();  // - method call\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test method from impl (don't use base declaration)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "withTestDialog",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TestDialog.NO"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        doTestByText(\"\"\"\n            struct B1; struct B2;\n            trait A { fn foo(self, x: i32); }\n            impl A for B1 { fn foo(self, x: i32) {} }\n                              //^\n            impl A for B2 { fn foo(self, x: i32) {} }\n            fn foo(s: impl A) {\n                B1.foo(); // - method call\n                B2.foo();\n                s.foo();\n            }\n        \"\"\")\n    }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test method from impl (don't use base declaration)`() = withTestDialog(TestDialog.NO) {\n        doTestByText(\"\"\"\n            struct B1; struct B2;\n            trait A { fn foo(self, x: i32); }\n            impl A for B1 { fn foo(self, x: i32) {} }\n                              //^\n            impl A for B2 { fn foo(self, x: i32) {} }\n            fn foo(s: impl A) {\n                B1.foo(); // - method call\n                B2.foo();\n                s.foo();\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test issue 5265",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) enum Foo { Bar { x: i32 } }\n        }                       //^\n        fn main() {\n            let _ = foo::Foo::Bar { x: 123 }; // - init struct\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage in child mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct Foo;\n             //^\n        mod foo;\n    //- foo.rs\n        fn func(_: crate::Foo) {} // - type reference\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage in child mod with path attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo/mod.rs\n        struct Foo;\n             //^\n        #[path = \"../bar.rs\"]\n        mod bar;\n    //- bar.rs\n        fn func(_: super::Foo) {} // - type reference\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage in included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo/mod.rs\n        struct Foo;\n             //^\n        include!(\"../bar.rs\");\n    //- bar.rs\n        fn func(_: Foo) {} // - type reference\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage in child mod in unusual location 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n    //- mod1/mod.rs\n        mod mod2;\n        fn func() {}\n         //^\n    //- mod1/mod2/mod.rs\n        #[path = \"../../foo.rs\"]\n        mod mod3;\n    //- foo.rs\n        fn main() {\n            crate::mod1::func(); // - function call\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFindUsagesTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTestByText(@Language(\"Rust\") code: String) = doTestByFileTree(\"//- main.rs\\n$code\")",
+  "private fun doTestByFileTree(@Language(\"Rust\") code: String) {\n        val testProject = configureByFileTree(code)\n\n        val (_, _, offset) = findElementWithDataAndOffsetInEditor<PsiElement>()\n        val source = TargetElementUtil.getInstance().findTargetElement(\n            myFixture.editor,\n            TargetElementUtil.ELEMENT_NAME_ACCEPTED,\n            offset\n        ) as? RsNamedElement ?: error(\"Element not found\")\n\n        val actualByFile = markersActual(source)\n        for (filePath in testProject.files) {\n            val file = myFixture.findFileInTempDir(filePath)!!.toPsiFile(project)!!\n            val expected = markersFrom(file.text)\n            val actual = actualByFile[file] ?: emptyList()\n            assertEquals(\n                \"Mismatch in file $filePath\",\n                expected.joinToString(COMPARE_SEPARATOR),\n                actual.joinToString(COMPARE_SEPARATOR)\n            )\n        }\n    }",
+  "private fun markersActual(source: RsNamedElement): Map<PsiFile, List<Pair<Int, String>>> =\n        myFixture.findUsages(source)\n            .mapNotNull { it.element }\n            .groupBy(\n                { it.containingFile },\n                { element ->\n                    val line = element.line ?: -1\n                    val marker = RsUsageTypeProvider.getUsageType(element).toString()\n                    line to marker\n                }\n            )\n            .mapValues { (_, it) -> it.sortedBy { it.first } }",
+  "private fun markersFrom(text: String) =\n        text.split('\\n')\n            .withIndex()\n            .filter { it.value.contains(MARKER) }\n            .map { Pair(it.index, it.value.substring(it.value.indexOf(MARKER) + MARKER.length).trim()) }"
+ ],
+ "properties": [
+  "const val MARKER: String = \"// - \"",
+  "const val COMPARE_SEPARATOR: String = \" | \"",
+  "val PsiElement.line: Int? get() = containingFile.viewProvider.document?.getLineNumber(startOffset)"
+ ]
+}

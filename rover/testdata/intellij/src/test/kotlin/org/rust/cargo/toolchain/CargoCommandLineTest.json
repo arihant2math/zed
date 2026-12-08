@@ -1,0 +1,210 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/toolchain/CargoCommandLineTest.kt",
+ "package": "org.rust.cargo.toolchain",
+ "class": "CargoCommandLineTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "getRunArguments should return an empty array if no arguments",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "type_args": [
+        "String"
+       ],
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getRunArguments should return an empty array if no arguments`() {\n        val cot = CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"someproj\"))\n        val actual = cot.executableArguments\n        val expected = emptyList<String>()\n        Assert.assertEquals(expected, actual)\n    }"
+  },
+  {
+   "name": "getRunArguments should return an empty array if no arguments but arg indicator",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "type_args": [
+        "String"
+       ],
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getRunArguments should return an empty array if no arguments but arg indicator`() {\n        val cot = CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"someproj\", \"--\"))\n        val actual = cot.executableArguments\n        val expected = emptyList<String>()\n        Assert.assertEquals(expected, actual)\n    }"
+  },
+  {
+   "name": "getRunArguments should return an array if arguments",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "arg1"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getRunArguments should return an array if arguments`() {\n        val cot = CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"someproj\", \"--\", \"arg1\"))\n        val actual = cot.executableArguments\n        val expected = listOf(\"arg1\")\n        Assert.assertEquals(expected, actual)\n    }"
+  },
+  {
+   "name": "getBuildArguments should return build arguments",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "--bin"
+        },
+        {
+         "kind": "string",
+         "value": "someproj"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getBuildArguments should return build arguments`() {\n        val expected = listOf(\"--bin\", \"someproj\")\n        val cot = CargoCommandLine(\"run\", wd, expected)\n        val actual = cot.subcommandArguments\n        Assert.assertEquals(expected, actual)\n    }"
+  },
+  {
+   "name": "getBuildArguments should return build arguments no arguments but arg indicator",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "--bin"
+        },
+        {
+         "kind": "string",
+         "value": "someproj"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getBuildArguments should return build arguments no arguments but arg indicator`() {\n        val cot = CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"someproj\", \"--\"))\n        val actual = cot.subcommandArguments\n        val expected = listOf(\"--bin\", \"someproj\")\n        Assert.assertEquals(expected, actual)\n    }"
+  },
+  {
+   "name": "getBuildArguments should return build arguments only preceding arguments",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "Assert.assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "--bin"
+        },
+        {
+         "kind": "string",
+         "value": "someproj"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `getBuildArguments should return build arguments only preceding arguments`() {\n        val cot = CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"someproj\", \"--\", \"arg1\"))\n        val actual = cot.subcommandArguments\n        val expected = listOf(\"--bin\", \"someproj\")\n        Assert.assertEquals(expected, actual)\n    }"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val CargoCommandLine.executableArguments: List<String>\n        get() = splitOnDoubleDash().second",
+  "private val CargoCommandLine.subcommandArguments: List<String>\n        get() = splitOnDoubleDash().first",
+  "private val wd = Paths.get(\"/my-crate\")"
+ ]
+}

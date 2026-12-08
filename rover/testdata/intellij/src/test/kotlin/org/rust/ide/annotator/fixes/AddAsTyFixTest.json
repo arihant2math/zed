@@ -1,0 +1,147 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddAsTyFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddAsTyFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test numeric value cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add safe cast to u8"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: u8 = <error>42u16/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: u8 = 42u16 as u8;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numeric inferred value cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add safe cast to f32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: f32 = <error>42/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: f32 = 42 as f32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numeric variable cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add safe cast to i64"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x: i32 = 42;\n            let y: i64 = <error>x/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x: i32 = 42;\n            let y: i64 = x as i64;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numeric function call result cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add safe cast to f32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn answer() -> i32 {42}\n        fn main () {\n            let _: f32 = <error>answer()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn answer() -> i32 {42}\n        fn main () {\n            let _: f32 = answer() as f32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add safe cast to Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = f32;\n        fn answer() -> i32 {42}\n        fn main () {\n            let _: Foo = <error>answer()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = f32;\n        fn answer() -> i32 {42}\n        fn main () {\n            let _: Foo = answer() as Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

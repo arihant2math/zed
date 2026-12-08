@@ -1,0 +1,347 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/toolchain/CargoConfigTest.kt",
+ "package": "org.rust.cargo.toolchain",
+ "class": "CargoConfigTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.53.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test default config",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CargoConfig.DEFAULT"
+      },
+      {
+       "kind": "code",
+       "text": "cargoConfig"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test default config`() {\n        buildProject {\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val cargoConfig = project.cargoProjects.singleWorkspace().cargoConfig\n\n        assertEquals(CargoConfig.DEFAULT, cargoConfig)\n    }"
+  },
+  {
+   "name": "test build target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = \"wasm32-unknown-unknown\"\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "wasm32-unknown-unknown"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build target`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = \"wasm32-unknown-unknown\"\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val buildTargets = project.cargoProjects.singleWorkspace().cargoConfig.buildTargets\n\n        assertEquals(listOf(\"wasm32-unknown-unknown\"), buildTargets)\n    }"
+  },
+  {
+   "name": "test multiple build targets",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.64.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = [\"wasm32-unknown-unknown\", \"aarch64-apple-darwin\"]\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "wasm32-unknown-unknown"
+        },
+        {
+         "kind": "string",
+         "value": "aarch64-apple-darwin"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.64.0\")\n    fun `test multiple build targets`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = [\"wasm32-unknown-unknown\", \"aarch64-apple-darwin\"]\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val buildTargets = project.cargoProjects.singleWorkspace().cargoConfig.buildTargets\n\n        assertEquals(listOf(\"wasm32-unknown-unknown\", \"aarch64-apple-darwin\"), buildTargets)\n    }"
+  },
+  {
+   "name": "test custom build target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets.size"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.root.findChild(\"custom-target.json\")!!.path"
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets.first()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test custom build target`() {\n        val testProject = buildProject {\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val buildTargets = project.cargoProjects.singleWorkspace().cargoConfig.buildTargets\n\n        assertEquals(1, buildTargets.size)\n        assertEquals(testProject.root.findChild(\"custom-target.json\")!!.path, buildTargets.first())\n    }"
+  },
+  {
+   "name": "test multiple custom build targets",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.64.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": 2
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets.size"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.root.findChild(\"custom-aarch64.json\")!!.path"
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets.first()"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.root.findChild(\"custom-wasm32.json\")!!.path"
+      },
+      {
+       "kind": "code",
+       "text": "buildTargets.last()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.64.0\")\n    fun `test multiple custom build targets`() {\n        val testProject = buildProject {\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = [\"custom-aarch64.json\", \"custom-wasm32.json\"]\n                \"\"\")\n            }\n            file(\"custom-aarch64.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            file(\"custom-wasm32.json\", \"\"\"\n                {\n                  \"arch\": \"wasm32\",\n                  \"crt-objects-fallback\": \"true\",\n                  \"data-layout\": \"e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20\",\n                  \"default-adjusted-cabi\": \"wasm\",\n                  \"default-hidden-visibility\": true,\n                  \"dll-prefix\": \"\",\n                  \"dll-suffix\": \".wasm\",\n                  \"dynamic-linking\": true,\n                  \"eh-frame-header\": false,\n                  \"emit-debug-gdb-scripts\": false,\n                  \"exe-suffix\": \".wasm\",\n                  \"generate-arange-section\": false,\n                  \"has-thread-local\": true,\n                  \"is-like-wasm\": true,\n                  \"limit-rdylib-exports\": false,\n                  \"linker\": \"rust-lld\",\n                  \"linker-flavor\": \"wasm-ld\",\n                  \"linker-is-gnu\": false,\n                  \"lld-flavor\": \"wasm\",\n                  \"llvm-target\": \"wasm32-unknown-unknown\",\n                  \"max-atomic-width\": 64,\n                  \"only-cdylib\": true,\n                  \"os\": \"unknown\",\n                  \"panic-strategy\": \"abort\",\n                  \"relocation-model\": \"static\",\n                  \"singlethread\": true,\n                  \"target-family\": [\n                    \"wasm\"\n                  ],\n                  \"target-pointer-width\": \"32\",\n                  \"tls-model\": \"local-exec\"\n                }\n            \"\"\")\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val buildTargets = project.cargoProjects.singleWorkspace().cargoConfig.buildTargets\n\n        assertEquals(2, buildTargets.size)\n        assertEquals(testProject.root.findChild(\"custom-aarch64.json\")!!.path, buildTargets.first())\n        assertEquals(testProject.root.findChild(\"custom-wasm32.json\")!!.path, buildTargets.last())\n    }"
+  },
+  {
+   "name": "test env",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [env]\n                    foo = \"42\"\n                    bar = { value = \"24\", force = true }\n                    baz = { value = \"hello/world\", relative = true }\n                    qwe = { value = \"value\", unknown_field = 123 }\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoConfig.EnvValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "42"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "env[\"foo\"]"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoConfig.EnvValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "24"
+        },
+        {
+         "kind": "named",
+         "name": "isForced",
+         "value": {
+          "kind": "literal",
+          "value": true
+         }
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "env[\"bar\"]"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoConfig.EnvValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "hello/world"
+        },
+        {
+         "kind": "named",
+         "name": "isRelative",
+         "value": {
+          "kind": "literal",
+          "value": true
+         }
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "env[\"baz\"]"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoConfig.EnvValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "value"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "env[\"qwe\"]"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test env`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [env]\n                    foo = \"42\"\n                    bar = { value = \"24\", force = true }\n                    baz = { value = \"hello/world\", relative = true }\n                    qwe = { value = \"value\", unknown_field = 123 }\n                \"\"\")\n            }\n            file(\"Cargo.toml\", CARGO_TOML)\n            dir(\"src\") { file(\"main.rs\") }\n        }\n\n        val env = project.cargoProjects.singleWorkspace().cargoConfig.env\n\n        assertEquals(CargoConfig.EnvValue(\"42\"), env[\"foo\"])\n        assertEquals(CargoConfig.EnvValue(\"24\", isForced = true), env[\"bar\"])\n        assertEquals(CargoConfig.EnvValue(\"hello/world\", isRelative = true), env[\"baz\"])\n        assertEquals(CargoConfig.EnvValue(\"value\"), env[\"qwe\"])\n    }"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "@Language(\"TOML\")\n        private val CARGO_TOML = \"\"\"\n            [package]\n            name = \"foo\"\n            version = \"0.1.0\"\n        \"\"\".trimIndent()"
+ ]
+}

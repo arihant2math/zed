@@ -1,0 +1,252 @@
+{
+ "file": "duplicates/src/test/kotlin/org/rust/ide/clones/RsDuplicateInspectionTest.kt",
+ "package": "org.rust.ide.clones",
+ "class": "RsDuplicateInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "DuplicateInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test duplicate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*weak_warning*/for i in 1..10 {\n                println!(\"{}\", i);\n            }/*weak_warning**/\n            /*weak_warning*/for i in 1..10 {\n                println!(\"{}\", i);\n            }/*weak_warning**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore some nodes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(e: Enum) {\n            /*weak_warning*/for i in 1..10 {\n                match e {\n                    Enum::A(y) => { println!(\"{}\", i * y); },\n                    Enum::B(x) => { println!(\"{}\", i + x); },\n                }\n            }/*weak_warning**/\n            /*weak_warning*/for i in 1 .. /*comment*/10 {\n                // Another comment\n                match e {\n                    Enum::A(y) => { println!( \"{}\", i * y ); },\n                    Enum::B(x) => { println!(\"{}\", i + x); }\n                }\n            }/*weak_warning**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exclude blocks from analysis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 1..8 {\n                /*weak_warning*/println!(\"{}\", 2i32.pow(i));/*weak_warning**/\n            }\n            for i in 1..16 {\n                /*weak_warning*/println!(\"{}\", 2i32.pow(i));/*weak_warning**/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exclude members from analysis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo for i32 {\n            type Bar = i32;\n            fn baz() {}\n        }\n\n        impl Foo for String {\n            type Bar = i32;\n            fn baz() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exclude where clause from analysis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<M, F>() where M: Debug, F: FnMut(&M) -> bool {}\n        fn bar<M, F>() where M: Debug, F: FnMut(&M) -> bool {}\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exclude value argument and value parameter lists from analysis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: u64, c: char, s: &str) {}\n        fn bar(a: i32, b: u64, c: char, s: &str) {}\n\n        fn main() {\n            foo(a + 1, b, baz(), \"foo\");\n            bar(a + 1, b, baz(), \"foo\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exclude type argument and type parameter lists from analysis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<V1: Debug, V2: Copy, F: Hash>() {}\n        fn bar<V1: Debug, V2: Copy, F: Hash>() {}\n\n        fn main() {\n            foo::<Vec<i32>, i8, BTreeMap<String, u64>>();\n            bar::<Vec<i32>, i8, BTreeMap<String, u64>>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expr order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {\n            /*weak_warning*/while a >= b || b < 7 && a != 123 {\n                let c = 4 * a + b;\n                println!(\"{} {}\", c, a == b);\n            }/*weak_warning**/\n\n            /*weak_warning*/while a >= b || b < 7 && a != 123 {\n                let c = b + a * 4;\n                println!(\"{} {}\", c, a == b);\n            }/*weak_warning**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test anonymize literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*weak_warning*/for i in 1..10 {\n                foo(i, true, \"bar\");\n            }/*weak_warning**/\n            /*weak_warning*/for i in 1..100 {\n                foo(i, false, \"baz\");\n            }/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "anonymizeLiterals",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test anonymize identifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*weak_warning*/for i in 1..10 {\n                println!(\"{}\", i)\n            }/*weak_warning**/\n            /*weak_warning*/for j in 1..10 {\n                println!(\"{}\", j)\n            }/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "anonymizeIdentifiers",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test anonymize functions & fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*weak_warning*/for i in 1..10 {\n                let x = i.abc();\n                println!(\"{}\", bar(x).y)\n            }/*weak_warning**/\n            /*weak_warning*/for i in 1..10 {\n                let x = i.xyz();\n                println!(\"{}\", foo(x).z)\n            }/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "anonymizeFunctions",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDuplicateInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        anonymizeLiterals: Boolean = false,\n        anonymizeIdentifiers: Boolean = false,\n        anonymizeFunctions: Boolean = false\n    ) {\n        configureIndex {\n            this as DuplicateLanguageState\n            windowSize = 10\n            this.anonymizeLiterals = anonymizeLiterals\n            this.anonymizeIdentifiers = anonymizeIdentifiers\n            this.anonymizeFunctions = anonymizeFunctions\n        }\n        configureInspection {\n            isEnabled = true\n            minSize = 10\n        }\n        checkByText(code, checkWeakWarn = true)\n    }",
+  "private fun configureIndex(configure: DuplicateIndexConfiguration.() -> Unit){\n        indexState.configure()\n        HashFragmentIndex.requestRebuild()\n        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()\n        @Suppress(\"UnstableApiUsage\")\n        FileBasedIndex.getInstance().ensureUpToDate(HashFragmentIndex.NAME, project, GlobalSearchScope.projectScope(project))\n    }",
+  "private fun configureInspection(configure: DuplicateInspectionConfiguration.() -> Unit){\n        inspectionState.configure()\n    }"
+ ],
+ "properties": [
+  "private val scope = RsDuplicateScope()",
+  "private val inspectionState by lazy { RsDuplicateInspectionUtils.findConfiguration(inspection as DuplicateInspection, scope)!! }",
+  "private val indexState by lazy { scope.indexConfiguration }"
+ ]
+}

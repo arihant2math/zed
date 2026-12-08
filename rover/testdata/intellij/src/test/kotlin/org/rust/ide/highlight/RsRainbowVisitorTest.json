@@ -1,0 +1,104 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/highlight/RsRainbowVisitorTest.kt",
+ "package": "org.rust.ide.highlight",
+ "class": "RsRainbowVisitorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test path binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRainbow",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut <rainbow>test</rainbow> = \"\";\n            <rainbow>test</rainbow> = \"\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRainbowVisitorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRainbow",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ],
+     "defined_in": "RsRainbowVisitorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different color",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRainbow",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut <rainbow color='ff000002'>test</rainbow> = \"\";\n            <rainbow color='ff000002'>test</rainbow> = \"\";\n            let mut <rainbow color='ff000003'>test</rainbow> = \"\";\n            <rainbow color='ff000003'>test</rainbow> = \"\";\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "withColor",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsRainbowVisitorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex different color",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRainbow",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<rainbow color='ff000002'>test</rainbow>: i32) {\n            let <rainbow color='ff000004'>x</rainbow> = <rainbow color='ff000002'>test</rainbow> + <rainbow color='ff000002'>test</rainbow>;\n            let <rainbow color='ff000001'>y</rainbow> = {\n               let <rainbow color='ff000003'>test</rainbow> = <rainbow color='ff000004'>x</rainbow>;\n            };\n            <rainbow color='ff000002'>test</rainbow>\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "withColor",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsRainbowVisitorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkRainbow(code: String, isRainbowOn: Boolean = true, withColor: Boolean = false) {\n        myFixture.testRainbow(\"main.rs\", code, isRainbowOn, withColor)\n    }"
+ ]
+}

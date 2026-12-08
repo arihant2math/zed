@@ -1,0 +1,149 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/intentions/SimplifyDependencySpecificationIntentionTest.kt",
+ "package": "org.rust.toml.intentions",
+ "class": "SimplifyDependencySpecificationIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlIntentionTestBase",
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "SimplifyDependencySpecificationIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <selection>foo = { version = \"0.1.0\" }</selection>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for deps with string value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"0.1.0\"<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable with multiple properties",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"0.1.0\", features = [] }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable without version property",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { features = [] }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable in other tables",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [foo]\n        bar = { version = \"0.1.0\" }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace from key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <caret>foo = { version = \"0.1.0\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"0.1.0\"<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace from inside value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version<caret> = \"0.1.0\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"0.1.0\"<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

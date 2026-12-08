@@ -1,0 +1,20 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsAttributeCompletionTestBase.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsAttributeCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doSingleAttributeCompletion(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) {\n        doSingleCompletion(before, after)\n        doSingleCompletion(withCfgAttr(before), withCfgAttr(after))\n    }",
+  "protected fun checkAttributeCompletionByFileTree(\n        variants: List<String>,\n        @Language(\"Rust\") code: String,\n    ) {\n        checkContainsCompletionByFileTree(variants, code)\n        checkContainsCompletionByFileTree(variants, withCfgAttr(code))\n    }"
+ ],
+ "top_level": [
+  "private fun withCfgAttr(s: String): String =\n    s.replace(\"\"\"(#!?)\\[(.*/\\*caret\\*/.*)]\"\"\".toRegex(), \"$1[cfg_attr(unix, $2)]\")"
+ ]
+}

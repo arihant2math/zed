@@ -1,0 +1,2132 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsPsiPatternTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsPsiPatternTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test on struct attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct Bar;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStruct"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on trait attr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        trait Foo {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onTrait"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on trait attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            #![foo]\n             //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onTrait"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on fn attr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        fn bar() {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onFn"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on fn attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {\n            #![foo]\n             //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onFn"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on tuple struct attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct Bar(u8, u8);\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onTupleStruct"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item struct attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct Bar {\n            baz: u8\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item static attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        static BAR: u8 = 1;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item enum attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        enum Bar {\n            Baz,\n            Bat\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item fn attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        fn bar() {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item mod attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        mod bar {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item trait attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        trait Bar {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on any item crate attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![foo]\n         //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onAnyItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on crate attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![foo]\n         //^\n        struct Foo(u8, u8);\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onCrate"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on enum attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        enum Foo {\n            Bar,\n            Baz\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onEnum"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on enum variant attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            #[foo]\n            //^\n            Bar,\n            Baz\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onEnumVariant"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on struct-like unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStructLike"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on struct-like tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct S(u32);\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStructLike"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on struct-like struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        struct S { a: u32 }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStructLike"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on struct-like enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        enum Foo {\n            A\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStructLike"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on struct-like enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            #[foo]\n            //^\n            A\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStructLike"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on extern block attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        extern {\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onExternBlock"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on extern block decl attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            #[foo]\n            //^\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onExternBlockDecl"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on extern crate attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        extern crate bar;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onExternCrate"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        macro_rules! bar {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onMacro"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on mod attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        mod bar {\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onMod"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on mod attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            #![foo]\n             //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onMod"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on mod attr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        mod bar;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onMod"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on static attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        static BAR: u8 = 5;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatic"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on static mut attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        static mut BAR: u8 = 5;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStaticMut"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on test fn attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAttributePattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        #[foo]\n        //^\n        fn test_bar() {\n\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onTestFn"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning within mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {    }\n                //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning after other stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo;\n                       //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning after block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n                //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning ignores comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: u8 = 3; /* three */    /* it's greater than two */\n                                    //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning negative when follows visible",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        abc\n          //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning negative in middle of other stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod abc {}\n             //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.onStatementBeginning"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning with words",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        word2\n            //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.onStatementBeginning",
+       "args": [
+        {
+         "kind": "string",
+         "value": "word1"
+        },
+        {
+         "kind": "string",
+         "value": "word2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning with words negative when word doesnt fit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        word3\n            //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.onStatementBeginning",
+       "args": [
+        {
+         "kind": "string",
+         "value": "word1"
+        },
+        {
+         "kind": "string",
+         "value": "word2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on stmt beginning with words negative at very beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "   \n//^"
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.onStatementBeginning",
+       "args": [
+        {
+         "kind": "string",
+         "value": "word1"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop within for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 1..5 { }\n                         //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop within while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true { }\n                      //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop within loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop { }\n                //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop within for nested block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 1..5 {{ }}\n                          //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32) {\n            loop {\n                let x = ;\n                     //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop negative expression outside of loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32) {\n            let x = ;\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop negative before block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 1..5 {}\n                     //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop negative after block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {}   // Infinite loop\n                       //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in any loop negative inside closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true { let _ = |x| { x + 1 }; }   // Infinite loop\n                                       //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.inAnyLoop"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived trait meta item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n                 //^\n        struct Foo(i32);\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.derivedTraitMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived trait meta item in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, derive(Debug))]\n                                //^\n        struct Foo(i32);\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.derivedTraitMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non std attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[example_proc_macro]\n                 //^\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.nonStdOuterAttributeMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non std attribute under cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, example_proc_macro)]\n                                //^\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.nonStdOuterAttributeMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal in include macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        include!(\"foo.rs\");\n                  //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.includeMacroLiteral"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal in path attr on mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"bar.rs\"]\n                //^\n        mod foo;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.pathAttrLiteral"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal in path attr on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"bar.rs\"]\n                //^\n        mod foo {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.pathAttrLiteral"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal in path attr on mod under cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, path=\"bar.rs\")]\n                             //^\n        mod foo {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.pathAttrLiteral"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a root meta item 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo]\n        //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a root meta item 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![foo]\n         //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a root meta item 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, bar)]\n        fn foo() {}   //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a root meta item 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, bar, baz)]\n        fn foo() {}        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a root meta item 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, cfg_attr(bar, baz))]\n        fn foo() {}                  //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a root meta item 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, bar)]\n        fn foo() {}//^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a root meta item 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, cfg_attr(bar, baz))]\n        fn foo() {}            //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a root meta item 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo(bar())]\n             //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.rootMetaItem"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg condition in cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(foo)]\n            //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg condition in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo)]\n                 //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg condition in doc cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(cfg(foo))]\n                //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg condition in cfg in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg(foo))]\n                              //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not cfg condition 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(foo)]\n          //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not cfg condition 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo)]\n          //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not cfg condition 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(cfg(foo))]\n             //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not cfg condition 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, bar)]\n                       //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgCondition"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\")]\n        fn foo() {}   //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "RsPsiPattern.anyCfgFeature"
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in cfg feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\")]\n        fn foo() {}    //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.insideAnyCfgFlagValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "feature"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg panic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = \"unwind\")]\n        fn foo() {} //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "panic"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in cfg panic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = \"unwind\")]\n        fn foo() {}  //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.insideAnyCfgFlagValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "panic"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(example_flag = \"foo\")]\n        fn foo() {}        //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner attribute cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #![cfg(example_flag = \"foo\")]\n        }                        //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(example_flag = \"foo\"))]\n        fn foo() {}             //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[zfg(example_flag = \"foo\")]\n        fn foo() {}         //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg not a flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(different_flag = \"foo\")]\n        fn foo() {}           //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg_attr flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(example_flag = \"foo\", allow(all))]\n        fn foo() {}              //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not right part of cfg_attr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, foo(example_flag = \"foo\"))]\n        fn foo() {}                           //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not right part of cfg_attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, foo(cfg(example_flag = \"foo\")))]\n        fn foo() {}                               //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg at right part of cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg(example_flag = \"foo\"))]\n        fn foo() {}                           //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested cfg_attr flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg_attr(example_flag = \"foo\", allow(all)))]\n        fn foo() {}                                //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested cfg_attr cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg_attr(foobar, cfg(example_flag = \"foo\")))]\n        fn foo() {}                                            //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(cfg(example_flag = \"foo\"))]\n        fn foo() {}             //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc cfg at right part of cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, doc(cfg(example_flag = \"foo\")))]\n        fn foo() {}                               //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.anyCfgKeyValueFlag",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in cfg flag",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(example_flag = \"foo\")]\n        fn foo() {}         //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.insideAnyCfgFlagValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in cfg flag without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(example_flag = foo)]\n        fn foo() {}        //^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.insideAnyCfgFlagValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not in cfg flag without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg( f = foo)]\n        fn foo() {}//^\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "RsPsiPattern.insideAnyCfgFlagValue",
+       "args": [
+        {
+         "kind": "string",
+         "value": "example_flag"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private inline fun <reified T : PsiElement> testPattern(@Language(\"Rust\") code: String, pattern: ElementPattern<T>) {\n        InlineFile(code)\n        val element = findElementInEditor<T>()\n        assertTrue(pattern.accepts(element))\n    }",
+  "private inline fun <reified T : PsiElement> testAttributePattern(@Language(\"Rust\") code: String, pattern: ElementPattern<T>) {\n        testPattern(code, pattern)\n        val cfgAttrPrefix = \"cfg_attr(unix, \"\n        val codeWithCfgAttr = code.replace(\"\"\"(#!?)\\[foo]\"\"\".toRegex(), \"$1[${cfgAttrPrefix}foo)]\")\n            .replace(\"//^\", \" \".repeat(cfgAttrPrefix.length) + \"//^\")\n\n        testPattern(codeWithCfgAttr, pattern)\n    }",
+  "private inline fun <reified T : PsiElement> testPatternNegative(@Language(\"Rust\") code: String, pattern: ElementPattern<T>) {\n        InlineFile(code)\n        val element = findElementInEditor<T>()\n        assertFalse(pattern.accepts(element, null))\n    }"
+ ]
+}

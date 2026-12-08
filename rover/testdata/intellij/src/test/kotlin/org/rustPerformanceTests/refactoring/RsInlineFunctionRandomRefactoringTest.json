@@ -1,0 +1,122 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/refactoring/RsInlineFunctionRandomRefactoringTest.kt",
+ "package": "org.rustPerformanceTests.refactoring",
+ "class": "RsInlineFunctionRandomRefactoringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/cargo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsInlineFunctionRandomRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/clap-rs/clap"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsInlineFunctionRandomRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tokio",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/tokio-rs/tokio"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsInlineFunctionRandomRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(info: RealProjectInfo) {\n        project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(MacroExpansionScope.ALL, name)\n        val base = openRealProject(info) ?: error(\"Can't open project\")\n\n        val files = collectFiles(base)\n        invokeCargoCheck(files.first().first)\n\n        val seed = Random.nextInt()\n        println(\"seed: $seed\")\n        val random = Random(seed)\n        for (index in 0..Int.MAX_VALUE) {\n            val (file, functions) = files.random(random)\n            val (function, usage) = chooseRandomFunctionAndUsage(functions, random) ?: continue\n            invokeRefactoring(function, usage, index)\n            invokeCargoCheck(file)\n        }\n    }",
+  "private fun invokeRefactoring(function: RsFunction, usage: RsReference, index: Int) {\n        val call = usage.element\n        if (!call.isMethodOrFunctionCall()) return\n\n        val callText = call.formatMethodOrFunctionCall().substringBefore('\\n')\n        val line = call.containingFile.document!!.getLineNumber(call.startOffset) + 1\n        println(\"#$index Inlining `$callText` in ${call.containingMod.qualifiedName}  :$line\")\n        val processor = RsInlineFunctionProcessor(project, function, usage, inlineThisOnly = true, removeDefinition = false)\n        processor.run()\n    }",
+  "private fun collectFiles(base: VirtualFile): List<Pair<RsFile, List<RsFunction>>> =\n        base\n            .findDescendantRustFiles(project)\n            .mapNotNull { file ->\n                val functions = file\n                    .descendantsOfType<RsFunction>()\n                    .filter { !ONLY_FUNCTIONS || it.parent is RsMod }\n                    .filter { name != null || !it.isMethod }\n                if (functions.isEmpty()) return@mapNotNull null\n                file to functions\n            }",
+  "private fun chooseRandomFunctionAndUsage(functions: List<RsFunction>, random: Random): Pair<RsFunction, RsReference>? {\n        val function = functions.random(random)\n        if (!function.canBeInlined()) return null\n        val usage = function\n            .searchReferences()\n            .filterIsInstance<RsReference>()\n            .filter { !ONLY_SAME_MOD || it.element.containingMod == function.containingMod }\n            .randomOrNull(random) ?: return null\n        return function to usage\n    }"
+ ],
+ "top_level": [
+  "private const val ONLY_SAME_MOD: Boolean = true",
+  "private const val ONLY_FUNCTIONS: Boolean = false",
+  "private fun invokeCargoCheck(file: RsFile) {\n    val project = file.project\n    val result = RsExternalLinterUtils.checkLazily(\n        project.toolchain ?: return,\n        project,\n        project,\n        file.cargoWorkspace!!.contentRoot,\n        CargoCheckArgs.forTarget(project, file.containingCargoTarget!!)\n    ).value!!\n    for (message in result.messages) {\n        when (val level = message.message.level) {\n            \"warning\", \"failure-note\" -> continue\n            \"error\" -> {\n                val errorMessage = message.message.message\n                if (IGNORED_ERRORS.any { it.containsMatchIn(errorMessage) }) continue\n                error(errorMessage)\n            }\n            else -> error(\"unknown message type $level: `$message`\")\n        }\n    }\n}",
+  "private val IGNORED_ERRORS: List<Regex> = listOf(\n    // `Ok(...)?` etc\n    \"type annotations needed\".toRegex(),\n    \"cannot infer type\".toRegex(),\n\n    \"aborting due to .* previous errors\".toRegex(),\n    \"aborting due to previous error\".toRegex(),\n\n    // add needed imports\n    \"use of undeclared .*\".toRegex(),\n    \"cannot find .* `.*` in this scope\".toRegex(),\n\n    \"an inner attribute is not permitted in this context\".toRegex(),\n)",
+  "private fun RsFunction.canBeInlined(): Boolean {\n    return !RsInlineFunctionProcessor.doesFunctionHaveMultipleReturns(this)\n        && !RsInlineFunctionProcessor.isFunctionRecursive(this)\n}",
+  "private fun PsiElement.isMethodOrFunctionCall(): Boolean =\n    this is RsMethodCall\n        || this is RsPath && parent is RsPathExpr && parent.parent is RsCallExpr",
+  "private fun RsElement.formatMethodOrFunctionCall(): String =\n    when (this) {\n        is RsMethodCall -> parent.text\n        else -> parent.parent.text\n    }"
+ ]
+}

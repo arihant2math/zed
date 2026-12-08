@@ -1,0 +1,258 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ConvertClosureToFunctionIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ConvertClosureToFunctionIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ConvertClosureToFunctionIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test intention is only available on variable name and argument list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>let foo = |x: i32| -> i32</selection> { x + 1 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conversion from closure to function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x: i32/*caret*/| -> i32 { x + 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo(x: i32) -> i32 { x + 1 }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conversion auto-generates function name for wildcard binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = |x: i32/*caret*/| -> i32 { x + 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn func/*caret*/(x: i32) -> i32 { x + 1 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intention adds function body when closure doesnt have one",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x: i32/*caret*/| -> i32 x + 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo(x: i32) -> i32 { x + 1 }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intention adds return type to function when closure doesnt have one",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x: i32/*caret*/| x + 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo(x: i32) -> i32 { x + 1 }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intention does not add unit return type explicitly",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x: i32/*caret*/| println!(x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo(x: i32) { println!(x) }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let r#match = |x: i32/*caret*/| -> i32 { x + 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn r#match(x: i32) -> i32 { x + 1 }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inferred types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo: fn(i32) -> i32 = |x/*caret*/| { x + 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo(x: i32) -> i32 { x + 1 }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = (u32, u32);\n\n        fn main() {\n            let foo = |x: Foo/*caret*/| { x };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = (u32, u32);\n\n        fn main() {\n            fn foo(x: Foo) -> Foo { x }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn main() {\n            let foo = |s: S/*caret*/| { s };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn main() {\n            fn foo(s: S) -> S { s }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Wrap<T>(T);\n\n        fn main() {\n            let /*caret*/foo = |x: Wrap<_>| x;\n            let _: Wrap<i8> = foo(Wrap(3_i8));\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Wrap<T>(T);\n\n        fn main() {\n            fn foo(x: Wrap<i8>) -> Wrap<i8> { x }\n            let _: Wrap<i8> = foo(Wrap(3_i8));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,4244 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsKeywordCompletionContributorTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsKeywordCompletionContributorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithDumbMode",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "DUMB"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test break in for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "break"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 0..4 {\n                bre/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 0..4 {\n                break/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break in loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "break"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                br/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                break/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break in while loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "break"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {\n                brea/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {\n                break/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break not applied if doesnt start stmt",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {\n                let brea/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break not applied outside loop",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bre/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break not applied within closure",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {\n            loop {\n                let _ = || { bre/*caret*/ }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue in for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "continue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 0..4 {\n                cont/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for _ in 0..4 {\n                continue/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue in loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "continue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                cont/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                continue/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue in while loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "continue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {\n                conti/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            while true {\n                continue/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "continue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                let x = cont/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                let x = continue/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue expression outside loop",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = cont/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "\n        con/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub con/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub const /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enu/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum at the file very beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "enu/*caret*/"
+      },
+      {
+       "kind": "string",
+       "value": "enum /*caret*/"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub enu/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub enum /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum within mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            en/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            enum /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum within fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            en/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            enum /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum within fn nested block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {{\n            en/*caret*/\n        }}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {{\n            enum /*caret*/\n        }}\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum within fn after other stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = 10;\n            en/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = 10;\n            enum /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum not applied if doesnt start stmt within fn",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let en/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum not applied within struct",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            en/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum not applied if doesnt start stmt",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod en/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        ext/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub ext/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub extern /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe ext/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe extern /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub unsafe extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub unsafe ext/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub unsafe extern /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "crate"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern cr/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate not applied at file beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern crate"
+      },
+      {
+       "kind": "string",
+       "value": "crat/*caret*/"
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate not applied without prefix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "extern crate"
+      },
+      {
+       "kind": "string",
+       "value": "\n        crat/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn after pub(crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn after vis with restriction",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(in foo::bar) f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern fn /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(x: f/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(x: fn(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(x: fn/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(x: fn(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "impl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        imp/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "impl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe im/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe impl /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let within fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 12;\n            le/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 12;\n            let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let within assoc fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn shutdown() { le/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn shutdown() { let /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let within method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn calc(&self) { le/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn calc(&self) { let /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let not applied within nested mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            mod bar {\n                le/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mut"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mu/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return within fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            re/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            return;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return within assoc fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn shutdown() { retu/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn shutdown() { return;/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return within method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn print(&self) { retu/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn print(&self) { return;/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return not applied on file level",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        retu/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return not applied within parameters list",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(retu/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return not applied before block",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() retu/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return not applied if doesnt start statement",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const retu/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "static"
+      },
+      {
+       "kind": "string",
+       "value": "\n        sta/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "static"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub stat/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub static /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct"
+      },
+      {
+       "kind": "string",
+       "value": "\n        str/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub str/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        tra/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub tra/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe tra/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        typ/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub typ/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub type /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unsafe"
+      },
+      {
+       "kind": "string",
+       "value": "\n        uns/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unsafe"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub unsa/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub unsafe /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use"
+      },
+      {
+       "kind": "string",
+       "value": "\n        us/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub us/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub use /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "else"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true { } /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true { } else { /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test else if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "else if"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true { } /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true { } else if foo { /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else without semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "else"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0 /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0 else { /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "else"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0 /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0 else { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else after semicolon",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0; els/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else without expression",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = els/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return from unit function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() { ret/*caret*/}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() { return;/*caret*/}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return from explicit unit function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() -> () { ret/*caret*/}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() -> () { return;/*caret*/}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return from non-unit function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() -> i32 { ret/*caret*/}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() -> i32 { return /*caret*/}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic function with ret type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) -> i32 whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) -> i32 where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in not generic function",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() whe/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in not generic function with ret type",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 whe/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo() whe/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo() where /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn foo() whe/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn foo() where /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T) whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T) where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in not generic struct",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo whe/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in not generic enum",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo whe/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in not generic type alias",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo whe/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in trait assoc type",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar whe/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in impl block assoc type",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo for Bar {\n            type FooBar whe/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in generic trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where in trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "where"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl<T> Foo<T> for Bar whe/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl<T> Foo<T> for Bar where /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if or match in start of statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*lookup*/ foo { /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if or match in let statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*lookup*/ foo { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if or match in let statement with semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*lookup*/ foo { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if or match in expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1 + /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1 + /*lookup*/ foo { /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no if or match after path segment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        fn foo() {\n            Foo::/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no if or match out of function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CONDITION_KEYWORDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const FOO: &str = /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete full kw",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter first",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo</*caret*/>() {}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<const /*caret*/>() {}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter before lifetime parameter",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo</*caret*/, 'a>() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter before type parameter",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo</*caret*/, A>() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter before const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo</*caret*/, const C: i32>() {}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<const /*caret*/, const C: i32>() {}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter after lifetime parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<'a, /*caret*/>() {}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<'a, const /*caret*/>() {}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter after type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<A, /*caret*/>() {}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<A, const /*caret*/>() {}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter after const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<const C: i32, /*caret*/>() {}"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo<const C: i32, const /*caret*/>() {}"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter before comma",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T /*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn"
+        },
+        {
+         "kind": "string",
+         "value": "type"
+        },
+        {
+         "kind": "string",
+         "value": "const"
+        },
+        {
+         "kind": "string",
+         "value": "unsafe"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            /*caret*/\n            const C: i32 = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            /*lookup*/ /*caret*/\n            const C: i32 = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside trait after statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn"
+        },
+        {
+         "kind": "string",
+         "value": "type"
+        },
+        {
+         "kind": "string",
+         "value": "const"
+        },
+        {
+         "kind": "string",
+         "value": "unsafe"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            const C: i32 = 1;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            const C: i32 = 1;\n            /*lookup*/ /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum inside trait",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            en/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait inside trait",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Bar {\n            tra/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn"
+        },
+        {
+         "kind": "string",
+         "value": "type"
+        },
+        {
+         "kind": "string",
+         "value": "const"
+        },
+        {
+         "kind": "string",
+         "value": "unsafe"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Bar for Foo {\n            /*caret*/\n            const C: i32 = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Bar for Foo {\n            /*lookup*/ /*caret*/\n            const C: i32 = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside impl after statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn"
+        },
+        {
+         "kind": "string",
+         "value": "type"
+        },
+        {
+         "kind": "string",
+         "value": "const"
+        },
+        {
+         "kind": "string",
+         "value": "unsafe"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Bar for Foo {\n            const C: i32 = 1;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Bar for Foo {\n            const C: i32 = 1;\n            /*lookup*/ /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl inside impl",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Bar for Foo {\n            imp/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe fn in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            unsafe f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            unsafe fn /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub member keyword in inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn"
+        },
+        {
+         "kind": "string",
+         "value": "type"
+        },
+        {
+         "kind": "string",
+         "value": "const"
+        },
+        {
+         "kind": "string",
+         "value": "unsafe"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            pub /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            pub /*lookup*/ /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "union"
+      },
+      {
+       "kind": "string",
+       "value": "unio/*caret*/"
+      },
+      {
+       "kind": "string",
+       "value": "union /*caret*/"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "union"
+      },
+      {
+       "kind": "string",
+       "value": "pub unio/*caret*/"
+      },
+      {
+       "kind": "string",
+       "value": "pub union /*caret*/"
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no union in expr",
+   "annotations": [
+    {
+     "name": "WithDumbMode",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "SMART"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42 + unio/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no return in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n        fn foo() {\n            let s = S { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no let in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n        fn foo() {\n            let s = S { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no return in struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "return"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n        fn foo(s: S) {\n            match s {\n                S { /*caret*/ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no let in struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n        fn foo(s: S) {\n            match s {\n                S { /*caret*/ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if l/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let completion in else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if 1 == 1 { } else if l/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if 1 == 1 { } else if let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let completion in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let s = S { a: if l/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let s = S { a: if let /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let completion within struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { if l/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while l/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let completion in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let s = S { a: while l/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let s = S { a: while let /*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let completion within struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { while l/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after primitive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 12;\n            let a = b /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 12;\n            let a = b as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after path before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 12;\n            let a = b /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 12;\n            let a = b as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after another cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as i32 /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as i32 as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if 1 + 1 == 2 { 1 } else { 2 } /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if 1 + 1 == 2 { 1 } else { 2 } as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after expression before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if 1 + 1 == 2 { 1 } else { 2 } /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if 1 + 1 == 2 { 1 } else { 2 } as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after primitive before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after another cast before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as i32 /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as i32 as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion function call argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i64) {}\n        fn main() {\n            foo(1 /*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i64) {}\n        fn main() {\n            foo(1 as /*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no as completion function call argument variable name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i64) {}\n        fn main() {\n            let a = 1;\n            foo(a/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion function call in let decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i64 { 1 }\n        fn main() {\n            let a = foo() /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i64 { 1 }\n        fn main() {\n            let a = foo() as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i64 }\n        fn main() {\n            S { a: 1 /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i64 }\n        fn main() {\n            S { a: 1 as /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no as completion in struct field name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i64 }\n        fn main() {\n            S { a/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no as completion in second struct field name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, a: i64 }\n        fn main() {\n            S { x: 1, a/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return 1 /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return 1 as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after return before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return 1 /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return 1 as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub as/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub async /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n          as/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n          async /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          as/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          async /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn main() {\n              /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn main() {\n              async /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no async completion in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            asy/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn completion after async in file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn completion after async in inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            async /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            async fn /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            a/*caret*/{}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            async {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in closure as path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x = a/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x = async { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in closure as path in function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            foo(as/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            foo(async { /*caret*/ })\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async completion in closure with existing braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            foo(as/*caret*/{})\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            foo(async /*caret*/{})\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after returning value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i64 {\n            1 /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i64 {\n            1 as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { 1 }\n        }\n        fn main() {\n            foo!() /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { 1 }\n        }\n        fn main() {\n            foo!() as /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as completion after macro call before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { 1 }\n        }\n        fn main() {\n            foo!() /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { 1 }\n        }\n        fn main() {\n            foo!() as /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no as completion macro call argument if nothing to cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i: ident) => { _ };\n        }\n        fn main() {\n            foo!(\"123\" /*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword completion triggered by spacebar adds only 1 space",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "l"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            le/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "completionChar",
+       "value": {
+        "kind": "char",
+        "value": " "
+       }
+      }
+     ],
+     "defined_in": "RsKeywordCompletionContributorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkCompletion(\n        lookupStrings: List<String>,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) {\n        for (lookupString in lookupStrings) {\n            checkCompletion(lookupString, before, after.replace(\"/*lookup*/\", lookupString))\n        }\n    }",
+  "private fun checkCompletionWithLiveTemplate(\n        lookupStrings: List<String>,\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String\n    ) {\n        for (lookupString in lookupStrings) {\n            checkCompletionWithLiveTemplate(lookupString, before, toType, after.replace(\"/*lookup*/\", lookupString))\n        }\n    }"
+ ],
+ "properties": [
+  "private val MEMBERS_KEYWORDS = listOf(\"fn\", \"type\", \"const\", \"unsafe\")"
+ ]
+}

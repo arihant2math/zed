@@ -1,0 +1,419 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsEnterInStringLiteralHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsEnterInStringLiteralHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit = \"Hello, /*caret*/World\";\n            println!(\"{}\", lit);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit = \"Hello, \\\n            /*caret*/World\";\n            println!(\"{}\", lit);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline text",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit = \"\\\nMultiline text\n\nlast/*caret*/ line\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit = \"\\\nMultiline text\n\nlast\n /*caret*/line\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before opening",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit =/*caret*/\"Hello, World\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit =\n                /*caret*/\"Hello, World\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after opening",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"/*caret*/Hello, World\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"\\\n            /*caret*/Hello, World\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside opening",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b/*caret*/\"Hello, World\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b\n            /*caret*/\"Hello, World\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before closing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"Hello, World/*caret*/\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"Hello, World\\\n            /*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after closing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"Hello, World\"/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"Hello, World\"\n            /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r\"Hello,/*caret*/ World\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r\"Hello,\n            /*caret*/ World\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo/*caret*/\\n\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\\n            /*caret*/\\n\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n/*caret*/bar\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n\\\n            /*caret*/bar\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\u{00/*caret*/00}\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\u{00\n            /*caret*/00}\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside escape after slash",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\/*caret*/u{0000}\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\\n            /*caret*/u{0000}\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test between quote escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"/*caret*/\\n\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"\\\n            /*caret*/\\n\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test between escape quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n/*caret*/\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n\\\n            /*caret*/\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incomplete",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\n                /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test escaped eof",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n\n                /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw eof",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"foo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"foo\n                /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incomplete escaped",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"foo\\n\\\n        /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incomplete raw",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"foo\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsEnterInStringLiteralHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        InlineFile(before.trimIndent()).withCaret()\n        myFixture.type('\\n')\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/typing/string/fixtures\""
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/lang/resolve/CustomTargetCfgResolveTest.kt",
+ "package": "org.rustSlowTests.lang.resolve",
+ "class": "CustomTargetCfgResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test custom build-in compiler target",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.52.0"
+      }
+     ]
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.52.0\")\n    fun `test custom build-in compiler target`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"wasm32-unknown-unknown\"\n                \"\"\")\n            }\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #[cfg(not(target_arch = \"wasm32\"))]\n                    mod disabled;\n                    #[cfg(target_arch = \"wasm32\")]\n                    mod enabled;\n\n                    #[cfg(not(target_arch = \"wasm32\"))]\n                    pub use disabled::function_under_cfg;\n                    #[cfg(target_arch = \"wasm32\")]\n                    pub use enabled::function_under_cfg;\n\n                    fn main() {\n                        function_under_cfg();\n                            //^\n                    }\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {}\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {}\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test custom json target",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.52.0"
+      }
+     ]
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.52.0\")\n    fun `test custom json target`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #[cfg(not(target_arch = \"aarch64\"))]\n                    mod disabled;\n                    #[cfg(target_arch = \"aarch64\")]\n                    mod enabled;\n\n                    #[cfg(not(target_arch = \"aarch64\"))]\n                    pub use disabled::function_under_cfg;\n                    #[cfg(target_arch = \"aarch64\")]\n                    pub use enabled::function_under_cfg;\n\n                    fn main() {\n                        function_under_cfg();\n                            //^\n                    }\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {}\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {}\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  }
+ ],
+ "helpers": []
+}

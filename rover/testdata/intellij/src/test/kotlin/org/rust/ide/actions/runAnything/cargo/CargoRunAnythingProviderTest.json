@@ -1,0 +1,210 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/runAnything/cargo/CargoRunAnythingProviderTest.kt",
+ "package": "org.rust.ide.actions.runAnything.cargo",
+ "class": "CargoRunAnythingProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test do not provide values no rust project linked",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EmptyDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEmpty",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo \")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(EmptyDescriptor::class)\n    fun `test do not provide values no rust project linked`() {\n        assertEmpty(provider.getValues(dataContext, \"cargo \"))\n    }"
+  },
+  {
+   "name": "test do not provide values for non-cargo command patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEmpty",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not provide values for non-cargo command patterns`() {\n        assertEmpty(provider.getValues(dataContext, \"\"))\n    }"
+  },
+  {
+   "name": "test command completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"car\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo \")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo ru\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test command completion`() {\n        val commands = listOf(\n            \"new\", \"publish\", \"fetch\", \"yank\", \"locate-project\", \"vendor\",\n            \"check\", \"clean\", \"metadata\", \"fix\", \"version\", \"owner\", \"bench\",\n            \"rustc\", \"run\", \"rustdoc\", \"tree\", \"verify-project\", \"pkgid\",\n            \"generate-lockfile\", \"build\", \"install\", \"test\", \"login\", \"doc\",\n            \"update\", \"init\", \"package\", \"search\", \"uninstall\", \"help\"\n        ).map { \"cargo $it\" }\n        assertSameElements(provider.getValues(dataContext, \"car\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"cargo\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"cargo \"), commands)\n        assertSameElements(provider.getValues(dataContext, \"cargo ru\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"cargo run\"), commands)\n    }"
+  },
+  {
+   "name": "test options completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run \")"
+      },
+      {
+       "kind": "code",
+       "text": "runOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run -\")"
+      },
+      {
+       "kind": "code",
+       "text": "runOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run --\")"
+      },
+      {
+       "kind": "code",
+       "text": "runOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run --feat\")"
+      },
+      {
+       "kind": "code",
+       "text": "runOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"cargo run feat\")"
+      },
+      {
+       "kind": "code",
+       "text": "runOptions"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test options completion`() {\n        val runOptions = listOf(\n            \"color\", \"target-dir\", \"manifest-path\", \"bin\", \"help\", \"example\",\n            \"quiet\", \"message-format\", \"all-features\", \"verbose\",\n            \"no-default-features\", \"offline\", \"jobs\", \"target\", \"locked\",\n            \"package\", \"features\", \"frozen\", \"release\"\n        ).map { \"cargo run --$it\" }\n        assertSameElements(provider.getValues(dataContext, \"cargo run \"), runOptions)\n        assertSameElements(provider.getValues(dataContext, \"cargo run -\"), runOptions)\n        assertSameElements(provider.getValues(dataContext, \"cargo run --\"), runOptions)\n        assertSameElements(provider.getValues(dataContext, \"cargo run --feat\"), runOptions)\n        assertSameElements(provider.getValues(dataContext, \"cargo run feat\"), runOptions)\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        dataContext = SimpleDataContext.getProjectContext(project)\n    }"
+ ],
+ "properties": [
+  "private val provider: CargoRunAnythingProvider = CargoRunAnythingProvider()",
+  "private lateinit var dataContext: DataContext"
+ ]
+}

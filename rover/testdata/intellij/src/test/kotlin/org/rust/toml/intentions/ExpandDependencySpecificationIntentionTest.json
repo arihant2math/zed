@@ -1,0 +1,115 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/intentions/ExpandDependencySpecificationIntentionTest.kt",
+ "package": "org.rust.toml.intentions",
+ "class": "ExpandDependencySpecificationIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlIntentionTestBase",
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ExpandDependencySpecificationIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <selection>foo = \"0.1.0\"</selection>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for already expanded deps",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"0.1.0\" }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable in table specifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"0.1.0\"<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace from name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <caret>foo = \"0.1.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"0.1.0\" }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace from version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"0.1.0\"<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"0.1.0\" }<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

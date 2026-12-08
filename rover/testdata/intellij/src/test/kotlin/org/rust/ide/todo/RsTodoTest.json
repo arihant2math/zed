@@ -1,0 +1,171 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/todo/RsTodoTest.kt",
+ "package": "org.rust.ide.todo",
+ "class": "RsTodoTest",
+ "kind": "class",
+ "base_classes": [
+  "TodoItemsTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test single todo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // [TODO first line]\n        // second line\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline todo in block comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /* [TODO first line]\n            [second line]*/\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline todo in outer eol doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [TODO first line]\n        ///  [second line]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline todo in outer block doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /** [TODO first line]\n             [second line]*/\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline todo in inner eol doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            //! [TODO first line]\n            //!  [second line]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline todo in inner block doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            /*! [TODO first line]\n                 [second line]*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test todo in todo! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            [todo!(\"foo bar\")];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test todo in todo! macro with module in path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::[todo!(\"foo bar\")];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test todo in todo! macro call multiline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::[todo!(\"foo\\\n                bar\")];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTodoTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun supportsCStyleMultiLineComments(): Boolean = true",
+  "override fun supportsCStyleSingleLineComments(): Boolean = true",
+  "override fun getFileExtension(): String = RsFileType.defaultExtension",
+  "private fun doTest(@Language(\"Rust\") text: String) = testTodos(text)"
+ ]
+}

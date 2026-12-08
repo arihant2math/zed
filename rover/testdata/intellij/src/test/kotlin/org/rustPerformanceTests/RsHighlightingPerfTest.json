@@ -1,0 +1,79 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsHighlightingPerfTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsHighlightingPerfTest",
+ "kind": "class",
+ "base_classes": [
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test highlighting Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "repeatTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ highlightProjectFile(CARGO, \"src/cargo/core/resolver/mod.rs\", it) }"
+      }
+     ],
+     "defined_in": "RsHighlightingPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlighting Cargo`() =\n        repeatTest { highlightProjectFile(CARGO, \"src/cargo/core/resolver/mod.rs\", it) }"
+  },
+  {
+   "name": "test highlighting mysql_async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "repeatTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ highlightProjectFile(MYSQL_ASYNC, \"src/conn/mod.rs\", it) }"
+      }
+     ],
+     "defined_in": "RsHighlightingPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlighting mysql_async`() =\n        repeatTest { highlightProjectFile(MYSQL_ASYNC, \"src/conn/mod.rs\", it) }"
+  },
+  {
+   "name": "test highlighting mysql_async 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "repeatTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ highlightProjectFile(MYSQL_ASYNC, \"src/connection_like/mod.rs\", it) }"
+      }
+     ],
+     "defined_in": "RsHighlightingPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlighting mysql_async 2`() =\n        repeatTest { highlightProjectFile(MYSQL_ASYNC, \"src/connection_like/mod.rs\", it) }"
+  }
+ ],
+ "helpers": [
+  "private fun repeatTest(f: (Timings) -> Unit) {\n        println(\"${name.substring(\"test \".length)}:\")\n        repeatBenchmark {\n            val disposable = project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(MacroExpansionScope.ALL, name)\n            f(it)\n            Disposer.dispose(disposable)\n            super.tearDown()\n            super.setUp()\n        }\n    }",
+  "private fun highlightProjectFile(info: RealProjectInfo, filePath: String, timings: Timings): Timings {\n        openRealProject(info) ?: return timings\n\n        myFixture.configureFromTempProjectFile(filePath)\n\n        val modificationCount = currentPsiModificationCount()\n\n        val refs = timings.measure(\"collecting\") {\n            myFixture.file.descendantsOfType<RsReferenceElement>()\n        }\n\n        timings.measure(\"resolve\") {\n            refs.forEach { it.reference?.resolve() }\n        }\n        timings.measure(\"highlighting\") {\n            myFixture.doHighlighting()\n        }\n\n        check(modificationCount == currentPsiModificationCount()) {\n            \"PSI changed during resolve and highlighting, resolve might be double counted\"\n        }\n\n        timings.measure(\"resolve_cached\") {\n            refs.forEach { it.reference?.resolve() }\n        }\n\n        val added = WriteCommandAction.runWriteCommandAction(project, Computable {\n            myFixture.file.add(RsPsiFactory(project).createFunction(\"fn foo() {}\"))\n        })\n        WriteCommandAction.runWriteCommandAction(project) {\n            added.delete()\n        }\n\n        timings.measure(\"resolve_after_workspace_modification\") {\n            refs.forEach { it.reference?.resolve() }\n        }\n\n        runWriteAction {\n            project.rustPsiManager.incRustStructureModificationCount()\n        }\n\n        timings.measure(\"resolve_after_deps_modification\") {\n            refs.forEach { it.reference?.resolve() }\n        }\n\n        myFixture.file.descendantsOfType<RsFunction>()\n            .asSequence()\n            .mapNotNull { it.block?.stmtList?.lastOrNull() }\n            .forEach { stmt ->\n                myFixture.editor.caretModel.moveToOffset(stmt.textOffset)\n                myFixture.type(\"2+2;\")\n                PsiDocumentManager.getInstance(project).commitAllDocuments() // process PSI modification events\n\n                timings.measureAverage(\"resolve_after_typing\") {\n                    refs.forEach { it.reference?.resolve() }\n                }\n            }\n\n        myFixture.file.descendantsOfType<RsFunction>()\n            .asSequence()\n            .mapNotNull { it.block?.stmtList?.lastOrNull() }\n            .forEach { stmt ->\n                myFixture.editor.caretModel.moveToOffset(stmt.textOffset)\n                // replace to `myFixture.type(\"Hash;\")` to make it 10x slower\n                myFixture.type(\"HashMa;\")\n                myFixture.editor.caretModel.moveCaretRelatively(-1, 0, false, false, false)\n                timings.measureAverage(\"completion\") {\n                    myFixture.completeBasic()\n                }\n            }\n\n        return timings\n    }",
+  "private fun currentPsiModificationCount(): Long =\n        PsiModificationTracker.getInstance(project).modificationCount",
+  "override fun setUp() {\n        super.setUp()\n        RecursionManager.disableMissedCacheAssertions(lastDisposable)\n    }",
+  "override fun tearDown() {\n        super.tearDown()\n        Disposer.dispose(lastDisposable)\n    }"
+ ],
+ "properties": [
+  "override val disableMissedCacheAssertions: Boolean get() = false",
+  "private val lastDisposable = Disposer.newDisposable(\"RsHighlightingPerfTest last\")"
+ ]
+}

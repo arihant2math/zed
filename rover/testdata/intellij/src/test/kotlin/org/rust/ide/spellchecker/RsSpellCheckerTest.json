@@ -1,0 +1,193 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/spellchecker/RsSpellCheckerTest.kt",
+ "package": "org.rust.ide.spellchecker",
+ "class": "RsSpellCheckerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "SpellCheckingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "// Hello, <TYPO descr=\"Typo: In word 'Wodrl'\">Wodrl</TYPO>!"
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = \"Hello, <TYPO descr=\"Typo: In word 'Wodlr'\">Wodlr</TYPO>!\";\n            let invalid_escape = \"aadsds\\z\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comments suppressed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "// Hello, Wodrl!"
+      },
+      {
+       "kind": "named",
+       "name": "processComments",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals suppressed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = \"Hello, Wodlr!\";\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "processLiterals",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals with escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = \"Hello, <TYPO>W\\u{6F}dlr</TYPO>!\";\n            let s = \"Hello, <TYPO>W\\x6Fdlr</TYPO>!\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn r#<TYPO>wodrl</TYPO>() {}\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: & 'static str = \"123\";\n        fn foo<'<TYPO>wodrl</TYPO>>(x: &'<TYPO>wodrl</TYPO> str) {}\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight word from rust bundled dictionary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Bar;\n        impl<T> Deref for Bar {\n            type Target = ();\n            fn deref(&self) -> &Self::Target { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight word from rust bundled dictionary 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(addr: *const usize) {}\n    "
+      }
+     ],
+     "defined_in": "RsSpellCheckerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") text: String, processComments: Boolean = true, processLiterals: Boolean = true) {\n        (inspection as SpellCheckingInspection).processLiterals = processLiterals\n        (inspection as SpellCheckingInspection).processComments = processComments\n        checkByText(text, checkWarn = false, checkWeakWarn = true, checkInfo = false)\n    }"
+ ]
+}

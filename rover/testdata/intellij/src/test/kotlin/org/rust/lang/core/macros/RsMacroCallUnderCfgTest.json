@@ -1,0 +1,175 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroCallUnderCfgTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroCallUnderCfgTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedOnlyWhenFeatureIsEnabled",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                fn foobar() {}\n            };\n        }\n\n        #[cfg(feature = \"feature_foo\")]\n        foo! {}\n\n        fn main() {\n            foobar();\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroCallUnderCfgTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested macro call",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedOnlyWhenFeatureIsEnabled",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                fn foobar() {}\n            };\n        }\n\n        macro_rules! bar {\n            () => {\n                #[cfg(feature = \"feature_foo\")]\n                foo! {}\n            };\n        }\n\n        bar! {}\n\n        fn main() {\n            foobar();\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroCallUnderCfgTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested inline mod",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedOnlyWhenFeatureIsEnabled",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                pub fn foobar() {}\n            };\n        }\n\n        macro_rules! bar {\n            () => {\n                #[cfg(feature = \"feature_foo\")]\n                mod foo {\n                    foo! {}\n                }\n            };\n        }\n\n        bar! {}\n\n        fn main() {\n            foo::foobar();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroCallUnderCfgTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call in cfg disabled nested mod",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedOnlyWhenFeatureIsEnabledByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        foo! {}\n    //- main.rs\n        macro_rules! foo {\n            () => {\n                pub fn foobar() {}\n            };\n        }\n\n        macro_rules! bar {\n            () => {\n                #[cfg(feature = \"feature_foo\")]\n                mod foo;\n            };\n        }\n\n        bar! {}\n\n        fn main() {\n            foo::foobar();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroCallUnderCfgTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested macro call in cfg disabled mod",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedOnlyWhenFeatureIsEnabledByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature_foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        bar! {}\n    //- main.rs\n        macro_rules! foo {\n            () => {\n                pub fn foobar() {}\n            };\n        }\n\n        macro_rules! bar {\n            () => {\n                foo! {}\n            };\n        }\n\n        #[cfg(feature = \"feature_foo\")]\n        mod foo;\n\n        fn main() {\n            foo::foobar();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroCallUnderCfgTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkResolvedOnlyWhenFeatureIsEnabled(feature: String, @Language(\"Rust\") code: String) {\n        checkResolvedOnlyWhenFeatureIsEnabledInner(feature) {\n            InlineFile(code)\n        }\n    }",
+  "private fun checkResolvedOnlyWhenFeatureIsEnabledByTree(feature: String, @Language(\"Rust\") code: String) {\n        checkResolvedOnlyWhenFeatureIsEnabledInner(feature) {\n            fileTreeFromText(code).createAndOpenFileWithCaretMarker()\n        }\n    }",
+  "private fun checkResolvedOnlyWhenFeatureIsEnabledInner(\n        feature: String,\n        init: () -> Unit\n    ) {\n        init()\n\n        // Enabled -> Disabled -> Enabled\n        run {\n            val (refElement, _, _) = findElementWithDataAndOffsetInEditor<RsReferenceElement>(\"^\")\n            val resolved = { refElement.reference!!.resolve() != null }\n\n            check(resolved())\n\n            setCargoFeature(feature, FeatureState.Disabled)\n            check(!resolved())\n            check(collectMacroCallsRecursively(myFixture.file).any { it.expansion == null })\n\n            setCargoFeature(feature, FeatureState.Enabled)\n            check(resolved())\n        }\n\n        runWriteAction { myFixture.tempDirFixture.getFile(\".\")!!.children.forEach { it.delete(null) } }\n        setCargoFeature(feature, FeatureState.Disabled)\n        init()\n        runWriteAction { project.macroExpansionManager.reexpand() }\n\n        // Disabled -> Enabled\n        run {\n            val (refElement, _, _) = findElementWithDataAndOffsetInEditor<RsReferenceElement>(\"^\")\n            val resolved = { refElement.reference!!.resolve() != null }\n\n            check(!resolved())\n            check(collectMacroCallsRecursively(myFixture.file).any { it.expansion == null })\n\n            setCargoFeature(feature, FeatureState.Enabled)\n            check(resolved())\n        }\n    }",
+  "private fun collectMacroCallsRecursively(psi: PsiElement): List<RsMacroCall> {\n        return PsiTreeUtil.findChildrenOfAnyType(psi, RsMacroCall::class.java, RsModDeclItem::class.java)\n            .flatMap {\n                when (it) {\n                    is RsMacroCall -> listOf(it) + (it.expansion?.file?.let(::collectMacroCallsRecursively).orEmpty())\n                    is RsModDeclItem -> (it.reference.resolve() as? RsFile)?.let(::collectMacroCallsRecursively).orEmpty()\n                    else -> error(\"impossible\")\n                }\n            }\n    }",
+  "private fun setCargoFeature(feature: String, newState: FeatureState) {\n        val pkg = project.cargoProjects.singleWorkspace().packages.single()\n        project.cargoProjects.modifyFeatures(project.cargoProjects.singleProject(), setOf(PackageFeature(pkg, feature)), newState)\n    }"
+ ]
+}

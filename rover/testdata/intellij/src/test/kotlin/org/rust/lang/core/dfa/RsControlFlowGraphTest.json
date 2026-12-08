@@ -1,0 +1,1104 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/dfa/RsControlFlowGraphTest.kt",
+ "package": "org.rust.lang.core.dfa",
+ "class": "RsControlFlowGraphTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: BLOCK\";\n            \"3: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test straightforward",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (1 + 2) as i32;\n            let x = (;\n            let arr = [0, 5 * 7 + x];\n            let mut y = -arr[x + 10];\n            { y = 10; y += x; };\n            f(x, y);\n            y += x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 2\";\n            \"4: 2\" -> \"5: 1 + 2\";\n            \"5: 1 + 2\" -> \"6: (1 + 2)\";\n            \"6: (1 + 2)\" -> \"7: (1 + 2) as i32\";\n            \"7: (1 + 2) as i32\" -> \"8: x\";\n            \"8: x\" -> \"9: x\";\n            \"9: x\" -> \"10: let x = (1 + 2) as i32;\";\n            \"10: let x = (1 + 2) as i32;\" -> \"11: (\";\n            \"11: (\" -> \"12: x\";\n            \"12: x\" -> \"13: x\";\n            \"13: x\" -> \"14: let x = (;\";\n            \"14: let x = (;\" -> \"15: 0\";\n            \"15: 0\" -> \"16: 5\";\n            \"16: 5\" -> \"17: 7\";\n            \"17: 7\" -> \"18: 5 * 7\";\n            \"18: 5 * 7\" -> \"19: x\";\n            \"19: x\" -> \"20: 5 * 7 + x\";\n            \"20: 5 * 7 + x\" -> \"21: [0, 5 * 7 + x]\";\n            \"21: [0, 5 * 7 + x]\" -> \"22: arr\";\n            \"22: arr\" -> \"23: arr\";\n            \"23: arr\" -> \"24: let arr = [0, 5 * 7 + x];\";\n            \"24: let arr = [0, 5 * 7 + x];\" -> \"25: arr\";\n            \"25: arr\" -> \"26: x\";\n            \"26: x\" -> \"27: 10\";\n            \"27: 10\" -> \"28: x + 10\";\n            \"28: x + 10\" -> \"29: arr[x + 10]\";\n            \"29: arr[x + 10]\" -> \"30: -arr[x + 10]\";\n            \"30: -arr[x + 10]\" -> \"31: mut y\";\n            \"31: mut y\" -> \"32: mut y\";\n            \"32: mut y\" -> \"33: let mut y = -arr[x + 10];\";\n            \"33: let mut y = -arr[x + 10];\" -> \"35: y\";\n            \"35: y\" -> \"36: 10\";\n            \"36: 10\" -> \"37: y = 10\";\n            \"37: y = 10\" -> \"38: y = 10;\";\n            \"38: y = 10;\" -> \"39: y\";\n            \"39: y\" -> \"40: x\";\n            \"40: x\" -> \"41: y += x\";\n            \"41: y += x\" -> \"42: y += x;\";\n            \"42: y += x;\" -> \"43: BLOCK\";\n            \"43: BLOCK\" -> \"34: BLOCK\";\n            \"34: BLOCK\" -> \"44: BLOCK;\";\n            \"44: BLOCK;\" -> \"45: f\";\n            \"45: f\" -> \"46: x\";\n            \"46: x\" -> \"47: y\";\n            \"47: y\" -> \"48: f(x, y)\";\n            \"48: f(x, y)\" -> \"49: f(x, y);\";\n            \"49: f(x, y);\" -> \"50: y\";\n            \"50: y\" -> \"51: x\";\n            \"51: x\" -> \"52: y += x\";\n            \"52: y += x\" -> \"53: y += x;\";\n            \"53: y += x;\" -> \"54: BLOCK\";\n            \"54: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if true { 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: true\";\n            \"3: true\" -> \"4: 1\";\n            \"4: 1\" -> \"5: BLOCK\";\n            \"3: true\" -> \"6: IF\";\n            \"5: BLOCK\" -> \"6: IF\";\n            \"6: IF\" -> \"7: IF;\";\n            \"7: IF;\" -> \"8: BLOCK\";\n            \"8: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if true { 1 } else if false { 2 } else { 3 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: true\";\n            \"3: true\" -> \"4: 1\";\n            \"4: 1\" -> \"5: BLOCK\";\n            \"3: true\" -> \"6: false\";\n            \"6: false\" -> \"7: 2\";\n            \"7: 2\" -> \"8: BLOCK\";\n            \"6: false\" -> \"9: 3\";\n            \"9: 3\" -> \"10: BLOCK\";\n            \"8: BLOCK\" -> \"11: IF\";\n            \"10: BLOCK\" -> \"11: IF\";\n            \"5: BLOCK\" -> \"12: IF\";\n            \"11: IF\" -> \"12: IF\";\n            \"12: IF\" -> \"13: IF;\";\n            \"13: IF;\" -> \"14: BLOCK\";\n            \"14: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let Some(s) = x { 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"5: s\";\n            \"5: s\" -> \"6: s\";\n            \"6: s\" -> \"7: Some(s)\";\n            \"7: Some(s)\" -> \"4: Dummy\";\n            \"4: Dummy\" -> \"8: 1\";\n            \"8: 1\" -> \"9: BLOCK\";\n            \"3: x\" -> \"10: IF\";\n            \"9: BLOCK\" -> \"10: IF\";\n            \"10: IF\" -> \"11: IF;\";\n            \"11: IF;\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let Some(s) = x && let Some(u) = y { 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: s\";\n            \"4: s\" -> \"5: s\";\n            \"5: s\" -> \"6: Some(s)\";\n            \"6: Some(s)\" -> \"7: let Some(s) = x\";\n            \"7: let Some(s) = x\" -> \"8: y\";\n            \"8: y\" -> \"9: u\";\n            \"9: u\" -> \"10: u\";\n            \"10: u\" -> \"11: Some(u)\";\n            \"11: Some(u)\" -> \"12: let Some(u) = y\";\n            \"7: let Some(s) = x\" -> \"13: let Some(s) = x && let Some(u) = y\";\n            \"12: let Some(u) = y\" -> \"13: let Some(s) = x && let Some(u) = y\";\n            \"13: let Some(s) = x && let Some(u) = y\" -> \"14: 1\";\n            \"14: 1\" -> \"15: BLOCK\";\n            \"13: let Some(s) = x && let Some(u) = y\" -> \"16: IF\";\n            \"15: BLOCK\" -> \"16: IF\";\n            \"16: IF\" -> \"17: IF;\";\n            \"17: IF;\" -> \"18: BLOCK\";\n            \"18: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let Some(s) = x { 1 } else { 2 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"5: s\";\n            \"5: s\" -> \"6: s\";\n            \"6: s\" -> \"7: Some(s)\";\n            \"7: Some(s)\" -> \"4: Dummy\";\n            \"4: Dummy\" -> \"8: 1\";\n            \"8: 1\" -> \"9: BLOCK\";\n            \"3: x\" -> \"10: 2\";\n            \"10: 2\" -> \"11: BLOCK\";\n            \"9: BLOCK\" -> \"12: IF\";\n            \"11: BLOCK\" -> \"12: IF\";\n            \"12: IF\" -> \"13: IF;\";\n            \"13: IF;\" -> \"14: BLOCK\";\n            \"14: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let Some(s) = x && let Some(u) = y { 1 } else { 2 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: s\";\n            \"4: s\" -> \"5: s\";\n            \"5: s\" -> \"6: Some(s)\";\n            \"6: Some(s)\" -> \"7: let Some(s) = x\";\n            \"7: let Some(s) = x\" -> \"8: y\";\n            \"8: y\" -> \"9: u\";\n            \"9: u\" -> \"10: u\";\n            \"10: u\" -> \"11: Some(u)\";\n            \"11: Some(u)\" -> \"12: let Some(u) = y\";\n            \"7: let Some(s) = x\" -> \"13: let Some(s) = x && let Some(u) = y\";\n            \"12: let Some(u) = y\" -> \"13: let Some(s) = x && let Some(u) = y\";\n            \"13: let Some(s) = x && let Some(u) = y\" -> \"14: 1\";\n            \"14: 1\" -> \"15: BLOCK\";\n            \"13: let Some(s) = x && let Some(u) = y\" -> \"16: 2\";\n            \"16: 2\" -> \"17: BLOCK\";\n            \"15: BLOCK\" -> \"18: IF\";\n            \"17: BLOCK\" -> \"18: IF\";\n            \"18: IF\" -> \"19: IF;\";\n            \"19: IF;\" -> \"20: BLOCK\";\n            \"20: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let or patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let A(s) | B(s) = x { 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"5: s\";\n            \"5: s\" -> \"6: s\";\n            \"6: s\" -> \"7: A(s)\";\n            \"7: A(s)\" -> \"4: Dummy\";\n            \"3: x\" -> \"8: s\";\n            \"8: s\" -> \"9: s\";\n            \"9: s\" -> \"10: B(s)\";\n            \"10: B(s)\" -> \"4: Dummy\";\n            \"4: Dummy\" -> \"11: 1\";\n            \"11: 1\" -> \"12: BLOCK\";\n            \"3: x\" -> \"13: IF\";\n            \"12: BLOCK\" -> \"13: IF\";\n            \"13: IF\" -> \"14: IF;\";\n            \"14: IF;\" -> \"15: BLOCK\";\n            \"15: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else with unreachable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 1;\n            if x > 0 && x < 10 { return; } else { return; }\n            let y = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: x\";\n            \"4: x\" -> \"5: x\";\n            \"5: x\" -> \"6: let x = 1;\";\n            \"6: let x = 1;\" -> \"7: x\";\n            \"7: x\" -> \"8: 0\";\n            \"8: 0\" -> \"9: x > 0\";\n            \"9: x > 0\" -> \"10: x\";\n            \"10: x\" -> \"11: 10\";\n            \"11: 10\" -> \"12: x < 10\";\n            \"9: x > 0\" -> \"13: x > 0 && x < 10\";\n            \"12: x < 10\" -> \"13: x > 0 && x < 10\";\n            \"13: x > 0 && x < 10\" -> \"14: return\";\n            \"14: return\" -> \"1: Exit\";\n            \"15: Unreachable\" -> \"16: return;\";\n            \"16: return;\" -> \"17: BLOCK\";\n            \"13: x > 0 && x < 10\" -> \"18: return\";\n            \"18: return\" -> \"1: Exit\";\n            \"19: Unreachable\" -> \"20: return;\";\n            \"20: return;\" -> \"21: BLOCK\";\n            \"17: BLOCK\" -> \"22: IF\";\n            \"21: BLOCK\" -> \"22: IF\";\n            \"22: IF\" -> \"23: IF;\";\n            \"23: IF;\" -> \"24: 2\";\n            \"24: 2\" -> \"25: y\";\n            \"25: y\" -> \"26: y\";\n            \"26: y\" -> \"27: let y = 2;\";\n            \"27: let y = 2;\" -> \"28: BLOCK\";\n            \"28: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let Some(s) = x else { return; };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: s\";\n            \"4: s\" -> \"5: s\";\n            \"5: s\" -> \"6: Some(s)\";\n            \"3: x\" -> \"7: return\";\n            \"7: return\" -> \"1: Exit\";\n            \"8: Unreachable\" -> \"9: return;\";\n            \"9: return;\" -> \"10: BLOCK\";\n            \"6: Some(s)\" -> \"11: let Some(s) = x else { return; };\";\n            \"10: BLOCK\" -> \"11: let Some(s) = x else { return; };\";\n            \"11: let Some(s) = x else { return; };\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                x += 1;\n            }\n            y;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: x\";\n            \"5: x\" -> \"6: 1\";\n            \"6: 1\" -> \"7: x += 1\";\n            \"7: x += 1\" -> \"8: x += 1;\";\n            \"8: x += 1;\" -> \"9: BLOCK\";\n            \"9: BLOCK\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"2: Termination\";\n            \"4: LOOP\" -> \"10: LOOP;\";\n            \"10: LOOP;\" -> \"11: y\";\n            \"11: y\" -> \"12: y;\";\n            \"12: y;\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = 1;\n\n            while x < 5 {\n                x += 1;\n                if x > 3 { return; }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: mut x\";\n            \"4: mut x\" -> \"5: mut x\";\n            \"5: mut x\" -> \"6: let mut x = 1;\";\n            \"6: let mut x = 1;\" -> \"7: Dummy\";\n            \"7: Dummy\" -> \"9: x\";\n            \"9: x\" -> \"10: 5\";\n            \"10: 5\" -> \"11: x < 5\";\n            \"11: x < 5\" -> \"8: WHILE\";\n            \"11: x < 5\" -> \"12: x\";\n            \"12: x\" -> \"13: 1\";\n            \"13: 1\" -> \"14: x += 1\";\n            \"14: x += 1\" -> \"15: x += 1;\";\n            \"15: x += 1;\" -> \"16: x\";\n            \"16: x\" -> \"17: 3\";\n            \"17: 3\" -> \"18: x > 3\";\n            \"18: x > 3\" -> \"19: return\";\n            \"19: return\" -> \"1: Exit\";\n            \"20: Unreachable\" -> \"21: return;\";\n            \"21: return;\" -> \"22: BLOCK\";\n            \"18: x > 3\" -> \"23: IF\";\n            \"22: BLOCK\" -> \"23: IF\";\n            \"23: IF\" -> \"24: BLOCK\";\n            \"24: BLOCK\" -> \"7: Dummy\";\n            \"8: WHILE\" -> \"25: BLOCK\";\n            \"25: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while with break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while cond1 {\n                op1;\n                if cond2 { break; }\n                op2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: cond1\";\n            \"5: cond1\" -> \"4: WHILE\";\n            \"5: cond1\" -> \"6: op1\";\n            \"6: op1\" -> \"7: op1;\";\n            \"7: op1;\" -> \"8: cond2\";\n            \"8: cond2\" -> \"9: break\";\n            \"9: break\" -> \"4: WHILE\";\n            \"9: break\" -> \"2: Termination\";\n            \"10: Unreachable\" -> \"11: break;\";\n            \"11: break;\" -> \"12: BLOCK\";\n            \"8: cond2\" -> \"13: IF\";\n            \"12: BLOCK\" -> \"13: IF\";\n            \"13: IF\" -> \"14: IF;\";\n            \"14: IF;\" -> \"15: op2\";\n            \"15: op2\" -> \"16: op2;\";\n            \"16: op2;\" -> \"17: BLOCK\";\n            \"17: BLOCK\" -> \"3: Dummy\";\n            \"4: WHILE\" -> \"18: BLOCK\";\n            \"18: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while with labeled break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'loop: while cond1 {\n                op1;\n                loop {\n                    if cond2 { break 'loop; }\n                }\n                op2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: cond1\";\n            \"5: cond1\" -> \"4: WHILE\";\n            \"5: cond1\" -> \"6: op1\";\n            \"6: op1\" -> \"7: op1;\";\n            \"7: op1;\" -> \"8: Dummy\";\n            \"8: Dummy\" -> \"10: cond2\";\n            \"10: cond2\" -> \"11: break 'loop\";\n            \"11: break 'loop\" -> \"4: WHILE\";\n            \"11: break 'loop\" -> \"2: Termination\";\n            \"12: Unreachable\" -> \"13: break 'loop;\";\n            \"13: break 'loop;\" -> \"14: BLOCK\";\n            \"10: cond2\" -> \"15: IF\";\n            \"14: BLOCK\" -> \"15: IF\";\n            \"15: IF\" -> \"16: BLOCK\";\n            \"16: BLOCK\" -> \"8: Dummy\";\n            \"8: Dummy\" -> \"2: Termination\";\n            \"9: LOOP\" -> \"17: LOOP;\";\n            \"17: LOOP;\" -> \"18: op2\";\n            \"18: op2\" -> \"19: op2;\";\n            \"19: op2;\" -> \"20: BLOCK\";\n            \"20: BLOCK\" -> \"3: Dummy\";\n            \"4: WHILE\" -> \"21: BLOCK\";\n            \"21: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while with continue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while cond1 {\n                op1;\n                if cond2 { continue; }\n                op2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: cond1\";\n            \"5: cond1\" -> \"4: WHILE\";\n            \"5: cond1\" -> \"6: op1\";\n            \"6: op1\" -> \"7: op1;\";\n            \"7: op1;\" -> \"8: cond2\";\n            \"8: cond2\" -> \"9: continue\";\n            \"9: continue\" -> \"3: Dummy\";\n            \"9: continue\" -> \"2: Termination\";\n            \"10: Unreachable\" -> \"11: continue;\";\n            \"11: continue;\" -> \"12: BLOCK\";\n            \"8: cond2\" -> \"13: IF\";\n            \"12: BLOCK\" -> \"13: IF\";\n            \"13: IF\" -> \"14: IF;\";\n            \"14: IF;\" -> \"15: op2\";\n            \"15: op2\" -> \"16: op2;\";\n            \"16: op2;\" -> \"17: BLOCK\";\n            \"17: BLOCK\" -> \"3: Dummy\";\n            \"4: WHILE\" -> \"18: BLOCK\";\n            \"18: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while let x = f() {\n                1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: f\";\n            \"5: f\" -> \"6: f()\";\n            \"6: f()\" -> \"4: WHILE\";\n            \"6: f()\" -> \"8: x\";\n            \"8: x\" -> \"9: x\";\n            \"9: x\" -> \"7: Dummy\";\n            \"7: Dummy\" -> \"10: 1\";\n            \"10: 1\" -> \"11: 1;\";\n            \"11: 1;\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"3: Dummy\";\n            \"4: WHILE\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let or patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while let A(s) | B(s) = x {\n                1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: x\";\n            \"5: x\" -> \"4: WHILE\";\n            \"5: x\" -> \"7: s\";\n            \"7: s\" -> \"8: s\";\n            \"8: s\" -> \"9: A(s)\";\n            \"9: A(s)\" -> \"6: Dummy\";\n            \"5: x\" -> \"10: s\";\n            \"10: s\" -> \"11: s\";\n            \"11: s\" -> \"12: B(s)\";\n            \"12: B(s)\" -> \"6: Dummy\";\n            \"6: Dummy\" -> \"13: 1\";\n            \"13: 1\" -> \"14: 1;\";\n            \"14: 1;\" -> \"15: BLOCK\";\n            \"15: BLOCK\" -> \"3: Dummy\";\n            \"4: WHILE\" -> \"16: BLOCK\";\n            \"16: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while with unreachable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = 1;\n\n            while x < 5 {\n                x += 1;\n                if x > 3 { return; } else { x += 10; return; }\n                let z = 42;\n            }\n\n            let y = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: mut x\";\n            \"4: mut x\" -> \"5: mut x\";\n            \"5: mut x\" -> \"6: let mut x = 1;\";\n            \"6: let mut x = 1;\" -> \"7: Dummy\";\n            \"7: Dummy\" -> \"9: x\";\n            \"9: x\" -> \"10: 5\";\n            \"10: 5\" -> \"11: x < 5\";\n            \"11: x < 5\" -> \"8: WHILE\";\n            \"11: x < 5\" -> \"12: x\";\n            \"12: x\" -> \"13: 1\";\n            \"13: 1\" -> \"14: x += 1\";\n            \"14: x += 1\" -> \"15: x += 1;\";\n            \"15: x += 1;\" -> \"16: x\";\n            \"16: x\" -> \"17: 3\";\n            \"17: 3\" -> \"18: x > 3\";\n            \"18: x > 3\" -> \"19: return\";\n            \"19: return\" -> \"1: Exit\";\n            \"20: Unreachable\" -> \"21: return;\";\n            \"21: return;\" -> \"22: BLOCK\";\n            \"18: x > 3\" -> \"23: x\";\n            \"23: x\" -> \"24: 10\";\n            \"24: 10\" -> \"25: x += 10\";\n            \"25: x += 10\" -> \"26: x += 10;\";\n            \"26: x += 10;\" -> \"27: return\";\n            \"27: return\" -> \"1: Exit\";\n            \"28: Unreachable\" -> \"29: return;\";\n            \"29: return;\" -> \"30: BLOCK\";\n            \"22: BLOCK\" -> \"31: IF\";\n            \"30: BLOCK\" -> \"31: IF\";\n            \"31: IF\" -> \"32: IF;\";\n            \"32: IF;\" -> \"33: 42\";\n            \"33: 42\" -> \"34: z\";\n            \"34: z\" -> \"35: z\";\n            \"35: z\" -> \"36: let z = 42;\";\n            \"36: let z = 42;\" -> \"37: BLOCK\";\n            \"37: BLOCK\" -> \"7: Dummy\";\n            \"8: WHILE\" -> \"38: WHILE;\";\n            \"38: WHILE;\" -> \"39: 2\";\n            \"39: 2\" -> \"40: y\";\n            \"40: y\" -> \"41: y\";\n            \"41: y\" -> \"42: let y = 2;\";\n            \"42: let y = 2;\" -> \"43: BLOCK\";\n            \"43: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in x.foo(42) {\n                for j in 0..x.bar.foo {\n                    x += i;\n                }\n            }\n            y;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: x\";\n            \"4: x\" -> \"5: 42\";\n            \"5: 42\" -> \"6: x.foo(42)\";\n            \"6: x.foo(42)\" -> \"7: Dummy\";\n            \"7: Dummy\" -> \"3: FOR\";\n            \"7: Dummy\" -> \"8: i\";\n            \"8: i\" -> \"9: i\";\n            \"9: i\" -> \"11: 0\";\n            \"11: 0\" -> \"12: x\";\n            \"12: x\" -> \"13: x.bar\";\n            \"13: x.bar\" -> \"14: x.bar.foo\";\n            \"14: x.bar.foo\" -> \"15: 0..x.bar.foo\";\n            \"15: 0..x.bar.foo\" -> \"16: Dummy\";\n            \"16: Dummy\" -> \"10: FOR\";\n            \"16: Dummy\" -> \"17: j\";\n            \"17: j\" -> \"18: j\";\n            \"18: j\" -> \"19: x\";\n            \"19: x\" -> \"20: i\";\n            \"20: i\" -> \"21: x += i\";\n            \"21: x += i\" -> \"22: x += i;\";\n            \"22: x += i;\" -> \"23: BLOCK\";\n            \"23: BLOCK\" -> \"16: Dummy\";\n            \"10: FOR\" -> \"24: BLOCK\";\n            \"24: BLOCK\" -> \"7: Dummy\";\n            \"3: FOR\" -> \"25: FOR;\";\n            \"25: FOR;\" -> \"26: y\";\n            \"26: y\" -> \"27: y;\";\n            \"27: y;\" -> \"28: BLOCK\";\n            \"28: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for with break and continue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for x in xs {\n                op1;\n                for y in ys {\n                    op2;\n                    if cond { continue; }\n                    break;\n                    op3;\n                }\n            }\n            y;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: xs\";\n            \"4: xs\" -> \"5: Dummy\";\n            \"5: Dummy\" -> \"3: FOR\";\n            \"5: Dummy\" -> \"6: x\";\n            \"6: x\" -> \"7: x\";\n            \"7: x\" -> \"8: op1\";\n            \"8: op1\" -> \"9: op1;\";\n            \"9: op1;\" -> \"11: ys\";\n            \"11: ys\" -> \"12: Dummy\";\n            \"12: Dummy\" -> \"10: FOR\";\n            \"12: Dummy\" -> \"13: y\";\n            \"13: y\" -> \"14: y\";\n            \"14: y\" -> \"15: op2\";\n            \"15: op2\" -> \"16: op2;\";\n            \"16: op2;\" -> \"17: cond\";\n            \"17: cond\" -> \"18: continue\";\n            \"18: continue\" -> \"12: Dummy\";\n            \"18: continue\" -> \"2: Termination\";\n            \"19: Unreachable\" -> \"20: continue;\";\n            \"20: continue;\" -> \"21: BLOCK\";\n            \"17: cond\" -> \"22: IF\";\n            \"21: BLOCK\" -> \"22: IF\";\n            \"22: IF\" -> \"23: IF;\";\n            \"23: IF;\" -> \"24: break\";\n            \"24: break\" -> \"10: FOR\";\n            \"24: break\" -> \"2: Termination\";\n            \"25: Unreachable\" -> \"26: break;\";\n            \"26: break;\" -> \"27: op3\";\n            \"27: op3\" -> \"28: op3;\";\n            \"28: op3;\" -> \"29: BLOCK\";\n            \"29: BLOCK\" -> \"12: Dummy\";\n            \"10: FOR\" -> \"30: BLOCK\";\n            \"30: BLOCK\" -> \"5: Dummy\";\n            \"3: FOR\" -> \"31: FOR;\";\n            \"31: FOR;\" -> \"32: y\";\n            \"32: y\" -> \"33: y;\";\n            \"33: y;\" -> \"34: BLOCK\";\n            \"34: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32), C }\n        fn main() {\n            let x = E::A;\n            match x {\n                E::A => 1,\n                E::B(x) => match x { 0...10 => 2, _ => 3 },\n                E::C => 4\n            };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: E::A\";\n            \"3: E::A\" -> \"4: x\";\n            \"4: x\" -> \"5: x\";\n            \"5: x\" -> \"6: let x = E::A;\";\n            \"6: let x = E::A;\" -> \"7: x\";\n            \"7: x\" -> \"10: E::A\";\n            \"10: E::A\" -> \"9: Dummy\";\n            \"9: Dummy\" -> \"11: 1\";\n            \"11: 1\" -> \"8: MATCH\";\n            \"7: x\" -> \"13: x\";\n            \"13: x\" -> \"14: x\";\n            \"14: x\" -> \"15: E::B(x)\";\n            \"15: E::B(x)\" -> \"12: Dummy\";\n            \"12: Dummy\" -> \"16: x\";\n            \"16: x\" -> \"19: 0...10\";\n            \"19: 0...10\" -> \"18: Dummy\";\n            \"18: Dummy\" -> \"20: 2\";\n            \"20: 2\" -> \"17: MATCH\";\n            \"16: x\" -> \"22: _\";\n            \"22: _\" -> \"21: Dummy\";\n            \"21: Dummy\" -> \"23: 3\";\n            \"23: 3\" -> \"17: MATCH\";\n            \"17: MATCH\" -> \"8: MATCH\";\n            \"7: x\" -> \"25: E::C\";\n            \"25: E::C\" -> \"24: Dummy\";\n            \"24: Dummy\" -> \"26: 4\";\n            \"26: 4\" -> \"8: MATCH\";\n            \"8: MATCH\" -> \"27: MATCH;\";\n            \"27: MATCH;\" -> \"28: 0\";\n            \"28: 0\" -> \"29: y\";\n            \"29: y\" -> \"30: y\";\n            \"30: y\" -> \"31: let y = 0;\";\n            \"31: let y = 0;\" -> \"32: BLOCK\";\n            \"32: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        fn main() {\n            let x = E::A(1);\n            match x {\n                E::A(val) if val > 0 => val,\n                E::B => return,\n            };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: E::A\";\n            \"3: E::A\" -> \"4: 1\";\n            \"4: 1\" -> \"5: E::A(1)\";\n            \"5: E::A(1)\" -> \"6: x\";\n            \"6: x\" -> \"7: x\";\n            \"7: x\" -> \"8: let x = E::A(1);\";\n            \"8: let x = E::A(1);\" -> \"9: x\";\n            \"9: x\" -> \"12: val\";\n            \"12: val\" -> \"13: val\";\n            \"13: val\" -> \"14: E::A(val)\";\n            \"14: E::A(val)\" -> \"15: Dummy\";\n            \"15: Dummy\" -> \"16: val\";\n            \"16: val\" -> \"17: 0\";\n            \"17: 0\" -> \"18: val > 0\";\n            \"18: val > 0\" -> \"19: if val > 0\";\n            \"19: if val > 0\" -> \"11: Dummy\";\n            \"11: Dummy\" -> \"20: val\";\n            \"20: val\" -> \"10: MATCH\";\n            \"9: x\" -> \"22: E::B\";\n            \"22: E::B\" -> \"21: Dummy\";\n            \"21: Dummy\" -> \"23: return\";\n            \"23: return\" -> \"1: Exit\";\n            \"24: Unreachable\" -> \"10: MATCH\";\n            \"10: MATCH\" -> \"25: MATCH;\";\n            \"25: MATCH;\" -> \"26: 0\";\n            \"26: 0\" -> \"27: y\";\n            \"27: y\" -> \"28: y\";\n            \"28: y\" -> \"29: let y = 0;\";\n            \"29: let y = 0;\" -> \"30: BLOCK\";\n            \"30: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with missing arms",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n\n        fn main() {\n            if let [] = match f() { } {\n                return;\n            } else {\n                main();\n            };\n        }\n\n        fn f() -> E { E::A(1) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: f\";\n            \"3: f\" -> \"4: f()\";\n            \"4: f()\" -> \"5: MATCH\";\n            \"5: MATCH\" -> \"7: []\";\n            \"7: []\" -> \"6: Dummy\";\n            \"6: Dummy\" -> \"8: return\";\n            \"8: return\" -> \"1: Exit\";\n            \"9: Unreachable\" -> \"10: return;\";\n            \"10: return;\" -> \"11: BLOCK\";\n            \"5: MATCH\" -> \"12: main\";\n            \"12: main\" -> \"13: main()\";\n            \"13: main()\" -> \"14: main();\";\n            \"14: main();\" -> \"15: BLOCK\";\n            \"11: BLOCK\" -> \"16: IF\";\n            \"15: BLOCK\" -> \"16: IF\";\n            \"16: IF\" -> \"17: IF;\";\n            \"17: IF;\" -> \"18: BLOCK\";\n            \"18: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match on never type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            g(true, match f() { }, 5u8);\n        }\n\n        fn f() -> ! { loop {} }\n        fn g<A, B, C>(_ :A, _ :B, _ :C) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: g\";\n            \"3: g\" -> \"4: true\";\n            \"4: true\" -> \"5: f\";\n            \"5: f\" -> \"6: f()\";\n            \"6: f()\" -> \"2: Termination\";\n            \"7: Unreachable\" -> \"8: MATCH\";\n            \"8: MATCH\" -> \"9: 5u8\";\n            \"9: 5u8\" -> \"10: g(true, match f() { }, 5u8)\";\n            \"10: g(true, match f() { }, 5u8)\" -> \"11: g(true, match f() { }, 5u8);\";\n            \"11: g(true, match f() { }, 5u8);\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match on infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match (loop {}) { };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: BLOCK\";\n            \"5: BLOCK\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"2: Termination\";\n            \"4: LOOP\" -> \"6: (loop {})\";\n            \"6: (loop {})\" -> \"7: MATCH\";\n            \"7: MATCH\" -> \"8: x\";\n            \"8: x\" -> \"9: x\";\n            \"9: x\" -> \"10: let x = match (loop {}) { };\";\n            \"10: let x = match (loop {}) { };\" -> \"11: 0\";\n            \"11: 0\" -> \"12: y\";\n            \"12: y\" -> \"13: y\";\n            \"13: y\" -> \"14: let y = 0;\";\n            \"14: let y = 0;\" -> \"15: BLOCK\";\n            \"15: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match on early exit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match { return; } { };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: return\";\n            \"4: return\" -> \"1: Exit\";\n            \"5: Unreachable\" -> \"6: return;\";\n            \"6: return;\" -> \"7: BLOCK\";\n            \"7: BLOCK\" -> \"3: BLOCK\";\n            \"3: BLOCK\" -> \"8: MATCH\";\n            \"8: MATCH\" -> \"9: x\";\n            \"9: x\" -> \"10: x\";\n            \"10: x\" -> \"11: let x = match { return; } { };\";\n            \"11: let x = match { return; } { };\" -> \"12: 0\";\n            \"12: 0\" -> \"13: y\";\n            \"13: y\" -> \"14: y\";\n            \"14: y\" -> \"15: let y = 0;\";\n            \"15: let y = 0;\" -> \"16: BLOCK\";\n            \"16: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match on break block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'b: { match break 'b true { } };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: true\";\n            \"4: true\" -> \"5: break 'b true\";\n            \"5: break 'b true\" -> \"3: BLOCK\";\n            \"5: break 'b true\" -> \"2: Termination\";\n            \"6: Unreachable\" -> \"7: MATCH\";\n            \"7: MATCH\" -> \"8: MATCH;\";\n            \"8: MATCH;\" -> \"9: true\";\n            \"9: true\" -> \"10: break 'b true\";\n            \"10: break 'b true\" -> \"3: BLOCK\";\n            \"10: break 'b true\" -> \"2: Termination\";\n            \"11: Unreachable\" -> \"12: MATCH\";\n            \"12: MATCH\" -> \"3: BLOCK\";\n            \"3: BLOCK\" -> \"13: x\";\n            \"13: x\" -> \"14: x\";\n            \"14: x\" -> \"15: let x = 'b: { match break 'b true { } };\";\n            \"15: let x = 'b: { match break 'b true { } };\" -> \"16: 0\";\n            \"16: 0\" -> \"17: y\";\n            \"17: y\" -> \"18: y\";\n            \"18: y\" -> \"19: let y = 0;\";\n            \"19: let y = 0;\" -> \"20: BLOCK\";\n            \"20: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match on break loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop { match break true { } };\n            let y = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"5: true\";\n            \"5: true\" -> \"6: break true\";\n            \"6: break true\" -> \"4: LOOP\";\n            \"6: break true\" -> \"2: Termination\";\n            \"7: Unreachable\" -> \"8: MATCH\";\n            \"8: MATCH\" -> \"9: BLOCK\";\n            \"9: BLOCK\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"2: Termination\";\n            \"4: LOOP\" -> \"10: x\";\n            \"10: x\" -> \"11: x\";\n            \"11: x\" -> \"12: let x = loop { match break true { } };\";\n            \"12: let x = loop { match break true { } };\" -> \"13: 0\";\n            \"13: 0\" -> \"14: y\";\n            \"14: y\" -> \"15: y\";\n            \"15: y\" -> \"16: let y = 0;\";\n            \"16: let y = 0;\" -> \"17: BLOCK\";\n            \"17: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            x.foo(a, b)?;\n            y;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: x\";\n            \"4: x\" -> \"5: a\";\n            \"5: a\" -> \"6: b\";\n            \"6: b\" -> \"7: x.foo(a, b)\";\n            \"7: x.foo(a, b)\" -> \"8: Dummy\";\n            \"8: Dummy\" -> \"1: Exit\";\n            \"7: x.foo(a, b)\" -> \"3: x.foo(a, b)?\";\n            \"3: x.foo(a, b)?\" -> \"9: x.foo(a, b)?;\";\n            \"9: x.foo(a, b)?;\" -> \"10: y\";\n            \"10: y\" -> \"11: y;\";\n            \"11: y;\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { data1: i32, data2: i32 }\n\n        fn main() {\n            let x = S { data1: 42, data2: 24 };\n            let S { data1: a, data2: b } = s;\n            let S { data1, data2 } = x;\n            let (x, (y, z)) = (1, (2, 3));\n            [0, 1 + a];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 42\";\n            \"3: 42\" -> \"4: data1: 42\";\n            \"4: data1: 42\" -> \"5: 24\";\n            \"5: 24\" -> \"6: data2: 24\";\n            \"6: data2: 24\" -> \"7: S { data1: 42, data2: 24 }\";\n            \"7: S { data1: 42, data2: 24 }\" -> \"8: x\";\n            \"8: x\" -> \"9: x\";\n            \"9: x\" -> \"10: let x = S { data1: 42, data2: 24 };\";\n            \"10: let x = S { data1: 42, data2: 24 };\" -> \"11: s\";\n            \"11: s\" -> \"12: a\";\n            \"12: a\" -> \"13: a\";\n            \"13: a\" -> \"14: data1: a\";\n            \"14: data1: a\" -> \"15: b\";\n            \"15: b\" -> \"16: b\";\n            \"16: b\" -> \"17: data2: b\";\n            \"17: data2: b\" -> \"18: S { data1: a, data2: b }\";\n            \"18: S { data1: a, data2: b }\" -> \"19: let S { data1: a, data2: b } = s;\";\n            \"19: let S { data1: a, data2: b } = s;\" -> \"20: x\";\n            \"20: x\" -> \"21: data1\";\n            \"21: data1\" -> \"22: data1\";\n            \"22: data1\" -> \"23: data2\";\n            \"23: data2\" -> \"24: data2\";\n            \"24: data2\" -> \"25: S { data1, data2 }\";\n            \"25: S { data1, data2 }\" -> \"26: let S { data1, data2 } = x;\";\n            \"26: let S { data1, data2 } = x;\" -> \"27: 1\";\n            \"27: 1\" -> \"28: 2\";\n            \"28: 2\" -> \"29: 3\";\n            \"29: 3\" -> \"30: (2, 3)\";\n            \"30: (2, 3)\" -> \"31: (1, (2, 3))\";\n            \"31: (1, (2, 3))\" -> \"32: x\";\n            \"32: x\" -> \"33: x\";\n            \"33: x\" -> \"34: y\";\n            \"34: y\" -> \"35: y\";\n            \"35: y\" -> \"36: z\";\n            \"36: z\" -> \"37: z\";\n            \"37: z\" -> \"38: (y, z)\";\n            \"38: (y, z)\" -> \"39: (x, (y, z))\";\n            \"39: (x, (y, z))\" -> \"40: let (x, (y, z)) = (1, (2, 3));\";\n            \"40: let (x, (y, z)) = (1, (2, 3));\" -> \"41: 0\";\n            \"41: 0\" -> \"42: 1\";\n            \"42: 1\" -> \"43: a\";\n            \"43: a\" -> \"44: 1 + a\";\n            \"44: 1 + a\" -> \"45: [0, 1 + a]\";\n            \"45: [0, 1 + a]\" -> \"46: [0, 1 + a];\";\n            \"46: [0, 1 + a];\" -> \"47: BLOCK\";\n            \"47: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test noreturn simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {\n                noreturn();\n            }\n            42;\n        }\n\n        fn noreturn() -> ! { panic!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: true\";\n            \"3: true\" -> \"4: noreturn\";\n            \"4: noreturn\" -> \"5: noreturn()\";\n            \"5: noreturn()\" -> \"2: Termination\";\n            \"6: Unreachable\" -> \"7: noreturn();\";\n            \"7: noreturn();\" -> \"8: BLOCK\";\n            \"3: true\" -> \"9: IF\";\n            \"8: BLOCK\" -> \"9: IF\";\n            \"9: IF\" -> \"10: IF;\";\n            \"10: IF;\" -> \"11: 42\";\n            \"11: 42\" -> \"12: 42;\";\n            \"12: 42;\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test noreturn complex expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {\n                foo.bar(1, noreturn());\n            }\n            42;\n        }\n\n        fn noreturn() -> ! { panic!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: true\";\n            \"3: true\" -> \"4: foo\";\n            \"4: foo\" -> \"5: 1\";\n            \"5: 1\" -> \"6: noreturn\";\n            \"6: noreturn\" -> \"7: noreturn()\";\n            \"7: noreturn()\" -> \"2: Termination\";\n            \"8: Unreachable\" -> \"9: foo.bar(1, noreturn())\";\n            \"9: foo.bar(1, noreturn())\" -> \"10: foo.bar(1, noreturn());\";\n            \"10: foo.bar(1, noreturn());\" -> \"11: BLOCK\";\n            \"3: true\" -> \"12: IF\";\n            \"11: BLOCK\" -> \"12: IF\";\n            \"12: IF\" -> \"13: IF;\";\n            \"13: IF;\" -> \"14: 42\";\n            \"14: 42\" -> \"15: 42;\";\n            \"15: 42;\" -> \"16: BLOCK\";\n            \"16: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic macro call inside stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            if true { 2; } else { panic!(); }\n            42;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"5: true\";\n            \"5: true\" -> \"6: 2\";\n            \"6: 2\" -> \"7: 2;\";\n            \"7: 2;\" -> \"8: BLOCK\";\n            \"5: true\" -> \"9: panic!()\";\n            \"9: panic!()\" -> \"2: Termination\";\n            \"10: Unreachable\" -> \"11: panic!();\";\n            \"11: panic!();\" -> \"12: BLOCK\";\n            \"8: BLOCK\" -> \"13: IF\";\n            \"12: BLOCK\" -> \"13: IF\";\n            \"13: IF\" -> \"14: IF;\";\n            \"14: IF;\" -> \"15: 42\";\n            \"15: 42\" -> \"16: 42;\";\n            \"16: 42;\" -> \"17: BLOCK\";\n            \"17: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic macro call outside stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                true => 2,\n                false => panic!()\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"6: true\";\n            \"6: true\" -> \"5: Dummy\";\n            \"5: Dummy\" -> \"7: 2\";\n            \"7: 2\" -> \"4: MATCH\";\n            \"3: x\" -> \"9: false\";\n            \"9: false\" -> \"8: Dummy\";\n            \"8: Dummy\" -> \"10: panic!()\";\n            \"10: panic!()\" -> \"2: Termination\";\n            \"11: Unreachable\" -> \"4: MATCH\";\n            \"4: MATCH\" -> \"12: MATCH;\";\n            \"12: MATCH;\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call outside stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match e {\n                E::A => 2,\n                E::B => some_macro!()\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: e\";\n            \"3: e\" -> \"6: E::A\";\n            \"6: E::A\" -> \"5: Dummy\";\n            \"5: Dummy\" -> \"7: 2\";\n            \"7: 2\" -> \"4: MATCH\";\n            \"3: e\" -> \"9: E::B\";\n            \"9: E::B\" -> \"8: Dummy\";\n            \"8: Dummy\" -> \"10: some_macro!()\";\n            \"10: some_macro!()\" -> \"4: MATCH\";\n            \"4: MATCH\" -> \"11: MATCH;\";\n            \"11: MATCH;\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shorthand struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n\n        fn foo(x: i32) {\n            S { x };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: S { x }\";\n            \"4: S { x }\" -> \"5: S { x };\";\n            \"5: S { x };\" -> \"6: BLOCK\";\n            \"6: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal dot dot syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        fn main() {\n            S { x, ..s };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: s\";\n            \"4: s\" -> \"5: S { x, ..s }\";\n            \"5: S { x, ..s }\" -> \"6: S { x, ..s };\";\n            \"6: S { x, ..s };\" -> \"7: BLOCK\";\n            \"7: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let f = |x: i32| { x + 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: x\";\n            \"4: x\" -> \"5: 1\";\n            \"5: 1\" -> \"6: x + 1\";\n            \"6: x + 1\" -> \"7: BLOCK\";\n            \"7: BLOCK\" -> \"3: BLOCK\";\n            \"3: BLOCK\" -> \"8: CLOSURE\";\n            \"0: Entry\" -> \"8: CLOSURE\";\n            \"8: CLOSURE\" -> \"9: f\";\n            \"9: f\" -> \"10: f\";\n            \"10: f\" -> \"11: let f = |x: i32| { x + 1 };\";\n            \"11: let f = |x: i32| { x + 1 };\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test arbitrary macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e1:expr, $ e2:expr) => ($ e1 + $ e2);\n        }\n\n        fn main() {\n            my_macro!(x, y);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: y\";\n            \"4: y\" -> \"5: x + y\";\n            \"5: x + y\" -> \"6: x + y;\";\n            \"6: x + y;\" -> \"7: BLOCK\";\n            \"7: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"{} {}\", x, y);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: \\\"{} {}\\\"\";\n            \"3: \\\"{} {}\\\"\" -> \"4: x\";\n            \"4: x\" -> \"5: y\";\n            \"5: y\" -> \"6: println!(\\\"{} {}\\\", x, y)\";\n            \"6: println!(\\\"{} {}\\\", x, y)\" -> \"7: println!(\\\"{} {}\\\", x, y);\";\n            \"7: println!(\\\"{} {}\\\", x, y);\" -> \"8: BLOCK\";\n            \"8: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            vec![ S { x }, s1 ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: S { x }\";\n            \"4: S { x }\" -> \"5: s1\";\n            \"5: s1\" -> \"6: vec![ S { x }, s1 ]\";\n            \"6: vec![ S { x }, s1 ]\" -> \"7: vec![ S { x }, s1 ];\";\n            \"7: vec![ S { x }, s1 ];\" -> \"8: BLOCK\";\n            \"8: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_eq! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            assert_eq!(x, y);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: x\";\n            \"3: x\" -> \"4: y\";\n            \"4: y\" -> \"5: assert_eq!(x, y)\";\n            \"5: assert_eq!(x, y)\" -> \"6: assert_eq!(x, y);\";\n            \"6: assert_eq!(x, y);\" -> \"7: BLOCK\";\n            \"7: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic in lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let f = || { panic!() };\n            1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"4: panic!()\";\n            \"4: panic!()\" -> \"2: Termination\";\n            \"5: Unreachable\" -> \"6: BLOCK\";\n            \"6: BLOCK\" -> \"3: BLOCK\";\n            \"3: BLOCK\" -> \"7: CLOSURE\";\n            \"0: Entry\" -> \"7: CLOSURE\";\n            \"7: CLOSURE\" -> \"8: f\";\n            \"8: f\" -> \"9: f\";\n            \"9: f\" -> \"10: let f = || { panic!() };\";\n            \"10: let f = || { panic!() };\" -> \"11: 1\";\n            \"11: 1\" -> \"12: 1;\";\n            \"12: 1;\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinitely recursive macro call",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionManager.Testmarks.TooDeepExpansion::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! infinite_macro {\n            () => { infinite_macro!() };\n        }\n        fn foo() {\n            1;\n            infinite_macro!();\n            2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"5: infinite_macro ! ( )\";\n            \"5: infinite_macro ! ( )\" -> \"6: infinite_macro ! ( )\";\n            \"6: infinite_macro ! ( )\" -> \"7: infinite_macro ! ( )\";\n            \"7: infinite_macro ! ( )\" -> \"8: infinite_macro ! ( )\";\n            \"8: infinite_macro ! ( )\" -> \"9: infinite_macro ! ( )\";\n            \"9: infinite_macro ! ( )\" -> \"10: infinite_macro ! ( )\";\n            \"10: infinite_macro ! ( )\" -> \"11: infinite_macro ! ( )\";\n            \"11: infinite_macro ! ( )\" -> \"12: infinite_macro ! ( )\";\n            \"12: infinite_macro ! ( )\" -> \"13: infinite_macro ! ( )\";\n            \"13: infinite_macro ! ( )\" -> \"14: infinite_macro ! ( )\";\n            \"14: infinite_macro ! ( )\" -> \"15: infinite_macro ! ( )\";\n            \"15: infinite_macro ! ( )\" -> \"16: infinite_macro ! ( )\";\n            \"16: infinite_macro ! ( )\" -> \"17: infinite_macro ! ( )\";\n            \"17: infinite_macro ! ( )\" -> \"18: infinite_macro ! ( )\";\n            \"18: infinite_macro ! ( )\" -> \"19: infinite_macro ! ( )\";\n            \"19: infinite_macro ! ( )\" -> \"20: infinite_macro ! ( )\";\n            \"20: infinite_macro ! ( )\" -> \"21: infinite_macro ! ( )\";\n            \"21: infinite_macro ! ( )\" -> \"22: infinite_macro ! ( )\";\n            \"22: infinite_macro ! ( )\" -> \"23: infinite_macro ! ( )\";\n            \"23: infinite_macro ! ( )\" -> \"24: infinite_macro ! ( )\";\n            \"24: infinite_macro ! ( )\" -> \"25: infinite_macro ! ( )\";\n            \"25: infinite_macro ! ( )\" -> \"26: infinite_macro ! ( )\";\n            \"26: infinite_macro ! ( )\" -> \"27: infinite_macro ! ( )\";\n            \"27: infinite_macro ! ( )\" -> \"28: infinite_macro ! ( )\";\n            \"28: infinite_macro ! ( )\" -> \"29: infinite_macro ! ( )\";\n            \"29: infinite_macro ! ( )\" -> \"30: infinite_macro ! ( )\";\n            \"30: infinite_macro ! ( )\" -> \"31: infinite_macro ! ( )\";\n            \"31: infinite_macro ! ( )\" -> \"32: infinite_macro ! ( )\";\n            \"32: infinite_macro ! ( )\" -> \"33: infinite_macro ! ( )\";\n            \"33: infinite_macro ! ( )\" -> \"34: infinite_macro ! ( )\";\n            \"34: infinite_macro ! ( )\" -> \"35: infinite_macro ! ( )\";\n            \"35: infinite_macro ! ( )\" -> \"36: infinite_macro ! ( )\";\n            \"36: infinite_macro ! ( )\" -> \"37: infinite_macro ! ( )\";\n            \"37: infinite_macro ! ( )\" -> \"38: infinite_macro ! ( )\";\n            \"38: infinite_macro ! ( )\" -> \"39: infinite_macro ! ( )\";\n            \"39: infinite_macro ! ( )\" -> \"40: infinite_macro ! ( )\";\n            \"40: infinite_macro ! ( )\" -> \"41: infinite_macro ! ( )\";\n            \"41: infinite_macro ! ( )\" -> \"42: infinite_macro ! ( )\";\n            \"42: infinite_macro ! ( )\" -> \"43: infinite_macro ! ( )\";\n            \"43: infinite_macro ! ( )\" -> \"44: infinite_macro ! ( )\";\n            \"44: infinite_macro ! ( )\" -> \"45: infinite_macro ! ( )\";\n            \"45: infinite_macro ! ( )\" -> \"46: infinite_macro ! ( )\";\n            \"46: infinite_macro ! ( )\" -> \"47: infinite_macro ! ( )\";\n            \"47: infinite_macro ! ( )\" -> \"48: infinite_macro ! ( )\";\n            \"48: infinite_macro ! ( )\" -> \"49: infinite_macro ! ( )\";\n            \"49: infinite_macro ! ( )\" -> \"50: infinite_macro ! ( )\";\n            \"50: infinite_macro ! ( )\" -> \"51: infinite_macro ! ( )\";\n            \"51: infinite_macro ! ( )\" -> \"52: infinite_macro ! ( )\";\n            \"52: infinite_macro ! ( )\" -> \"53: infinite_macro ! ( )\";\n            \"53: infinite_macro ! ( )\" -> \"54: infinite_macro ! ( )\";\n            \"54: infinite_macro ! ( )\" -> \"55: infinite_macro ! ( )\";\n            \"55: infinite_macro ! ( )\" -> \"56: infinite_macro ! ( )\";\n            \"56: infinite_macro ! ( )\" -> \"57: infinite_macro ! ( )\";\n            \"57: infinite_macro ! ( )\" -> \"58: infinite_macro ! ( )\";\n            \"58: infinite_macro ! ( )\" -> \"59: infinite_macro ! ( )\";\n            \"59: infinite_macro ! ( )\" -> \"60: infinite_macro ! ( )\";\n            \"60: infinite_macro ! ( )\" -> \"61: infinite_macro ! ( )\";\n            \"61: infinite_macro ! ( )\" -> \"62: infinite_macro ! ( )\";\n            \"62: infinite_macro ! ( )\" -> \"63: infinite_macro ! ( )\";\n            \"63: infinite_macro ! ( )\" -> \"64: infinite_macro ! ( )\";\n            \"64: infinite_macro ! ( )\" -> \"65: infinite_macro ! ( )\";\n            \"65: infinite_macro ! ( )\" -> \"66: infinite_macro ! ( )\";\n            \"66: infinite_macro ! ( )\" -> \"67: infinite_macro ! ( )\";\n            \"67: infinite_macro ! ( )\" -> \"68: infinite_macro ! ( )\";\n            \"68: infinite_macro ! ( )\" -> \"69: infinite_macro ! ( )\";\n            \"69: infinite_macro ! ( )\" -> \"70: infinite_macro ! ( )\";\n            \"70: infinite_macro ! ( )\" -> \"71: infinite_macro ! ( )\";\n            \"71: infinite_macro ! ( )\" -> \"72: infinite_macro ! ( )\";\n            \"72: infinite_macro ! ( )\" -> \"73: infinite_macro ! ( )\";\n            \"73: infinite_macro ! ( )\" -> \"74: infinite_macro ! ( )\";\n            \"74: infinite_macro ! ( )\" -> \"75: infinite_macro ! ( )\";\n            \"75: infinite_macro ! ( )\" -> \"76: infinite_macro ! ( )\";\n            \"76: infinite_macro ! ( )\" -> \"77: infinite_macro ! ( )\";\n            \"77: infinite_macro ! ( )\" -> \"78: infinite_macro ! ( )\";\n            \"78: infinite_macro ! ( )\" -> \"79: infinite_macro ! ( )\";\n            \"79: infinite_macro ! ( )\" -> \"80: infinite_macro ! ( )\";\n            \"80: infinite_macro ! ( )\" -> \"81: infinite_macro ! ( )\";\n            \"81: infinite_macro ! ( )\" -> \"82: infinite_macro ! ( )\";\n            \"82: infinite_macro ! ( )\" -> \"83: infinite_macro ! ( )\";\n            \"83: infinite_macro ! ( )\" -> \"84: infinite_macro ! ( )\";\n            \"84: infinite_macro ! ( )\" -> \"85: infinite_macro ! ( )\";\n            \"85: infinite_macro ! ( )\" -> \"86: infinite_macro ! ( )\";\n            \"86: infinite_macro ! ( )\" -> \"87: infinite_macro ! ( )\";\n            \"87: infinite_macro ! ( )\" -> \"88: infinite_macro ! ( )\";\n            \"88: infinite_macro ! ( )\" -> \"89: infinite_macro ! ( )\";\n            \"89: infinite_macro ! ( )\" -> \"90: infinite_macro ! ( )\";\n            \"90: infinite_macro ! ( )\" -> \"91: infinite_macro ! ( )\";\n            \"91: infinite_macro ! ( )\" -> \"92: infinite_macro ! ( )\";\n            \"92: infinite_macro ! ( )\" -> \"93: infinite_macro ! ( )\";\n            \"93: infinite_macro ! ( )\" -> \"94: infinite_macro ! ( )\";\n            \"94: infinite_macro ! ( )\" -> \"95: infinite_macro ! ( )\";\n            \"95: infinite_macro ! ( )\" -> \"96: infinite_macro ! ( )\";\n            \"96: infinite_macro ! ( )\" -> \"97: infinite_macro ! ( )\";\n            \"97: infinite_macro ! ( )\" -> \"98: infinite_macro ! ( )\";\n            \"98: infinite_macro ! ( )\" -> \"99: infinite_macro ! ( )\";\n            \"99: infinite_macro ! ( )\" -> \"100: infinite_macro ! ( )\";\n            \"100: infinite_macro ! ( )\" -> \"101: infinite_macro ! ( )\";\n            \"101: infinite_macro ! ( )\" -> \"102: infinite_macro ! ( )\";\n            \"102: infinite_macro ! ( )\" -> \"103: infinite_macro ! ( )\";\n            \"103: infinite_macro ! ( )\" -> \"104: infinite_macro ! ( )\";\n            \"104: infinite_macro ! ( )\" -> \"105: infinite_macro ! ( )\";\n            \"105: infinite_macro ! ( )\" -> \"106: infinite_macro ! ( )\";\n            \"106: infinite_macro ! ( )\" -> \"107: infinite_macro ! ( )\";\n            \"107: infinite_macro ! ( )\" -> \"108: infinite_macro ! ( )\";\n            \"108: infinite_macro ! ( )\" -> \"109: infinite_macro ! ( )\";\n            \"109: infinite_macro ! ( )\" -> \"110: infinite_macro ! ( )\";\n            \"110: infinite_macro ! ( )\" -> \"111: infinite_macro ! ( )\";\n            \"111: infinite_macro ! ( )\" -> \"112: infinite_macro ! ( )\";\n            \"112: infinite_macro ! ( )\" -> \"113: infinite_macro ! ( )\";\n            \"113: infinite_macro ! ( )\" -> \"114: infinite_macro ! ( )\";\n            \"114: infinite_macro ! ( )\" -> \"115: infinite_macro ! ( )\";\n            \"115: infinite_macro ! ( )\" -> \"116: infinite_macro ! ( )\";\n            \"116: infinite_macro ! ( )\" -> \"117: infinite_macro ! ( )\";\n            \"117: infinite_macro ! ( )\" -> \"118: infinite_macro ! ( )\";\n            \"118: infinite_macro ! ( )\" -> \"119: infinite_macro ! ( )\";\n            \"119: infinite_macro ! ( )\" -> \"120: infinite_macro ! ( )\";\n            \"120: infinite_macro ! ( )\" -> \"121: infinite_macro ! ( )\";\n            \"121: infinite_macro ! ( )\" -> \"122: infinite_macro ! ( )\";\n            \"122: infinite_macro ! ( )\" -> \"123: infinite_macro ! ( )\";\n            \"123: infinite_macro ! ( )\" -> \"124: infinite_macro ! ( )\";\n            \"124: infinite_macro ! ( )\" -> \"125: infinite_macro ! ( )\";\n            \"125: infinite_macro ! ( )\" -> \"126: infinite_macro ! ( )\";\n            \"126: infinite_macro ! ( )\" -> \"127: infinite_macro ! ( )\";\n            \"127: infinite_macro ! ( )\" -> \"128: infinite_macro ! ( )\";\n            \"128: infinite_macro ! ( )\" -> \"129: infinite_macro ! ( )\";\n            \"129: infinite_macro ! ( )\" -> \"130: infinite_macro ! ( )\";\n            \"130: infinite_macro ! ( )\" -> \"131: infinite_macro ! ( )\";\n            \"131: infinite_macro ! ( )\" -> \"132: infinite_macro ! ( )\";\n            \"132: infinite_macro ! ( )\" -> \"133: infinite_macro ! ( );\";\n            \"133: infinite_macro ! ( );\" -> \"134: 2\";\n            \"134: 2\" -> \"135: 2;\";\n            \"135: 2;\" -> \"136: BLOCK\";\n            \"136: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async block with infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            1;\n            async { loop {} };\n            2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"6: Dummy\";\n            \"6: Dummy\" -> \"8: BLOCK\";\n            \"8: BLOCK\" -> \"6: Dummy\";\n            \"6: Dummy\" -> \"2: Termination\";\n            \"7: LOOP\" -> \"9: BLOCK\";\n            \"9: BLOCK\" -> \"5: BLOCK\";\n            \"4: 1;\" -> \"5: BLOCK\";\n            \"5: BLOCK\" -> \"10: BLOCK;\";\n            \"10: BLOCK;\" -> \"11: 2\";\n            \"11: 2\" -> \"12: 2;\";\n            \"12: 2;\" -> \"13: BLOCK\";\n            \"13: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with break inside block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                {\n                    break;\n                }\n            }\n            1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"6: break\";\n            \"6: break\" -> \"4: LOOP\";\n            \"6: break\" -> \"2: Termination\";\n            \"7: Unreachable\" -> \"8: break;\";\n            \"8: break;\" -> \"9: BLOCK\";\n            \"9: BLOCK\" -> \"5: BLOCK\";\n            \"5: BLOCK\" -> \"10: BLOCK\";\n            \"10: BLOCK\" -> \"3: Dummy\";\n            \"3: Dummy\" -> \"2: Termination\";\n            \"4: LOOP\" -> \"11: LOOP;\";\n            \"11: LOOP;\" -> \"12: 1\";\n            \"12: 1\" -> \"13: 1;\";\n            \"13: 1;\" -> \"14: BLOCK\";\n            \"14: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conditional code",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.62.0"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! reachable { () => {}; }\n        macro_rules! unreachable { () => { foo; }; }\n        fn main() {\n            1;\n            #[cfg(intellij_rust)] 2;\n            #[cfg(not(intellij_rust))] unreachable;\n            #[cfg(not(intellij_rust))] return;\n            #[cfg(not(intellij_rust))] let x = unreachable();\n            let s = S { #[cfg(not(intellij_rust))] x: unreachable() };\n            foo(#[cfg(not(intellij_rust))] unreachable);\n            #[cfg(intellij_rust)] reachable!();\n            #[cfg(not(intellij_rust))] unreachable!();\n            #[cfg(not(intellij_rust))] panic!();\n            4;\n            #[cfg(intellij_rust)] panic!();\n            5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"5: 2\";\n            \"5: 2\" -> \"6: #[cfg(intellij_rust)] 2;\";\n            \"6: #[cfg(intellij_rust)] 2;\" -> \"7: S { #[cfg(not(intellij_rust))] x: unreachable() }\";\n            \"7: S { #[cfg(not(intellij_rust))] x: unreachable() }\" -> \"8: s\";\n            \"8: s\" -> \"9: s\";\n            \"9: s\" -> \"10: let s = S { #[cfg(not(intellij_rust))] x: unreachable() };\";\n            \"10: let s = S { #[cfg(not(intellij_rust))] x: unreachable() };\" -> \"11: foo\";\n            \"11: foo\" -> \"12: foo(#[cfg(not(intellij_rust))] unreachable)\";\n            \"12: foo(#[cfg(not(intellij_rust))] unreachable)\" -> \"13: foo(#[cfg(not(intellij_rust))] unreachable);\";\n            \"13: foo(#[cfg(not(intellij_rust))] unreachable);\" -> \"14: 4\";\n            \"14: 4\" -> \"15: 4;\";\n            \"15: 4;\" -> \"16: panic!()\";\n            \"16: panic!()\" -> \"2: Termination\";\n            \"17: Unreachable\" -> \"18: #[cfg(intellij_rust)] panic!();\";\n            \"18: #[cfg(intellij_rust)] panic!();\" -> \"19: 5\";\n            \"19: 5\" -> \"20: 5;\";\n            \"20: 5;\" -> \"21: BLOCK\";\n            \"21: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break expanded from macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! break_macro {\n            () => { break };\n        }\n        fn main() {\n            1;\n            loop {\n                break_macro!();\n            }\n            2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"5: Dummy\";\n            \"5: Dummy\" -> \"7: break\";\n            \"7: break\" -> \"6: LOOP\";\n            \"7: break\" -> \"2: Termination\";\n            \"8: Unreachable\" -> \"9: break;\";\n            \"9: break;\" -> \"10: BLOCK\";\n            \"10: BLOCK\" -> \"5: Dummy\";\n            \"5: Dummy\" -> \"2: Termination\";\n            \"6: LOOP\" -> \"11: LOOP;\";\n            \"11: LOOP;\" -> \"12: 2\";\n            \"12: 2\" -> \"13: 2;\";\n            \"13: 2;\" -> \"14: BLOCK\";\n            \"14: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test asm! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testCFG",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            let x: u64;\n            unsafe {\n                asm!(\"mov {}, 5\", out(reg) x);\n            }\n            2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        digraph {\n            \"0: Entry\" -> \"3: 1\";\n            \"3: 1\" -> \"4: 1;\";\n            \"4: 1;\" -> \"5: x\";\n            \"5: x\" -> \"6: x\";\n            \"6: x\" -> \"7: let x: u64;\";\n            \"7: let x: u64;\" -> \"9: x\";\n            \"9: x\" -> \"10: asm!(\\\"mov {}, 5\\\", out(reg) x)\";\n            \"10: asm!(\\\"mov {}, 5\\\", out(reg) x)\" -> \"11: asm!(\\\"mov {}, 5\\\", out(reg) x);\";\n            \"11: asm!(\\\"mov {}, 5\\\", out(reg) x);\" -> \"12: BLOCK\";\n            \"12: BLOCK\" -> \"8: BLOCK\";\n            \"8: BLOCK\" -> \"13: BLOCK;\";\n            \"13: BLOCK;\" -> \"14: 2\";\n            \"14: 2\" -> \"15: 2;\";\n            \"15: 2;\" -> \"16: BLOCK\";\n            \"16: BLOCK\" -> \"1: Exit\";\n            \"1: Exit\" -> \"2: Termination\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsControlFlowGraphTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testCFG(@Language(\"Rust\") code: String, @Language(\"Dot\") expectedIndented: String) {\n        InlineFile(code)\n        val function = myFixture.file.descendantsOfType<RsFunction>().firstOrNull() ?: return\n        val cfg = ControlFlowGraph.buildFor(function.block!!, getRegionScopeTree(function))\n        val expected = expectedIndented.trimIndent()\n        val actual = cfg.graph.createDotDescription().trimEnd()\n        assertEquals(expected, actual)\n    }"
+ ]
+}

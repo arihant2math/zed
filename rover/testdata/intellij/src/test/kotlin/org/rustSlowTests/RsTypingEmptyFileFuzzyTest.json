@@ -1,0 +1,38 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsTypingEmptyFileFuzzyTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsTypingEmptyFileFuzzyTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fuzzy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ch in chars"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            var backspace = false\n            try {\n                doTest(ch, \"<caret>\", \"$ch<caret>\")\n                backspace = true\n                doTest('\\b', \"$ch<caret>\", \"<caret>\")\n            } catch(e: Throwable) {\n                print(\"Fuzzy test failed for character '${StringUtil.escapeStringCharacters(ch.toString())}'\")\n                if (backspace) print(\" when performing backspace\")\n                println(\"!\")\n                throw e\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test fuzzy`() {\n        // These chars cause problems or require special treating\n        val blacklist = setOf('\\b', '\\t', '\\r', '\"', '(', '[', '{')\n        val chars = (0.toChar()..128.toChar()).filter { it !in blacklist }\n        for (ch in chars) {\n            var backspace = false\n            try {\n                doTest(ch, \"<caret>\", \"$ch<caret>\")\n                backspace = true\n                doTest('\\b', \"$ch<caret>\", \"<caret>\")\n            } catch(e: Throwable) {\n                print(\"Fuzzy test failed for character '${StringUtil.escapeStringCharacters(ch.toString())}'\")\n                if (backspace) print(\" when performing backspace\")\n                println(\"!\")\n                throw e\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(c: Char, before: String, after: String) {\n        checkByText(before, after) {\n            myFixture.type(c)\n        }\n    }"
+ ]
+}

@@ -1,0 +1,118 @@
+{
+ "file": "src/test/kotlin/org/rust/FileTree.kt",
+ "package": "org.rust",
+ "class": "FileTree",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun create(project: Project, directory: VirtualFile): TestProject {\n        val files: MutableList<String> = mutableListOf()\n        val filesWithCaret: MutableList<String> = mutableListOf()\n        val filesWithSelection: MutableList<String> = mutableListOf()\n\n        fun go(dir: Entry.Directory, root: VirtualFile, parentComponents: List<String> = emptyList()) {\n            for ((name, entry) in dir.children) {\n                val components = parentComponents + name\n                when (entry) {\n                    is Entry.File -> {\n                        val vFile = root.findChild(name) ?: root.createChildData(root, name)\n                        if (entry.text != null) {\n                            VfsUtil.saveText(vFile, replaceCaretMarker(entry.text))\n                            val filePath = components.joinToString(separator = \"/\")\n                            files += filePath\n                            if (hasCaretMarker(entry.text) || \"//^\" in entry.text || \"#^\" in entry.text) {\n                                filesWithCaret += filePath\n                            }\n                            if (hasSelectionMarker(entry.text)) {\n                                filesWithSelection += filePath\n                            }\n                        }\n                        Unit\n                    }\n                    is Entry.Directory -> {\n                        go(entry, root.createChildDirectory(root, name), components)\n                    }\n                    is Entry.Symlink -> {\n                        check(root.fileSystem == LocalFileSystem.getInstance()) {\n                            \"Symlinks are available only in LocalFileSystem\"\n                        }\n                        Files.createSymbolicLink(root.pathAsPath.resolve(name), root.pathAsPath.resolve(entry.targetPath))\n                        Unit\n                    }\n                }.exhaustive\n            }\n        }\n\n        runWriteAction {\n            go(rootDirectory, directory)\n            fullyRefreshDirectory(directory)\n        }\n        project.macroExpansionManagerIfCreated?.updateInUnitTestMode()\n\n        return TestProject(project, directory, files, filesWithCaret, filesWithSelection)\n    }",
+  "fun assertEquals(baseDir: VirtualFile) = assertFiles(baseDir, true)",
+  "fun assertContains(baseDir: VirtualFile) = assertFiles(baseDir, false)",
+  "private fun assertFiles(baseDir: VirtualFile, failOnExtraChildren: Boolean) {\n        fun go(expected: Entry.Directory, actual: VirtualFile) {\n            val actualChildren = actual.children.associateBy { it.name }\n\n            val expectedChildrenNames = expected.children.keys\n            val actualChildrenNames = actualChildren.keys\n            val relativePath = actual.path.removePrefix(baseDir.path)\n            if (failOnExtraChildren) {\n                if (expectedChildrenNames != actualChildrenNames) {\n                    throw ComparisonFailure(\n                        \"Mismatch in directory $relativePath\",\n                        expectedChildrenNames.toString(),\n                        actualChildrenNames.toString()\n                    )\n                }\n            } else {\n                // Take elements that exist in the first collection and absent in the other\n                val nonExistent = expectedChildrenNames - actualChildrenNames\n                if (nonExistent.isNotEmpty()) {\n                    throw ComparisonFailure(\n                        \"Missing entries at $relativePath\",\n                        expectedChildrenNames.toString(),\n                        actualChildrenNames.toString()\n                    )\n                }\n            }\n\n            for ((name, entry) in expected.children) {\n                val a = actualChildren[name]!!\n                when (entry) {\n                    is Entry.File -> {\n                        check(!a.isDirectory)\n                        val actualText = convertLineSeparators(String(a.contentsToByteArray(), UTF_8))\n                        if (entry.text != null) {\n                            Assert.assertEquals(entry.text.trimEnd(), actualText.trimEnd())\n                        }\n                        Unit\n                    }\n                    is Entry.Directory -> go(entry, a)\n                    is Entry.Symlink -> error(\"Symlink comparison is not supported!\")\n                }.exhaustive\n            }\n        }\n\n        saveAllDocuments()\n        go(rootDirectory, baseDir)\n    }",
+  "fun check(fixture: CodeInsightTestFixture) {\n        fun go(dir: Entry.Directory, rootPath: String) {\n            for ((name, entry) in dir.children) {\n                val path = \"$rootPath/$name\"\n                when (entry) {\n                    is Entry.File -> {\n                        val text = entry.text\n                        if (text == null) {\n                            if (fixture.findFileInTempDir(path) == null) error(\"No file at $path\")\n                            Unit\n                        } else {\n                            fixture.checkResult(path, text, true)\n                        }\n                    }\n                    is Entry.Directory -> go(entry, path)\n                    is Entry.Symlink -> error(\"Symlink comparison is not supported!\")\n                }.exhaustive\n            }\n        }\n\n        go(rootDirectory, \".\")\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "FileTreeBuilder",
+   "kind": "interface",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun dir(name: String, builder: FileTreeBuilder.() -> Unit)",
+    "fun dir(name: String, tree: FileTree)",
+    "fun file(name: String, code: String? = null)",
+    "fun symlink(name: String, targetPath: String)",
+    "fun rust(name: String, @Language(\"Rust\") code: String) = file(name, code)",
+    "fun toml(name: String, @Language(\"TOML\") code: String) = file(name, code)"
+   ]
+  },
+  {
+   "class": "TestProject",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "inline fun <reified T : PsiElement> findElementInFile(path: String): T {\n        return doFindElementInFile(path, T::class.java)\n    }",
+    "inline fun <reified T : RsReferenceElement> checkReferenceIsResolved(\n        path: String,\n        shouldNotResolve: Boolean = false,\n        toCrate: String? = null,\n        toFile: String? = null\n    ) {\n        val ref = findElementInFile<T>(path)\n        val reference = ref.reference ?: error(\"Failed to get reference for `${ref.text}`\")\n        val res = reference.resolve()\n        if (shouldNotResolve) {\n            check(res == null) {\n                \"Reference ${ref.text} should be unresolved in `$path`\"\n            }\n        } else {\n            check(res != null) {\n                \"Failed to resolve the reference `${ref.text}` in `$path`.\"\n            }\n            if (toCrate != null) {\n                val pkg = res.containingCargoPackage?.let { \"${it.name} ${it.version}\" } ?: \"[nowhere]\"\n                check(pkg == toCrate) {\n                    \"Expected to be resolved to $toCrate but actually resolved to $pkg\"\n                }\n            }\n            if (toFile != null) {\n                val file = res.containingFile.virtualFile\n                val result = checkResolvedFile(file, toFile) { file.fileSystem.findFileByPath(it) }\n                check(result !is ResolveResult.Err) {\n                    (result as ResolveResult.Err).message\n                }\n            }\n        }\n    }",
+    "@Suppress(\"unused\")\n    fun checkResolveInAllFiles() {\n        for (path in filesWithCaret) {\n            val file = file(path).toPsiFile(project)!!\n\n            val (refElement, data, offset) = findElementWithDataAndOffsetInFile(file, RsReferenceElementBase::class.java, \"^\")\n\n            if (data == \"unresolved\") {\n                val resolved = refElement.reference?.resolve()\n                check(resolved == null) {\n                    \"$path: $refElement `${refElement.text}`should be unresolved, was resolved to\\n$resolved `${resolved?.text}`\"\n                }\n                return\n            }\n\n            val resolved = refElement.checkedResolve(offset, errorMessagePrefix = \"$path: \")\n            val target = findElementInFile(file, RsNamedElement::class.java, \"X\")\n\n            check(resolved == target) {\n                \"$path: $refElement `${refElement.text}` should resolve to $target (${target.text}), was $resolved (${resolved.text}) instead\"\n            }\n        }\n    }",
+    "fun <T : PsiElement> doFindElementInFile(path: String, psiClass: Class<T>): T {\n        val file = file(path).toPsiFile(project)!!\n        return findElementInFile(file, psiClass, \"^\")\n    }",
+    "private fun <T : PsiElement> findElementInFile(file: PsiFile, psiClass: Class<T>, marker: String): T {\n        val (element, data, _) = findElementWithDataAndOffsetInFile(file, psiClass, marker)\n        check(data.isEmpty()) { \"Did not expect marker data\" }\n        return element\n    }",
+    "private fun <T : PsiElement> findElementWithDataAndOffsetInFile(\n        file: PsiFile,\n        psiClass: Class<T>,\n        marker: String\n    ): Triple<T, String, Int> {\n        val elementsWithDataAndOffset = findElementsWithDataAndOffsetInFile(file, psiClass, marker)\n        check(elementsWithDataAndOffset.isNotEmpty()) { \"No `$marker` marker:\\n${file.text}\" }\n        check(elementsWithDataAndOffset.size <= 1) { \"More than one `$marker` marker:\\n${file.text}\" }\n        return elementsWithDataAndOffset.first()\n    }",
+    "private fun <T : PsiElement> findElementsWithDataAndOffsetInFile(\n        file: PsiFile,\n        psiClass: Class<T>,\n        marker: String\n    ): List<Triple<T, String, Int>> {\n        return findElementsWithDataAndOffsetInEditor(\n            file,\n            file.document!!,\n            followMacroExpansions = true,\n            psiClass,\n            marker\n        )\n    }",
+    "fun psiFile(path: String): PsiFileSystemItem {\n        val vFile = file(path)\n        val psiManager = PsiManager.getInstance(project)\n        return if (vFile.isDirectory) psiManager.findDirectory(vFile)!! else psiManager.findFile(vFile)!!\n    }",
+    "fun file(path: String): VirtualFile {\n        return root.findFileByRelativePath(path) ?: error(\"Can't find `$path`\")\n    }"
+   ],
+   "properties": [
+    "val fileWithCaret: String\n        get() = when (filesWithCaret.size) {\n            1 -> filesWithCaret.single()\n            0 -> error(\"Please, add `/*caret*/` or `<caret>` marker to some file\")\n            else -> error(\"More than one file with carets found: $filesWithCaret\")\n        }",
+    "val fileWithCaretOrSelection: String get() = filesWithCaret.singleOrNull() ?: fileWithSelection",
+    "val fileWithSelection: String get() = filesWithSelection.single()"
+   ]
+  },
+  {
+   "class": "FileTreeBuilderImpl",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun dir(name: String, builder: FileTreeBuilder.() -> Unit) {\n        check('/' !in name) { \"Bad directory name `$name`\" }\n        directory[name] = FileTreeBuilderImpl().apply { builder() }.intoDirectory()\n    }",
+    "override fun dir(name: String, tree: FileTree) {\n        check('/' !in name) { \"Bad directory name `$name`\" }\n        directory[name] = tree.rootDirectory\n    }",
+    "override fun file(name: String, code: String?) {\n        check('/' !in name) { \"Bad file name `$name`\" }\n        directory[name] = Entry.File(code?.trimIndent())\n    }",
+    "override fun symlink(name: String, targetPath: String) {\n        directory[name] = Entry.Symlink(targetPath)\n    }",
+    "fun intoDirectory() = Entry.Directory(directory)"
+   ]
+  },
+  {
+   "class": "Entry",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "Entry.File",
+   "kind": "class",
+   "base_classes": [
+    "Entry"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "Entry.Directory",
+   "kind": "class",
+   "base_classes": [
+    "Entry"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "Entry.Symlink",
+   "kind": "class",
+   "base_classes": [
+    "Entry"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "fun fileTree(builder: FileTreeBuilder.() -> Unit): FileTree =\n    FileTree(FileTreeBuilderImpl().apply { builder() }.intoDirectory())",
+  "fun fileTreeFromText(@Language(\"Rust\") text: String, commentPrefix: String = \"//\"): FileTree {\n    val fileSeparator = \"\"\"^\\s*$commentPrefix- (\\S+)\\s*$\"\"\".toRegex(RegexOption.MULTILINE)\n    val fileNames = fileSeparator.findAll(text).map { it.groupValues[1] }.toList()\n    val fileTexts = fileSeparator.split(text)\n        .let {\n            check(it.first().isBlank())\n            it.drop(1)\n        }\n        .map { it.trimIndent() }\n\n    check(fileNames.size == fileTexts.size) {\n        \"Have you placed `//- filename.rs` markers?\"\n    }\n\n    fun fill(dir: Entry.Directory, path: List<String>, contents: String) {\n        val name = path.first()\n        if (path.size == 1) {\n            dir.children[name] = Entry.File(contents)\n        } else {\n            val childDir = dir.children.getOrPut(name) { Entry.Directory(mutableMapOf()) } as Entry.Directory\n            fill(childDir, path.drop(1), contents)\n        }\n    }\n\n    return FileTree(Entry.Directory(mutableMapOf()).apply {\n        for ((path, contents) in fileNames.map { it.split(\"/\") }.zip(fileTexts)) {\n            fill(this, path, contents)\n        }\n    })\n}",
+  "fun FileTree.create(fixture: CodeInsightTestFixture): TestProject =\n    create(fixture.project, fixture.findFileInTempDir(\".\"))",
+  "fun FileTree.createAndOpenFileWithCaretMarker(fixture: CodeInsightTestFixture): TestProject {\n    val testProject = create(fixture)\n    fixture.configureFromTempProjectFile(testProject.fileWithCaret)\n    return testProject\n}",
+  "fun replaceCaretMarker(text: String): String = text.replace(\"/*caret*/\", \"<caret>\")",
+  "fun hasCaretMarker(text: String): Boolean = text.contains(\"/*caret*/\") || text.contains(\"<caret>\")",
+  "fun replaceSelectionMarker(text: String): String = text\n    .replace(\"/*selection*/\", \"<selection>\")\n    .replace(\"/*selection**/\", \"</selection>\")",
+  "fun hasSelectionMarker(text: String): Boolean = text.contains(\"<selection>\") && text.contains(\"</selection>\")"
+ ]
+}

@@ -1,0 +1,181 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/WhilePostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "WhilePostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "WhileExpressionPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not boolean expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4;\n            a.while/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not boolean expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> i32 {\n            1234\n        }\n\n        fn main() {\n            func().while/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test boolean expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            a.while/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            while a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {\n            a.while/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {\n            while a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negated boolean expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            !a.while/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            while !a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple eq expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            true == true.while/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while true == true {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selector",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if true {\n                true == false.while/*caret*/\n            } else {\n                false == true\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if true {\n                while true == false {/*caret*/}\n            } else {\n                false == true\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            func().while/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            while func() {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

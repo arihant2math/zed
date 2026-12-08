@@ -1,0 +1,310 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsRedundantElseInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsRedundantElseInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsRedundantElseInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test variable binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            if let x = a {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            if let x = a {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty single variant enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n\n        fn main() {\n            let a = E::V1;\n            if let E::V1 = a {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n\n        fn main() {\n            let a = E::V1;\n            if let E::V1 = a {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single field enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32) }\n\n        fn main() {\n            let a = E::V1(5);\n            if let E::V1(x) = a {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32) }\n\n        fn main() {\n            let a = E::V1(5);\n            if let E::V1(x) = a {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test else if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            if let x = a {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> if true {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            if let x = a {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first condition irrefutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32), V2 }\n\n        fn main() {\n            let a = 5;\n            let b = E::V1(5);\n            if let x = a {\n            } <warning descr=\"Redundant `else`\">else</warning> if let E::V1(x) = b {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32), V2 }\n\n        fn main() {\n            let a = 5;\n            let b = E::V1(5);\n            if let x = a {\n            } else if let E::V1(x) = b {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intermediate condition irrefutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32), V2 }\n\n        fn main() {\n            let a = 5;\n            let b = E::V1(5);\n            if a > 5 {\n            } else if let x = a {\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32), V2 }\n\n        fn main() {\n            let a = 5;\n            let b = E::V1(5);\n            if a > 5 {\n            } else if let x = a {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec = &[1, 2][..];\n            let single = if let &[..] = &vec {\n                Some(s)\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n                None\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec = &[1, 2][..];\n            let single = if let &[..] = &vec {\n                Some(s)\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `else`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec = &[1, 2][..];\n            let single = if let &[s @ ..] = &vec {\n                Some(s)\n            } <warning descr=\"Redundant `else`\"><caret>else</warning> {\n                None\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec = &[1, 2][..];\n            let single = if let &[s @ ..] = &vec {\n                Some(s)\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec = &[1, 2][..];\n            let single = if let &[s] = &vec {\n                Some(s)\n            } else {\n                None\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(u32), V2 }\n\n        fn main() {\n            let a = 5;\n            let b = E::V1(5);\n            if let x = a {\n            } <warning descr=\"Redundant `else`\">else</warning> {\n                if a > 5 {\n                } else if a <= 5 {\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else (feature unavailable)",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(0) else { return };\n            let Some(x) = Some(0) else { return };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else (feature available)",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(let_else)]\n\n        fn main() {\n            let x = Some(0) <warning descr=\"Redundant `else`\">else</warning> { return };\n            let Some(x) = Some(0) else { return };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

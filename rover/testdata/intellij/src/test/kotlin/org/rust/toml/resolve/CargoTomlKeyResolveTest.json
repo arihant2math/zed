@@ -1,0 +1,79 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlKeyResolveTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlKeyResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlResolveTestBase",
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test in dependencies block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [dependencies]\n        dep-lib = \"0.1.0\"\n        #^ /dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "CargoTomlKeyResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in dev dependencies block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [dev-dependencies]\n        dep-lib = \"0.1.0\"\n        #^ /dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "CargoTomlKeyResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test specific dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [dependencies.dep-lib]\n                       #^ /dep-lib/lib.rs\n        version = \"0.1.0\"\n\n    "
+      }
+     ],
+     "defined_in": "CargoTomlKeyResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkResolve(@Language(\"TOML\") code: String) = doResolveTest<TomlKeySegment> {\n        toml(\"Cargo.toml\", code)\n        dir(\"dep-lib\") {\n            rust(\"lib.rs\", \"\")\n        }\n    }"
+ ]
+}

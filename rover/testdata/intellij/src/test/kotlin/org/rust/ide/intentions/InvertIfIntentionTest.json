@@ -1,0 +1,636 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/InvertIfIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "InvertIfIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "InvertIfIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test if let unavailable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: Option<i32>) {\n            if/*caret*/ let Some(x) = a {} else {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without condition unavailable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if /*caret*/ {} else {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without then branch unavailable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {\n            if a/*caret*/ == 10 else {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            <selection>if</selection> 2 == 2 { Ok(()) } else { Err(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple inversion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ 2 == 2 { Ok(()) } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if 2 != 2 { Err(()) } else { Ok(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple inversion parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ (2 == 2) { Ok(()) } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if !(2 == 2) { Err(()) } else { Ok(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conjunction condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ 2 == 2 && 3 == 3 { Ok(()) } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if 2 != 2 || 3 != 3 { Err(()) } else { Ok(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ 2 == 2 && (3 == 3 || 4 == 4) && (5 == 5) { Ok(()) } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if 2 != 2 || !(3 == 3 || 4 == 4) || (5 != 5) { Err(()) } else { Ok(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bool literal inversion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ true { Ok(()) } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if false { Err(()) } else { Ok(()) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple inversion strange formatting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if/*caret*/ 2 == 2 {\n                Ok(())\n            } else { Err(()) }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if 2 != 2 { Err(()) } else {\n                Ok(())\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test very path expr condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(cond: bool) {\n            if/*caret*/ cond {\n                Ok(())\n            } else {\n                Err(())\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(cond: bool) {\n            if !cond {\n                Err(())\n            } else {\n                Ok(())\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableSymmetricTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) {\n            /*caret*/if f {\n                println!(\"1\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) {\n            /*caret*/if !f {\n                return;\n            }\n            println!(\"1\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) -> i32 {\n            /*caret*/if f { return 1; }\n            0\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) -> i32 {\n            if !f { return 0; }\n            1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) -> i32 {\n            /*caret*/if f { return 1; }\n            return 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) -> i32 {\n            if !f { return 0; }\n            1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool) -> i32 {\n            /*caret*/if f { println!(\"1\"); }\n            0\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) -> i32 {\n            /*caret*/if f {\n                if g { return 1; }\n            }\n            0\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in function 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) {\n            /*caret*/if f {\n                return;\n            }\n            if g {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) {\n            if !f {\n                if g {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else nested 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableSymmetricTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) -> i32 {\n            if f {\n                /*caret*/if g {\n                    return 1;\n                }\n                return 2;\n            }\n            0\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) -> i32 {\n            if f {\n                /*caret*/if !g {\n                    return 2;\n                }\n                return 1;\n            }\n            0\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else nested 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: bool, g: bool) -> i32 {\n            if f {\n                /*caret*/if g {\n                    return 1;\n                }\n            }\n            0\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in loop 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableSymmetricTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for f in [false, true] {\n                /*caret*/if f {\n                    println(\"1\");\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for f in [false, true] {\n                /*caret*/if !f {\n                    continue;\n                }\n                println(\"1\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in loop 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for f in [false, true] {\n                /*caret*/if f {\n                    println(\"1\");\n                    continue;\n                }\n                println(\"2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for f in [false, true] {\n                if !f {\n                    println(\"2\");\n                    continue;\n                }\n                println(\"1\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in loop 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for f in [false, true] {\n                /*caret*/if f {\n                    println(\"1\");\n                }\n                println(\"2\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else in loop 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            for f in [false, true] {\n                /*caret*/if f {\n                    return 1;\n                }\n                return 2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            for f in [false, true] {\n                if !f {\n                    return 2;\n                }\n                return 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else with labeled break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    /*caret*/if f {\n                        println!(\"1\");\n                        break 'outer;\n                    }\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    if !f {\n                        continue;\n                    }\n                    println!(\"1\");\n                    break 'outer;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else inside match 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = match y {\n                0 => 1,\n                _ => {\n                    /*caret*/if f {\n                        return 1;\n                    }\n                    return 2;\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = match y {\n                0 => 1,\n                _ => {\n                    if !f {\n                        return 2;\n                    }\n                    return 1;\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else inside match 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = match y {\n                0 => 1,\n                _ => {\n                    /*caret*/if f {\n                        return;\n                    }\n                    3\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else return without semicolon 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*caret*/if f {\n                return 1\n            }\n            return 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if !f {\n                return 2;\n            }\n            1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else return without semicolon 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*caret*/if f {\n                bar1();\n                return\n            }\n            bar2();\n            return\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if !f {\n                bar2();\n                return;\n            }\n            bar1();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else continue without semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    /*caret*/if f {\n                        bar1();\n                        continue 'inner\n                    }\n                    bar2();\n                    continue 'outer\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    if !f {\n                        bar2();\n                        continue 'outer;\n                    }\n                    bar1();\n                    continue 'inner;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else break without semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    /*caret*/if f {\n                        bar1();\n                        break 'inner\n                    }\n                    bar2();\n                    break 'outer\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'outer: loop {\n                'inner: loop {\n                    if !f {\n                        bar2();\n                        break 'outer;\n                    }\n                    bar1();\n                    break 'inner;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            // a\n            /*caret*/if f {   // b\n                // c\n                println!(\"1\"); // d\n                return 1; // e\n            } // f\n            // g\n            println!(\"2\"); // h\n            2 // i\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            // a\n            /*caret*/if !f {   // f\n                // g\n                println!(\"2\"); // h\n                return 2; // i\n            } // b\n            // c\n            println!(\"1\"); // d\n            1 // e\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

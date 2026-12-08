@@ -1,0 +1,614 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroExpansionCachingTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroExpansionCachingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test edit call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a/*caret*/);\n        bar!(b);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit call`() = checkReExpanded(type(), \"\"\"\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a/*caret*/);\n        bar!(b);\n    \"\"\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test edit def 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:ident) => { mod $ i {/*caret*/} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a);\n        bar!(b);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit def 1`() = checkReExpanded(type(), \"\"\"\n        macro_rules! foo { ($ i:ident) => { mod $ i {/*caret*/} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a);\n        bar!(b);\n    \"\"\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test edit def 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:ident) => { mod $ i {/*caret*/} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        macro_rules! if_std { ($ i:item) => { $ i } }\n        foo!(a);\n        if_std! { if_std! { if_std! { foo!(b); } } }\n        bar!(b);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit def 2`() = checkReExpanded(type(), \"\"\"\n        macro_rules! foo { ($ i:ident) => { mod $ i {/*caret*/} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        macro_rules! if_std { ($ i:item) => { $ i } }\n        foo!(a);\n        if_std! { if_std! { if_std! { foo!(b); } } }\n        bar!(b);\n    \"\"\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test edit def 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { () => { foo!(a/*caret*/); } }\n        bar!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit def 3`() = checkReExpanded(type(), \"\"\"\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { () => { foo!(a/*caret*/); } }\n        bar!();\n    \"\"\", \"bar\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test edit def 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => { mod a/*caret*/ {} } }\n        macro_rules! bar { () => { foo!(); } }\n        bar!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit def 4`() = checkReExpanded(type(), \"\"\"\n        macro_rules! foo { () => { mod a/*caret*/ {} } }\n        macro_rules! bar { () => { foo!(); } }\n        bar!();\n    \"\"\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test stub call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpandedTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"main.rs\", \"aaa\", \"aab\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n        bar!(bbb);\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo"
+        }
+       ]
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test stub call 1`() = checkReExpandedTree(replaceInFile(\"main.rs\", \"aaa\", \"aab\"), \"\"\"\n    //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n        bar!(bbb);\n    \"\"\", listOf(\"foo\"), allowDumbMode = false)"
+  },
+  {
+   "name": "test stub call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpandedTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"main.rs\", \"//\", \"\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n        //bar!(bbb);\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test stub call 2`() = checkReExpandedTree(replaceInFile(\"main.rs\", \"//\", \"\"), \"\"\"\n    //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n        //bar!(bbb);\n    \"\"\", listOf(\"bar\"))"
+  },
+  {
+   "name": "test add a call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\b\\b\\b\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { mod foo {} }\n        }\n        // /*caret*/foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add a call`() = checkExpansionAfterAction(type(\"\\b\\b\\b\"), \"\"\"\n        macro_rules! foo {\n            () => { mod foo {} }\n        }\n        // /*caret*/foo!();\n    \"\"\", \"\"\"\n        mod foo {}\n    \"\"\")"
+  },
+  {
+   "name": "test add a second call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"foo!(bar);\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        foo!();\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add a second call 1`() = checkExpansionAfterAction(type(\"foo!(bar);\"), \"\"\"\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        foo!();\n        /*caret*/\n    \"\"\", \"\"\"\n        mod foo {}\n    \"\"\", \"\"\"\n        mod bar {}\n    \"\"\")"
+  },
+  {
+   "name": "test add a second call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\b\\b\\b\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        foo!();\n        // /*caret*/foo!(bar);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add a second call 2`() = checkExpansionAfterAction(type(\"\\b\\b\\b\"), \"\"\"\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        foo!();\n        // /*caret*/foo!(bar);\n    \"\"\", \"\"\"\n        mod foo {}\n    \"\"\", \"\"\"\n        mod bar {}\n    \"\"\")"
+  },
+  {
+   "name": "test remove a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"//\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { mod foobar {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        /*caret*/foo!();\n        foo!(a);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove a macro`() = checkExpansionAfterAction(type(\"//\"), \"\"\"\n        macro_rules! foo {\n            () => { mod foobar {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        /*caret*/foo!();\n        foo!(a);\n    \"\"\", \"\"\"\n        mod a {}\n    \"\"\")"
+  },
+  {
+   "name": "test edit-save-reload document",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"\\b\\b\\b\")\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n\n        FileDocumentManager.getInstance().saveAllDocuments()\n        FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))\n\n        myFixture.file.childrenOfType<RsMacroCall>()\n            .forEach { it.expansion }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        // /*caret*/fn foobar(){}fn foobar(){}fn foobar(){}\n\n        foo!();\n        foo!(bar);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit-save-reload document`() = checkExpansionAfterAction({\n        myFixture.type(\"\\b\\b\\b\")\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n\n        FileDocumentManager.getInstance().saveAllDocuments()\n        FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))\n\n        myFixture.file.childrenOfType<RsMacroCall>()\n            .forEach { it.expansion }\n    }, \"\"\"\n        macro_rules! foo {\n            () => { mod foo {} }\n            ($ i:ident) => { mod $ i {} }\n        }\n        // /*caret*/fn foobar(){}fn foobar(){}fn foobar(){}\n\n        foo!();\n        foo!(bar);\n    \"\"\", \"\"\"\n        mod foo {}\n    \"\"\", \"\"\"\n        mod bar {}\n    \"\"\")"
+  },
+  {
+   "name": "test add 1st macro to expansion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\b\\b\\b\\b\\b\\b\\b\\b\\bfoo!{struct S;}\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n\n        foo! {\n            struct S;/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add 1st macro to expansion`() = checkExpansionAfterAction(type(\"\\b\\b\\b\\b\\b\\b\\b\\b\\bfoo!{struct S;}\"), \"\"\"\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n\n        foo! {\n            struct S;/*caret*/\n        }\n    \"\"\", \"\"\"\n        struct S;\n    \"\"\")"
+  },
+  {
+   "name": "test add 2nd macro to expansion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkExpansionAfterAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"foo!{struct S3;}\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n\n        foo! {\n            struct S1;\n            foo!{struct S2;}\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        struct S3;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add 2nd macro to expansion`() = checkExpansionAfterAction(type(\"foo!{struct S3;}\"), \"\"\"\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n\n        foo! {\n            struct S1;\n            foo!{struct S2;}\n            /*caret*/\n        }\n    \"\"\", \"\"\"\n        struct S1;\n        struct S2;\n        struct S3;\n    \"\"\")"
+  },
+  {
+   "name": "test a macro change that leaves the first 2 letters of mixHash the same as before the change",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionTask.MoveToTheSameDir::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\b\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($l:literal) => {fn foo() { $l; }};\n        }\n        foo!(18/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "allowDumbMode",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@CheckTestmarkHit(MacroExpansionTask.MoveToTheSameDir::class)\n    fun `test a macro change that leaves the first 2 letters of mixHash the same as before the change`() = checkReExpanded(type(\"\\b\"), \"\"\"\n        macro_rules! foo {\n            (${'$'}l:literal) => {fn foo() { ${'$'}l; }};\n        }\n        foo!(18/*caret*/);\n    \"\"\", \"foo\", allowDumbMode = false)"
+  },
+  {
+   "name": "test macro call inside an impl is expanded using a stub",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "macro_rules! foo {\n    () => { fn bar(&self) {} };\n}\nstruct S;\nimpl S {\n    foo!();\n}"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "macroCall.parent is RsMembers"
+      },
+      {
+       "kind": "code",
+       "text": "{ macroCall.parent }"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expansion.file.stub != null"
+      },
+      {
+       "kind": "code",
+       "text": "{ \"The macro expansion does not use a stub\" }"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expandedElement is RsFunction"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expandedElement.stub != null"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expandedElement.greenStub != null"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expandedElement.stub == null"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expansion.file.stub == null"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test macro call inside an impl is expanded using a stub`() {\n        InlineFile(\"\"\"\n            macro_rules! foo {\n                () => { fn bar(&self) {} };\n            }\n            struct S;\n            impl S {\n                foo!();\n            }\n        \"\"\".trimIndent())\n\n        val macroCall = myFixture.file.descendantsOfType<RsMacroCall>().single()\n        check(macroCall.parent is RsMembers) { macroCall.parent }\n        val expansion = macroCall.expansion ?: error(\"The macro has not been expanded\")\n        check(expansion.file.stub != null) { \"The macro expansion does not use a stub\" }\n        val expandedElement = expansion.elements.single()\n        check(expandedElement is RsFunction)\n        check(expandedElement.stub != null)\n        check(expandedElement.greenStub != null)\n\n        expandedElement.text // Switch to AST\n\n        check(expandedElement.stub == null)\n        check(expansion.file.stub == null)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun type(text: String = \"a\"): () -> Unit = {\n        myFixture.type(text)\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n    }",
+  "private fun replaceInFile(path: String, find: String, replace: String): (TestProject) -> Unit = { p ->\n        val file = p.file(path)\n        runWriteAction {\n            VfsUtil.saveText(file, VfsUtil.loadText(file).replace(find, replace))\n        }\n    }",
+  "private fun List<RsMacroCall>.collectStamps(): Map<String, Long> =\n        associate {\n            val expansion = it.expansion ?: error(\"failed to expand macro ${it.path.referenceName.orEmpty()}!\")\n            val first = expansion.elements.firstOrNull()\n                ?: error(\"Macro expanded to empty ${it.path.referenceName.orEmpty()}!\")\n            check(first.isValid)\n            it.path.referenceName.orEmpty() to expansion.file.virtualFile.timeStamp\n        }",
+  "private fun PsiFile.collectMacros(): List<RsMacroCall> =\n        stubChildrenOfType<RsMacroCall>().flatMap { macroCall ->\n            val calls = macroCall.expansion?.elements\n                ?.flatMap<RsExpandedElement, RsMacroCall> { it.stubDescendantsOfTypeOrSelf() }\n            listOf(macroCall) + calls.orEmpty()\n        }",
+  "private fun countDumbModeEnters(): DumbModeCounter {\n        val counter = DumbModeCounter()\n        HeavyProcessLatch.INSTANCE.addListener(testRootDisposable, counter)\n        return counter\n    }",
+  "private fun checkReExpanded(\n        action: () -> Unit,\n        @Language(\"Rust\") code: String,\n        vararg names: String,\n        allowDumbMode: Boolean = true,\n    ) {\n        InlineFile(code.trimIndent()).withCaret()\n        val oldStamps = myFixture.file.collectMacros().collectStamps()\n        val dumbModeCounter = countDumbModeEnters()\n        action()\n        val collectMacros = myFixture.file.collectMacros()\n        val changed = collectMacros.collectStamps().entries\n            .filter { oldStamps[it.key] != it.value }\n            .map { it.key }\n        check(changed == names.toList()) {\n            \"Expected to re-expand ${names.asList()}, re-expanded $changed instead\"\n        }\n        if (!allowDumbMode) {\n            dumbModeCounter.checkDumbModeWasNotEntered()\n        }\n    }",
+  "private fun checkReExpandedTree(\n        action: (p: TestProject) -> Unit,\n        @Language(\"Rust\") code: String,\n        names: List<String>,\n        allowDumbMode: Boolean = true,\n    ) {\n        val p = fileTreeFromText(code).create()\n        val file = p.psiFile(\"main.rs\") as RsFile\n        PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter({\n            it.fileSystem !is MacroExpansionFileSystem\n        }, testRootDisposable)\n        val oldStamps = file.collectMacros().collectStamps()\n        val dumbModeCounter = countDumbModeEnters()\n        action(p)\n        assertNotNull(file.stub)\n        val changed = file.collectMacros().collectStamps().entries\n            .filter { oldStamps[it.key] != it.value }\n            .map { it.key }\n        check(changed == names) {\n            \"Expected to re-expand $names, re-expanded $changed instead\"\n        }\n        if (!allowDumbMode) {\n            dumbModeCounter.checkDumbModeWasNotEntered()\n        }\n    }",
+  "private fun checkExpansionAfterAction(\n        action: () -> Unit,\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\") vararg expectedExpansions: String\n    ) {\n        InlineFile(code)\n\n        action()\n\n        checkAllMacroExpansionsInFile(myFixture.file, expectedExpansions.map { Pair<String, Testmark?>(it, null) }.toTypedArray())\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsMacroExpansionCachingTest.DumbModeCounter",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun processStarted(op: HeavyProcessLatch.Operation) {\n            if (op.type == HeavyProcessLatch.Type.Indexing) {\n                count++\n            }\n        }",
+    "override fun processFinished(op: HeavyProcessLatch.Operation) {}",
+    "fun checkDumbModeWasNotEntered() {\n            check(count == 0) {\n                \"Expected Dumb Mode is not entered, actually Dumb Mode has been entered $count time(s)\"\n            }\n        }"
+   ],
+   "properties": [
+    "var count = 0"
+   ]
+  }
+ ]
+}

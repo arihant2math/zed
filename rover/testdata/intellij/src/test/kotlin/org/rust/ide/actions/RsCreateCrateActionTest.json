@@ -1,0 +1,106 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/RsCreateCrateActionTest.kt",
+ "package": "org.rust.ide.actions",
+ "class": "RsCreateCrateActionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test create with file context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "createProjectScaffold",
+     "args": [],
+     "defined_in": "RsCreateCrateActionTest"
+    },
+    {
+     "callee": "createCrate",
+     "args": [
+      {
+       "kind": "code",
+       "text": "main"
+      },
+      {
+       "kind": "string",
+       "value": "crate1"
+      }
+     ],
+     "defined_in": "RsCreateCrateActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test create with file context`() {\n        createProjectScaffold()\n\n        val main = cargoProjectDirectory.findFileByRelativePath(\"Cargo.toml\") ?: error(\"Main file was not found\")\n        createCrate(main, \"crate1\")\n    }"
+  },
+  {
+   "name": "test create binary crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "createProjectScaffold",
+     "args": [],
+     "defined_in": "RsCreateCrateActionTest"
+    },
+    {
+     "callee": "createCrate",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoProjectDirectory"
+      },
+      {
+       "kind": "string",
+       "value": "crate1"
+      }
+     ],
+     "defined_in": "RsCreateCrateActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test create binary crate`() {\n        createProjectScaffold()\n        createCrate(cargoProjectDirectory, \"crate1\")\n    }"
+  },
+  {
+   "name": "test create library crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "createProjectScaffold",
+     "args": [],
+     "defined_in": "RsCreateCrateActionTest"
+    },
+    {
+     "callee": "createCrate",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoProjectDirectory"
+      },
+      {
+       "kind": "string",
+       "value": "crate1"
+      },
+      {
+       "kind": "named",
+       "name": "binary",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsCreateCrateActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test create library crate`() {\n        createProjectScaffold()\n        createCrate(cargoProjectDirectory, \"crate1\", binary = false)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun createCrate(file: VirtualFile, name: String, binary: Boolean = true) {\n        withMockCargoNewCrateUi(object : CargoNewCrateUI {\n            override fun selectCargoCrateSettings(): CargoNewCrateSettings {\n                return CargoNewCrateSettings(binary, name)\n            }\n        }) {\n            myFixture.launchAnAction(\"Rust.NewCargoCrate\", CommonDataKeys.VIRTUAL_FILE to file)\n        }\n\n        val src = if (binary) \"main\" else \"lib\"\n\n        val main = cargoProjectDirectory.findFileByRelativePath(\"$name/src/$src.rs\")\n            ?: error(\"Source file was not found for crate $name\")\n        val pkg = project.cargoProjects.findPackageForFile(main) ?: error(\"Package was not found for file $main\")\n        assertEquals(1, pkg.targets.size)\n    }",
+  "private fun createProjectScaffold() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n                \"\"\")\n            }\n        }.create()\n    }"
+ ]
+}

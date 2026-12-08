@@ -1,0 +1,438 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsQuoteHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsQuoteHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test don't complete char quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <caret>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            '<caret>\n        }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete byte quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b<caret>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b'<caret>'\n        }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte literal with single quote before",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        b'<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        b''<caret>\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte literal with single quote after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        b<caret>'\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        b'<caret>\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete string quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        \"<caret>\"\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete byte string quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        b<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        b\"<caret>\"\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete raw string quotes with hashes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r###<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r###\"<caret>\"### }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete raw string quotes no hashes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r\"<caret>\" }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete raw byte string quotes with hashes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r###<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r###\"<caret>\"### }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete raw byte string quotes no hashes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() { let _ = r\"<caret>\" }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double quote in raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        r###\"Hello, <caret> World!\"###\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        r###\"Hello, \"<caret> World!\"###\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single quote in raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        r###\"Hello, <caret> World!\"###\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        r###\"Hello, '<caret> World!\"###\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double quote in empty raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        r#\"<caret>\"#\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        r#\"\"<caret>\"#\n    "
+      },
+      {
+       "kind": "char",
+       "value": "\""
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single quote in empty raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        r#\"<caret>\"#\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        r#\"'<caret>\"#\n    "
+      },
+      {
+       "kind": "char",
+       "value": "'"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test next string is empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUnclosedHeuristic",
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ],
+     "defined_in": "RsQuoteHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test next string starts with space and word",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUnclosedHeuristic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\nhello world\n"
+      }
+     ],
+     "defined_in": "RsQuoteHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test next string starts with number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUnclosedHeuristic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "92"
+      }
+     ],
+     "defined_in": "RsQuoteHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test next string starts with brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUnclosedHeuristic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "{"
+      }
+     ],
+     "defined_in": "RsQuoteHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkUnclosedHeuristic(nextLiteral: String) = doTestByText(\"\"\"\n        fn main() { let _ = <caret>; let _ = \"$nextLiteral\"; }\n    \"\"\", \"\"\"\n        fn main() { let _ = \"<caret>\"; let _ = \"$nextLiteral\"; }\n    \"\"\", '\"')"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/typing/quoteHandler/fixtures\""
+ ]
+}

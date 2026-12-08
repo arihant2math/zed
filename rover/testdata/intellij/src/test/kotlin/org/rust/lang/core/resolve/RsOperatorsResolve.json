@@ -1,0 +1,109 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsOperatorsResolve.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsOperatorsResolve",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test arithmetic binary operators",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testWithAllOps",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "ArithmeticOp.values",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<Bar> for Foo {\n            type Output = Foo;\n            fn $fnName(self, rhs: Bar) -> Foo { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsOperatorsResolve"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test arithmetic binary operators`() = testWithAllOps(ArithmeticOp.values()) { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<Bar> for Foo {\n            type Output = Foo;\n            fn $fnName(self, rhs: Bar) -> Foo { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test equality binary operators",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testWithAllOps",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "EqualityOp.values",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "{ _, _, _, sign ->\n        \"\"\"\n        #[lang = \"eq\"]\n        pub trait PartialEq<Rhs: ?Sized = Self> {\n            fn eq(&self, other: &Rhs) -> bool;\n            fn ne(&self, other: &Rhs) -> bool { !self.eq(other) }\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl PartialEq<Bar> for Foo {\n            fn eq(&self, rhs: &Bar) -> bool { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsOperatorsResolve"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test equality binary operators`() = testWithAllOps(EqualityOp.values()) { _, _, _, sign ->\n        \"\"\"\n        #[lang = \"eq\"]\n        pub trait PartialEq<Rhs: ?Sized = Self> {\n            fn eq(&self, other: &Rhs) -> bool;\n            fn ne(&self, other: &Rhs) -> bool { !self.eq(other) }\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl PartialEq<Bar> for Foo {\n            fn eq(&self, rhs: &Bar) -> bool { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test comparison binary operators",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testWithAllOps",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "ComparisonOp.values",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "{ _, _, _, sign ->\n        \"\"\"\n        #[lang = \"partial_ord\"]\n        pub trait PartialOrd<Rhs: ?Sized = Self>: PartialEq<Rhs> {\n            fn partial_cmp(&self, other: &Rhs) -> Option<Ordering>;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl PartialOrd<Bar> for Foo {\n            fn partial_cmp(&self, other: &Bar) -> Option<Ordering> { unimplemented!() }\n              //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsOperatorsResolve"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test comparison binary operators`() = testWithAllOps(ComparisonOp.values()) { _, _, _, sign ->\n        \"\"\"\n        #[lang = \"partial_ord\"]\n        pub trait PartialOrd<Rhs: ?Sized = Self>: PartialEq<Rhs> {\n            fn partial_cmp(&self, other: &Rhs) -> Option<Ordering>;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl PartialOrd<Bar> for Foo {\n            fn partial_cmp(&self, other: &Bar) -> Option<Ordering> { unimplemented!() }\n              //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            let x = lhs $sign rhs;\n                      //^\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test assignment binary operators",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testWithAllOps",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "ArithmeticAssignmentOp.values",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<Rhs=Self> {\n            fn $fnName(&mut self, rhs: Rhs);\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<Bar> for Foo {\n            fn $fnName(&mut self, rhs: Bar) { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            lhs $sign rhs;\n              //^\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsOperatorsResolve"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test assignment binary operators`() = testWithAllOps(ArithmeticAssignmentOp.values()) { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<Rhs=Self> {\n            fn $fnName(&mut self, rhs: Rhs);\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<Bar> for Foo {\n            fn $fnName(&mut self, rhs: Bar) { unimplemented!() }\n             //X\n        }\n\n        fn foo(lhs: Foo, rhs: Bar) {\n            lhs $sign rhs;\n              //^\n        }\n        \"\"\"\n    }"
+  }
+ ],
+ "helpers": [
+  "private inline fun testWithAllOps(operators: List<OverloadableBinaryOperator>,\n                                      codeGenerator: (String, String, String, String) -> String) {\n        for ((traitName, itemName, fnName, sign) in operators) {\n            checkByCode(codeGenerator(traitName, itemName, fnName, sign))\n        }\n    }"
+ ]
+}

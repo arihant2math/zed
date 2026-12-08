@@ -1,0 +1,304 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsLambdaExprCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsLambdaExprCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete after pipe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32) -> ()) {}\n\n        fn main() {\n            foo(|/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32) -> ()) {}\n\n        fn main() {\n            foo(|i| {/*caret*/});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn() -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn() -> ()) {}\n\n        fn main() {\n            foo(|| {/*caret*/});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arguments of same type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(f: fn(u32, u32, S, bool, bool, S, S) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(f: fn(u32, u32, S, bool, bool, S, S) -> ()) {}\n\n        fn main() {\n            foo(|i/*caret*/, i1, s, x, x1, s1, s2| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct MyStruct;\n        fn foo(f: fn(u32, MyStruct) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct MyStruct;\n        fn foo(f: fn(u32, MyStruct) -> ()) {}\n\n        fn main() {\n            foo(|i/*caret*/, my_struct| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test template",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo\tbar\t1 + 2\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(|foo, bar| 1 + 2/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl Fn",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: impl Fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: impl Fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn Fn",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &dyn Fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &dyn Fn(u32, bool) -> ()) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic Fn",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic FnMut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: FnMut(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: FnMut(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic FnOnce",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: FnOnce(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: FnOnce(u32, bool) -> ()>(f: F) {}\n\n        fn main() {\n            foo(|i/*caret*/, x| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLambdaExprCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        checkByText(before.trimIndent(), after.trimIndent()) {\n            checkCompletion()\n        }\n    }",
+  "private fun doTestWithTemplate(@Language(\"Rust\") before: String, toType: String, @Language(\"Rust\") after: String) {\n        checkByTextWithLiveTemplate(before.trimIndent(), after.trimIndent(), toType) {\n            checkCompletion()\n        }\n    }",
+  "private fun checkCompletion() {\n        val items = myFixture.completeBasic()\n        val item = items.find {\n            it.presentation.itemText == \"|| {}\"\n        } ?: error(\"No lambda completion found\")\n        myFixture.lookup.currentItem = item\n        myFixture.type('\\n')\n    }"
+ ]
+}

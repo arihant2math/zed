@@ -1,0 +1,21 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/RustupTestFixture.kt",
+ "package": "org.rust.cargo",
+ "class": "RustupTestFixture",
+ "kind": "open class",
+ "base_classes": [
+  "BaseFixture"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n\n        setUpAllowedRoots()\n        if (toolchain != null) {\n            project.rustSettings.modifyTemporary(testRootDisposable) { it.toolchain = toolchain }\n        }\n    }",
+  "private fun setUpAllowedRoots() {\n        stdlib?.let { VfsRootAccess.allowRootAccess(testRootDisposable, it.path) }\n\n        val toolchain = toolchain!!\n        val cargoPath = (EnvironmentUtil.getValue(\"CARGO_HOME\")?:\"~/.cargo\")\n            .let { toolchain.expandUserHome(it) }\n            .let { toolchain.toLocalPath(it) }\n            .toPath()\n\n        VfsRootAccess.allowRootAccess(testRootDisposable, cargoPath.toString())\n        // actions-rs/toolchain on CI creates symlink at `~/.cargo` while setting up of Rust toolchain\n        val canonicalCargoPath = cargoPath.toRealPath()\n        if (cargoPath != canonicalCargoPath) {\n            VfsRootAccess.allowRootAccess(testRootDisposable, canonicalCargoPath.toString())\n        }\n\n        VfsRootAccess.allowRootAccess(testRootDisposable, RsPathManager.stdlibDependenciesDir().toString())\n    }"
+ ],
+ "properties": [
+  "val toolchain: RsToolchainBase? by lazy { RsToolchainBase.suggest() }",
+  "val stdlib: VirtualFile? by lazy { (rustup?.downloadStdlib() as? DownloadResult.Ok)?.value }",
+  "private val rustup: Rustup? by lazy { toolchain?.rustup(Paths.get(\".\")) }",
+  "open val skipTestReason: String?\n        get() {\n            if (rustup == null) return \"No rustup\"\n            if (stdlib == null) return \"No stdlib\"\n            return null\n        }"
+ ]
+}

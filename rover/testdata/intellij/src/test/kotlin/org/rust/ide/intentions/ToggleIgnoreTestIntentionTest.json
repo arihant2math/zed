@@ -1,0 +1,80 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ToggleIgnoreTestIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ToggleIgnoreTestIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ToggleIgnoreTestIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add ignore",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[ignore]\n        #[test]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove ignore",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[ignore]\n        #[test]\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no ignore",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

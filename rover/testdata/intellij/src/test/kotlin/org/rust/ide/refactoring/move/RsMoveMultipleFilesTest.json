@@ -1,0 +1,200 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveMultipleFilesTest.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveMultipleFilesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMoveFileTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mod1/foo1.rs"
+        },
+        {
+         "kind": "string",
+         "value": "mod1/foo2.rs"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo1;\n        mod foo2;\n    //- mod2.rs\n    //- mod1/foo1.rs\n        fn func1() {}\n    //- mod1/foo2.rs\n        fn func2() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n    //- mod2.rs\n        mod foo1;\n        mod foo2;\n    //- mod2/foo1.rs\n        fn func1() {}\n    //- mod2/foo2.rs\n        fn func2() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move directory and file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mod1/foo1"
+        },
+        {
+         "kind": "string",
+         "value": "mod1/foo2.rs"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo1;\n        mod foo2;\n    //- mod2.rs\n    //- mod1/foo1/mod.rs\n        fn func1() {}\n    //- mod1/foo2.rs\n        fn func2() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n    //- mod2.rs\n        mod foo1;\n        mod foo2;\n    //- mod2/foo1/mod.rs\n        fn func1() {}\n    //- mod2/foo2.rs\n        fn func2() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move files with cross self references",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mod1/foo1.rs"
+        },
+        {
+         "kind": "string",
+         "value": "mod1/foo2.rs"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo1;\n        mod foo2;\n    //- mod2.rs\n    //- mod1/foo1.rs\n        pub fn func1() {\n            crate::mod1::foo2::func2();\n        }\n    //- mod1/foo2.rs\n        pub fn func2() {\n            crate::mod1::foo1::func1();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n    //- mod2.rs\n        mod foo1;\n        mod foo2;\n    //- mod2/foo1.rs\n        pub fn func1() {\n            crate::mod2::foo2::func2();\n        }\n    //- mod2/foo2.rs\n        pub fn func2() {\n            crate::mod2::foo1::func1();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't move non-rust file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCantMove",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo.txt"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "target"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- foo.txt\n        // foo content\n    "
+      }
+     ],
+     "defined_in": "RsMoveMultipleFilesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't move rust file along with non-rust file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCantMove",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mod1/foo1.rs"
+        },
+        {
+         "kind": "string",
+         "value": "mod1/foo2.txt"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo1;\n    //- mod2.rs\n    //- mod1/foo1.rs\n        fn func1() {}\n    //- mod1/foo2.txt\n        // foo2 content\n    "
+      }
+     ],
+     "defined_in": "RsMoveMultipleFilesTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkCantMove(\n        elementsToMove: Array<String>,\n        targetDirectory: String,\n        @Language(\"Rust\") before: String\n    ) {\n        val testProject = fileTreeFromText(before).create()\n        val (psiElementsToMove, psiTargetDirectory) =\n            getElementsToMoveAndTargetDirectory(elementsToMove, testProject.root, targetDirectory)\n        val canMove = RsMoveFilesOrDirectoriesHandler().canMove(psiElementsToMove, psiTargetDirectory, null)\n        assertFalse(canMove)\n    }"
+ ]
+}

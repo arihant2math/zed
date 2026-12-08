@@ -1,0 +1,121 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsDoubleMustUseInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsDoubleMustUseInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDoubleMustUseInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test double must_use with outer attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `#[must_use]` from the function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        <weak_warning descr=\"This function has a `#[must_use]` attribute, but returns a type already marked as `#[must_use]`\">/*caret*/#[must_use]</weak_warning>\n        fn foo() -> S { S }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn foo() -> S { S }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double must_use with inner attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `#[must_use]` from the function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn foo() -> S {\n            <weak_warning descr=\"This function has a `#[must_use]` attribute, but returns a type already marked as `#[must_use]`\">/*caret*/#![must_use]</weak_warning>\n            S\n        }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn foo() -> S {\n            S\n        }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double must_use with normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `#[must_use]` from the function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        #[must_use]\n        struct S;\n\n        <weak_warning descr=\"This function has a `#[must_use]` attribute, but returns a type already marked as `#[must_use]`\">/*caret*/#[must_use]</weak_warning>\n        fn foo() -> <Struct as Trait>::Item { S }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        #[must_use]\n        struct S;\n\n        fn foo() -> <Struct as Trait>::Item { S }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,10 @@
+{
+ "file": "src/test/kotlin/org/rust/WithDisabledMacroExpansion.kt",
+ "package": "org.rust",
+ "class": "WithDisabledMacroExpansion",
+ "kind": "annotation class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

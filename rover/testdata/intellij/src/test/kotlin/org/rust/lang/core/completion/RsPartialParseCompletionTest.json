@@ -1,0 +1,419 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsPartialParseCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsPartialParseCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tokenizer"
+      },
+      {
+       "kind": "string",
+       "value": "\n            pub fn parse(tokenizer: lexer::Tokenizer) -> ast::Expr {\n                match tok/*caret*/\n            }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tokenizer"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn parse(tokenizer: lexer::Tokenizer) -> ast::Expr {\n            if let Some(_) = tok/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "numbers"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let numbers = vec![1, 2, 3].iter();\n            while let Some(_) = num/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "quuz"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(quuz: bool) {\n            if qu/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "condition"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let condition: bool = true;\n\n            while cond/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Walrus"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Walrus {\n            stomach: Vec<()>\n        }\n\n        fn make_walrus() -> Result<(), Wal/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "AutomatonTrait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait AutomatonTrait { }\n\n        impl Auto/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "AutomatonStruct"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct AutomatonStruct { }\n\n        impl Auto/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Automaton { }\n\n        struct FooBar;\n\n        impl Automaton for Foo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Spam;\n\n        fn main() {\n            let x = Sp/*caret*/\n            ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl method type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct FooBar;\n\n        struct S;\n\n        trait T {\n            fn foo(self, f: &mut FooBar);\n        }\n\n        impl T for S {\n            fn foo(self, f: Fo/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foobar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foobar: i32,\n            frobnicator: i32,\n        }\n\n        fn main() {\n            let _ = S {\n                foo/*caret*/\n                frobnicator: 92\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FooBar;\n\n        static C: Foo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FooBar;\n\n        const C: Foo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use globs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "quux"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::m::{foo, qu/*caret*/ bar};\n\n        mod m {\n            pub fn foo() {}\n            pub fn bar() {}\n            pub fn quux() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        type FooBar = ();\n        struct S(Fo/*caret*/)\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statement recovery",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn ubik() { }\n\n        fn main() {\n            let _ =\n\n            let _ = ubi/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn ubik() { }\n\n        fn main() {\n            let _ =\n\n            let _ = ubik()\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        executeSoloCompletion()\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test statement recovery`() = checkByText(\"\"\"\n        fn ubik() { }\n\n        fn main() {\n            let _ =\n\n            let _ = ubi/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn ubik() { }\n\n        fn main() {\n            let _ =\n\n            let _ = ubik()\n        }\n    \"\"\") {\n        executeSoloCompletion()\n    }"
+  },
+  {
+   "name": "test struct field 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: i32}\n        fn main() { let _ = S { foo: 2, .ba/*caret*/ } }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate;\n        fn foo(x: i32, foo bar: i32, baz: Frob/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate;\n        fn foo(x: i32, foo bar: i32, baz: Frobnicate/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,1250 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/buildtool/CargoBuildManagerTest.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.buildtool",
+ "class": "CargoBuildManagerTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoBuildTest",
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.48.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test build successful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project(bin)"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build successful`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 0,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project(bin)\"\n        )\n    }"
+  },
+  {
+   "name": "test build successful with warning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Unnecessary parentheses around `if` condition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build successful with warning`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn foo() {\n                        if (1 > 2) {\n                            println!(\"Hello!\");\n                        }\n                    }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 1,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Unnecessary parentheses around `if` condition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test build failed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build failed`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() { 0 }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 1,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test build failed (multiple errors)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 3
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build failed (multiple errors)`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() {\n                        1 + \"1\";\n                        2 + \"2\";\n                        3 + \"3\";\n                    }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 3,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Cannot add `&str` to `{integer}`\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test build canceled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build canceled"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{}"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build canceled`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n            }\n        }.create()\n        mockProgressIndicator?.cancel()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build canceled\",\n            errors = 0,\n            warnings = 0,\n            succeeded = false,\n            canceled = true\n        )\n\n        checkEvents {}\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\"\n        )\n    }"
+  },
+  {
+   "name": "test build errors in multiple files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 2
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build errors in multiple files`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"foo.rs\", \"\"\"\n                    fn foo() { 0 }\n                \"\"\")\n                rust(\"bar.rs\", \"\"\"\n                    fn bar() { 0 }\n                \"\"\")\n                rust(\"lib.rs\", \"\"\"\n                    mod foo;\n                    mod bar;\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 2,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test build lib successful bin successful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      },
+      {
+       "kind": "string",
+       "value": "Building... project(bin)"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build lib successful bin successful`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 0,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\",\n            \"Building... project(bin)\"\n        )\n    }"
+  },
+  {
+   "name": "test build lib successful bin failed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      },
+      {
+       "kind": "string",
+       "value": "Building... project(bin)"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build lib successful bin failed`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n                rust(\"main.rs\", \"\"\"\n                    fn main() { 0 }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 1,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\",\n            \"Building... project(bin)\"\n        )\n    }"
+  },
+  {
+   "name": "test build lib failed bin skipped",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build lib failed bin skipped`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() { 0 }\n                \"\"\")\n                rust(\"main.rs\", \"\"\"\n                    fn main() { 0 }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 1,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling project v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling project v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test build multiple packages first successful second successful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            unordered {\n                eventTree {\n                    startEvent(message = \"Compiling first v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling first v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n                eventTree {\n                    startEvent(message = \"Compiling second v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling second v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... first"
+      },
+      {
+       "kind": "string",
+       "value": "Building... first, second"
+      },
+      {
+       "kind": "string",
+       "value": "Building... second"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build multiple packages first successful second successful`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    first = { path = \"../first\" }\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _bar() {}\n                \"\"\")\n                }\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 0,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            unordered {\n                eventTree {\n                    startEvent(message = \"Compiling first v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling first v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n                eventTree {\n                    startEvent(message = \"Compiling second v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling second v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... first\",\n            \"Building... first, second\",\n            \"Building... second\"\n        )\n    }"
+  },
+  {
+   "name": "test build multiple packages first successful second failed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            eventTree {\n                startEvent(message = \"Compiling second v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling second v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... first"
+      },
+      {
+       "kind": "string",
+       "value": "Building... first, second"
+      },
+      {
+       "kind": "string",
+       "value": "Building... second"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build multiple packages first successful second failed`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    first = { path = \"../first\" }\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _bar() { 0 }\n                \"\"\")\n                }\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 1,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            eventTree {\n                startEvent(message = \"Compiling second v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling second v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... first\",\n            \"Building... first, second\",\n            \"Building... second\"\n        )\n    }"
+  },
+  {
+   "name": "test build multiple packages first failed second skipped",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build failed"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... first"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build multiple packages first failed second skipped`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn foo() { 0 }\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    first = { path = \"../first\" }\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _bar() { 0 }\n                \"\"\")\n                }\n            }\n        }.create()\n        val buildResult = buildProject()\n\n        checkResult(\n            buildResult,\n            message = \"Build failed\",\n            errors = 1,\n            warnings = 0,\n            succeeded = false,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                messageEvent(\n                    message = \"Mismatched types\",\n                    kind = MessageEvent.Kind.ERROR\n                )\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = FailureResultImpl(null as Throwable?)\n                )\n            }\n            finishBuildEvent(\n                message = \"Build failed\",\n                result = FailureResultImpl(null as Throwable?)\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... first\"\n        )\n    }"
+  },
+  {
+   "name": "test check successful with warning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Checking project v0.1.0\")\n                messageEvent(\n                    message = \"Unnecessary parentheses around `if` condition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Checking project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test check successful with warning`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn foo() {\n                        if (1 > 2) {\n                            println!(\"Hello!\");\n                        }\n                    }\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject(\"check\")\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 1,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Checking project v0.1.0\")\n                messageEvent(\n                    message = \"Unnecessary parentheses around `if` condition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Checking project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  },
+  {
+   "name": "test check (clippy) successful with warning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildResult"
+      },
+      {
+       "kind": "named",
+       "name": "message",
+       "value": {
+        "kind": "string",
+        "value": "Build finished"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "errors",
+       "value": {
+        "kind": "literal",
+        "value": 0
+       }
+      },
+      {
+       "kind": "named",
+       "name": "warnings",
+       "value": {
+        "kind": "literal",
+        "value": 1
+       }
+      },
+      {
+       "kind": "named",
+       "name": "succeeded",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "named",
+       "name": "canceled",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Checking project v0.1.0\")\n                messageEvent(\n                    message = \"This lifetime isn't used in the function definition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Checking project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    },
+    {
+     "callee": "checkProgressIndicator",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Building..."
+      },
+      {
+       "kind": "string",
+       "value": "Waiting for the current build to finish..."
+      },
+      {
+       "kind": "string",
+       "value": "Building... project"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test check (clippy) successful with warning`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn _foo<'a>() {}\n                \"\"\")\n            }\n        }.create()\n        val buildResult = buildProject(\"clippy\")\n\n        checkResult(\n            buildResult,\n            message = \"Build finished\",\n            errors = 0,\n            warnings = 1,\n            succeeded = true,\n            canceled = false\n        )\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Checking project v0.1.0\")\n                messageEvent(\n                    message = \"This lifetime isn't used in the function definition\",\n                    kind = MessageEvent.Kind.WARNING\n                )\n                finishEvent(\n                    message = \"Checking project v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n\n        checkProgressIndicator(\n            \"Building...\",\n            \"Waiting for the current build to finish...\",\n            \"Building... project\"\n        )\n    }"
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,514 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsNeedsDropTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsNeedsDropTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test primitive type doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = usize;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesn't need drop when struct doesn't have fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T = S;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test needs drop when struct's fields need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: Droppable\n        }\n        type T = S;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesn't need drop when struct's fields don't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        type T = S;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test needs drop when impl Drop trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = Droppable;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct needs drop when generic param needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct GenericStruct<T> {\n            a: i32,\n            b: T\n        }\n        type A = GenericStruct<Droppable>;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct doesn't need drop when generic param doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct GenericStruct<T> {\n            a: i32,\n            b: T\n        }\n        type B = GenericStruct<f32>;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesn't need drop when type that needs drop is wrapped in ManuallyDrop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"manually_drop\"]\n        pub struct ManuallyDrop<T: ?Sized> {\n            value: T,\n        }\n        struct S {\n            a: Droppable\n        }\n        type B = ManuallyDrop<S>;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple needs drop when contains type that needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = (Droppable, u32);\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple doesn't need drop when contains only types that doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = (i8, u32);\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array needs drop when contains type that needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = [Droppable; 2];\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array doesn't need drop when contains type that doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = [u32; 2];\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum needs drop when any enum value contains type that needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum S {\n            Foo(Droppable),\n            Bar\n        }\n\n        type B = S;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum doesn't need drop when all of enum values don't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum S {\n            Foo,\n            Bar\n        }\n\n        type B = S;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum needs drop when generic param needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum GenericEnum<Q, W, E> {\n            Z(Q), X(W), C(E)\n        }\n\n        type B = GenericEnum<Droppable, u8, i32>;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = UnknownType;\n               //^ ?needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unions cannot contain fields that may need dropping thus they don't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union A {\n            f1: i32,\n            f2: String\n        }\n        type B = A;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test references doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = &[Droppable];\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = *const Droppable;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function doesn't need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type B = fn() -> i32;\n               //^ !needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n        type B = dyn T;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n\n        fn foo(bar: impl T) {}\n                  //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter unknown if needs drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { f1: T }\n                        //^ ?needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursion limit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n            f1: u32\n        }\n\n        struct A {\n            f1: B\n        }\n\n        type T = A;\n               //^ needs_drop\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![recursion_limit = \"1\"]\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct needs drop when its fields need drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B(Droppable);\n\n        type T = B;\n               //^ needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test projection type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn foo<T: Trait>() -> T::Item { unimplemented!() }\n                            //^ ?needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(a: T) -> T {\n            a\n        }\n\n        fn bar() {\n            let b = foo::<_>(8);\n                        //^ ?needs_drop\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with unknown field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A(Unknown)\n        }\n\n        type T = E;\n               //^ ?needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with unknown field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f1: (Unknown)\n        }\n\n        type T = E;\n               //^ ?needs_drop\n    "
+      }
+     ],
+     "defined_in": "RsNeedsDropTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Rust\") beforeCode: String = \"\") {\n        val fullTestCode = \"\"\"\n            $beforeCode\n\n            #[lang = \"copy\"]   pub trait Copy {}\n            #[lang = \"drop\"]   pub trait Drop {}\n\n            struct Droppable;\n            impl Drop for Droppable {}\n\n            $code\n        \"\"\"\n\n        InlineFile(fullTestCode)\n\n        val (typeRef, data) = findElementAndDataInEditor<RsTypeReference>()\n        val dataNeedsDrop = when (data) {\n            \"needs_drop\" -> ThreeValuedLogic.True\n            \"!needs_drop\" -> ThreeValuedLogic.False\n            \"?needs_drop\" -> ThreeValuedLogic.Unknown\n            else -> error(\"Unknown marker: `$data`\")\n        }\n\n        val lookup = ImplLookup.relativeTo(typeRef)\n        val needsDrop = lookup.needsDrop(typeRef.rawType, typeRef)\n\n        check(dataNeedsDrop == needsDrop) {\n            when(dataNeedsDrop) {\n                ThreeValuedLogic.True -> \"Type needs drop\"\n                ThreeValuedLogic.False -> \"Type does not need drop\"\n                ThreeValuedLogic.Unknown -> \"Unknown if type needs drop\"\n            } + \" but was $needsDrop\"\n        }\n    }"
+ ]
+}

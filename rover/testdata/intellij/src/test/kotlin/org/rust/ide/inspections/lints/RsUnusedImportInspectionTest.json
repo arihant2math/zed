@@ -1,0 +1,1474 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnusedImportInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnusedImportInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedImportInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unused import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S`\">use super::foo::S;</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused import in group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T;\n        }\n\n        mod bar {\n            use super::foo::{S, <warning descr=\"Unused import: `T`\">T</warning>};\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test annotate whole unused group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T1;\n            pub struct T2;\n        }\n\n        mod bar {\n            use super::foo::{S, <warning descr=\"Unused import: `{T1, T2}`\">{T1, T2}</warning>};\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test annotate whole unused use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T1;\n            pub struct T2;\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::{S, {T1, T2}}`\">use super::foo::{S, {T1, T2}};</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused import with nested path in group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct R;\n            pub mod bar {\n                pub struct S;\n            }\n        }\n\n        mod bar {\n            use super::foo::{R, <warning descr=\"Unused import: `bar::S`\">bar::S</warning>};\n\n            fn bar(_: R) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import used in type context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use super::foo::S;\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import used in expr context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S {\n                pub fn foo() {}\n            }\n        }\n\n        mod bar {\n            use super::foo::S;\n\n            fn bar() {\n                S::foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public reexport in lib crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /*caret*/\n        pub mod foo {\n            pub struct S {}\n        }\n\n        pub use foo::S;\n        <warning descr=\"Unused import: `foo::S`\">pub(crate) use foo::S;</warning>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public reexport in bin crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*caret*/\n        pub mod foo {\n            pub struct S {}\n        }\n\n        <warning descr=\"Unused import: `foo::S`\">pub use foo::S;</warning>\n        <warning descr=\"Unused import: `foo::S`\">pub(crate) use foo::S;</warning>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shadowed path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {}\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S`\">use super::foo::S;</warning>\n            fn bar() {\n                let S = 1;\n                let x = S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path with global import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {}\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S`\">use super::foo::S;</warning>\n            fn bar(s: crate::foo::S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused multi-resolve import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub const S: u32 = 1;\n            pub struct S {}\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S`\">use super::foo::S;</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used multi-resolve import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub const S: u32 = 1;\n            pub struct S {}\n        }\n\n        mod bar {\n            use super::foo::S;\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled usage",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {}\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S`\">use super::foo::S;</warning>\n\n            #[cfg(not(intellij_rust))]\n            fn bar() {\n                let s: S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled import and usage",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {}\n        }\n\n        mod bar {\n            #[cfg(not(intellij_rust))]\n            use crate::foo::S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Trait {\n                fn method(&self);\n            }\n        }\n\n        mod bar {\n            use super::foo::Trait;\n\n            struct S;\n            impl super::foo::Trait for S {\n                fn method(&self) {}\n            }\n\n            fn bar(s: S) {\n                s.method();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used trait associated constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Trait {\n                const FOO: u32;\n            }\n        }\n\n        mod bar {\n            use super::foo::Trait;\n\n            struct S;\n            impl super::foo::Trait for S {\n                const FOO: u32 = 1;\n            }\n\n            fn bar() {\n                let _ = S::FOO;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used trait method with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Trait {\n                fn method(&self);\n            }\n        }\n\n        mod bar {\n            use super::foo::Trait as T;\n\n            struct S;\n            impl super::foo::Trait for S {\n                fn method(&self) {}\n            }\n\n            fn bar(s: S) {\n                s.method();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used trait method with type qualifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                fn func() {}\n            }\n            impl<T> Foo for T {}\n        }\n\n        mod bar {\n            use crate::foo::Foo;\n            fn main() {\n                <()>::func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused import with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S as T`\">use super::foo::S as T;</warning>\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused import with alias 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T;\n        }\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::S as T`\">use super::foo::S as T;</warning>\n            mod inner {\n                fn bar(_: crate::foo::T) {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used import with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use super::foo::S as T;\n\n            fn bar(_: T) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused self import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub struct S;\n            }\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::bar::{self}`\">use super::foo::bar::{self};</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used self import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        mod bar {\n            use super::foo::baz::{self};\n\n            fn bar(_: baz::S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused star import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::*`\">use super::foo::*;</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used star import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use super::foo::*;\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test star import reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub struct S;\n            }\n            pub use bar::S as T;\n        }\n\n        mod bar {\n            use super::foo::*;\n\n            fn bar(_: T) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test star import star reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub struct S;\n            }\n            pub use bar::*;\n        }\n\n        mod bar {\n            use super::foo::*;\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used star import in group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub struct S;\n            }\n        }\n\n        mod bar {\n            use super::foo::{bar::*};\n\n            fn bar(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in same module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       mod foo {\n            mod bar {\n                pub struct S;\n            }\n            mod baz {\n                use super::bar::S;\n                use S as T;\n\n                fn fun(_: T) {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused import in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        fn bar() {\n            <warning descr=\"Unused import: `foo::S`\">use foo::S;</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used import in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            fn bar() {\n                use super::foo::S;\n                let _: S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage inside macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        mod bar {\n            use super::foo::S;\n\n            macro_rules! handle {\n                ($ p:path) => {\n                    let _: $ p;\n                }\n            }\n\n            fn bar() {\n                handle!(S);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage inside derive proc macro expansion",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar;\n        mod foo {\n            use test_proc_macros::DeriveImplForFoo;\n            use crate::Bar;\n            #[derive(DeriveImplForFoo)]\n            struct Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage inside attribute proc macro expansion",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        mod foo {\n            use test_proc_macros::attr_replace_with_attr;\n            use crate::Foo;\n            #[attr_replace_with_attr(fn bar(_: Foo) {})]\n            fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage inside attribute proc macro expansion 2",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn bar() {}\n        }\n        /*warning descr=\"Unused import: `inner::bar`\"*/use inner::bar;/*warning**/\n\n        struct Foo {}\n        impl Foo {\n            #[test_proc_macros::attr_replace_with_attr]\n            fn foo() {\n                bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny lint",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused_imports)]\n\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            <error descr=\"Unused import: `super::foo::S`\">use super::foo::S;</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny lint group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused)]\n\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            <error descr=\"Unused import: `super::foo::S`\">use super::foo::S;</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            <warning descr=\"Unused import: `super::foo::{}`\">use super::foo::{};</warning>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {}\n\n        mod baz {\n            use foo::S;\n            use super::bar::T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use imported item in use speck 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub fn func() {}\n        }\n        mod foo {\n            use crate::bar;\n            use bar::func;\n\n            fn main() {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use imported item in use speck 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub fn func() {}\n        }\n        mod foo {\n            use crate::bar;\n            use bar::{func};\n\n            fn main() {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use imported item in use speck with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub fn foo1() {}\n            pub fn foo2() {}\n        }\n        mod foo {\n            use crate::bar::{foo1, foo2};\n            use {foo1 as bar1, foo2 as bar2};\n\n            fn foo() {\n                bar1();\n                bar2();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use imported item in pat ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A { A1, A2(u32) }\n\n        mod bar {\n            use crate::A;\n            use crate::A::A1;\n            use crate::A::A2;\n\n            fn main(a: A) {\n                match a {\n                    A1 => {}\n                    A2(_) => {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test star import name imported multiple times",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        mod mod2 {\n            <warning descr=\"Unused import: `crate::mod1::foo`\">pub use crate::mod1::foo;</warning>\n            pub fn bar() {}\n        }\n        mod test {\n            <warning descr=\"Unused import: `crate::mod2::*`\">use crate::mod2::*;</warning>\n            use crate::mod1::foo as bar;\n\n            fn baz() {\n                bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[macro_export]\n            macro_rules! mac { () => {} }\n        }\n\n        mod bar {\n            use crate::mac;\n            fn baz() {\n                mac!();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[macro_export]\n            macro_rules! mac { () => {} }\n        }\n\n        mod bar {\n            fn baz() {\n                <warning descr=\"Unused import: `crate::mac`\">use crate::mac;</warning>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used qualified macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[macro_export]\n            macro_rules! gen_ {\n                () => {};\n            }\n            pub use gen_ as gen;\n        }\n\n        mod bar {\n            use crate::foo;\n            fn main() {\n                foo::gen!();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            use super::foo::Baz;\n\n            fn baz(x: Baz) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import unused in child module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        <warning descr=\"Unused import: `foo::S`\">use foo::S;</warning>\n\n        mod bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (direct reference)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            fn fun(_: super::S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (named import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            use super::S;\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (glob import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            use super::*;\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (transitive glob import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar1 {\n            pub use crate::*;\n        }\n        mod bar2 {\n            use crate::bar1::*;\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (private transitive glob import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        <warning descr=\"Unused import: `foo::S`\">use foo::S;</warning>\n\n        mod bar1 {\n            <warning descr=\"Unused import: `crate::*`\">use crate::*;</warning>\n        }\n        mod bar2 {\n            <warning descr=\"Unused import: `crate::bar1::*`\">use crate::bar1::*;</warning>\n            use crate::foo::S;\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(crate) import used in super module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner1 {\n            pub fn func() {}\n        }\n        pub mod inner2 {\n            pub(crate) use super::inner1::func;\n        }\n\n        fn main() {\n            inner2::func();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(crate) import with alias used in super module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner1 {\n            pub fn func() {}\n        }\n        pub mod inner2 {\n            pub(crate) use super::inner1::func as func2;\n        }\n\n        fn main() {\n            inner2::func2();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module (match pattern)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub const S: i32 = 0;\n        }\n        use foo::S;\n\n        mod bar {\n            use super::*;\n            fn fun() {\n                match 0 {\n                    S => {}\n                    _ => {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module in macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            as_is! {\n                fn fun(_: super::S) {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module in macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            as_is! {\n                use super::S;\n            }\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module in macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "ComparisonFailure"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkByText(\"\"\"\n        mod inner {\n            pub fn bar() {}\n        }\n        use inner::bar;\n\n        mod usage {\n            macro_rules! foo {\n                () => {\n                    fn foo() { super::bar(); }\n                }\n            }\n            foo!();\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test private import used in child module in macro 3`() = expect<ComparisonFailure> {\n    checkByText(\"\"\"\n        mod inner {\n            pub fn bar() {}\n        }\n        use inner::bar;\n\n        mod usage {\n            macro_rules! foo {\n                () => {\n                    fn foo() { super::bar(); }\n                }\n            }\n            foo!();\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test private import used in child module in nested macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            as_is! {\n                as_is! {\n                    fn fun(_: super::S) {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in child module in nested macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        mod foo {\n            pub struct S;\n        }\n        use foo::S;\n\n        mod bar {\n            as_is! {\n                as_is! {\n                    use super::S;\n                }\n            }\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private import used in expanded child module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen_foo {\n            ($($ t:tt)*) => {\n                mod foo {\n                    use super::*;\n                    $($ t)*\n                }\n            };\n        }\n\n        mod inner {\n            pub struct S;\n        }\n        use inner::S;\n        gen_foo! {\n            fn usage(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test writeln macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::io::Write;\n        fn main() {\n            let mut w = Vec::new();\n            writeln!(&mut w, \"test\").unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::HashSet;\n        fn main() {\n            println!(\"{:?}\", HashSet::new());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::HashSet;\n        fn main() {\n            format!(\"{:?}\", HashSet::new());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format macro with trait method call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait {\n            fn method(&self) {}\n        }\n        impl Trait for S {}\n\n        mod inner {\n            use crate::Trait;\n            fn foo(s: crate::S) {\n                format!(\"{:?}\", s.method());\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func() {}\n        }\n        mod test {\n            use crate::inner;\n            #[cfg(not(intellij_rust))]\n            fn foo1() {}\n            fn foo2() {\n                inner::func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled method",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func() {}\n        }\n        mod test {\n            use crate::inner;\n            struct Struct {}\n            impl Struct {\n                #[cfg(not(intellij_rust))]\n                fn foo1() {}\n                fn foo2() {\n                    inner::func();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled in doctests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// use test_project::func;\n        /// ```\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore trait import when there is unresolved related method 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait T {\n                fn func(&self) {}\n            }\n        }\n        mod bar {\n            use crate::foo::T;\n            fn test() {\n                ().func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore trait import when there is unresolved related method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait T {\n                fn func(&self) {}\n            }\n        }\n        mod bar {\n            use crate::foo::T as _;\n            fn test() {\n                ().func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore import when there is unresolved related path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod inner {}\n        }\n        mod bar {\n            use crate::foo::inner;\n            fn test() {\n                let x = inner;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom column macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! column { () => {} }\n    //- main.rs\n        /*caret*/\n        use test_package::column;\n        fn main() {\n            column!();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

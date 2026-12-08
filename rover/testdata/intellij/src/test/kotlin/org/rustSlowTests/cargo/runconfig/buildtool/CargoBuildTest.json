@@ -1,0 +1,219 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/buildtool/CargoBuildTest.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.buildtool",
+ "class": "CargoBuildTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "Suppress",
+   "args": [
+    {
+     "kind": "string",
+     "value": "EqualsOrHashCode"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        testBuildViewManager = TestBuildViewManager(project)\n        project.replaceService(BuildViewManager::class.java, testBuildViewManager, testRootDisposable)\n        mockProgressIndicator = MockProgressIndicator()\n    }",
+  "override fun tearDown() {\n        super.tearDown()\n        mockProgressIndicator = null\n    }",
+  "protected fun checkEvents(\n        build: EventTreeBuilder.() -> Unit\n    ) {\n        val events = mutableListOf<EventTreeNode>()\n        val builder = EventTreeBuilder(events)\n        builder.build()\n        val expectedEventTree = if (events.isNotEmpty()) ParentEventNode(events) else null\n        assertEquals(expectedEventTree, testBuildViewManager.rootNode)\n    }",
+  "@JvmStatic\n        protected fun checkResult(\n            actual: CargoBuildResult,\n            message: String = \"Build finished\",\n            errors: Int = 0,\n            warnings: Int = 0,\n            succeeded: Boolean = true,\n            canceled: Boolean = false\n        ) {\n            assertEquals(message, actual.message)\n            assertEquals(errors, actual.errors)\n            assertEquals(warnings, actual.warnings)\n            assertEquals(succeeded, actual.succeeded)\n            assertEquals(canceled, actual.canceled)\n        }",
+  "@JvmStatic\n        protected fun checkProgressIndicator(vararg expectedTexts: String) {\n            val progressPrefix = \"Building... \"\n            val actualTexts = mockProgressIndicator\n                ?.textHistory\n                .orEmpty()\n                .windowed(2, 2) { list ->\n                    list.filterNot { it.isNullOrEmpty() }.joinToString(\" \")\n                }\n                // Eliminate consecutive duplicates\n                .fold(emptyList<String>()) { result, value ->\n                    if (result.isNotEmpty() && result.last() == value) result else result + value\n                }\n                .map { line ->\n                    if (line.startsWith(progressPrefix)) {\n                        val tasksText = line.substringAfter(progressPrefix)\n                        val sortedTasksTest = tasksText.split(\", \").sorted().joinToString(\", \")\n                        progressPrefix + sortedTasksTest\n                    } else {\n                        line\n                    }\n                }\n            assertEquals(expectedTexts.toList(), actualTexts)\n        }"
+ ],
+ "properties": [
+  "protected lateinit var testBuildViewManager: TestBuildViewManager"
+ ],
+ "other_classes": [
+  {
+   "class": "CargoBuildTest.MyBuildEvent",
+   "kind": "abstract class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun getId(): Any = id",
+    "override fun getParentId(): Any? = parentId",
+    "override fun getMessage(): String = message",
+    "override fun getEventTime(): Long = 0",
+    "override fun getDescription(): String? = null",
+    "override fun getHint(): String? = null",
+    "override fun equals(other: Any?): Boolean = when {\n            this === other -> true\n            other !is BuildEvent -> false\n            message != other.message -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyBuildEvent(id=$id, parentId=$parentId, message='$message')\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.MyStartEvent",
+   "kind": "open class",
+   "base_classes": [
+    "CargoBuildTest.MyBuildEvent"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "id"
+    },
+    {
+     "kind": "code",
+     "text": "parentId"
+    },
+    {
+     "kind": "code",
+     "text": "message"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun equals(other: Any?): Boolean = when {\n            !super.equals(other) -> false\n            other !is StartEvent -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyStartEvent(${super.toString()})\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.MyFinishEvent",
+   "kind": "open class",
+   "base_classes": [
+    "CargoBuildTest.MyBuildEvent"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "id"
+    },
+    {
+     "kind": "code",
+     "text": "parentId"
+    },
+    {
+     "kind": "code",
+     "text": "message"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun getResult(): EventResult = result",
+    "override fun equals(other: Any?): Boolean = when {\n            !super.equals(other) -> false\n            other !is FinishEvent -> false\n            result.javaClass != other.result.javaClass -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyFinishEvent(${super.toString()}, result=$result)\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.MyStartBuildEvent",
+   "kind": "class",
+   "base_classes": [
+    "CargoBuildTest.MyStartEvent",
+    "CargoBuildTest.MyBuildEvent"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "id"
+    },
+    {
+     "kind": "literal",
+     "value": null
+    },
+    {
+     "kind": "code",
+     "text": "message"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun getBuildDescriptor(): BuildDescriptor =\n            DefaultBuildDescriptor(Any(), \"\", \"\", 0)",
+    "override fun equals(other: Any?): Boolean = when {\n            !super.equals(other) -> false\n            other !is StartBuildEvent -> false\n            buildTitle != other.buildDescriptor.title -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyStartBuildEvent(${super.toString()}, buildTitle='$buildTitle')\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.MyFinishBuildEvent",
+   "kind": "class",
+   "base_classes": [
+    "CargoBuildTest.MyFinishEvent",
+    "CargoBuildTest.MyBuildEvent"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "id"
+    },
+    {
+     "kind": "literal",
+     "value": null
+    },
+    {
+     "kind": "code",
+     "text": "message"
+    },
+    {
+     "kind": "code",
+     "text": "result"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun equals(other: Any?): Boolean = when {\n            !super.equals(other) -> false\n            other !is FinishBuildEvent -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyFinishBuildEvent(${super.toString()})\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.MyMessageEvent",
+   "kind": "open class",
+   "base_classes": [
+    "CargoBuildTest.MyBuildEvent"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "id"
+    },
+    {
+     "kind": "code",
+     "text": "parentId"
+    },
+    {
+     "kind": "code",
+     "text": "message"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun getGroup(): String = RsBundle.message(\"rust.compiler\")",
+    "override fun getKind(): MessageEvent.Kind = kind",
+    "override fun getNavigatable(project: Project): Navigatable? = null",
+    "override fun getResult(): MessageEventResult = MessageEventResult { kind }",
+    "override fun equals(other: Any?): Boolean = when {\n            !super.equals(other) -> false\n            other !is MessageEvent -> false\n            kind != other.kind -> false\n            kind != other.result.kind -> false\n            else -> true\n        }",
+    "override fun toString(): String = \"MyMessageEvent(${super.toString()}, kind=$kind)\""
+   ]
+  },
+  {
+   "class": "CargoBuildTest.EventTreeBuilder",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun eventTree(build: EventTreeBuilder.() -> Unit) {\n            val builder = EventTreeBuilder(parentId = id)\n            builder.build()\n            events += ParentEventNode(builder.events, unorderedGroupId)\n        }",
+    "fun unordered(build: EventTreeBuilder.() -> Unit) {\n            val builder = copy(unorderedGroupId = unorderedGroupCounter)\n            unorderedGroupCounter++\n            builder.build()\n        }",
+    "fun startBuildEvent(message: String, buildTitle: String) {\n            event(MyStartBuildEvent(id = id, message = message, buildTitle = buildTitle))\n        }",
+    "fun finishBuildEvent(message: String, result: EventResult) {\n            event(MyFinishBuildEvent(id = id, message = message, result = result))\n        }",
+    "fun startEvent(message: String) {\n            event(MyStartEvent(id = id, parentId = parentId, message = message))\n        }",
+    "fun finishEvent(message: String, result: EventResult) {\n            event(MyFinishEvent(id = id, parentId = parentId, message = message, result = result))\n        }",
+    "fun messageEvent(message: String, kind: MessageEvent.Kind) {\n            eventTree {\n                event(MyMessageEvent(id = id, parentId = parentId!!, message = message, kind = kind))\n            }\n        }",
+    "fun event(e: BuildEvent) {\n            events += SingleEventNode(e, unorderedGroupId)\n        }"
+   ],
+   "properties": [
+    "private var unorderedGroupCounter = 0"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsStructureViewTestBase.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsStructureViewTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTestSingleAction(\n        @Language(\"Rust\") code: String,\n        expected: String,\n        fileName: String = \"main.rs\",\n        actions: StructureViewComponent.() -> Unit,\n    ) = doTestStructureView(code, fileName) {\n        val normExpected = expected.trimMargin()\n        actions()\n        assertTreeEqual(tree, normExpected)\n    }",
+  "protected fun doTestStructureView(\n        @Language(\"Rust\") code: String,\n        fileName: String = \"main.rs\",\n        actions: StructureViewComponent.() -> Unit,\n    ) {\n        myFixture.configureByText(fileName, code)\n        myFixture.project.macroExpansionManagerIfCreated?.updateInUnitTestMode()\n        myFixture.testStructureView {\n            it.actions()\n        }\n    }",
+  "protected fun assertTreeEqual(tree: JTree, expected: String) {\n        val printInfo = Queryable.PrintInfo(\n            arrayOf(RsStructureViewElement.NAME_KEY),\n            arrayOf(RsStructureViewElement.VISIBILITY_KEY)\n        )\n        PlatformTestUtil.expandAll(tree)\n        val treeStringPresentation = PlatformTestUtil.print(tree, TreePath(tree.model.root), printInfo, false)\n        assertEquals(expected.trim(), treeStringPresentation.trim())\n    }"
+ ]
+}

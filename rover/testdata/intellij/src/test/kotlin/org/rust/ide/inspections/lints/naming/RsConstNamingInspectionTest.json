@@ -1,0 +1,127 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsConstNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsConstNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsConstNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const CONST_OK: u32 = 12;\n        const <warning descr=\"Constant `const_foo` should have an upper case name such as `CONST_FOO`\">const_foo</warning>: u32 = 12;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_upper_case_globals)]\n        const const_foo: u32 = 12;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants suppression nonstandard style",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(nonstandard_style)]\n        const const_foo: u32 = 12;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `CONST_FOO`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const <warning descr=\"Constant `ConstFoo` should have an upper case name such as `CONST_FOO`\">Con<caret>stFoo</warning>: u32 = 42;\n        fn const_use() {\n            let a = ConstFoo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const CONST_FOO: u32 = 42;\n        fn const_use() {\n            let a = CONST_FOO;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const 常量: u32 = 12;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

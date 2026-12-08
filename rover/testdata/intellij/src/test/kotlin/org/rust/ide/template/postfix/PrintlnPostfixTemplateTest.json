@@ -1,0 +1,523 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/PrintlnPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "PrintlnPostfixTemplateTests",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "PrintlnPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           \"Arbitrary string\".println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           println!(\"Arbitrary string\");/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           b\"Arbitrary string\".println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           println!(\"{:?}\", b\"Arbitrary string\");/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           r#\"Arbitrary string\"#.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           println!(r#\"Arbitrary string\"#);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw byte string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           br#\"Arbitrary string\"#.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           println!(\"{:?}\", br#\"Arbitrary string\"#);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = \"Arbitrary string\";\n           s.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = \"Arbitrary string\";\n           println!(\"{}\", s);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte string variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = b\"Arbitrary string\";\n           s.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = b\"Arbitrary string\";\n           println!(\"{:?}\", s);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw string variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = r#\"Arbitrary string\"#;\n           s.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = r#\"Arbitrary string\"#;\n           println!(\"{}\", s);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw byte string variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = br#\"Arbitrary string\"#;\n           s.println/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let s = br#\"Arbitrary string\"#;\n           println!(\"{:?}\", s);/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method returning Debug",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        enum E { A }\n\n        fn test() { E::A }\n\n        fn main() {\n            test().println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        enum E { A }\n\n        fn test() { E::A }\n\n        fn main() {\n            println!(\"{:?}\", test());/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method returning no Debug",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        fn test() -> S { S {} }\n\n        fn main() {\n            test().println/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            assert_eq!(2, 2).println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"{:?}\", assert_eq!(2, 2));/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct implementing Display",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Display;\n        use std::fmt::Formatter;\n        use std::fmt::Error;\n\n        struct S { }\n        impl Display for S { fn fmt(&self, f: &mut Formatter) -> Result<(), Error> { unimplemented!() } }\n\n        fn main() {\n            &&S {}.println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Display;\n        use std::fmt::Formatter;\n        use std::fmt::Error;\n\n        struct S { }\n        impl Display for S { fn fmt(&self, f: &mut Formatter) -> Result<(), Error> { unimplemented!() } }\n\n        fn main() {\n            println!(\"{}\", &&S {});/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignored let expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = 4.println/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = 4.println/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = 4;\n            println!(\"{}\", test);/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let expression without semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = 4.println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = 4;\n            println!(\"{}\", test);/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let expression with a comment not in the end of a block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            let b = a - 42 * 3.println/*caret*/; // this is a comment\n            let c = a + b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            let b = a - 42 * 3; // this is a comment\n            println!(\"{}\", b);/*caret*/\n            let c = a + b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner println in the let expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            let b = a - 42.println/*caret*/ * 3; // this is a comment\n            let c = a + b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            let b = a - 42 * 3; // this is a comment\n            println!(\"{}\", 42);/*caret*/\n            let c = a + b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner println in the match expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            let a = 123;\n            match E::A(22) {\n                E::A(value) => a - 42.println/*caret*/ * 3 // this is a comment\n                _ => -1\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            let a = 123;\n            match E::A(22) {\n                E::A(value) => {\n                    println!(\"{}\", 42);/*caret*/\n                    a - 42 * 3\n                } // this is a comment\n                _ => -1\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => value,\n                _ => -1\n            }.println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            println!(\"{}\", match E::A(22) {\n                E::A(value) => value,\n                _ => -1\n            });/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi line match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => {\n                    value.println/*caret*/\n                }\n                _ => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => {\n                    println!(\"{}\", value);/*caret*/\n                }\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm with not empty type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => value.println/*caret*/\n                _ => -1\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => {\n                    println!(\"{}\", value);/*caret*/\n                    value\n                }\n                _ => -1\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm with empty type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => value.println/*caret*/\n                _ => ()\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn main() {\n            match E::A(22) {\n                E::A(value) => println!(\"{}\", value),/*caret*/\n                _ => ()\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter with no Debug",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test<T>(variable: T) {\n            variable.println/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter with Debug + Display",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Debug;\n        use std::fmt::Display;\n\n        fn test<T>(variable: T) where T: Debug + Display {\n            variable.println/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Debug;\n        use std::fmt::Display;\n\n        fn test<T>(variable: T) where T: Debug + Display {\n            println!(\"{}\", variable);/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,127 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/stubs/RsStubAccessTest.kt",
+ "package": "org.rust.lang.core.stubs",
+ "class": "RsStubAccessTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test presentation does not need ast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "processStubsWithoutAstAccess",
+     "type_args": [
+      "RsNamedElement"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ element ->\n            element.getIcon(0)\n            element.getIcon(Iconable.ICON_FLAG_VISIBILITY)\n            element.name\n            element.presentation?.let {\n                it.locationString\n                it.presentableText\n                it.getIcon(false)\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsStubAccessTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test presentation does not need ast`() {\n        processStubsWithoutAstAccess<RsNamedElement> { element ->\n            element.getIcon(0)\n            element.getIcon(Iconable.ICON_FLAG_VISIBILITY)\n            element.name\n            element.presentation?.let {\n                it.locationString\n                it.presentableText\n                it.getIcon(false)\n            }\n        }\n    }"
+  },
+  {
+   "name": "test getting reference does not need ast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "processStubsWithoutAstAccess",
+     "type_args": [
+      "RsElement"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it.reference }"
+      }
+     ],
+     "defined_in": "RsStubAccessTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test getting reference does not need ast`() {\n        processStubsWithoutAstAccess<RsElement> { it.reference }\n    }"
+  },
+  {
+   "name": "test inner outer attributes does not need ast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "processStubsWithoutAstAccess",
+     "type_args": [
+      "RsElement"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ element ->\n            if (element is RsInnerAttributeOwner && element !is RsFile) {\n                element.innerAttrList\n            }\n            if (element is RsOuterAttributeOwner) {\n                element.outerAttrList\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsStubAccessTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inner outer attributes does not need ast`() {\n        processStubsWithoutAstAccess<RsElement> { element ->\n            if (element is RsInnerAttributeOwner && element !is RsFile) {\n                element.innerAttrList\n            }\n            if (element is RsOuterAttributeOwner) {\n                element.outerAttrList\n            }\n        }\n    }"
+  },
+  {
+   "name": "test parent works correctly for stubbed elements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "processStubsWithoutAstAccess",
+     "type_args": [
+      "RsElement"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            val parent = try {\n                it.parent\n            } catch (e: AssertionError) {\n                null\n            }\n            if (parent != null) {\n                parentsByStub += it to it.parent\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsStubAccessTest"
+    },
+    {
+     "callee": "checkAstNotLoaded",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "VirtualFileFilter.NONE"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(element, stubParent) in parentsByStub"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            element.node // force AST loading\n            check(element.parent == stubParent) {\n                \"parentByStub returned wrong result for $element\\n${element.text}\"\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test parent works correctly for stubbed elements`() {\n        val parentsByStub: MutableMap<PsiElement, PsiElement> = HashMap()\n        processStubsWithoutAstAccess<RsElement> {\n            val parent = try {\n                it.parent\n            } catch (e: AssertionError) {\n                null\n            }\n            if (parent != null) {\n                parentsByStub += it to it.parent\n            }\n        }\n\n        checkAstNotLoaded(VirtualFileFilter.NONE)\n\n        for ((element, stubParent) in parentsByStub) {\n            element.node // force AST loading\n            check(element.parent == stubParent) {\n                \"parentByStub returned wrong result for $element\\n${element.text}\"\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        myFixture.copyDirectoryToProject(\".\", \"src\")\n    }",
+  "private inline fun <reified T : PsiElement> processStubsWithoutAstAccess(block: (T) -> Unit) {\n        checkAstNotLoaded(VirtualFileFilter.ALL)\n\n        val work = ArrayDeque<StubElement<*>>()\n\n        VfsUtilCore.visitChildrenRecursively(myFixture.findFileInTempDir(\"src\"), object : VirtualFileVisitor<Void>() {\n            override fun visitFileEx(file: VirtualFile): Result {\n                if (!file.isDirectory) {\n                    work.push((psiManager.findFile(file) as PsiFileImpl).stub!!)\n                }\n\n                return CONTINUE\n            }\n        })\n\n        var processed = 0\n        var visited = 0\n        while (work.isNotEmpty()) {\n            val stub = work.pop()\n            val psi = stub.psi\n            visited += 1\n            if (psi is T) {\n                block(psi)\n                processed += 1\n            }\n            work += stub.childrenStubs\n        }\n\n        check(visited > 10)\n        check(processed > 0)\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/lang/core/stubs/fixtures\""
+ ]
+}

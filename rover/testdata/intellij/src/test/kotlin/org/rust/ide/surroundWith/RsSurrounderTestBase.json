@@ -1,0 +1,17 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/RsSurrounderTestBase.kt",
+ "package": "org.rust.ide.surroundWith",
+ "class": "RsSurrounderTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(@Language(\"Rust\") before: String,\n                         @Language(\"Rust\") after: String,\n                         checkSyntaxErrors: Boolean = true) {\n        myFixture.configureByText(RsFileType, before)\n\n        checkApplicability(fileName, true)\n        WriteCommandAction.runWriteCommandAction(myFixture.project) {\n            SurroundWithHandler.invoke(myFixture.project, myFixture.editor, myFixture.file, surrounder)\n        }\n\n        if (checkSyntaxErrors) myFixture.checkHighlighting(false, false, false)\n        myFixture.checkResult(after)\n    }",
+  "protected fun doTestNotApplicable(@Language(\"Rust\") before: String) {\n        myFixture.configureByText(RsFileType, before)\n        checkApplicability(before, false)\n    }",
+  "private fun checkApplicability(testCase: String, isApplicable: Boolean) {\n        val descriptor = LanguageSurrounders.INSTANCE.allForLanguage(RsLanguage)\n            .first { descriptor ->\n                descriptor.surrounders.any { surrounder ->\n                    surrounder.javaClass == this.surrounder.javaClass\n                }\n            }\n\n        val selectionModer = myFixture.editor.selectionModel\n        if (!selectionModer.hasSelection())\n            selectionModer.selectLineAtCaret()\n\n        val elements = descriptor.getElementsToSurround(\n            myFixture.file, selectionModer.selectionStart, selectionModer.selectionEnd)\n\n        check(surrounder.isApplicable(elements) == isApplicable) {\n            \"surrounder ${if (isApplicable) \"should\" else \"shouldn't\"} be applicable to given selection:\\n\\n\" +\n                \"$testCase\\n\" +\n                \"Elements: ${elements.toList()}\"\n        }\n    }"
+ ]
+}

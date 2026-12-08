@@ -1,0 +1,69 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsFragmentSpecifierCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsFragmentSpecifierCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fragment specifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContains",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ l:/*caret*/) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFragmentSpecifierCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fragment specifiers after name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContains",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i/*caret*/) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFragmentSpecifierCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fragment specifiers after $ sign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContains",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($/*caret*/) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFragmentSpecifierCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "@Suppress(\"SameParameterValue\")\n    private fun checkContains(@Language(\"Rust\") text: String) {\n        checkContainsCompletion(FragmentKind.kinds.toList(), text)\n    }",
+  "private fun checkNotContains(@Language(\"Rust\") text: String) {\n        checkNotContainsCompletion(FragmentKind.kinds.toSet(), text)\n    }"
+ ]
+}

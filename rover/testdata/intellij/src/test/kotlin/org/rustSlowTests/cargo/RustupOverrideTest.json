@@ -1,0 +1,45 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/RustupOverrideTest.kt",
+ "package": "org.rustSlowTests.cargo",
+ "class": "RustupOverrideTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"rust-toolchain\", \"\"\"\n                [toolchain]\n                channel = \"nightly\"\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RustChannel.NIGHTLY"
+      },
+      {
+       "kind": "code",
+       "text": "project.cargoProjects.singleProject().rustcInfo?.version?.channel"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun test() {\n        buildProject {\n            toml(\"rust-toolchain\", \"\"\"\n                [toolchain]\n                channel = \"nightly\"\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n        assertEquals(RustChannel.NIGHTLY, project.cargoProjects.singleProject().rustcInfo?.version?.channel)\n    }"
+  }
+ ],
+ "helpers": []
+}

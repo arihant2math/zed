@@ -1,0 +1,207 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/MergeIfsIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "MergeIfsIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MergeIfsIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                if b {\n                    func();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a && b {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disjunction condition 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a1 || a2 {\n                if b {\n                    func();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if (a1 || a2) && b {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disjunction condition 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                if b1 || b2 {\n                    func();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a && (b1 || b2) {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conjunction conditions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a1 && a2 {\n                if b1 && b2 {\n                    func();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a1 && a2 && b1 && b2 {\n                func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>if</selection> a {\n                if b {\n                    func();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test requires nested if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test requires single nested if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                if b {}\n                if c {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test requires no else 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                if b {}\n            } else {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test requires no else 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                if b {} else {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test requires simple condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if let x = 1 {\n                if b {} else {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

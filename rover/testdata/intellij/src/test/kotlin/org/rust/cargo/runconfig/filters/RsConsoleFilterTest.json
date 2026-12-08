@@ -1,0 +1,164 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsConsoleFilterTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsConsoleFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "HighlightFilterTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test type error",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "src/main.rs:4:5: 4:12 error: this function takes 0 parameters but 1 parameter was supplied [E0061]"
+      },
+      {
+       "kind": "string",
+       "value": "[src/main.rs:4:5 -> main.rs]: 4:12 error: this function takes 0 parameters but 1 parameter was supplied [E0061]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type error`() =\n        checkHighlights(filter,\n            \"src/main.rs:4:5: 4:12 error: this function takes 0 parameters but 1 parameter was supplied [E0061]\",\n            \"[src/main.rs:4:5 -> main.rs]: 4:12 error: this function takes 0 parameters but 1 parameter was supplied [E0061]\")"
+  },
+  {
+   "name": "test offsets for several lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "/home/user/.multirust/toolchains/beta/bin/cargo run\n   Compiling rustraytracer v0.1.0 (file:///home/user/projects/rustraytracer)\nsrc/main.rs:25:26: 25:40 error: no method named `read_to_string` found for type `core::result::Result<std::fs::File, std::io::error::Error>` in the current scope"
+      },
+      {
+       "kind": "string",
+       "value": "[src/main.rs:25:26 -> main.rs]: 25:40 error: no method named `read_to_string` found for type `core::result::Result<std::fs::File, std::io::error::Error>` in the current scope"
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test offsets for several lines`() =\n        checkHighlights(filter,\n            \"\"\"/home/user/.multirust/toolchains/beta/bin/cargo run\n   Compiling rustraytracer v0.1.0 (file:///home/user/projects/rustraytracer)\nsrc/main.rs:25:26: 25:40 error: no method named `read_to_string` found for type `core::result::Result<std::fs::File, std::io::error::Error>` in the current scope\"\"\",\n            \"[src/main.rs:25:26 -> main.rs]: 25:40 error: no method named `read_to_string` found for type `core::result::Result<std::fs::File, std::io::error::Error>` in the current scope\", 2)"
+  },
+  {
+   "name": "test new error format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n --> src/main.rs:4:5"
+      },
+      {
+       "kind": "string",
+       "value": " --> [src/main.rs:4:5 -> main.rs]"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test new error format`() =\n        checkHighlights(filter,\n            \"\"\"error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n --> src/main.rs:4:5\"\"\",\n            \" --> [src/main.rs:4:5 -> main.rs]\", 1)"
+  },
+  {
+   "name": "test new error format more spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n   --> src/main.rs:4:5"
+      },
+      {
+       "kind": "string",
+       "value": "   --> [src/main.rs:4:5 -> main.rs]"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test new error format more spaces`() =\n        checkHighlights(filter,\n            \"\"\"error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n   --> src/main.rs:4:5\"\"\",\n            \"   --> [src/main.rs:4:5 -> main.rs]\", 1)"
+  },
+  {
+   "name": "test new error format new line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n --> src/main.rs:4:5\n"
+      },
+      {
+       "kind": "string",
+       "value": " --> [src/main.rs:4:5 -> main.rs]\n"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test new error format new line`() =\n        checkHighlights(filter,\n            \"\"\"error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\n --> src/main.rs:4:5\n\"\"\",\n            \" --> [src/main.rs:4:5 -> main.rs]\\n\", 1)"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val filter: RsConsoleFilter get() = RsConsoleFilter(project, projectDir)"
+ ]
+}

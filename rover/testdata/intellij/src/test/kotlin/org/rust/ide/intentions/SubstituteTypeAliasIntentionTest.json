@@ -1,0 +1,403 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/SubstituteTypeAliasIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "SubstituteTypeAliasIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "SubstituteTypeAliasIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable on trait associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item;\n        }\n        fn foo<T: Trait>() -> T::/*caret*/Item {\n            unimplemented!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait associated type with a default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item = u32;\n        }\n        fn foo<T: Trait>() -> T::/*caret*/Item {\n            unimplemented!()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item = u32;\n        }\n        fn foo<T: Trait>() -> u32 {\n            unimplemented!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in type context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item;\n            fn foo(&self) -> Self::Item;\n        }\n        impl Trait for () {\n            type Item = i32;\n\n            fn foo(&self) -> <Self as Trait>::/*caret*/Item {\n                unimplemented!()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item;\n            fn foo(&self) -> Self::Item;\n        }\n        impl Trait for () {\n            type Item = i32;\n\n            fn foo(&self) -> i32 {\n                unimplemented!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in type context with type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        trait Trait<T> {\n            type Item;\n            fn foo(&self, item: Self::Item) -> T;\n        }\n        impl<T> Trait<T> for () {\n            type Item = S<T>;\n\n            fn foo(&self, item: Self::/*caret*/Item) -> T {\n                unimplemented!()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        trait Trait<T> {\n            type Item;\n            fn foo(&self, item: Self::Item) -> T;\n        }\n        impl<T> Trait<T> for () {\n            type Item = S<T>;\n\n            fn foo(&self, item: S<T>) -> T {\n                unimplemented!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar() {}\n        }\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = S;\n\n            fn foo(&self) {\n                <Self as Trait>::/*caret*/Item::bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar() {}\n        }\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = S;\n\n            fn foo(&self) {\n                S::bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in expression context with type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        impl<R> S<R> {\n            fn bar() {}\n        }\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = S<u32>;\n\n            fn foo(&self) {\n                <Self as Trait>::/*caret*/Item::bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        impl<R> S<R> {\n            fn bar() {}\n        }\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = S<u32>;\n\n            fn foo(&self) {\n                S::<u32>::bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in expression context with type qual",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        impl<R> S<R> {\n            fn bar() {}\n        }\n        impl Trait for S<u32> {\n            type Item = Self;\n            fn foo(&self) {}\n        }\n\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = <S<u32> as Trait>::Item;\n\n            fn foo(&self) {\n                <Self as Trait>::/*caret*/Item::bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n        impl<R> S<R> {\n            fn bar() {}\n        }\n        impl Trait for S<u32> {\n            type Item = Self;\n            fn foo(&self) {}\n        }\n\n        trait Trait {\n            type Item;\n            fn foo(&self);\n        }\n        impl Trait for () {\n            type Item = <S<u32> as Trait>::Item;\n\n            fn foo(&self) {\n                <S<u32> as Trait>::Item::bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import after substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub trait Trait {\n                type Item = S;\n            }\n        }\n        fn foo<T: foo::Trait>() -> T::/*caret*/Item {\n            unimplemented!()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::S;\n\n        mod foo {\n            pub struct S;\n            pub trait Trait {\n                type Item = S;\n            }\n        }\n        fn foo<T: foo::Trait>() -> S {\n            unimplemented!()\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        mod foo {\n            pub struct S;\n            pub trait Trait {\n                type Item = S;\n            }\n        }\n        fn foo<T: foo::Trait>() -> S {\n            unimplemented!()\n        }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;\n\n        fn foo(_: Foo/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;\n\n        fn foo(_: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute type alias to generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        type Foo = S<i32>;\n\n        fn foo(_: Foo/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        type Foo = S<i32>;\n\n        fn foo(_: S<i32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        type Foo<T> = S<T>;\n\n        fn foo(_: Foo<u32>/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        type Foo<T> = S<T>;\n\n        fn foo(_: S<u32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias with more generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R>(T, R);\n\n        type Foo<T> = S<T, bool>;\n\n        fn foo(_: Foo<u32>/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R>(T, R);\n\n        type Foo<T> = S<T, bool>;\n\n        fn foo(_: S<u32, bool>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute type alias in expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn new() -> S { S }\n        }\n\n        type Foo = S;\n\n        fn foo() {\n            let _ = Foo/*caret*/::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn new() -> S { S }\n        }\n\n        type Foo = S;\n\n        fn foo() {\n            let _ = S::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute type alias to generic type in expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<T>(T);\n\n        impl <T> Bar<T> {\n            fn new() -> Bar<T> { unimplemented!() }\n        }\n\n        type Foo = Bar<u32>;\n\n        fn foo() {\n            let _ = Foo/*caret*/::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<T>(T);\n\n        impl <T> Bar<T> {\n            fn new() -> Bar<T> { unimplemented!() }\n        }\n\n        type Foo = Bar<u32>;\n\n        fn foo() {\n            let _ = Bar::<u32>/*caret*/::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias in expression context with inference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        impl <B> S<B> {\n            fn new(t: B) -> S<B> { S(t) }\n        }\n\n        type Foo<C> = S<C>;\n\n        fn foo() {\n            let _ = Foo/*caret*/::new(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        impl <B> S<B> {\n            fn new(t: B) -> S<B> { S(t) }\n        }\n\n        type Foo<C> = S<C>;\n\n        fn foo() {\n            let _ = S::<i32>::new(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias in expression context with inference 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B>(A, B);\n\n        impl <A1, B1: Default> S<A1, B1> {\n            fn new(t: A1) -> S<A1, B1> { S(t, B1::default()) }\n        }\n\n        type Foo<A2, B2> = S<A2, B2>;\n\n        fn foo() {\n            let _ = Foo::<_, u8>/*caret*/::new(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B>(A, B);\n\n        impl <A1, B1: Default> S<A1, B1> {\n            fn new(t: A1) -> S<A1, B1> { S(t, B1::default()) }\n        }\n\n        type Foo<A2, B2> = S<A2, B2>;\n\n        fn foo() {\n            let _ = S::<i32, u8>::new(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias in explicit expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl <T> S<T> {\n            fn new(t: T) -> S<T> { S(t) }\n        }\n\n        type Foo<T> = S<T>;\n\n        fn foo() {\n            let _ = Foo::<u32>/*caret*/::new(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl <T> S<T> {\n            fn new(t: T) -> S<T> { S(t) }\n        }\n\n        type Foo<T> = S<T>;\n\n        fn foo() {\n            let _ = S::<u32>::new(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic type alias in explicit expression context with default type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R, Z=u32>(T, R, Z);\n\n        impl <T, R, Z> S<T, R, Z> {\n            fn new(t: T, r: R, z: Z) -> S<T, R, Z> { S(t, r, z) }\n        }\n\n        type Foo<T> = S<T, bool>;\n\n        fn foo() {\n            let _ = Foo::<u32>/*caret*/::new(1, true, 3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R, Z=u32>(T, R, Z);\n\n        impl <T, R, Z> S<T, R, Z> {\n            fn new(t: T, r: R, z: Z) -> S<T, R, Z> { S(t, r, z) }\n        }\n\n        type Foo<T> = S<T, bool>;\n\n        fn foo() {\n            let _ = S::<u32, bool>::new(1, true, 3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

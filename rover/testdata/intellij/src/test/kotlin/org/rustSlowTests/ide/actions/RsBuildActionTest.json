@@ -1,0 +1,260 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/ide/actions/RsBuildActionTest.kt",
+ "package": "org.rustSlowTests.ide.actions",
+ "class": "RsBuildActionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoBuildTest",
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.48.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test build first action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "setUpSelectedConfigurationFromContext",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "performBuildAction",
+     "args": [],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "testBuildViewManager.waitFinished",
+     "args": []
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expectedCommandLine"
+      },
+      {
+       "kind": "code",
+       "text": "actualCommandLine"
+      }
+     ]
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build first action`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/}\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n                }\n            }\n        }.create()\n\n        setUpSelectedConfigurationFromContext(testProject.fileWithCaret)\n        performBuildAction()\n        testBuildViewManager.waitFinished()\n\n        val actualCommandLine = lastBuildCommandLine!!\n        val expectedCommandLine = CargoCommandLine(\n            \"build\",\n            actualCommandLine.workingDirectory,\n            listOf(\"--message-format=json-diagnostic-rendered-ansi\", \"--package\", \"first\", \"--bin\", \"first\"),\n            environmentVariables = BUILD_VARIABLES\n        )\n        assertEquals(expectedCommandLine, actualCommandLine)\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling first v0.1.0\")\n                finishEvent(\n                    message = \"Compiling first v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n    }"
+  },
+  {
+   "name": "test build second action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "setUpSelectedConfigurationFromContext",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "performBuildAction",
+     "args": [],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "testBuildViewManager.waitFinished",
+     "args": []
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expectedCommandLine"
+      },
+      {
+       "kind": "code",
+       "text": "actualCommandLine"
+      }
+     ]
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling second v0.1.0\")\n                finishEvent(\n                    message = \"Compiling second v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build second action`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/}\n                \"\"\")\n                }\n            }\n        }.create()\n\n        setUpSelectedConfigurationFromContext(testProject.fileWithCaret)\n        performBuildAction()\n        testBuildViewManager.waitFinished()\n\n        val actualCommandLine = lastBuildCommandLine!!\n        val expectedCommandLine = CargoCommandLine(\n            \"build\",\n            actualCommandLine.workingDirectory,\n            listOf(\"--message-format=json-diagnostic-rendered-ansi\", \"--package\", \"second\", \"--bin\", \"second\"),\n            environmentVariables = BUILD_VARIABLES\n        )\n        assertEquals(expectedCommandLine, actualCommandLine)\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            eventTree {\n                startEvent(message = \"Compiling second v0.1.0\")\n                finishEvent(\n                    message = \"Compiling second v0.1.0\",\n                    result = SuccessResultImpl()\n                )\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n    }"
+  },
+  {
+   "name": "test build all action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "performBuildAction",
+     "args": [],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "testBuildViewManager.waitFinished",
+     "args": []
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expectedCommandLine"
+      },
+      {
+       "kind": "code",
+       "text": "actualCommandLine"
+      }
+     ]
+    },
+    {
+     "callee": "checkEvents",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            unordered {\n                eventTree {\n                    startEvent(message = \"Compiling first v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling first v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n                eventTree {\n                    startEvent(message = \"Compiling second v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling second v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }"
+      }
+     ],
+     "defined_in": "CargoBuildTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build all action`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"first\",\n                    \"second\",\n                ]\n            \"\"\")\n\n            dir(\"first\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"first\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                    fn _foo() {}\n                \"\"\")\n                }\n            }\n\n            dir(\"second\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"second\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    first = { path = \"../first\" }\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n                }\n            }\n        }.create()\n\n        performBuildAction()\n        testBuildViewManager.waitFinished()\n\n        val actualCommandLine = lastBuildCommandLine!!\n        val expectedCommandLine = CargoCommandLine(\n            \"build\",\n            actualCommandLine.workingDirectory,\n            listOf(\"--message-format=json-diagnostic-rendered-ansi\", \"--all\", \"--all-targets\"),\n            environmentVariables = BUILD_VARIABLES\n        )\n        assertEquals(expectedCommandLine, actualCommandLine)\n\n        checkEvents {\n            startBuildEvent(\n                message = \"Build running...\",\n                buildTitle = \"Run Cargo Command\"\n            )\n            unordered {\n                eventTree {\n                    startEvent(message = \"Compiling first v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling first v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n                eventTree {\n                    startEvent(message = \"Compiling second v0.1.0\")\n                    finishEvent(\n                        message = \"Compiling second v0.1.0\",\n                        result = SuccessResultImpl()\n                    )\n                }\n            }\n            finishBuildEvent(\n                message = \"Build successful\",\n                result = SuccessResultImpl()\n            )\n        }\n    }"
+  },
+  {
+   "name": "test build does not use root privileges",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "setUpSelectedConfigurationFromContext",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      },
+      {
+       "kind": "named",
+       "name": "withSudo",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "performBuildAction",
+     "args": [],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "testBuildViewManager.waitFinished",
+     "args": []
+    },
+    {
+     "callee": "assertFalse",
+     "args": [
+      {
+       "kind": "code",
+       "text": "actualCommandLine.withSudo"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build does not use root privileges`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/}\n            \"\"\")\n            }\n        }.create()\n\n        setUpSelectedConfigurationFromContext(testProject.fileWithCaret, withSudo = true)\n        performBuildAction()\n        testBuildViewManager.waitFinished()\n\n        val actualCommandLine = lastBuildCommandLine!!\n        assertFalse(actualCommandLine.withSudo)\n    }"
+  },
+  {
+   "name": "test build does not use redirect input",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "setUpSelectedConfigurationFromContext",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      },
+      {
+       "kind": "named",
+       "name": "redirectInputFrom",
+       "value": {
+        "kind": "string",
+        "value": "dummy.txt"
+       }
+      }
+     ],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "performBuildAction",
+     "args": [],
+     "defined_in": "RsBuildActionTest"
+    },
+    {
+     "callee": "testBuildViewManager.waitFinished",
+     "args": []
+    },
+    {
+     "callee": "assertNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "actualCommandLine.redirectInputFrom"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build does not use redirect input`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/}\n            \"\"\")\n            }\n        }.create()\n\n        setUpSelectedConfigurationFromContext(testProject.fileWithCaret, redirectInputFrom = \"dummy.txt\")\n        performBuildAction()\n        testBuildViewManager.waitFinished()\n\n        val actualCommandLine = lastBuildCommandLine!!\n        assertNull(actualCommandLine.redirectInputFrom)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun performBuildAction() {\n        val action = ActionManager.getInstance().getAction(\"Rust.Build\") as RsBuildAction\n        action.performForContext(TestDataProvider(project)::getData)\n    }",
+  "private fun setUpSelectedConfigurationFromContext(\n        fileWithCaret: String,\n        withSudo: Boolean = false,\n        redirectInputFrom: String? = null\n    ) {\n        val runManager = RunManager.getInstance(project) as RunManagerImpl\n        myFixture.configureFromTempProjectFile(fileWithCaret)\n        val producer = CompositeCargoRunConfigurationProducer()\n        val settings = createRunnerAndConfigurationSettingsFromContext(producer, null).apply {\n            val configuration = configuration as? CargoCommandConfiguration\n            configuration?.withSudo = withSudo\n            configuration?.isRedirectInput = redirectInputFrom != null\n            configuration?.redirectInputPath = redirectInputFrom\n        }\n        runManager.addConfiguration(settings)\n        runManager.selectedConfiguration = settings\n    }"
+ ],
+ "properties": [
+  "private val BUILD_VARIABLES: EnvironmentVariablesData =\n            EnvironmentVariablesData.create(\n                mapOf(\n                    \"CARGO_TERM_PROGRESS_WHEN\" to \"always\",\n                    \"CARGO_TERM_PROGRESS_WIDTH\" to \"1000\"\n                ),\n                true\n            )"
+ ]
+}

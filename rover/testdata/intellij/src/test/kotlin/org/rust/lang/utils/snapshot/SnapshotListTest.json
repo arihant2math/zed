@@ -1,0 +1,149 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/snapshot/SnapshotListTest.kt",
+ "package": "org.rust.lang.utils.snapshot",
+ "class": "SnapshotListTest",
+ "kind": "class",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple add",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "list.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "list.toList() == listOf(Value.Value1)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple add`() {\n        val list = SnapshotList<Value>()\n        list.add(Value.Value1)\n        check(list.toList() == listOf(Value.Value1))\n    }"
+  },
+  {
+   "name": "test snapshot-rollback add 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "list.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "list.isEmpty()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback add 1`() {\n        val list = SnapshotList<Value>()\n        val snapshot = list.startSnapshot()\n        list.add(Value.Value1)\n        snapshot.rollback()\n        check(list.isEmpty())\n    }"
+  },
+  {
+   "name": "test snapshot-rollback add 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "list.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "list.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value2"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "list.toList() == listOf(Value.Value1, Value.Value2)"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "list.toList() == listOf(Value.Value1)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback add 2`() {\n        val list = SnapshotList<Value>()\n        list.add(Value.Value1)\n        val snapshot = list.startSnapshot()\n        list.add(Value.Value2)\n        check(list.toList() == listOf(Value.Value1, Value.Value2))\n        snapshot.rollback()\n        check(list.toList() == listOf(Value.Value1))\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun <E> SnapshotList<E>.toList(): List<E> =\n        iterator().asSequence().toList()"
+ ],
+ "other_classes": [
+  {
+   "class": "SnapshotListTest.Value",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotListTest.Value.Value1",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotListTest.Value.Value2",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

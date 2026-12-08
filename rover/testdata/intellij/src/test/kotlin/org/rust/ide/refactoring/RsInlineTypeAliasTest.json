@@ -1,0 +1,427 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsInlineTypeAliasTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsInlineTypeAliasTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInlineTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple alias, base type as base type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = i32;\n        fn func() {\n            let _: Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            let _: i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, base type as path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = i32;\n        fn func() {\n            Foo::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            i32::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, base type as path (struct literal)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        type Foo/*caret*/ = Struct;\n        fn func() {\n            let _ = Foo {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n\n        fn func() {\n            let _ = Struct {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, base type with generics as base type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = HashSet<i32>;\n        fn func() {\n            let _: Foo;\n        }\n        struct HashSet<T> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            let _: HashSet<i32>;\n        }\n        struct HashSet<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, base type with generics as path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = HashSet<i32>;\n        fn func() {\n            Foo::new();\n        }\n        struct HashSet<T> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            HashSet::<i32>::new();\n        }\n        struct HashSet<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, base type with generics as path (struct literal)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<T> { t: T }\n        type Foo/*caret*/ = Struct<i32>;\n        fn func() {\n            let _ = Foo { t: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<T> { t: T }\n\n        fn func() {\n            let _ = Struct::<i32> { t: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, array type as base type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = [i32];\n        fn func() {\n            let _: Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            let _: [i32];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, array type as path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = [i32];\n        fn func() {\n            Foo::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            <[i32]>::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple alias, array type as path with type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo/*caret*/ = [i32];\n        fn func() {\n            Foo::get::<usize>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            <[i32]>::get::<usize>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            type Foo/*caret*/ = i32;\n            let _: Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            let _: i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias used in other module with import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub type Foo/*caret*/ = i32;\n        }\n        mod mod2 {\n            use crate::mod1::Foo;\n            fn func() {\n                let _: Foo;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {}\n        mod mod2 {\n            fn func() {\n                let _: i32;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias used in other module without import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub type Foo/*caret*/ = i32;\n        }\n        mod mod2 {\n            fn func() {\n                let _: crate::mod1::Foo;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {}\n        mod mod2 {\n            fn func() {\n                let _: i32;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub struct Struct1<T> { t : T }\n            pub struct Struct2 {}\n            pub type Foo/*caret*/ = Struct1<Struct2>;\n        }\n        mod mod2 {\n            fn func() {\n                let _: crate::mod1::Foo;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub struct Struct1<T> { t : T }\n            pub struct Struct2 {}\n        }\n        mod mod2 {\n            use crate::mod1::{Struct1, Struct2};\n\n            fn func() {\n                let _: Struct1<Struct2>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add imports 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub mod inner {\n                pub struct Struct {}\n            }\n            pub type Foo/*caret*/ = inner::Struct;\n        }\n        mod mod2 {\n            fn func() {\n                let _: crate::mod1::Foo;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub mod inner {\n                pub struct Struct {}\n            }\n        }\n        mod mod2 {\n            use crate::mod1::inner;\n\n            fn func() {\n                let _: inner::Struct;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualify path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "ComparisonFailure"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doTest(\"\"\"\n        mod mod1 {\n            pub struct Bar {}\n            pub type Foo/*caret*/ = Bar;\n        }\n        mod mod2 {\n            struct Bar {}\n            fn func() {\n                let _: crate::mod1::Foo;\n            }\n        }\n    \"\"\", \"\"\"\n        mod mod1 {\n            pub struct Bar {}\n        }\n        mod mod2 {\n            struct Bar {}\n            fn func() {\n                let _: crate::mod1::Bar;\n            }\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test qualify path`() = expect<ComparisonFailure> {\n    doTest(\"\"\"\n        mod mod1 {\n            pub struct Bar {}\n            pub type Foo/*caret*/ = Bar;\n        }\n        mod mod2 {\n            struct Bar {}\n            fn func() {\n                let _: crate::mod1::Foo;\n            }\n        }\n    \"\"\", \"\"\"\n        mod mod1 {\n            pub struct Bar {}\n        }\n        mod mod2 {\n            struct Bar {}\n            fn func() {\n                let _: crate::mod1::Bar;\n            }\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test inline called on reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;\n        fn func() {\n            let _: Foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            let _: i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type /*caret*/Foo<T> = [T];\n        fn func(_: Foo<i32>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(_: [i32]) {}\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias with complex inference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<T>(T);\n        impl <T> Bar<T> {\n            fn new(t: T) -> Bar<T> { Bar(t) }\n        }\n\n        type Foo<T> = Bar<T>;\n\n        fn foo() {\n            let _ = Foo/*caret*/::new(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<T>(T);\n        impl <T> Bar<T> {\n            fn new(t: T) -> Bar<T> { Bar(t) }\n        }\n\n        fn foo() {\n            let _ = Bar::<i32>::new(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't inline associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(_: <Struct as Trait>::Foo) {}\n\n        struct Struct {}\n        impl Trait for Struct {\n            type Foo/*caret*/ = i32;\n        }\n        trait Trait {\n            type Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't inline type alias generated by macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen {\n            () => {\n                pub type Foo = i32;\n            };\n        }\n        gen!();\n        fn func() {\n            let _: Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

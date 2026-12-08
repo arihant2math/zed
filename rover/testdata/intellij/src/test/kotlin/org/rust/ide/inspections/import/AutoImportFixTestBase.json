@@ -1,0 +1,36 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/import/AutoImportFixTestBase.kt",
+ "package": "org.rust.ide.inspections.import",
+ "class": "AutoImportFixTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnresolvedReferenceInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun checkAutoImportFixIsUnavailable(@Language(\"Rust\") text: String) =\n        doTest(checkOptimizeImports = false) { checkFixIsUnavailable(AutoImportFix.NAME, text) }",
+  "protected fun checkAutoImportFixIsUnavailableByFileTree(@Language(\"Rust\") text: String) =\n        doTest(checkOptimizeImports = false) { checkFixIsUnavailableByFileTree(AutoImportFix.NAME, text) }",
+  "protected fun checkAutoImportFixByText(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkOptimizeImports: Boolean = true,\n    ) = doTest(checkOptimizeImports) { checkFixByText(AutoImportFix.NAME, before, after, preview = null) }",
+  "protected fun checkAutoImportFixByTextWithoutHighlighting(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = doTest { checkFixByTextWithoutHighlighting(AutoImportFix.NAME, before, after, preview = null) }",
+  "protected fun checkAutoImportFixByFileTree(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkOptimizeImports: Boolean = true,\n    ) = doTest(checkOptimizeImports) { checkFixByFileTree(AutoImportFix.NAME, before, after, preview = null) }",
+  "protected fun checkAutoImportFixByFileTreeWithoutHighlighting(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n    ) = doTest { checkFixByFileTreeWithoutHighlighting(AutoImportFix.NAME, before, after, preview = null) }",
+  "protected fun checkAutoImportFixByTextWithMultipleChoice(\n        @Language(\"Rust\") before: String,\n        expectedElements: List<String>,\n        choice: String,\n        @Language(\"Rust\") after: String,\n    ) = doTest {\n        checkAutoImportWithMultipleChoice(expectedElements, choice) {\n            checkFixByText(AutoImportFix.NAME, before, after, preview = null)\n        }\n    }",
+  "protected fun checkAutoImportFixByFileTreeWithMultipleChoice(\n        @Language(\"Rust\") before: String,\n        expectedElements: List<String>,\n        choice: String,\n        @Language(\"Rust\") after: String,\n    ) = doTest {\n        checkAutoImportWithMultipleChoice(expectedElements, choice) {\n            checkFixByFileTree(AutoImportFix.NAME, before, after, preview = null)\n        }\n    }",
+  "protected fun checkAutoImportVariantsByText(\n        @Language(\"Rust\") before: String,\n        expectedElements: List<String>\n    ) = doTest {\n        checkAutoImportWithMultipleChoice(expectedElements, choice = null) {\n            configureByText(before)\n            annotationFixture.applyQuickFix(AutoImportFix.NAME, preview = null).checkPreview()\n        }\n    }",
+  "private inline fun doTest(checkOptimizeImports: Boolean = true, action: () -> Unit) {\n        val inspection = inspection as RsUnresolvedReferenceInspection\n        val defaultValue = inspection.ignoreWithoutQuickFix\n        try {\n            inspection.ignoreWithoutQuickFix = false\n            action()\n            if (checkOptimizeImports) {\n                checkNoChangeAfterOptimizeImports()\n            }\n        } finally {\n            inspection.ignoreWithoutQuickFix = defaultValue\n        }\n    }",
+  "private fun checkNoChangeAfterOptimizeImports() {\n        if ((myFixture.file as? RsFile)?.isDoctestInjection == true) return\n        val text = myFixture.file.text\n        myFixture.performEditorAction(\"OptimizeImports\")\n        myFixture.checkResult(text)\n    }"
+ ],
+ "top_level": [
+  "fun checkAutoImportWithMultipleChoice(expectedElements: List<String>, choice: String?, action: () -> Unit) {\n    var areElementEquals: Boolean? = null\n\n    withMockImportItemUi(object : ImportItemUi {\n        override fun chooseItem(items: List<ImportCandidate>, callback: (ImportCandidate) -> Unit) {\n            val actualItems = items.map { it.info.usePath }\n            areElementEquals = expectedElements == actualItems\n            assertEquals(expectedElements, actualItems)  // exception here does not fail the test\n            if (choice != null) {\n                val selectedValue = items.find { it.info.usePath == choice }\n                    ?: error(\"Can't find `$choice` in `$actualItems`\")\n                callback(selectedValue)\n            }\n        }\n    }, action)\n\n    check(areElementEquals != null) { \"`chooseItem` was not called\" }\n    check(areElementEquals!!)\n}"
+ ]
+}

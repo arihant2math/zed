@@ -1,0 +1,448 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/extractTrait/RsExtractTraitFromImplTest.kt",
+ "package": "org.rust.ide.refactoring.extractTrait",
+ "class": "RsExtractTraitTest",
+ "kind": "class",
+ "base_classes": [
+  "RsExtractTraitBaseTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one method 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/fn a(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Trait for S {\n            fn a(&self) {}\n        }\n\n        trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/fn a(&self) {}\n            fn b(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn b(&self) {}\n        }\n\n        impl Trait for S {\n            fn a(&self) {}\n        }\n\n        trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/fn a(&self) {}\n            /*caret*/fn b(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Trait for S {\n            fn a(&self) {}\n            fn b(&self) {}\n        }\n\n        trait Trait {\n            fn a(&self);\n            fn b(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/pub fn a(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Trait for S {\n            fn a(&self) {}\n        }\n\n        pub trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public method with usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct S;\n            impl S {\n                /*caret*/pub fn a(&self) {}\n            }\n        }\n\n        use crate::inner::S;\n        fn foo(s: S) {\n            s.a();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct S;\n\n            impl Trait for S {\n                fn a(&self) {}\n            }\n\n            pub trait Trait {\n                fn a(&self);\n            }\n        }\n\n        use crate::inner::{S, Trait};\n        fn foo(s: S) {\n            s.a();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test restricted methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            mod mod2 {\n                mod mod3 {\n                    pub struct S;\n                    impl S {\n                        /*caret*/pub(in crate::mod1) fn a(&self) {}\n                        /*caret*/pub(in crate::mod1::mod2) fn b(&self) {}\n                    }\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            mod mod2 {\n                mod mod3 {\n                    pub struct S;\n\n                    impl Trait for S {\n                        fn a(&self) {}\n                        fn b(&self) {}\n                    }\n\n                    pub(in crate::mod1) trait Trait {\n                        fn a(&self);\n                        fn b(&self);\n                    }\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/const C: i32 = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Trait for S {\n            const C: i32 = 0;\n        }\n\n        trait Trait {\n            const C: i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*caret*/type T = i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Trait for S {\n            type T = i32;\n        }\n\n        trait Trait {\n            type T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            /*caret*/fn get_a(&self) -> &A { &self.a }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A> Trait<A> for S<A> {\n            fn get_a(&self) -> &A { &self.a }\n        }\n\n        trait Trait<A> {\n            fn get_a(&self) -> &A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            fn get_a(&self) -> &A { &self.a }\n            /*caret*/fn b(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            fn get_a(&self) -> &A { &self.a }\n        }\n\n        impl<A> Trait for S<A> {\n            fn b(&self) {}\n        }\n\n        trait Trait {\n            fn b(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B> { a: A, b: B }\n        impl<A, B> S<A, B> where A: BoundA, B: BoundB {\n            /*caret*/fn get_a(&self) -> &A { &self.a }\n            fn get_b(&self) -> &B { &self.b }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B> { a: A, b: B }\n        impl<A, B> S<A, B> where A: BoundA, B: BoundB {\n            fn get_b(&self) -> &B { &self.b }\n        }\n\n        impl<A, B> Trait<A> for S<A, B> where A: BoundA, B: BoundB {\n            fn get_a(&self) -> &A { &self.a }\n        }\n\n        trait Trait<A> where A: BoundA {\n            fn get_a(&self) -> &A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics in associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            /*caret*/type T = A;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A> Trait for S<A> {\n            type T = A;\n        }\n\n        trait Trait {\n            type T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics with bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A: Debug> S<A> {\n            /*caret*/fn get_a(&self) -> &A { &self.a }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A: Debug> Trait<A> for S<A> {\n            fn get_a(&self) -> &A { &self.a }\n        }\n\n        trait Trait<A: Debug> {\n            fn get_a(&self) -> &A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics in function 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            /*caret*/fn func(&self) {\n                A::C;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A> Trait for S<A> {\n            fn func(&self) {\n                A::C;\n            }\n        }\n\n        trait Trait {\n            fn func(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics in function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            /*caret*/fn func(&self, a: A) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A> Trait<A> for S<A> {\n            fn func(&self, a: A) {}\n        }\n\n        trait Trait<A> {\n            fn func(&self, a: A);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics in function 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n        impl<A> S<A> {\n            /*caret*/fn func(&self) -> A { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { a: A }\n\n        impl<A> Trait<A> for S<A> {\n            fn func(&self) -> A { unimplemented!() }\n        }\n\n        trait Trait<A> {\n            fn func(&self) -> A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl T for S {\n            /*caret*/fn a(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available if no members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl T for S { /*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl with attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        #[cfg(attr1)]\n        impl S {\n            #![cfg(attr2)]\n            /*caret*/fn a(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        #[cfg(attr1)]\n        impl Trait for S {\n            #![cfg(attr2)]\n            fn a(&self) {}\n        }\n\n        #[cfg(attr1)]\n        trait Trait {\n            #![cfg(attr2)]\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy doc comments of methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /// 1\n        impl S {\n            /// 2\n            /*caret*/fn a(&self) {}\n            /// 3\n            fn b(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /// 1\n        impl S {\n            /// 3\n            fn b(&self) {}\n        }\n\n        impl Trait for S {\n            /// 2\n            fn a(&self) {}\n        }\n\n        trait Trait {\n            /// 2\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add trait imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            /*caret*/const ASSOC_CONST: i32 = 7;\n            /*caret*/fn foo() {}\n            /*caret*/fn bar(&self) {}\n        }\n\n        mod mod1 {\n            fn func(foo: crate::Foo) {\n                foo.bar();\n                foo.bar();\n            }\n        }\n        mod mod2 {\n            fn func() {\n                crate::Foo::foo();\n            }\n        }\n        mod mod3 {\n            fn func() {\n                crate::Foo::ASSOC_CONST;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n\n        impl Trait for Foo {\n            const ASSOC_CONST: i32 = 7;\n            fn foo() {}\n            fn bar(&self) {}\n        }\n\n        trait Trait {\n            const ASSOC_CONST: i32;\n            fn foo();\n            fn bar(&self);\n        }\n\n        mod mod1 {\n            use crate::Trait;\n\n            fn func(foo: crate::Foo) {\n                foo.bar();\n                foo.bar();\n            }\n        }\n        mod mod2 {\n            use crate::Trait;\n\n            fn func() {\n                crate::Foo::foo();\n            }\n        }\n        mod mod3 {\n            use crate::Trait;\n\n            fn func() {\n                crate::Foo::ASSOC_CONST;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

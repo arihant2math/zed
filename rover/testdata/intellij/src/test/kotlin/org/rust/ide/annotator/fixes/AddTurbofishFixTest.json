@@ -1,0 +1,395 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddTurbofishFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddTurbofishFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test trivial happy path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std::parse</*caret*/i32>(\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "std::parse::</*caret*/i32>(\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not be applied",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1 < 5 /*caret*/> 3;"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be available also in right side",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "parse<i32>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "parse::<i32>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be available also when call is chained by another function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "parse<i32>(/*caret*/\"42\").unwrap()"
+      },
+      {
+       "kind": "string",
+       "value": "parse::<i32>(/*caret*/\"42\").unwrap()"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should recognize also generics arguments 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<String>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<String>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should recognize also generics arguments 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<Option<String>>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<Option<String>>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should recognize also generics arguments 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<Option<Option<String>>>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<Option<Option<String>>>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should recognize also generics arguments 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<Option<Option<Option<String>>>>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<Option<Option<Option<String>>>>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<i32>>(/*caret*/\"42\") >> 3"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<i32>>(/*caret*/\"42\") >> 3"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<i32>>(/*caret*/\"42\") > 3 > 5"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<i32>>(/*caret*/\"42\") > 3 > 5"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "something<Option<i32>>(/*caret*/\"42\") == call_something()"
+      },
+      {
+       "kind": "string",
+       "value": "something::<Option<i32>>(/*caret*/\"42\") == call_something()"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "3 < something<Option<i32>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "3 < something::<Option<i32>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "3 == something<Option<i32>>(/*caret*/\"42\")"
+      },
+      {
+       "kind": "string",
+       "value": "3 == something::<Option<i32>>(/*caret*/\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should guess the correct boundary 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkStatement",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bye() == 3 < something<Option<i32>>(/*caret*/\"42\") > more() >> 2"
+      },
+      {
+       "kind": "string",
+       "value": "bye() == 3 < something::<Option<i32>>(/*caret*/\"42\") > more() >> 2"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not be available if the instance is corrected yet",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "parse::</*caret*/i32>(\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not trigger misspelled comparison sentences",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1 < /*caret*/x < 5"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    },
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1 < /*caret*/x > 5"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be available just if looks like a generic reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "parse>/*caret*/i32>(\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    },
+    {
+     "callee": "checkNoIntention",
+     "args": [
+      {
+       "kind": "string",
+       "value": "parse</*caret*/i32<(\"42\")"
+      }
+     ],
+     "defined_in": "AddTurbofishFixTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkNoIntention(code: String) {\n        InlineFile(wrapStatement(code))\n\n        check(intention !in myFixture.availableIntentions.mapNotNull { it.familyName }) {\n            \"\\\"$intention\\\" shouldn't be in intentions list\"\n        }\n    }",
+  "private fun checkStatement(before: String, @Language(\"Rust\", prefix = \"fn f() {\", suffix = \";}\") after: String) =\n        checkQuickFix(wrapStatement(before), wrapStatement(after))",
+  "private fun wrapStatement(statement: String) =\n        \"\"\"\n            fn foo(x: i32) {\n                let _ = $statement;\n            }\n        \"\"\"",
+  "private fun checkQuickFix(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkFixByTextWithoutHighlighting(intention, before, after)"
+ ],
+ "properties": [
+  "private val intention = \"Add turbofish operator\""
+ ]
+}

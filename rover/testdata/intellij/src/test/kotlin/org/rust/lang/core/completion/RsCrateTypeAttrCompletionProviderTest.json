@@ -1,0 +1,139 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCrateTypeAttrCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCrateTypeAttrCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test basic completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![crate_type = \"pro<caret>\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![crate_type = \"proc-macro<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has popular types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bin"
+        },
+        {
+         "kind": "string",
+         "value": "lib"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![crate_type = \"<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion when argument in configuration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(unix, crate_type = \"bi<caret>\")]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(unix, crate_type = \"bin<caret>\")]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when outer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[crate_type = \"<caret>\"]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when not root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![not(crate_type = \"<caret>\")]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when wrong key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![something_type = \"<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

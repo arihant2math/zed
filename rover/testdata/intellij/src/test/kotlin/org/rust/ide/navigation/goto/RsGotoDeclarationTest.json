@@ -1,0 +1,466 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/navigation/goto/RsGotoDeclarationTest.kt",
+ "package": "org.rust.ide.navigation.goto",
+ "class": "RsGotoDeclarationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/S;\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i } }\n        foo! { struct /*caret_after*/S; }\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test defined with a macro with doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i } }\n        /// docs\n        foo! { struct /*caret_after*/S; }\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test defined with nested macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i } }\n        foo! { foo! { struct /*caret_after*/S; } }\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test defined with a macro indirectly",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i } }\n        foo! { mod a { struct /*caret_after*/S; } }\n        use a::S;\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test defined with a macro with struct inside macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => { struct S; } }\n        /*caret_after*/foo!();\n        type T = /*caret_before*/S;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path to derive meta item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(/*caret_after*/Default)]\n        struct S;\n        fn main() { S::/*caret_before*/default(); }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve aliased path to derive meta item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(/*caret_after*/Default)]\n        struct S;\n        type T = S;\n        fn main() { T::/*caret_before*/default(); }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve method to derive meta item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(/*caret_after*/Clone)]\n        struct S;\n        fn main() { S./*caret_before*/clone(); }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve operator to derive meta item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(/*caret_after*/PartialEq)]\n        struct S;\n        fn main() { S /*caret_before*/== S; }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut /*caret_after*/self) {\n                /*caret_before*/self;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /// docs\n        impl /*caret_after*/S {\n            fn foo() -> Self/*caret_before*/ { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { type /*caret_after*/Item; }\n        type T = dyn Foo</*caret_before*/Item = i32>;\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of current impl",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait {\n            type Item;\n            fn foo() -> Self::Item;\n        }\n\n        impl Trait for S {\n            type /*caret_after*/Item = i32;\n            fn foo() -> Self::/*caret_before*/Item { unreachable!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of super trait",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1 { type Item; }\n        trait Trait2: Trait1 { fn foo() -> i32; }\n\n        impl Trait1 for S {\n            type /*caret_after*/Item = i32;\n        }\n\n        impl Trait2 for S {\n            fn foo() -> Self::/*caret_before*/Item { unreachable!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'impl for generic type' is USED for associated type resolve UFCS 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Tr { type Item; }\n        impl<A: Bound> Tr for A { type /*caret_after*/Item = (); }\n        fn foo<B: Bound>(b: B) {\n            let a: <B as Tr>::/*caret_before*/Item;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'impl for generic type' is USED for associated type resolve UFCS 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound { type Item; }\n        impl<A: Bound> Bound for &A { type /*caret_after*/Item = (); }\n        fn foo<B: Bound>(b: B) {\n            let a: <&B as Bound>::/*caret_before*/Item;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of super trait (generic trait 1)",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1<T> { type Item; }\n        trait Trait2<T>: Trait1<T> { fn foo() -> i32; }\n\n        impl Trait1<i32> for S {\n            type /*caret_after*/Item = i32;\n        }\n        impl Trait1<u8> for S {\n            type Item = u8;\n        }\n        impl Trait2<i32> for S {\n            fn foo() -> Self::/*caret_before*/Item { unreachable!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of super trait (generic trait 2)",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1<T=u8> { type Item; }\n        trait Trait2<T>: Trait1<T> { fn foo() -> i32; }\n\n        impl Trait1<i32> for S {\n            type /*caret_after*/Item = i32;\n        }\n        impl Trait1 for S {\n            type Item = u8;\n        }\n        impl Trait2<i32> for S {\n            fn foo() -> Self::/*caret_before*/Item { unreachable!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit UFCS-like type-qualified path is resolved to correct impl when inapplicable blanket impl exists",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.TypeAliasToImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        trait Bound {}\n        impl<I: Bound> Trait for I {\n            type Item = I;\n        }\n        struct S;\n        impl Trait for S {\n            type /*caret_after*/Item = ();\n        }\n        fn main() {\n            let a: <S as Trait>::/*caret_before*/Item;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) = checkCaretMove(code) {\n        myFixture.performEditorAction(IdeActions.ACTION_GOTO_DECLARATION)\n    }"
+ ]
+}

@@ -1,0 +1,544 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsNavBarTest.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsNavBarTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/S;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a/*caret*/: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S"
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "E"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            V1/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "E"
+      },
+      {
+       "kind": "string",
+       "value": "V1"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T/*caret*/ {\n            const C/*caret*/: u32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "C"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T/*caret*/ {\n            fn foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "foo()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type FOO/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "FOO"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C/*caret*/: u32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "C"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T/*caret*/ = u32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T/*caret*/ = T2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = {/*caret*/\n                42\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x/*caret*/ = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo!"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo!"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn bar() {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo()"
+      },
+      {
+       "kind": "string",
+       "value": "bar()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                fn baz() {\n                    /*caret*/\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "baz()"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar as /*caret*/baz;\n    "
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl/*caret*/ S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "impl S"
+      }
+     ],
+     "defined_in": "RsNavBarTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "fun doTest(@Language(\"Rust\") code: String, vararg items: String) {\n        InlineFile(code).withCaret()\n\n        val model = NavBarModel(myFixture.project)\n        model.updateModel((myFixture.editor as EditorEx).dataContext)\n\n        val actualItems = (0 until model.size()).map {\n            NavBarPresentation.calcPresentableText(model[it], false)\n        }\n        val expected = listOf(\"src\", \"main.rs\", *items)\n        assertEquals(expected, actualItems)\n    }"
+ ]
+}

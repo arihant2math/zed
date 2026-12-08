@@ -1,0 +1,179 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/DerefPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "DerefPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "DerefPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = &123;\n            assert_eq!(123, v.deref/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = &123;\n            assert_eq!(123, *v);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref trait",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        impl<T> std::ops::Deref for Foo<T> {\n            type Target = T;\n            fn deref(&self) -> &T {\n                &self.0\n            }\n        }\n        fn main() {\n            let foo = Foo('x');\n            assert_eq!('x', foo.deref/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        impl<T> std::ops::Deref for Foo<T> {\n            type Target = T;\n            fn deref(&self) -> &T {\n                &self.0\n            }\n        }\n        fn main() {\n            let foo = Foo('x');\n            assert_eq!('x', *foo/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ptr = &123 as *const i32;\n            unsafe {\n                ptr.deref/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ptr = &123 as *const i32;\n            unsafe {\n                *ptr;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no deref for non reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            assert_eq!(123, 123.deref/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no deref in string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"qwe.deref/*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no deref in raw string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#\"qwe.deref/*caret*/\"#;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no deref in byte string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b\"qwe.deref/*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no deref in raw byte string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            br#\"qwe.deref/*caret*/\"#;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,416 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/CargoTomlWatcherTest.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": "CargoTomlWatcherTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test toml modifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"Rustfmt.toml\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(tomlFile)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newRenameEvent(tomlFile, \"Foo.toml\")"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newRenameEvent(tomlFile, \"Cargo.toml\")"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test toml modifications`() {\n        val (tomlFile, createEvent) = newCreateEvent(\"Cargo.toml\")\n        checkTriggered(createEvent)\n\n        checkNotTriggered(newCreateEvent(\"Rustfmt.toml\").second)\n\n        checkTriggered(newChangeEvent(tomlFile))\n\n        checkTriggered(newRenameEvent(tomlFile, \"Foo.toml\"))\n        checkTriggered(newRenameEvent(tomlFile, \"Cargo.toml\"))\n    }"
+  },
+  {
+   "name": "test lockfile modifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(lockFile)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test lockfile modifications`() {\n        val (lockFile, createEvent) = newCreateEvent(\"Cargo.lock\")\n        checkTriggered(createEvent)\n        checkTriggered(newChangeEvent(lockFile))\n    }"
+  },
+  {
+   "name": "test lockfile modification (outside, outside) just after metadata call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(lockFile)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test lockfile modification (outside, outside) just after metadata call`() {\n        val projectDir = Paths.get(\"/src/proj\")\n        CargoEventService.getInstance(project).onMetadataCall(projectDir)\n\n        val (lockFile, createEvent) = newCreateEvent(\"Cargo.lock\")\n\n        checkNotTriggered(createEvent)\n        checkTriggered(newChangeEvent(lockFile))\n    }"
+  },
+  {
+   "name": "test lockfile modification (inside, inside) just after metadata call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(lockFile, requestor = requestor)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test lockfile modification (inside, inside) just after metadata call`() {\n        val projectDir = Paths.get(\"/src/proj\")\n        CargoEventService.getInstance(project).onMetadataCall(projectDir)\n\n        val requestor = CargoTomlWatcherTest::class.java\n        val (lockFile, createEvent) = newCreateEvent(\"Cargo.lock\", requestor = requestor)\n\n        checkTriggered(createEvent)\n        checkTriggered(newChangeEvent(lockFile, requestor = requestor))\n    }"
+  },
+  {
+   "name": "test lockfile modification (inside, outside) just after metadata call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(lockFile)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test lockfile modification (inside, outside) just after metadata call`() {\n        val projectDir = Paths.get(\"/src/proj\")\n        CargoEventService.getInstance(project).onMetadataCall(projectDir)\n\n        val (lockFile, createEvent) = newCreateEvent(\"Cargo.lock\", requestor = CargoTomlWatcherTest::class.java)\n\n        checkTriggered(createEvent)\n        checkTriggered(newChangeEvent(lockFile))\n    }"
+  },
+  {
+   "name": "test implicit targets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newChangeEvent(binFile)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"src/bin/foo/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"src/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"prefix_src/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"src/lib.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"prefix_src/lib.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"src/bar.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"benches/foo.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"examples/foo.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"tests/foo.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"prefix_tests/foo.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"benches/foo/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"examples/foo/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"tests/foo/main.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"build.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newCreateEvent(\"prefix_build.rs\").second"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test implicit targets`() {\n        // src/bin/*.rs\n        val (binFile, createEvent) = newCreateEvent(\"src/bin/foo.rs\")\n        checkTriggered(createEvent)\n        checkNotTriggered(newChangeEvent(binFile))\n\n        // src/bin/*/main.rs\n        checkTriggered(newCreateEvent(\"src/bin/foo/main.rs\").second)\n\n        // src/main.rs\n        checkTriggered(newCreateEvent(\"src/main.rs\").second)\n        checkNotTriggered(newCreateEvent(\"prefix_src/main.rs\").second)\n\n        // src/lib.rs\n        checkTriggered(newCreateEvent(\"src/lib.rs\").second)\n        checkNotTriggered(newCreateEvent(\"prefix_src/lib.rs\").second)\n        checkNotTriggered(newCreateEvent(\"src/bar.rs\").second)\n\n        // benches/*.rs, examples/*.rs, tests/*.rs\n        checkTriggered(newCreateEvent(\"benches/foo.rs\").second)\n        checkTriggered(newCreateEvent(\"examples/foo.rs\").second)\n        checkTriggered(newCreateEvent(\"tests/foo.rs\").second)\n        checkNotTriggered(newCreateEvent(\"prefix_tests/foo.rs\").second)\n\n        // benches/*/main.rs, examples/*/main.rs, tests/*/main.rs\n        checkTriggered(newCreateEvent(\"benches/foo/main.rs\").second)\n        checkTriggered(newCreateEvent(\"examples/foo/main.rs\").second)\n        checkTriggered(newCreateEvent(\"tests/foo/main.rs\").second)\n\n        // build.rs\n        checkTriggered(newCreateEvent(\"build.rs\").second)\n        checkNotTriggered(newCreateEvent(\"prefix_build.rs\").second)\n    }"
+  },
+  {
+   "name": "test event properties",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "createEvent"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newRenameEvent(binFile, \"main.rs\")"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkNotTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "VFilePropertyChangeEvent(null, binFile, VirtualFile.PROP_WRITABLE, false, true, true)"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    },
+    {
+     "callee": "checkTriggered",
+     "args": [
+      {
+       "kind": "code",
+       "text": "newRenameEvent(binFile, \"foo.rs\")"
+      }
+     ],
+     "defined_in": "CargoTomlWatcherTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test event properties`() {\n        val (binFile, createEvent) = newCreateEvent(\"src/foo.rs\")\n        checkNotTriggered(createEvent)\n        checkTriggered(newRenameEvent(binFile, \"main.rs\"))\n        checkNotTriggered(VFilePropertyChangeEvent(null, binFile, VirtualFile.PROP_WRITABLE, false, true, true))\n        checkTriggered(newRenameEvent(binFile, \"foo.rs\"))\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkTriggered(event: VFileEvent) {\n        check(CargoTomlWatcher.isInterestingEvent(project, event)) {\n            \"Watcher ignored $event\"\n        }\n    }",
+  "private fun checkNotTriggered(event: VFileEvent) {\n        check(!CargoTomlWatcher.isInterestingEvent(project, event)) {\n            \"Watcher should have ignored $event\"\n        }\n    }",
+  "private fun newCreateEvent(name: String, requestor: Any? = null): Pair<VirtualFile, VFileCreateEvent> {\n        val vFile = myFixture.tempDirFixture.createFile(\"proj/$name\")\n        @Suppress(\"UnstableApiUsage\")\n        return vFile to VFileCreateEvent(requestor, vFile.parent, vFile.name, false, null, null, true, null)\n    }",
+  "private fun newChangeEvent(vFile: VirtualFile, requestor: Any? = null): VFileContentChangeEvent =\n        VFileContentChangeEvent(requestor, vFile, vFile.modificationStamp - 1, vFile.modificationStamp, true)",
+  "private fun newRenameEvent(vFile: VirtualFile, newName: String, requestor: Any? = null): VFilePropertyChangeEvent {\n        val oldName = vFile.name\n        runWriteAction { vFile.rename(null, newName) }\n        return VFilePropertyChangeEvent(requestor, vFile, VirtualFile.PROP_NAME, oldName, newName, true)\n    }"
+ ]
+}

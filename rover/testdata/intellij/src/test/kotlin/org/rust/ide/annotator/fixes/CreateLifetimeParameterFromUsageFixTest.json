@@ -1,0 +1,172 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/CreateLifetimeParameterFromUsageFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "CreateLifetimeParameterFromUsageFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix when empty parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<> {\n            x: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> x\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a> {\n            x: &'a x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix when non empty parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'b, 'c, T, const N: usize> {\n            x: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> x\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'b, 'c, 'a, T, const N: usize> {\n            x: &'a x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix when fn with non empty parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'b, 'c, T, const N: usize>(\n            x: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> x\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'b, 'c, 'a, T, const N: usize>(\n            x: &'a x\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix takes parameter ordering into account",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'b, 'c, T, const N: usize, U>(\n            x: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> x\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'b, 'c, 'a, T, const N: usize, U>(\n            x: &'a x\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix when no parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> x\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a> {\n            x: &'a x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test folded",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create lifetime parameter"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr {\n            fn foo() {\n                struct S {\n                    r: &<error descr=\"Use of undeclared lifetime name `'a` [E0261]\">'a/*caret*/</error> r\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr {\n            fn foo() {\n                struct S<'a> {\n                    r: &'a r\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

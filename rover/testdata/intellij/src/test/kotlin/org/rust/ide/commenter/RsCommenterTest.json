@@ -1,0 +1,605 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/commenter/RsCommenterTest.kt",
+ "package": "org.rust.ide.commenter",
+ "class": "RsCommenterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test single line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // fn double(x: i32) -> i32 {\n            x <caret>* 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //fn double(x: i32) -> i32 {\n            x<caret> * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single line`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", \"\"\"\n        // fn double(x: i32) -> i32 {\n            x <caret>* 2\n        }\n    \"\"\", \"\"\"\n        //fn double(x: i32) -> i32 {\n            x<caret> * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test multi line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // fn doub<selection>le(x: i32) -> i32 {\n        //     x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //fn doub<selection>le(x: i32) -> i32 {\n        //    x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multi line`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    \"\"\", \"\"\"\n        // fn doub<selection>le(x: i32) -> i32 {\n        //     x</selection> * 2\n        }\n    \"\"\", \"\"\"\n        //fn doub<selection>le(x: i32) -> i32 {\n        //    x</selection> * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test single line block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn d/*<caret>*/ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi line block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>/*le(x: i32) -> i32 {\n            x*/</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi line block proper indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fib(x: i32) -> i32 {\n        <selection>    match x {\n                0 => 1,\n                1 => 1,\n                _ => fib(x - 2) + fib(x - 1)\n            }\n        </selection>}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn fib(x: i32) -> i32 {\n        /*    match x {\n                0 => 1,\n                1 => 1,\n                _ => fib(x - 2) + fib(x - 1)\n            }\n        */}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single line uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single line uncomment`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        //fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    \"\"\", \"\"\"\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    \"\"\", \"\"\"\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test single line uncomment with space after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        // fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      },
+      {
+       "kind": "named",
+       "name": "trimIndent",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single line uncomment with space after`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        // fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    \"\"\", \"\"\"\n        fn double(x: i32) -> i32 {\n        //  <caret>  x * 2\n        }\n    \"\"\", \"\"\"\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE, trimIndent = false)"
+  },
+  {
+   "name": "test multi line uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //fn doub<selection>le(x: i32) -> i32 {\n        //     x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>le(x: i32) -> i32 {\n             x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multi line uncomment`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        //fn doub<selection>le(x: i32) -> i32 {\n        //     x</selection> * 2\n        }\n    \"\"\", \"\"\"\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    \"\"\", \"\"\"\n        fn doub<selection>le(x: i32) -> i32 {\n             x</selection> * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test single line block uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn d/*<caret>*/ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi line block uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>/*le(x: i32) -> i32 {\n            x*/</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn doub<selection>le(x: i32) -> i32 {\n            x</selection> * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single line uncomment with space before",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n         //fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      },
+      {
+       "kind": "named",
+       "name": "trimIndent",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single line uncomment with space before`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n         //fn d<caret>ouble(x: i32) -> i32 {\n        //    x * 2\n        }\n    \"\"\", \"\"\"\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    \"\"\", \"\"\"\n         fn double(x: i32) -> i32 {\n        //   <caret> x * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE, trimIndent = false)"
+  },
+  {
+   "name": "test outer doc comment uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// doc<caret>\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        doc\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         doc\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test outer doc comment uncomment`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        /// doc<caret>\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", \"\"\"\n        doc\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", \"\"\"\n         doc\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test inner doc comment uncomment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! doc<caret>\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        doc\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         doc\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inner doc comment uncomment`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        //! doc<caret>\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", \"\"\"\n        doc\n        fn <caret>double(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", \"\"\"\n         doc\n        fn d<caret>ouble(x: i32) -> i32 {\n            x * 2\n        }\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test nested block comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double<selection>(x: i32/* foobar */) -> i32</selection> {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double<selection>/*(x: i32/* foobar */) -> i32*/</selection> {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_BLOCK"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test indented single line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            x<caret> * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            // x * 2\n        }<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //x * 2\n        }<caret>\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test indented single line comment`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        fn double(x: i32) -> i32 {\n            x<caret> * 2\n        }\n    \"\"\", \"\"\"\n        fn double(x: i32) -> i32 {\n            // x * 2\n        }<caret>\n    \"\"\", \"\"\"\n        fn double(x: i32) -> i32 {\n            //x * 2\n        }<caret>\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  },
+  {
+   "name": "test outer doc uncomment inside",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///\n        ///<caret>\n        ///\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        ///\n\n        <caret>///\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner doc uncomment inside",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //!\n        //!<caret>\n        //!\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //!\n\n        <caret>//!\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete block comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEditorAction",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*\n        <caret>\n         */\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_EDITOR_ENTER"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move caret after commenting empty line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOption",
+     "args": [
+      {
+       "kind": "code",
+       "text": "settings()::LINE_COMMENT_ADD_SPACE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        <caret>\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // <caret>\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //<caret>\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "IdeActions.ACTION_COMMENT_LINE"
+      }
+     ],
+     "defined_in": "RsCommenterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test move caret after commenting empty line`() = checkOption(settings()::LINE_COMMENT_ADD_SPACE, \"\"\"\n        <caret>\n        fn foo() {}\n    \"\"\", \"\"\"\n        // <caret>\n        fn foo() {}\n    \"\"\", \"\"\"\n        //<caret>\n        fn foo() {}\n    \"\"\", IdeActions.ACTION_COMMENT_LINE)"
+  }
+ ],
+ "helpers": [
+  "private fun checkOption(\n        optionProperty: KMutableProperty0<Boolean>,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") afterOn: String,\n        @Language(\"Rust\") afterOff: String,\n        actionId: String,\n        trimIndent: Boolean = true\n    ) {\n        val initialValue = optionProperty.get()\n        optionProperty.set(true)\n        try {\n            checkEditorAction(before, afterOn, actionId, trimIndent = trimIndent)\n            optionProperty.set(false)\n            checkEditorAction(before, afterOff, actionId, trimIndent = trimIndent)\n        } finally {\n            optionProperty.set(initialValue)\n        }\n    }",
+  "override fun checkEditorAction(\n        before: String,\n        after: String,\n        actionId: String,\n        trimIndent: Boolean,\n    ) {\n        super.checkEditorAction(before, after, actionId, trimIndent)\n        resetActionManagerState()\n    }",
+  "private fun settings(): CommonCodeStyleSettings = CodeStyle.getSettings(project).getCommonSettings(RsLanguage)",
+  "private fun resetActionManagerState() {\n        myFixture.performEditorAction(EMPTY_ACTION_ID)\n    }",
+  "override fun setUp() {\n        super.setUp()\n        ActionManager.getInstance().registerAction(EMPTY_ACTION_ID, EmptyAction.createEmptyAction(\"Empty\", null, true))\n    }",
+  "override fun tearDown() {\n        ActionManager.getInstance().unregisterAction(EMPTY_ACTION_ID)\n        super.tearDown()\n    }"
+ ],
+ "properties": [
+  "private const val EMPTY_ACTION_ID = \"!!!EmptyAction\""
+ ]
+}

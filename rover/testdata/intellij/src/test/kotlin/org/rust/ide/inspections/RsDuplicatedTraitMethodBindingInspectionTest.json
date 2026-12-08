@@ -1,0 +1,92 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsDuplicatedTraitMethodBindingInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsDuplicatedTraitMethodBindingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDuplicatedTraitMethodBindingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test duplicated",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(\n                <weak_warning descr=\"Duplicated parameter name `x`. Consider renaming it\">x</weak_warning>: i32,\n                <weak_warning descr=\"Duplicated parameter name `x`. Consider renaming it\">x</weak_warning>: i32\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicatedTraitMethodBindingInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not duplicated",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(x: i32, y: i32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicatedTraitMethodBindingInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method with body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(x: i32, x: i32) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicatedTraitMethodBindingInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(x: i32, x: i32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDuplicatedTraitMethodBindingInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) = checkByText(code, checkWeakWarn = true)"
+ ]
+}

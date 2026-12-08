@@ -1,0 +1,91 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/TomlInvalidKeywordSegmentInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "TomlInvalidKeywordSegmentInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCrateInspectionTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "TomlInvalidKeywordSegmentInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not more than 5 keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        keywords = []\n        keywords = [\"a\"]\n        keywords = [\"a\", \"a\", \"a\", \"a\", \"a\"]\n        keywords = <error descr=\"There can be maximum 5 keywords in the section\">[\"a\", \"a\", \"a\", \"a\", \"a\", \"a\"]</error>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword should start with letter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        keywords = [\"ab\", <error descr=\"Keyword must be ASCII text, start with a letter, and only contain letters, numbers, _ or -, and have at most 20 characters.\">\"1b\"</error>, <error descr=\"Keyword must be ASCII text, start with a letter, and only contain letters, numbers, _ or -, and have at most 20 characters.\">\"\"</error>]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword should have at most 20 characters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        keywords = [\"aaaaaaaaaaaaaaaaaa\", \"aaaaaaaaaaaaaaaaaaaa\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword should not contain forbidden characters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        keywords = [\"a-_1\", <error descr=\"Keyword must be ASCII text, start with a letter, and only contain letters, numbers, _ or -, and have at most 20 characters.\">\"a-_1%\"</error>]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

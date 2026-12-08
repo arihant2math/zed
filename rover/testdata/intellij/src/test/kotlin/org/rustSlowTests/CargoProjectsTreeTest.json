@@ -1,0 +1,131 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/CargoProjectsTreeTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "CargoProjectsTreeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test targets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        Root\n         Project\n          Targets\n           Target(bench[bench])\n           Target(build-script-build[custom-build])\n           Target(example[example])\n           Target(foo[bin])\n           Target(foo[lib])\n           Target(lib_example[example])\n           Target(test[test])\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"foo\"\n            version = \"0.1.0\"\n            authors = []\n\n            [[example]]\n            name = \"example\"\n\n            [[example]]\n            name = \"lib_example\"\n            crate-type = [\"lib\"]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\")\n            rust(\"lib.rs\", \"\")\n        }\n        dir(\"benches\") {\n            rust(\"bench.rs\", \"\")\n        }\n        dir(\"examples\") {\n            rust(\"example.rs\", \"\")\n            rust(\"lib_example.rs\", \"\")\n        }\n        dir(\"tests\") {\n            rust(\"test.rs\", \"\")\n        }\n        rust(\"build.rs\", \"\")\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectsTreeTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test targets`() = doTest(\"\"\"\n        Root\n         Project\n          Targets\n           Target(bench[bench])\n           Target(build-script-build[custom-build])\n           Target(example[example])\n           Target(foo[bin])\n           Target(foo[lib])\n           Target(lib_example[example])\n           Target(test[test])\n    \"\"\") {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"foo\"\n            version = \"0.1.0\"\n            authors = []\n\n            [[example]]\n            name = \"example\"\n\n            [[example]]\n            name = \"lib_example\"\n            crate-type = [\"lib\"]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\")\n            rust(\"lib.rs\", \"\")\n        }\n        dir(\"benches\") {\n            rust(\"bench.rs\", \"\")\n        }\n        dir(\"examples\") {\n            rust(\"example.rs\", \"\")\n            rust(\"lib_example.rs\", \"\")\n        }\n        dir(\"tests\") {\n            rust(\"test.rs\", \"\")\n        }\n        rust(\"build.rs\", \"\")\n    }"
+  },
+  {
+   "name": "test workspace members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        Root\n         Project\n          Targets\n           Target(foo[bin])\n          WorkspaceMember(bar)\n           Targets\n            Target(bar[bin])\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"foo\"\n            version = \"0.1.0\"\n            authors = []\n\n            [workspace]\n            members = [\n                \"inner-project\"\n            ]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"fn main() {}\")\n        }\n        dir(\"inner-project\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"fn main() {}\")\n            }\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectsTreeTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace members`() = doTest(\"\"\"\n        Root\n         Project\n          Targets\n           Target(foo[bin])\n          WorkspaceMember(bar)\n           Targets\n            Target(bar[bin])\n    \"\"\") {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"foo\"\n            version = \"0.1.0\"\n            authors = []\n\n            [workspace]\n            members = [\n                \"inner-project\"\n            ]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"fn main() {}\")\n        }\n        dir(\"inner-project\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"fn main() {}\")\n            }\n        }\n    }"
+  },
+  {
+   "name": "test run configurations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "CargoProjectTreeStructure",
+     "args": [
+      {
+       "kind": "code",
+       "text": "tree"
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      },
+      {
+       "kind": "code",
+       "text": "project.cargoProjects.allProjects.toList()"
+      }
+     ]
+    },
+    {
+     "callee": "PlatformTestUtil.expandAll",
+     "args": [
+      {
+       "kind": "code",
+       "text": "tree"
+      }
+     ]
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(lastSegment, expectedConfiguration) in expected"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val expectedPath = basePath + lastSegment\n            val treePath = searchTreePath(tree, expectedPath) ?: error(\"Failed to find $expectedPath\")\n            tree.selectionPath = treePath\n\n            tree.makeDoubleClick()\n            assertEquals(expectedConfiguration, latestConfigurationInfo)\n            latestConfigurationInfo = null\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test run configurations`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"my_package\"\n                version = \"0.1.0\"\n                authors = []\n\n                [[example]]\n                name = \"my_example\"\n\n                [[example]]\n                name = \"my_lib_example\"\n                crate-type = [\"lib\"]\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n                rust(\"lib.rs\", \"\")\n            }\n            dir(\"benches\") {\n                rust(\"my_bench.rs\", \"\")\n            }\n            dir(\"examples\") {\n                rust(\"my_example.rs\", \"\")\n                rust(\"my_lib_example.rs\", \"\")\n            }\n            dir(\"tests\") {\n                rust(\"my_test.rs\", \"\")\n            }\n            rust(\"build.rs\", \"\")\n        }.create()\n\n        fun Any.treePathSegmentToString(): String {\n            return ((this as? DefaultMutableTreeNode)?.userObject as? CargoSimpleNode)?.toTestString() ?: toString()\n        }\n\n        fun searchTreePath(tree: JTree, stringPath: List<String>): TreePath? {\n            var treePath: TreePath? = null\n            TreeUtil.visitVisibleRows(tree) {\n                if (it.path.size != stringPath.size) return@visitVisibleRows TreeVisitor.Action.CONTINUE\n                if (it.path.zip(stringPath).all { (first, second) -> first.treePathSegmentToString() == second }) {\n                    treePath = it\n                    return@visitVisibleRows TreeVisitor.Action.INTERRUPT\n                }\n                TreeVisitor.Action.CONTINUE\n            }\n            return treePath\n        }\n\n        var latestConfigurationInfo: ConfigurationInfo? = null\n        val tree = TestCargoProjectsTree { latestConfigurationInfo = it }\n        CargoProjectTreeStructure(\n            tree,\n            testRootDisposable,\n            project.cargoProjects.allProjects.toList()\n        )\n\n        val basePath = listOf(\"Root\", \"Project\", \"Targets\")\n\n        val expected = listOf(\n            \"Target(my_package[lib])\" to ConfigurationInfo(\"build\", \"Build my_package\"),\n            \"Target(my_package[bin])\" to ConfigurationInfo(\"run\", \"Run my_package\"),\n            \"Target(my_test[test])\" to ConfigurationInfo(\"test\", \"Test my_test\"),\n            \"Target(my_bench[bench])\" to ConfigurationInfo(\"bench\", \"Bench my_bench\"),\n            \"Target(my_example[example])\" to ConfigurationInfo(\"run\", \"Run my_example\"),\n            \"Target(my_lib_example[example])\" to ConfigurationInfo(\"build\", \"Build my_lib_example\"),\n            \"Target(build-script-build[custom-build])\" to null\n        )\n\n        PlatformTestUtil.expandAll(tree)\n        for ((lastSegment, expectedConfiguration) in expected) {\n            val expectedPath = basePath + lastSegment\n            val treePath = searchTreePath(tree, expectedPath) ?: error(\"Failed to find $expectedPath\")\n            tree.selectionPath = treePath\n\n            tree.makeDoubleClick()\n            assertEquals(expectedConfiguration, latestConfigurationInfo)\n            latestConfigurationInfo = null\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun Component.makeDoubleClick() {\n        val event = MouseEvent(\n            this,\n            MouseEvent.MOUSE_CLICKED,\n            System.currentTimeMillis(),\n            0,\n            0,\n            0,\n            /* clickCount = */ 2,\n            false,\n            MouseEvent.BUTTON1\n        )\n        dispatchEvent(event)\n    }",
+  "private fun doTest(expectedTreeStructure: String, builder: FileTreeBuilder.() -> Unit) {\n        fileTree(builder).create()\n        val structure = CargoProjectTreeStructure(\n            CargoProjectsTree(),\n            testRootDisposable,\n            project.cargoProjects.allProjects.toList()\n        )\n        assertStructureEqual(structure, expectedTreeStructure.trimIndent() + \"\\n\")\n    }",
+  "private fun assertStructureEqual(structure: AbstractTreeStructure, expected: String) {\n        ProjectViewTestUtil.checkGetParentConsistency(structure, structure.rootElement)\n        val actual = PlatformTestUtil.print(structure, structure.rootElement) {\n            if (it is CargoSimpleNode) it.toTestString() else it.toString()\n        }\n        assertEquals(expected, actual)\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "CargoProjectsTreeTest.ConfigurationInfo",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "CargoProjectsTreeTest.TestCargoProjectsTree",
+   "kind": "class",
+   "base_classes": [
+    "CargoProjectsTree"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun run(commandLine: CargoCommandLine, project: CargoProject, name: String) {\n            consumer(ConfigurationInfo(commandLine.command, name))\n        }"
+   ]
+  }
+ ]
+}

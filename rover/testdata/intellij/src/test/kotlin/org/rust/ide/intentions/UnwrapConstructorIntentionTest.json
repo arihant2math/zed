@@ -1,0 +1,114 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/UnwrapConstructorIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "UnwrapConstructorIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "UnwrapConstructorIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test available inside the whole expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Ok(u32);\n\n        fn main() {\n            <selection>Ok(1)</selection>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for function from argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32) {}\n\n        fn main() {\n            foo/*caret*/(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for multiple arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Ok(u32, u32);\n\n        fn main() {\n            Ok/*caret*/(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Ok(u32);\n\n        fn main() {\n            Ok/*caret*/(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Ok(u32);\n\n        fn main() {\n            1/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option {\n            Some(u32),\n            None\n        }\n\n        fn main() {\n            Option::Some(1/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Option {\n            Some(u32),\n            None\n        }\n\n        fn main() {\n            1/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

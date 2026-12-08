@@ -1,0 +1,59 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/RsRestartLexingTestCase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "RsRestartLexingTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test lexer restart in raw literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestLexerRestart",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main(){ r##<caret>#\"text\"### }"
+      },
+      {
+       "kind": "char",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsRestartLexingTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lexer restart in invalid raw literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestLexerRestart",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main(){ r##a<caret>#\"text\"### }"
+      },
+      {
+       "kind": "char",
+       "value": "\b"
+      }
+     ],
+     "defined_in": "RsRestartLexingTestCase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTestLexerRestart(text: String, char: Char) {\n        var editor = createEditor(\"main.rs\", text)\n        myFixture.type(char)\n        val restartedLexer = editor.createLexer(0)!!\n\n        editor = createEditor(\"copy.rs\", editor.document.text)\n        val fullLexer = editor.createLexer(0)!!\n\n        while (!restartedLexer.atEnd() && !fullLexer.atEnd()) {\n            assertEquals(restartedLexer.tokenType, fullLexer.tokenType)\n            assertEquals(restartedLexer.start, fullLexer.start)\n            restartedLexer.advance()\n            fullLexer.advance()\n        }\n        assertTrue(restartedLexer.atEnd() && fullLexer.atEnd())\n    }",
+  "private fun createEditor(filename: String, text: String): Editor {\n        val file = myFixture.configureByText(filename, text)\n        myFixture.openFileInEditor(file.virtualFile)\n        return myFixture.editor\n    }"
+ ]
+}

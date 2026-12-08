@@ -1,0 +1,555 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWrongAssocTypeArgumentsInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWrongAssocTypeArgumentsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWrongAssocTypeArgumentsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test valid associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n        }\n        fn foo(_: &dyn Foo<Bar=u32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test valid supertrait associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {}\n        fn foo(_: &dyn B<A=u32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not check missing types in supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not check missing types in generic bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type A;\n        }\n        fn foo<T: Foo>(t: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0191 missing associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type A;\n        }\n        fn foo(_: &dyn <error descr=\"The value of the associated type `A` (from trait `Trait`) must be specified [E0191]\">Trait</error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0191 missing associated type from supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {}\n        fn foo(_: &dyn <error descr=\"The value of the associated type `A` (from trait `A`) must be specified [E0191]\">B</error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0191 multiple missing types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {\n            type B;\n        }\n        fn foo(_: &dyn <error descr=\"The value of the associated types `A` (from trait `A`), `B` (from trait `B`) must be specified [E0191]\">B</error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0191 type without generic arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing associated types"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type A;\n        }\n        fn foo(_: &dyn <error descr=\"The value of the associated type `A` (from trait `Foo`) must be specified [E0191]\">Foo/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type A;\n        }\n        fn foo(_: &dyn Foo<A=()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0191 type with generic arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing associated types"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<'a, T> {\n            type A;\n            fn test(&self) -> &'a T;\n        }\n        fn foo<'a>(_: &dyn <error descr=\"The value of the associated type `A` (from trait `Foo`) must be specified [E0191]\">Foo<'a, u32>/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<'a, T> {\n            type A;\n            fn test(&self) -> &'a T;\n        }\n        fn foo<'a>(_: &dyn Foo<'a, u32, A=()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0191 type with associated type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing associated types"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<'a, T> {\n            type A;\n            type B;\n            fn test(&self) -> &'a T;\n        }\n        fn foo<'a>(_: &dyn <error descr=\"The value of the associated type `B` (from trait `Foo`) must be specified [E0191]\">Foo<'a, u32, A=u32>/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<'a, T> {\n            type A;\n            type B;\n            fn test(&self) -> &'a T;\n        }\n        fn foo<'a>(_: &dyn Foo<'a, u32, A=u32, B=()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0191 add types from supertraits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing associated types"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {\n            type B;\n        }\n        fn foo(_: &dyn <error descr=\"The value of the associated types `A` (from trait `A`), `B` (from trait `B`) must be specified [E0191]\">B<>/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type A;\n        }\n        trait B: A {\n            type B;\n        }\n        fn foo(_: &dyn B<A=(), B=()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0220 redundant type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo(_: &dyn Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32</error>>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0220 redundant type in supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait Trait2: Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32</error>> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0220 redundant type in generic bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<T: Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32</error>>>(t: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0220 redundant type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant associated type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo(_: &dyn Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32/*caret*/</error>>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo(_: &dyn Trait) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0220 redundant type remove comma after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant associated type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;\n        }\n        fn foo(_: &dyn Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32/*caret*/</error>, Foo=u32>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;\n        }\n        fn foo(_: &dyn Trait<Foo=u32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0220 impl trait target trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant associated type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait Trait2 {}\n        impl Trait2 for Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32/*caret*/</error>> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait Trait2 {}\n        impl Trait2 for Trait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0220 redundant type base type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant associated type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo() {\n            let x: Trait<<error descr=\"Associated type `A` not found for `Trait` [E0220]\">A=u32/*caret*/</error>>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo() {\n            let x: Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait implemented trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;\n        }\n        impl Trait for () {\n            type Foo = u32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0191 impl trait target trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;\n        }\n        trait Trait2 {}\n        impl Trait2 for <error descr=\"The value of the associated type `Foo` (from trait `Trait`) must be specified [E0191]\">Trait</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0191 trait type without dyn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;\n        }\n        fn foo() {\n            let x: <error descr=\"The value of the associated type `Foo` (from trait `Trait`) must be specified [E0191]\">Trait</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn-like traits",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo1(_: &mut dyn FnOnce(&mut [u8]) -> usize) {}\n        fn foo2(_: &mut dyn FnMut(&mut [u8]) -> usize) {}\n        fn foo3(_: &mut dyn Fn(&mut [u8]) -> usize) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n\n            fn foo() -> &'static Self {\n                unreachable!()\n            }\n        }\n\n        fn foo1(_: &mut dyn FnOnce(&mut [u8]) -> usize) {}\n        fn foo2(_: &mut dyn FnMut(&mut [u8]) -> usize) {}\n        fn foo3(_: &mut dyn Fn(&mut [u8]) -> usize) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        fn foo(_: impl Trait) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        impl Trait for () {\n            type FOO = ();\n        }\n\n        fn foo() -> impl Trait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type qual",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n        trait Trait2 {}\n\n        fn foo<T: Trait>(t: T) where <T as Trait>::FOO: Trait2 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(associated_type_defaults)]\n\n        trait A {\n            type X = i32;\n        }\n        fn func(_: &dyn <error descr=\"The value of the associated type `X` (from trait `A`) must be specified [E0191]\">A</error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

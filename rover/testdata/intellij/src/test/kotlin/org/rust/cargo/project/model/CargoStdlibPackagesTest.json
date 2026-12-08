@@ -1,0 +1,157 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/CargoStdlibPackagesTest.kt",
+ "package": "org.rust.cargo.project.model",
+ "class": "CargoStdlibPackagesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test stdlib dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PackageOrigin.STDLIB_DEPENDENCY"
+      },
+      {
+       "kind": "code",
+       "text": "hashbrownPkg.origin"
+      }
+     ]
+    },
+    {
+     "callee": "hashbrownPkg.checkFeature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rustc-dep-of-std"
+      },
+      {
+       "kind": "symbol",
+       "name": "FeatureState.Enabled"
+      }
+     ]
+    },
+    {
+     "callee": "hashbrownPkg.checkFeature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "default"
+      },
+      {
+       "kind": "symbol",
+       "name": "FeatureState.Disabled"
+      }
+     ]
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "pkgName in TARGET_SPECIFIC_DEPENDENCIES"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val pkg = workspace.packages.find { it.name == pkgName }\n            assertNull(\"$pkgName shouldn't be in stdlib dependencies because it's target-specific\", pkg)\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test stdlib dependency`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n\n        val cargoProject = project.cargoProjects.singleProject()\n        val workspace = cargoProject.workspaceOrFail()\n        val hashbrownPkg = workspace.packages.first { it.name == HASHBROWN }\n        assertEquals(PackageOrigin.STDLIB_DEPENDENCY, hashbrownPkg.origin)\n        hashbrownPkg.checkFeature(\"rustc-dep-of-std\", FeatureState.Enabled)\n        hashbrownPkg.checkFeature(\"default\", FeatureState.Disabled)\n\n        for (pkgName in TARGET_SPECIFIC_DEPENDENCIES) {\n            val pkg = workspace.packages.find { it.name == pkgName }\n            assertNull(\"$pkgName shouldn't be in stdlib dependencies because it's target-specific\", pkg)\n        }\n    }"
+  },
+  {
+   "name": "test target specific dependencies with custom build target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PackageOrigin.STDLIB_DEPENDENCY"
+      },
+      {
+       "kind": "code",
+       "text": "hashbrownPkg.origin"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test target specific dependencies with custom build target`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n\n        val workspace = project.cargoProjects.singleProject().workspaceOrFail()\n        val hashbrownPkg = workspace.packages.first { it.name == HASHBROWN }\n        assertEquals(PackageOrigin.STDLIB_DEPENDENCY, hashbrownPkg.origin)\n    }"
+  },
+  {
+   "name": "test recover corrupted stdlib dependency directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "cargoProjectService.refreshAllProjectsSync",
+     "args": []
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Stdlib must contain `hashbrown` package"
+      },
+      {
+       "kind": "code",
+       "text": "hashbrownPkg"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test recover corrupted stdlib dependency directory`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n\n        val cargoProjectService = project.testCargoProjects\n        val cargoProject = cargoProjectService.singleProject()\n        val version = cargoProject.rustcInfo?.version ?: error(\"\")\n        val srcDir = rustupFixture.stdlib?.let { StandardLibrary.findSrcDir(it) } ?: error(\"\")\n\n        val path = StdlibDataFetcher.stdlibVendorDir(srcDir, version)\n        // Corrupt vendor directory\n        path.resolve(HASHBROWN).delete(true)\n\n        cargoProjectService.refreshAllProjectsSync()\n\n        val hashbrownPkg = cargoProjectService\n            .singleProject()\n            .workspaceOrFail()\n            .packages\n            .firstOrNull { it.name == HASHBROWN }\n        assertNotNull(\"Stdlib must contain `$HASHBROWN` package\", hashbrownPkg)\n\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun CargoWorkspace.Package.checkFeature(featureName: String, expectedState: FeatureState) {\n        val featureState = featureState.getValue(featureName)\n        assertEquals(\"Feature `$featureName` in package `$name` should be in $expectedState\", expectedState, featureState)\n    }"
+ ],
+ "properties": [
+  "override val fetchActualStdlibMetadata: Boolean get() = true",
+  "private const val HASHBROWN = \"hashbrown\"",
+  "private val TARGET_SPECIFIC_DEPENDENCIES = listOf(\"wasi\", \"hermit-abi\", \"dlmalloc\", \"fortanix-sgx-abi\")"
+ ]
+}

@@ -1,0 +1,760 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/DestructureIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "DestructureIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "DestructureIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test destructure variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn main() { let /*caret*/x = S { x: 0, y: \"\" }; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn main() { let /*caret*/S { x, y } = S { x: 0, y: \"\" }; }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure block struct replace fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct P<T> { p: T }\n        struct S<T, U> { x: P<T>, y: U }\n        fn main() {\n            let /*caret*/s = S { x: P { p: 0 }, y: \"\" };\n            let z = s.x.p;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct P<T> { p: T }\n        struct S<T, U> { x: P<T>, y: U }\n        fn main() {\n            let /*caret*/S { x, y } = S { x: P { p: 0 }, y: \"\" };\n            let z = x.p;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure block struct replace direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: u32, y: u32 }\n\n        fn foo(s: S) {}\n        fn main() {\n            let /*caret*/s = S { x: 0, y: 0 };\n            foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: u32, y: u32 }\n\n        fn foo(s: S) {}\n        fn main() {\n            let /*caret*/S { x, y } = S { x: 0, y: 0 };\n            foo(S { x, y });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure block struct ignore method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: u32, y: u32 }\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let /*caret*/s = S { x: 0, y: 0 };\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: u32, y: u32 }\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let /*caret*/S { x, y } = S { x: 0, y: 0 };\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple struct replace fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A { a: u32 }\n        struct S(A, u32);\n\n        fn main() {\n            let /*caret*/s = S(A { a: 0 }, 0);\n            let z = s.0.a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A { a: u32 }\n        struct S(A, u32);\n\n        fn main() {\n            let S(_0, _1) = S(A { a: 0 }, 0);\n            let z = _0.a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple struct replace direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn foo(s: S) {}\n        fn main() {\n            let /*caret*/s = S(0, 0);\n            foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn foo(s: S) {}\n        fn main() {\n            let S(_0, _1) = S(0, 0);\n            foo(S(_0, _1));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple element method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let /*caret*/s = (S, S);\n            s.0.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let (_0, _1) = (S, S);\n            _0.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple struct ignore method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let /*caret*/s = S(0, 0);\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            let S(_0, _1) = S(0, 0);\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple replace fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/s = (1, 2);\n            let z = s.0;\n            let y = s.1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_0, _1) = (1, 2);\n            let z = _0;\n            let y = _1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple replace nested named fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32}\n\n        fn main() {\n            let /*caret*/s = (S { a: 0, b: 0 }, S { a: 0, b: 0 });\n            let z = s.0.a;\n            let y = s.1.b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32}\n\n        fn main() {\n            let (_0, _1) = (S { a: 0, b: 0 }, S { a: 0, b: 0 });\n            let z = _0.a;\n            let y = _1.b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple replace nested numeric fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/s = ((0, 0), (0, 0));\n            let z = (s.0).0;\n            let y = (s.1).1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_0, _1) = ((0, 0), (0, 0));\n            let z = (_0).0;\n            let y = (_1).1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple replace direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: (i32, i32)) {}\n        fn main() {\n            let /*caret*/s = (1, 2);\n            foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: (i32, i32)) {}\n        fn main() {\n            let (_0, _1) = (1, 2);\n            foo((_0, _1));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure tuple replace fields with template",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/s = (1, 2);\n            let x = s.0;\n            let y = s.1;\n            let z = (s.0, s.1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a\tb\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = (1, 2);\n            let x = a;\n            let y = b;\n            let z = (a, b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn f(/*caret*/x: S<i32, &str>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn f(/*caret*/S { x, y }: S<i32, &str>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructure match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn main() {\n            match (S { x: 0, y: \"\" }) {\n               /*caret*/x => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn main() {\n            match (S { x: 0, y: \"\" }) {\n               /*caret*/S { x, y } => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32);\n        fn f(/*caret*/x: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32);\n        fn f(S(_0, _1): S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(/*caret*/x: (i32, u128)) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f((_0, _1): (i32, u128)) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn f(/*caret*/x: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn f(S {}: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with no params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        fn f(/*caret*/x: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        fn f(S {}: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with no params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S();\n        fn f(/*caret*/x: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S();\n        fn f(S(): S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U { x: i32, y: u128 }\n        fn f(/*caret*/x: U) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        union U { x: i32, y: u128 }\n        fn f(U { x, y }: U) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum S { A, B }\n        fn f(/*caret*/x: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(/*caret*/x: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable if no pat ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U> { x: T, y: U }\n        fn main() { let S { /*caret*/x, y } = S { x: S { x: 1, y: 2 }, y: \"\" }; }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable if private fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct S { pub x: i32, y: i32 }\n        }\n\n        fn main() {\n            use crate::a::S;\n            let /*caret*/x = S { x: 0, y: 1 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n\n        fn main() {\n            let /*caret*/x = foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, S};\n\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n\n        fn main() {\n            let S {} = foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n\n        fn main() {\n            let S {} = foo();\n        }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S;\n            pub type R = S;\n            pub fn foo() -> R { S }\n        }\n\n        fn main() {\n            let /*caret*/x = foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, R};\n\n        mod a {\n            pub struct S;\n            pub type R = S;\n            pub fn foo() -> R { S }\n        }\n\n        fn main() {\n            let R {} = foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S;\n            pub type R = S;\n            pub fn foo() -> R { S }\n        }\n\n        fn main() {\n            let R {} = foo();\n        }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore existing binding name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/_0 = (0, 1);\n            let a = _0.0;\n            let b = _0.1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_0, _1) = (0, 1);\n            let a = _0;\n            let b = _1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/x = (0, 1);\n            let _0 = 0;\n            let a = x.0;\n            let b = x.1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_00, _1) = (0, 1);\n            let _0 = 0;\n            let a = _00;\n            let b = _1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings tuple direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: (u32, u32)) {}\n\n        fn main() {\n            let /*caret*/x = (0, 1);\n            let _0 = 0;\n            foo(x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: (u32, u32)) {}\n\n        fn main() {\n            let (_00, _1) = (0, 1);\n            let _0 = 0;\n            foo((_00, _1));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings struct tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn main() {\n            let /*caret*/x = S(0, 1);\n            let _0 = 0;\n            let a = x.0;\n            let b = x.1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn main() {\n            let S(_00, _1) = S(0, 1);\n            let _0 = 0;\n            let a = _00;\n            let b = _1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings struct tuple direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn foo(s: S) {}\n        fn main() {\n            let /*caret*/x = S(0, 1);\n            let _0 = 0;\n            foo(x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n\n        fn foo(s: S) {}\n        fn main() {\n            let S(_00, _1) = S(0, 1);\n            let _0 = 0;\n            foo(S(_00, _1));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings block struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn main() {\n            let /*caret*/x = S { a: 0, b: 1 };\n            let a = 0;\n            let b = 1;\n            let c = x.a;\n            let d = x.b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn main() {\n            let S { a: a0, b: b0 } = S { a: 0, b: 1 };\n            let a = 0;\n            let b = 1;\n            let c = a0;\n            let d = b0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing bindings block struct direct usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn foo(s: S) {}\n        fn main() {\n            let /*caret*/x = S { a: 0, b: 1 };\n            let a = 0;\n            let b = 1;\n            foo(x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn foo(s: S) {}\n        fn main() {\n            let S { a: a0, b: b0 } = S { a: 0, b: 1 };\n            let a = 0;\n            let b = 1;\n            foo(S { a: a0, b: b0 });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing global bindings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32, u32, u32, u32);\n\n        const _0: i32 = 0;\n        struct _1;\n\n        enum E { _2 }\n        use E::_2;\n\n        fn _3() {}\n\n        fn foo(s: S) {}\n        fn bar<const _4: i32>() {\n            let /*caret*/x = S(0, 1, 2, 3, 4);\n            foo(x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32, u32, u32, u32);\n\n        const _0: i32 = 0;\n        struct _1;\n\n        enum E { _2 }\n        use E::_2;\n\n        fn _3() {}\n\n        fn foo(s: S) {}\n        fn bar<const _4: i32>() {\n            let S(_00, _10, _20, _30, _40) = S(0, 1, 2, 3, 4);\n            foo(S(_00, _10, _20, _30, _40));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

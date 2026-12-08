@@ -1,0 +1,28 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/intentions/CargoTomlIntentionTestBase.kt",
+ "package": "org.rust.toml.intentions",
+ "class": "CargoTomlIntentionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "intentionClass"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "protected fun doAvailableTest(\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String\n    ) = doAvailableTest(before, after, fileName = \"Cargo.toml\")",
+  "protected fun doUnavailableTest(@Language(\"TOML\") before: String) =\n        doUnavailableTest(before, \"Cargo.toml\")",
+  "protected fun checkAvailableInSelectionOnly(@Language(\"TOML\") code: String) =\n        checkAvailableInSelectionOnly(code, \"Cargo.toml\")"
+ ]
+}

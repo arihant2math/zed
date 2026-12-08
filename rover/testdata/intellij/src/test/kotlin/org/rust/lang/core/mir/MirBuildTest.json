@@ -1,0 +1,1431 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/mir/MirBuildTest.kt",
+ "package": "org.rust.lang.core.mir",
+ "class": "MirBuildTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test const pos constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static zero constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static mut neg constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const double neg constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static mut many parenthesis constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static mut many parenthesis and two neg constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static mut many parenthesis and many neg constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const way too many parenthesis and way too many neg constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const plus",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const minus",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const mul",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const shl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const shr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const div",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const rem",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const bitand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const bitxor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const bitor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const complicated arith expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const lt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const lteq",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const gt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const gteq",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const eq",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const noteq",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const with block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const with block with complicated arith expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const with block and simple if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const boolean and",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const boolean or",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const boolean long logical",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple fields simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple fields nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple fields temporary value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test three element tuple with tuples",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct named fields simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct named fields complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal different fields order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal field shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal nested 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal nested 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant literal simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant literal complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block with let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block with 3 lets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if with else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if without else used as expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let mut and assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let mut and add assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let mut and add assign other variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let mut and multiple add assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable borrow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty function with return ty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable borrow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test repeat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-const zero repeat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test zero repeat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call without arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with 1 copy argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with 2 copy arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with 2 move arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated function call without arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call with self receiver",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call with ref self receiver",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref and borrow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded deref",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test index",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant index",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ doTest() }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test while`() = expect<Throwable> { doTest() }"
+  },
+  {
+   "name": "test while count",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ doTest() }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test while count`() = expect<Throwable> { doTest() }"
+  },
+  {
+   "name": "test while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ doTest() }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test while let`() = expect<Throwable> { doTest() }"
+  },
+  {
+   "name": "test fun with args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat binding 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat binding 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match single enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match enum variant without fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match enum variant with fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match enum variant fields pat rest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match enum variant nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat wild",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat ident enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat struct for struct simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat struct for enum simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat struct complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pat ref mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable ref self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable ref self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut borrow adjustment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test range inclusive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast i32 to i64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path expr named const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "MirBuildTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(fileName: String = \"main.rs\") {\n        val name = getTestName(true)\n        val codeFile = TEST_DATA_PATH / BASE_PATH / \"$name.$RS_EXTENSION\"\n        val mirFile = TEST_DATA_PATH / BASE_PATH / \"$name.$MIR_EXTENSION\"\n        doTest(\n            FileUtil.loadFile(codeFile.toFile()).trim(),\n            mirFile.absolutePathString(),\n            fileName,\n        )\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        expectedFilePath: String,\n        fileName: String = \"main.rs\",\n    ) {\n        InlineFile(code, fileName)\n        val builtMir = MirBuilder.build(myFixture.file as RsFile)\n            .singleOrFilter { it.sourceElement.let { fn -> fn is RsFunction && fn.name == \"main\" }  }\n            .single()\n        val builtMirStr = MirPrettyPrinter(mir = builtMir).print()\n        UsefulTestCase.assertSameLinesWithFile(expectedFilePath, builtMirStr)\n    }",
+  "@Suppress(\"unused\")\n    private fun test(\n        @Language(\"Rust\") code: String,\n        mir: String,\n        fileName: String = \"main.rs\"\n    ) {\n        InlineFile(code, fileName)\n        val builtMir = MirBuilder.build(myFixture.file as RsFile).single()\n        val buildMirStr = MirPrettyPrinter(mir = builtMir).print()\n        TestCase.assertEquals(mir, buildMirStr)\n    }"
+ ],
+ "properties": [
+  "private const val RS_EXTENSION = \"rs\"",
+  "private const val MIR_EXTENSION = \"mir\"",
+  "private val TEST_DATA_PATH = \"src/test/resources\".toPath()",
+  "private val BASE_PATH = \"org/rust/lang/core/mir/fixtures\".toPath()"
+ ]
+}

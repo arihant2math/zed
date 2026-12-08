@@ -1,0 +1,54 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/CargoTestRunStatePatchArgsTest.kt",
+ "package": "org.rust.cargo.runconfig",
+ "class": "CargoTestRunStatePatchArgsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ParametersListUtil.parse(expected)"
+      },
+      {
+       "kind": "code",
+       "text": "CargoTestRunState.patchArgs(\n            CargoCommandLine(\"run\", wd, ParametersListUtil.parse(input))\n        )"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() = assertEquals(\n        ParametersListUtil.parse(expected),\n        CargoTestRunState.patchArgs(\n            CargoCommandLine(\"run\", wd, ParametersListUtil.parse(input))\n        )\n    )"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: {0}\")\n        @JvmStatic\n        fun data(): Collection<Array<String>> = listOf(\n            arrayOf(\"\", \"--no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n            arrayOf(\"foo\", \"foo --no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n            arrayOf(\"foo bar\", \"foo bar --no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n            arrayOf(\"--\", \"--no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n\n            arrayOf(\"-- -Z unstable-options\", \"--no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n            arrayOf(\"-- --format=json\", \"--no-fail-fast -- --format=json -Z unstable-options --show-output\"),\n            arrayOf(\"-- --format json\", \"--no-fail-fast -- --format json -Z unstable-options --show-output\"),\n            arrayOf(\"-- --format pretty\", \"--no-fail-fast -- --format json -Z unstable-options --show-output\"),\n            arrayOf(\"-- --format=pretty\", \"--no-fail-fast -- --format=json -Z unstable-options --show-output\")\n        )"
+ ],
+ "properties": [
+  "private val wd: Path = Paths.get(\"/my-crate\")"
+ ]
+}

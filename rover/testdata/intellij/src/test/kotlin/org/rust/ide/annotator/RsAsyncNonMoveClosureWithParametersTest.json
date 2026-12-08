@@ -1,0 +1,141 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsAsyncNonMoveClosureWithParametersTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsAsyncNonMoveClosureWithParametersTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0708 async non-move closure with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let add_one = <error descr=\"async non-move closures with parameters are currently not supported [E0708]\">async |num: u8|</error> {\n                num + 1\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 async move closure with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let add_one = async move |num: u8| {\n        num + 1;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 non-async non-move closure with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let add_one = |num: u8| {\n        num + 1;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 non-async move closure with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let add_one = move |num: u8| {\n        num + 1;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 async non-move closure without parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let one = || {\n        1;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 async move block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let num = 1;\n    let ret_num = async move {\n        num;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0708 async block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let ret_num = async {\n        1;\n    };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

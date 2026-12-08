@@ -1,0 +1,93 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/FixVisRestrictionTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "FixVisRestrictionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix visibility restriction 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fix visibility restriction"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(/*some comment*/<error descr=\"Incorrect visibility restriction [E0704]\">foo/*caret*/</error>) fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(/*some comment*/ in foo/*caret*/) fn bar() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix visibility restriction 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fix visibility restriction"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(/*some comment*/<error descr=\"Incorrect visibility restriction [E0704]\">super::foo/*caret*/</error>) fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(/*some comment*/ in super::foo/*caret*/) fn bar() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not annotate short version of visibility restriction",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "restriction in listOf(\"crate\", \"self\", \"super\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            checkFixIsUnavailable(\"Fix visibility restriction\", \"\"\"\n                mod foo {\n                    pub($restriction/*caret*/) fn bar() {}\n                }\n            \"\"\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not annotate short version of visibility restriction`() {\n        for (restriction in listOf(\"crate\", \"self\", \"super\")) {\n            checkFixIsUnavailable(\"Fix visibility restriction\", \"\"\"\n                mod foo {\n                    pub($restriction/*caret*/) fn bar() {}\n                }\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

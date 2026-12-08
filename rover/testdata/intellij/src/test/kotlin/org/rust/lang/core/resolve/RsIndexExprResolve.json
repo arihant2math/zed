@@ -1,0 +1,86 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsIndexExprResolve.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsIndexExprResolve",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test left bracket",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx: ?Sized> {\n    type Output: ?Sized;\n\n    fn index(&self, index: Idx) -> &Self::Output;\n}\n\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx: ?Sized>: Index<Idx> {\n    fn index_mut(&mut self, index: Idx) -> &mut Self::Output;\n}\n\n        struct Foo(u32);\n\n        impl Index<i32> for Foo {\n            type Output = u32;\n\n            fn index(&self, index: i32) -> &Self::Output { &self.0 }\n             //X\n        }\n\n        fn foo(a: Foo) {\n            let index: i32 = 0;\n            let x: u32 = a[index];\n                        //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test right bracket",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx: ?Sized> {\n    type Output: ?Sized;\n\n    fn index(&self, index: Idx) -> &Self::Output;\n}\n\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx: ?Sized>: Index<Idx> {\n    fn index_mut(&mut self, index: Idx) -> &mut Self::Output;\n}\n\n        struct Foo(u32);\n\n        impl Index<i32> for Foo {\n            type Output = u32;\n\n            fn index(&self, index: i32) -> &Self::Output { &self.0 }\n             //X\n        }\n\n        fn foo(a: Foo) {\n            let index: i32 = 0;\n            let x: u32 = a[index];\n                              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefer IndexMut in assignment lhs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx: ?Sized> {\n    type Output: ?Sized;\n\n    fn index(&self, index: Idx) -> &Self::Output;\n}\n\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx: ?Sized>: Index<Idx> {\n    fn index_mut(&mut self, index: Idx) -> &mut Self::Output;\n}\n\n        struct Foo(u32);\n\n        impl Index<i32> for Foo {\n            type Output = u32;\n            fn index(&self, index: i32) -> &Self::Output { &self.0 }\n        }\n        impl IndexMut<i32> for Foo {\n            fn index_mut(&mut self, index: i32) -> &mut Self::Output { &mut self.0 }\n             //X\n        }\n\n        fn foo(mut a: Foo) {\n            a[0] = 0;\n           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefer Index in assignment rhs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx: ?Sized> {\n    type Output: ?Sized;\n\n    fn index(&self, index: Idx) -> &Self::Output;\n}\n\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx: ?Sized>: Index<Idx> {\n    fn index_mut(&mut self, index: Idx) -> &mut Self::Output;\n}\n\n        struct Foo(u32);\n\n        impl Index<i32> for Foo {\n            type Output = u32;\n            fn index(&self, index: i32) -> &Self::Output { &self.0 }\n             //X\n        }\n        impl IndexMut<i32> for Foo {\n            fn index_mut(&mut self, index: i32) -> &mut Self::Output { &mut self.0 }\n        }\n\n        fn foo(a: Foo) {\n            let b = a[0];\n                   //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val langItems: String = \"\"\"\n        #[lang = \"index\"]\n        pub trait Index<Idx: ?Sized> {\n            type Output: ?Sized;\n\n            fn index(&self, index: Idx) -> &Self::Output;\n        }\n\n        #[lang = \"index_mut\"]\n        pub trait IndexMut<Idx: ?Sized>: Index<Idx> {\n            fn index_mut(&mut self, index: Idx) -> &mut Self::Output;\n        }\n    \"\"\".trimIndent()"
+ ]
+}

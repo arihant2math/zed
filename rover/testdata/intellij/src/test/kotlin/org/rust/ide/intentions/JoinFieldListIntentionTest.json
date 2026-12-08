@@ -1,0 +1,177 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/JoinFieldListIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "JoinFieldListIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "JoinFieldListIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/x: i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct S { x: i32 }"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/x: i32,\n            y: i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { /*caret*/x: i32, y: i32, z: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, /*caret*/y: i32,\n                   z: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            x: i32, y: i32, z: i32/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { /*caret*/x: i32, /* comment */ y: i32, z: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { /*caret*/x: i32, /*\n                   comment\n                   */ y: i32,\n                   z: i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, /*\n                   comment\n                   */ y: i32, z: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has end-of-line comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/x: i32, // comment\n            y: i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

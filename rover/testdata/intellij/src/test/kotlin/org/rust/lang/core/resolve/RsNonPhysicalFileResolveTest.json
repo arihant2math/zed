@@ -1,0 +1,55 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsNonPhysicalFileResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsNonPhysicalFileResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve everything",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "tryResolveEverything",
+     "args": [
+      {
+       "kind": "code",
+       "text": "memoryOnlyFile(code)"
+      }
+     ],
+     "defined_in": "RsNonPhysicalFileResolveTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve everything`() {\n        val code = \"\"\"\n            extern crate foo;\n\n            use foo;\n            use std::io;\n            use self::bar;\n            use super::baz;\n\n            mod not_here;\n\n            mod innner {\n                mod not_there_either;\n                use super::not_here;\n                use super::super::super::quux;\n            }\n\n            fn main() {\n                let h = ::std::collections::Vec::<i32>new();\n            }\n\n            struct S;\n\n            trait T: foo::Bar {}\n        \"\"\"\n\n        tryResolveEverything(memoryOnlyFile(code))\n    }"
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkEverythingIsResolved",
+     "args": [
+      {
+       "kind": "code",
+       "text": "memoryOnlyFile(code)"
+      }
+     ],
+     "defined_in": "RsNonPhysicalFileResolveTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test macro 2`() {\n        val code = \"\"\"\n            macro macro2() {}\n            fn main() {\n                macro2!();\n            }\n        \"\"\"\n\n        checkEverythingIsResolved(memoryOnlyFile(code))\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun tryResolveEverything(file: PsiFile) {\n        file.accept(object : PsiElementVisitor() {\n            override fun visitElement(element: PsiElement) {\n                element.reference?.resolve()\n                element.acceptChildren(this)\n            }\n        })\n    }",
+  "private fun checkEverythingIsResolved(file: PsiFile) {\n        file.accept(object : PsiElementVisitor() {\n            override fun visitElement(element: PsiElement) {\n                element.reference?.let {\n                    check(it.resolve() != null) { \"$element `${element.text}` should be resolved\" }\n                }\n                element.acceptChildren(this)\n            }\n        })\n    }",
+  "private fun memoryOnlyFile(code: String): PsiFile =\n        PsiFileFactory.getInstance(project).createFileFromText(\"foo.rs\", RsLanguage, code, false, false).apply {\n            check(this.containingFile.virtualFile == null)\n        }"
+ ]
+}

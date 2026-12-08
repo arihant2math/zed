@@ -1,0 +1,793 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/tt/TokenTreeParserTest.kt",
+ "package": "org.rust.lang.core.macros.tt",
+ "class": "TokenTreeParserTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test 0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [joint] 0\n          PUNCT   . [alone] 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "..."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [joint] 0\n          PUNCT   . [joint] 1\n          PUNCT   . [alone] 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".. ."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [joint] 0\n          PUNCT   . [alone] 1\n          PUNCT   . [alone] 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          IDENT   foo 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ":::"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   : [joint] 0\n          PUNCT   : [joint] 1\n          PUNCT   : [alone] 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE () 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 7",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "{}"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE {} 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[]"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE [] 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 9",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".\"foo\""
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          LITERAL \"foo\" 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 10",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".r\"foo\""
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          LITERAL r\"foo\" 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 11",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".r#\"foo\"#"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          LITERAL r#\"foo\"# 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 12",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 13",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "-1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   - [alone] 0\n          LITERAL 1 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 14",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1i32 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 15",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1f32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1f32 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 16",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.2"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1.2 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 17",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.2 "
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1.2 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 18",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.2f64"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1.2f64 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 19",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.2e-1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1.2e-1 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 20",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'f'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 'f' 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 21",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   ' [joint] 0\n          IDENT   foo 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 22",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'foo 'bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   ' [joint] 0\n          IDENT   foo 1\n          PUNCT   ' [joint] 2\n          IDENT   bar 3\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 23",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".(.)."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          SUBTREE () 1\n            PUNCT   . [joint] 2\n          PUNCT   . [alone] 3\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 24",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".(.{.[].}.)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          SUBTREE () 1\n            PUNCT   . [alone] 2\n            SUBTREE {} 3\n              PUNCT   . [alone] 4\n              SUBTREE [] 5\n              PUNCT   . [joint] 6\n            PUNCT   . [joint] 7\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 25",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ". ( . { . [ ] . } . ) ."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          SUBTREE () 1\n            PUNCT   . [alone] 2\n            SUBTREE {} 3\n              PUNCT   . [alone] 4\n              SUBTREE [] 5\n              PUNCT   . [alone] 6\n            PUNCT   . [alone] 7\n          PUNCT   . [alone] 8\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 26",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "("
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   ( [alone] 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 27",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "(."
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   ( [alone] 2\n          PUNCT   . [alone] 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 28",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   ) [alone] 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 29",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [joint] 0\n          PUNCT   ) [alone] 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 30",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "{(.}"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   { [alone] 5\n          PUNCT   ( [alone] 4\n          PUNCT   . [joint] 2\n          PUNCT   } [alone] 3\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 31",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "{.)}"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE {} 0\n          PUNCT   . [joint] 1\n          PUNCT   ) [joint] 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".'foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          PUNCT   ' [joint] 1\n          IDENT   foo 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 33",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          IDENT   _ 0\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 34",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "._"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          PUNCT   . [alone] 0\n          IDENT   _ 1\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 35",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0 foo bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          LITERAL 1.0 0\n          IDENT   foo 1\n          IDENT   bar 2\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reserved keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "abstract become do final override priv typeof unsized virtual"
+      },
+      {
+       "kind": "string",
+       "value": "\n        SUBTREE $\n          IDENT   abstract 0\n          IDENT   become 1\n          IDENT   do 2\n          IDENT   final 3\n          IDENT   override 4\n          IDENT   priv 5\n          IDENT   typeof 6\n          IDENT   unsized 7\n          IDENT   virtual 8\n    "
+      }
+     ],
+     "defined_in": "TokenTreeParserTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "fun doTest(code: String, expected: String) {\n        val subtree = project.createRustPsiBuilder(code).parseSubtree().subtree\n        val version = ProMacroExpanderVersion.ENCODE_CLOSE_SPAN_VERSION\n        assertEquals(subtree, FlatTree.fromSubtree(subtree, version).toTokenTree(version))\n        assertEquals(expected.trimIndent(), subtree.toDebugString())\n    }"
+ ]
+}

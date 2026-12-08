@@ -1,0 +1,204 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsSelfParameterCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsSelfParameterCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete self in method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(se/*caret*/){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(self/*caret*/){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path in non-self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(foo: u8, se/*caret*/){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(foo: u8, self::/*caret*/){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path in nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(){\n                fn nested(se/*caret*/){}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(){\n                fn nested(self::/*caret*/){}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path in generic argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(x: Box<se/*caret*/>){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(x: Box<self::/*caret*/>){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path in pat generic argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(Box<se/*caret*/>){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(Box<self::/*caret*/>){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self in reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(&se/*caret*/){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(&self/*caret*/){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self in mut reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(&mut se/*caret*/){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(&mut self/*caret*/){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path if self exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(self, se/*caret*/){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn f(self, self::/*caret*/){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self as path in regular function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(se/*caret*/){}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(self::/*caret*/){}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

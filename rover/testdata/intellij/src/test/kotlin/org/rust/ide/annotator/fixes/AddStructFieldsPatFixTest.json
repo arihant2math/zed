@@ -1,0 +1,407 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddStructFieldsPatFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddStructFieldsPatFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one field missing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let <error>Foo { a, b }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let Foo { a, b, c }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one field missing with trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let <error>Foo { a, b, }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing fields with extra fields existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { a, <error>bar</error>, d }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, bar, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order between 2 last fields existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { b, d }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order between first and last fields existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { a, d }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order with the first field existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { a }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order with the second field existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { b }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order with the third field existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let <error>Foo { c }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn main() {\n            let Foo { a, b, c, d }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one field missing in tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                <error>Foo::Bar(a, b)/*caret*/</error> => {}\n            }\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                Foo::Bar(a, b, _0/*caret*/) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with no fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                <error>Foo::Bar()/*caret*/</error> => {}\n            }\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                Foo::Bar(_0/*caret*/, _1, _2) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with one field with comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                <error>Foo::Bar(a,)/*caret*/</error> => {}\n            }\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                Foo::Bar(a, _0/*caret*/, _1, ) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with one field without comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                <error>Foo::Bar(a)/*caret*/</error> => {}\n            }\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar(i32, i32, i32)\n        }\n        fn main() {\n            let x = Foo::Bar(1, 2, 3);\n            match x {\n                Foo::Bar(a, _0/*caret*/, _1) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field with cfg attribute",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            #[cfg(intellij_rust)]\n            b: i32,\n        }\n        fn main() {\n            let <error>Foo { a }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            #[cfg(intellij_rust)]\n            b: i32,\n        }\n        fn main() {\n            let Foo { a, b }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw field name 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            r#enum: i32,\n            r#type: u8\n        }\n\n        fn match_something(s: S) {\n            match s {\n                <error>S { }/*caret*/</error> => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            r#enum: i32,\n            r#type: u8\n        }\n\n        fn match_something(s: S) {\n            match s {\n                S { r#enum, r#type }/*caret*/ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw field name 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            r#enum: i32,\n            r#type: u8\n        }\n\n        fn match_something(s: S) {\n            match s {\n                <error>S { r#enum }/*caret*/</error> => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            r#enum: i32,\n            r#type: u8\n        }\n\n        fn match_something(s: S) {\n            match s {\n                S { r#enum, r#type }/*caret*/ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

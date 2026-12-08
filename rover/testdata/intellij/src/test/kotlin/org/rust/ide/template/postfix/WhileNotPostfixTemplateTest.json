@@ -1,0 +1,202 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/WhileNotPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "WhileNotPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "WhileNotExpressionPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not boolean expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4;\n            a.whilenot/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not boolean expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> i32 {\n            1234\n        }\n\n        fn main() {\n            func().whilenot/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test boolean expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            a.whilenot/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            while !a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negated boolean expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            !a.whilenot/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 4 == 2;\n            while a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {\n            a.whilenot/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {\n            while !a {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple eq expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            true == true.whilenot/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while true != true {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selector",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if (true) {\n                42 < 43.whilenot/*caret*/\n            } else {\n                false == true\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if (true) {\n                while 42 >= 43 {/*caret*/}\n            } else {\n                false == true\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            func().whilenot/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            while !func() {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bin operators bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "case in cases"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            doTest(\"\"\"\n                fn main() {\n                    ${case.first}.whilenot/*caret*/\n                }\n            \"\"\", \"\"\"\n                fn main() {\n                    while ${case.second} {/*caret*/}\n                }\n            \"\"\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bin operators bool`() {\n        val cases = listOf(\n            Pair(\"1 == 2\", \"1 != 2\"),\n            Pair(\"1 != 2\", \"1 == 2\"),\n            Pair(\"1 <= 2\", \"1 > 2\"),\n            Pair(\"1 >= 2\", \"1 < 2\"),\n            Pair(\"1 < 2\", \"1 >= 2\"),\n            Pair(\"1 > 2\", \"1 <= 2\"),\n            Pair(\"!(1 == 2)\", \"1 == 2\"),\n            Pair(\"(1 == 2)\", \"!(1 == 2)\")\n        )\n\n        for (case in cases) {\n            doTest(\"\"\"\n                fn main() {\n                    ${case.first}.whilenot/*caret*/\n                }\n            \"\"\", \"\"\"\n                fn main() {\n                    while ${case.second} {/*caret*/}\n                }\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

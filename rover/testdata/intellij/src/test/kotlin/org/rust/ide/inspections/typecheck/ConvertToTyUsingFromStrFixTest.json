@@ -1,0 +1,277 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToTyUsingFromStrFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToTyUsingFromStrFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test A from &str when impl FromStr for A is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "simpleTestWithStr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\"HelloWorld!\""
+      }
+     ],
+     "defined_in": "ConvertToTyUsingFromStrFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from &String when impl FromStr for A is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "simpleTestWithStr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&String::from(\"HelloWorld!\")"
+      },
+      {
+       "kind": "string",
+       "value": "(&String::from(\"HelloWorld!\"))"
+      }
+     ],
+     "defined_in": "ConvertToTyUsingFromStrFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from &mut Str when impl FromStr for A is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "simpleTestWithStr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "String::from(\"HelloWorld!\").as_mut_str()"
+      }
+     ],
+     "defined_in": "ConvertToTyUsingFromStrFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from &mut String when impl FromStr for A is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "simpleTestWithStr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&mut String::from(\"HelloWorld!\")"
+      },
+      {
+       "kind": "string",
+       "value": "(&mut String::from(\"HelloWorld!\"))"
+      }
+     ],
+     "defined_in": "ConvertToTyUsingFromStrFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from str when impl FromStr for A is available and fn ret Result with Err match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn foo() -> Result<Aa, Ee> {\n            let a: Aa = <error>\"Hello World!\"<caret></error>;\n            return Ok(a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn foo() -> Result<Aa, Ee> {\n            let a: Aa = \"Hello World!\".parse()?;\n            return Ok(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from str when impl FromStr for A is available and fn ret Result with Err mismatch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn foo() -> Result<Aa, Ee2> {\n            let a: Aa = <error>\"Hello World!\"<caret></error>;\n            return Ok(a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn foo() -> Result<Aa, Ee2> {\n            let a: Aa = \"Hello World!\".parse().unwrap();\n            return Ok(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from str when impl FromStr for A is available and fn ret Result with Err match through From trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n        impl From<Ee> for Ee2 { fn from(e: Ee) -> Self {Ee2} }\n\n        fn foo() -> Result<Aa, Ee2> {\n            let a: Aa = <error>\"Hello World!\"<caret></error>;\n            return Ok(a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n        impl From<Ee> for Ee2 { fn from(e: Ee) -> Self {Ee2} }\n\n        fn foo() -> Result<Aa, Ee2> {\n            let a: Aa = \"Hello World!\".parse()?;\n            return Ok(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test A from str when impl FromStr for A is available and lambda ret Result with Err match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main() {\n            let f = || -> Result<Aa, Ee> { let a: Aa = <error>\"Hello World!\"<caret></error>; return Ok(a);};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main() {\n            let f = || -> Result<Aa, Ee> { let a: Aa = \"Hello World!\".parse()?; return Ok(a);};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Result of A from str when impl FromStr for A is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main () {\n            let a: Result<Aa, Ee> = <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main () {\n            let a: Result<Aa, Ee> = \"Hello World!\".parse();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl FromStr for A has wrong Err type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main () {\n            let a: Result<Aa, Ee2> = <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl FromStr for A is not available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Aa using `FromStr` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::str::FromStr;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Bb { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Bb)} }\n        fn main () {\n            let a: Aa = <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun simpleTestWithStr(str: String, expStr: String=str)  = checkFixByText(\"Convert to Aa using `FromStr` trait\", \"\"\"\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main () {\n            let a: Aa = <error>$str<caret></error>;\n        }\n    \"\"\", \"\"\"\n        use std::str::FromStr;\n\n        struct Aa;\n        #[derive(Debug)] struct Ee;\n\n        impl FromStr for Aa { type Err = Ee; fn from_str(s: &str) -> Result<Self, Self::Err> {Ok(Aa)} }\n\n        fn main () {\n            let a: Aa = $expStr.parse().unwrap();\n        }\n    \"\"\")"
+ ]
+}

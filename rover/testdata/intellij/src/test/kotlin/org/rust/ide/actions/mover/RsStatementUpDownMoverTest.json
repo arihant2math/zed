@@ -1,0 +1,897 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/mover/RsStatementUpDownMoverTest.kt",
+ "package": "org.rust.ide.actions.mover",
+ "class": "RsStatementUpDownMoverTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStatementUpDownMoverTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test straightline down",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            2/*caret*/;\n            3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            3;\n            2/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test straightline up",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            2;\n            3/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            3/*caret*/;\n            2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test straightline down out of body",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            2;\n            3/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test straightline up out of body",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            2;\n            3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up into if block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            }\n            1/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down from if block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n               1/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            }\n            1/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up into else block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n            }\n            1/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n                1/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down from else block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n                1/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n            }\n            1/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into if block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            if something {\n            } else {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1/*caret*/;\n            } else {\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up from if block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1/*caret*/;\n            } else {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            if something {\n            } else {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into else block from if block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1/*caret*/;\n            } else {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n                1/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up into if block from else block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1/*caret*/;\n            } else {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n            } else {\n                1/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr down",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1;\n                2/*caret*/\n            }\n            3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1;\n            }\n            2/*caret*/\n            3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr down 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for x in xs {\n                1;\n                if something/*caret*/ {}\n            }\n            2;\n            3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for x in xs {\n                1;\n            }\n            if something/*caret*/ {}\n            2;\n            3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr up 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            for x in xs {\n                2;\n                if something/*caret*/ {}\n            }\n            3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            for x in xs {\n                if something/*caret*/ {}\n                2;\n            }\n            3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr up",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            2/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            2/*caret*/\n            1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr down nested blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something1 {\n                if something2 {\n                    1;\n                    42/*caret*/\n                }\n                2;\n            }\n            3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something1 {\n                if something2 {\n                    1;\n                }\n                42/*caret*/\n                2;\n            }\n            3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr up nested blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something1 {\n                1;\n                if something2 {\n                    2;\n                    match x/*caret*/ {}\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something1 {\n                1;\n                if something2 {\n                    match x/*caret*/ {}\n                    2;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            for x in xs {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for x in xs {\n                1/*caret*/;\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into while loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            while something {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while something {\n                1/*caret*/;\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            loop {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                1/*caret*/;\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let f = |x| {\n                1/*caret*/\n                2;\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let f = |x| {\n                2;\n                1/*caret*/\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down into closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            |x| {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            |x| {\n                1/*caret*/;\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up from closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            |x| {\n                1/*caret*/;\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n            |x| {\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple dot expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1;\n            }\n            some_function/*caret*/()\n                .abc()\n                .xyz()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if something {\n                1;\n                some_function/*caret*/()\n                    .abc()\n                    .xyz()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up empty line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n\n            2/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            2/*caret*/;\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down empty line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n\n            2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n\n            1/*caret*/;\n            2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test down empty line block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n\n            if cond {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n\n            1/*caret*/;\n            if cond {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up empty line block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if cond {\n            }\n\n            1/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if cond {\n            }\n            1/*caret*/;\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up empty line at start",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n\n            1/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test up empty line at end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n\n            1/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statement ends with comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            {\n                2;\n                /*caret*/3; // 123\n                4;\n            }\n            5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            {\n                2;\n                4;\n                /*caret*/3; // 123\n            }\n            5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up statement in match arm body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     2;\n                     /*caret*/3;\n                     4;\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     /*caret*/3;\n                     2;\n                     4;\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move down statement in match arm body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     2;\n                     3;/*caret*/\n                     4;\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     2;\n                     4;\n                     3;/*caret*/\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up first statement in match arm body",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     2;/*caret*/\n                     3;\n                     4;\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move down last statement in match arm body",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n             match x {\n                 foo => {\n                     1;\n                 }\n                 bar => {\n                     2;\n                     3;\n                     4;/*caret*/\n                 }\n                 baz => {\n                     5;\n                 }\n             };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move down in block inside argument list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo({\n                println!(\"1\");/*caret*/\n                println!(\"2\");\n                1\n            });\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo({\n                println!(\"2\");\n                println!(\"1\");/*caret*/\n                1\n            });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up first statement of block expr inside argument list",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo({\n                println!(\"1\");/*caret*/\n                println!(\"2\");\n                1\n            });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up first statement of lambda inside argument list",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn() -> ()>(f: F) -> u32 { 0 }\n\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn main() {\n            let s = S {\n                a: 0,\n                b: foo(|| {\n                    println!(\"1\");/*caret*/\n                    println!(\"2\");\n                    1\n                })\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up first statement of lambda ref inside argument list",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBody::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn() -> ()>(f: &mut F) -> u32 { 0 }\n\n        struct S {\n            a: u32,\n            b: u32\n        }\n\n        fn main() {\n            let s = S {\n                a: 0,\n                b: foo(&mut || {\n                    println!(\"1\");/*caret*/\n                    println!(\"2\");\n                    1\n                })\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

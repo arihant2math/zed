@@ -1,0 +1,273 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsCodeStatusTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsCodeStatusTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test enabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        mod foo {\n            #[allow()]\n            mod bar {\n                //^ CODE\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled wins 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            #[attr]\n            mod bar {\n                //^ CFG_DISABLED\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled wins 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        #[attr]\n        mod bar {\n            //^ CFG_DISABLED\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled wins 3",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        #[cfg(not(intellij_rust))]\n        mod bar {\n            //^ CFG_DISABLED\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc macro wins",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        mod foo {\n            #[cfg(not(intellij_rust))]\n            mod bar {\n                //^ ATTR_PROC_MACRO_CALL\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(not(intellij_rust), attr)]\n        mod foo {}                   //^ CFG_DISABLED\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc macro argument is enabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr(arg)]\n             //^ CODE\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled wins for proc macro argument",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            #[attr(arg)]\n                  //^ CFG_DISABLED\n            mod foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc macro wins over cfg-unknown",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        mod tests {\n            #[attr]\n            fn bar () {\n               //^ ATTR_PROC_MACRO_CALL\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCodeStatusTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (element, data) = findElementAndDataInEditor<RsElement>()\n\n        val expectedCS = RsCodeStatus.values().find { it.name == data }!!\n        val actualCS = element.getCodeStatus(null)\n        assertEquals(expectedCS, actualCS)\n    }"
+ ]
+}

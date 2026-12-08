@@ -1,0 +1,156 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsExplainFilterTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsExplainFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test old explain format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/lib.rs:57:17: 57:25 help: run `rustc --explain E0282` to see a detailed explanation"
+      },
+      {
+       "kind": "code",
+       "text": "text.length"
+      },
+      {
+       "kind": "literal",
+       "value": 41
+      },
+      {
+       "kind": "literal",
+       "value": 56
+      }
+     ],
+     "defined_in": "RsExplainFilterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test old explain format`() {\n        val text = \"src/lib.rs:57:17: 57:25 help: run `rustc --explain E0282` to see a detailed explanation\"\n        doTest(text, text.length, 41, 56)\n    }"
+  },
+  {
+   "name": "test new explain format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]"
+      },
+      {
+       "kind": "code",
+       "text": "text.length"
+      },
+      {
+       "kind": "literal",
+       "value": 83
+      },
+      {
+       "kind": "literal",
+       "value": 98
+      }
+     ],
+     "defined_in": "RsExplainFilterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test new explain format`() {\n        val text = \"error: the trait bound `std::string::String: std::ops::Index<_>` is not satisfied [--explain E0277]\"\n        doTest(text, text.length, 83, 98)\n    }"
+  },
+  {
+   "name": "test error format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "error[E0382]: use of moved value: `v`"
+      },
+      {
+       "kind": "code",
+       "text": "text.length"
+      },
+      {
+       "kind": "literal",
+       "value": 5
+      },
+      {
+       "kind": "literal",
+       "value": 12
+      }
+     ],
+     "defined_in": "RsExplainFilterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test error format`() {\n        val text = \"error[E0382]: use of moved value: `v`\"\n        doTest(text, text.length, 5, 12)\n    }"
+  },
+  {
+   "name": "test warning format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "warning[E0122]: trait bounds are not (yet) enforced in type definitions"
+      },
+      {
+       "kind": "code",
+       "text": "text.length"
+      },
+      {
+       "kind": "literal",
+       "value": 7
+      },
+      {
+       "kind": "literal",
+       "value": 14
+      }
+     ],
+     "defined_in": "RsExplainFilterTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test warning format`() {\n        val text = \"warning[E0122]: trait bounds are not (yet) enforced in type definitions\"\n        doTest(text, text.length, 7, 14)\n    }"
+  },
+  {
+   "name": "test nothing to see",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter.applyFilter(text, text.length) == null"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test nothing to see`() {\n        val text = \"src/lib.rs:57:17: 57:25 error: unable to infer enough type information about `_`; type annotations or generic parameter binding required [E0282]\"\n        check(filter.applyFilter(text, text.length) == null)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(line: String, entireLength: Int, highlightingStartOffset: Int, highlightingEndOffset: Int) {\n        val result = checkNotNull(filter.applyFilter(line, entireLength)) {\n            \"No match in $line\"\n        }\n\n        val item = result.resultItems.single()\n        check(item.highlightStartOffset == highlightingStartOffset)\n        check(item.highlightEndOffset == highlightingEndOffset)\n        check(item.getHyperlinkInfo() != null)\n    }"
+ ],
+ "properties": [
+  "private val filter: Filter get() = RsExplainFilter()"
+ ]
+}

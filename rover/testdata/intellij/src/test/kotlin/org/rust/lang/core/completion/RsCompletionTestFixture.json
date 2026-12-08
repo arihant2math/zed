@@ -1,0 +1,26 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionTestFixture.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionTestFixture",
+ "kind": "open class",
+ "base_classes": [
+  "RsCompletionTestFixtureBase",
+  "BaseFixture"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "fixture"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun prepare(code: String) {\n        InlineFile(myFixture, code.trimIndent(), defaultFileName).withCaret()\n    }",
+  "fun doSingleCompletionByFileTree(before: String, after: String) =\n        doSingleCompletionByFileTree(fileTreeFromText(before), after)",
+  "fun doSingleCompletionByFileTree(fileTree: FileTree, after: String, forbidAstLoading: Boolean = true) {\n        val testProject = fileTree.createAndOpenFileWithCaretMarker(myFixture)\n        if (forbidAstLoading) {\n            checkAstNotLoaded { file ->\n                !file.path.endsWith(testProject.fileWithCaret)\n            }\n        }\n        executeSoloCompletion()\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }",
+  "fun checkNoCompletionByFileTree(code: String) {\n        val testProject = fileTreeFromText(code).createAndOpenFileWithCaretMarker(myFixture)\n        checkAstNotLoaded { file ->\n            !file.path.endsWith(testProject.fileWithCaret)\n        }\n        noCompletionCheck()\n    }",
+  "fun checkContainsCompletionByFileTree(\n        code: String,\n        variants: List<String>,\n        render: LookupElement.() -> String = { lookupString }\n    ) {\n        fileTreeFromText(code).createAndOpenFileWithCaretMarker(myFixture)\n        doContainsCompletion(variants.toSet(), render)\n    }",
+  "protected open fun checkAstNotLoaded(fileFilter: (VirtualFile) -> Boolean) {\n        PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter(fileFilter, testRootDisposable)\n    }"
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/RefmExprPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "RefmExprPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RefmExprPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut v = vec![1, 2, 3];\n            foo(v.refm/*caret*/);\n        }\n\n        fn foo(v: &mut Vec<i32>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut v = vec![1, 2, 3];\n            foo(&mut v/*caret*/);\n        }\n\n        fn foo(v: &mut Vec<i32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: str.refm/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &mut str/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

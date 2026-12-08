@@ -1,0 +1,223 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddCurlyBracesIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddCurlyBracesIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddCurlyBracesIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add curly braces simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::m/*caret*/em;"
+      },
+      {
+       "kind": "string",
+       "value": "use std::{mem/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add curly brace super",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use super/*caret*/::qux;"
+      },
+      {
+       "kind": "string",
+       "value": "use super::{qux};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add curly braces longer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use foo::bar::/*caret*/baz::qux;"
+      },
+      {
+       "kind": "string",
+       "value": "use foo::bar::baz::{qux/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add curly braces alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::mem as mem/*caret*/ory;"
+      },
+      {
+       "kind": "string",
+       "value": "use std::{mem as memory/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add curly braces extra",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[macro_use] pub use /*comment*/ std::me/*caret*/m;"
+      },
+      {
+       "kind": "string",
+       "value": "#[macro_use] pub use /*comment*/ std::{mem/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test works for root path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use ::foo/*caret*/;"
+      },
+      {
+       "kind": "string",
+       "value": "use ::{foo/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test works for root path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use foo/*caret*/;"
+      },
+      {
+       "kind": "string",
+       "value": "use ::{foo/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for star imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::*/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test without last path segment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::/*caret*/;"
+      },
+      {
+       "kind": "string",
+       "value": "use std::{/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available if already has braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{bar/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

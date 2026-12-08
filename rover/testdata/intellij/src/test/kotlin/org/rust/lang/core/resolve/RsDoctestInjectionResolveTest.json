@@ -1,0 +1,424 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsDoctestInjectionResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsDoctestInjectionResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve outer element",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// use test_package::foo;\n        /// foo();\n        /// //^\n        /// ```\n        pub fn foo() {}\n         //X\n    "
+      },
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve std element",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// Vec::new()\n        /// //^ ...vec/mod.rs\n        /// ```\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer crate dependency",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// extern crate dep_lib_target;\n        /// fn main() {\n        ///     use dep_lib_target::bar;\n        ///                       //^ dep-lib/lib.rs\n        /// }\n        /// ```\n        pub fn foo() {}\n    //- dep-lib/lib.rs\n        pub fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// #[macro_use]\n        /// extern crate test_package;\n        /// fn main() {\n        ///     foo!();\n        ///   //^ lib.rs\n        /// }\n        /// ```\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// use test_package::foo;\n        /// fn main() {\n        ///     foo!();\n        ///   //^ lib.rs\n        /// }\n        /// ```\n        pub macro foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extra extern crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// extern crate test_package;\n        /// fn main() {\n        ///     use test_package::foo;\n        ///     foo();\n        ///   //^ lib.rs\n        /// }\n        /// ```\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extra extern crate without main function",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// extern crate test_package;\n        /// use test_package::foo;\n        /// foo();\n        /// //^ lib.rs\n        /// ```\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified macro call inside function",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// fn test() {\n        ///     dep_lib_target::bar!();\n        /// }                 //^ dep-lib/lib.rs\n        /// ```\n        pub fn foo() {}\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! bar { () => {}; }\n                   //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve to inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// mod inner {\n        ///     pub fn func() {}\n        /// }\n        /// use inner::func;\n        /// fn main() {\n        ///     func();\n        /// } //^ ...lib.rs\n        /// ```\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// mod inner {\n        ///     fn func() {}\n        ///     fn main() {\n        ///         func();\n        ///     } //^ ...lib.rs\n        /// }\n        /// ```\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve to super mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// fn func() {}\n        /// mod inner {\n        ///     fn main() {\n        ///         super::func();\n        ///     }        //^ ...lib.rs\n        /// }\n        /// ```\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve to transitive dependency",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        pub fn func() {}\n    //- dep-lib/lib.rs\n        pub use trans_lib::func;\n    //- lib.rs\n        /// ```\n        /// use dep_lib_target::func;\n        /// fn main() {\n        ///     func();\n        /// } //^ ...trans-lib/lib.rs\n        /// ```\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macros",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// use test_proc_macros::attr_replace_with_attr;\n        ///\n        /// #[attr_replace_with_attr(struct X{})]\n        /// foo! {}                       //X\n        /// fn main() {\n        ///     let _: X;\n        /// }        //^ ...lib.rs\n        /// ```\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// use test_package::Bar;\n        /// struct Foo;\n        /// impl Foo {\n        ///      fn foo(&self) -> Bar {}\n        /// }\n        /// Foo.foo().bar();\n        ///         //^\n        /// ```\n        pub struct Bar;\n        impl Bar {\n            pub fn bar(&self) {}\n        }        //X\n    "
+      },
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl outside of main",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// use test_package::Bar;\n        /// struct Foo;\n        /// impl Foo {\n        ///      fn foo(&self) -> Bar {}\n        /// }\n        /// fn main() {\n        ///     Foo.foo().bar();\n        ///             //^\n        /// }\n        /// ```\n        pub struct Bar;\n        impl Bar {\n            pub fn bar(&self) {}\n        }        //X\n    "
+      },
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

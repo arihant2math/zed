@@ -1,0 +1,299 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsTraitMethodCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsTraitMethodCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test auto import trait while method completion 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar.fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import trait while method completion 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self, x: i32);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self, x: i32) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar.fo/*caret*/()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self, x: i32);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self, x: i32) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.foo(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import trait while method completion 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import trait while method completion for multiple carets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar.fo/*caret*/\n            Bar.fo/*caret*/\n            Bar.fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.foo()/*caret*/\n            Bar.foo()/*caret*/\n            Bar.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert trait import while method completion when trait in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self) {}\n            }\n        }\n\n        use crate::baz::{Bar, Foo};\n\n        fn main() {\n            Bar.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert trait import while method completion when setting disabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self, x: i32);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self, x: i32) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar.fo/*caret*/()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            pub trait Foo {\n                fn foo(&self, x: i32);\n            }\n\n            pub struct Bar;\n\n            impl Foo for Bar {\n                fn foo(&self, x: i32) {}\n            }\n        }\n\n        use crate::baz::Bar;\n\n        fn main() {\n            Bar.foo(/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "importOutOfScopeItems",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete excluded trait method 1",
+   "annotations": [
+    {
+     "name": "WithExcludedPath",
+     "args": [
+      {
+       "kind": "string",
+       "value": "crate::mod1::ExcludedTrait"
+      },
+      {
+       "kind": "named",
+       "name": "onlyMethods",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub trait ExcludedTrait {\n                fn method(&self) {}\n            }\n            impl<T> ExcludedTrait for T {}\n        }\n        fn main() {\n            ().metho/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete excluded trait method 2",
+   "annotations": [
+    {
+     "name": "WithExcludedPath",
+     "args": [
+      {
+       "kind": "string",
+       "value": "crate::mod1::ExcludedTrait"
+      },
+      {
+       "kind": "named",
+       "name": "onlyMethods",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            mod inner {\n                pub trait ExcludedTrait {\n                    fn method(&self) {}\n                }\n                impl<T> ExcludedTrait for T {}\n            }\n            pub use inner::*;\n        }\n        fn main() {\n            ().metho/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete excluded trait method with has different path",
+   "annotations": [
+    {
+     "name": "WithExcludedPath",
+     "args": [
+      {
+       "kind": "string",
+       "value": "crate::mod1::ExcludedTrait"
+      },
+      {
+       "kind": "named",
+       "name": "onlyMethods",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub trait ExcludedTrait {\n                fn method(&self) {}\n            }\n            impl<T> ExcludedTrait for T {}\n        }\n        mod mod2 {\n            pub use crate::mod1::*;\n        }\n        fn main() {\n            ().metho/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::mod2::ExcludedTrait;\n\n        mod mod1 {\n            pub trait ExcludedTrait {\n                fn method(&self) {}\n            }\n            impl<T> ExcludedTrait for T {}\n        }\n        mod mod2 {\n            pub use crate::mod1::*;\n        }\n        fn main() {\n            ().method()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete excluded trait method if trait already imported",
+   "annotations": [
+    {
+     "name": "WithExcludedPath",
+     "args": [
+      {
+       "kind": "string",
+       "value": "crate::mod1::ExcludedTrait"
+      },
+      {
+       "kind": "named",
+       "name": "onlyMethods",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::mod1::ExcludedTrait;\n        mod mod1 {\n            pub trait ExcludedTrait {\n                fn method(&self) {}\n            }\n            impl<T> ExcludedTrait for T {}\n        }\n        fn main() {\n            ().metho/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::mod1::ExcludedTrait;\n        mod mod1 {\n            pub trait ExcludedTrait {\n                fn method(&self) {}\n            }\n            impl<T> ExcludedTrait for T {}\n        }\n        fn main() {\n            ().method()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTraitMethodCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        importOutOfScopeItems: Boolean = true\n    ) {\n        val settings = RsCodeInsightSettings.getInstance()\n        val initialValue = settings.importOutOfScopeItems\n        settings.importOutOfScopeItems = importOutOfScopeItems\n        try {\n            doSingleCompletion(before, after)\n        } finally {\n            settings.importOutOfScopeItems = initialValue\n        }\n    }"
+ ]
+}

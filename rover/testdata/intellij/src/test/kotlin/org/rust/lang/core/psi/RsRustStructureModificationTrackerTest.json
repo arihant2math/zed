@@ -1,0 +1,914 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsRustStructureModificationTrackerTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsRustStructureModificationTrackerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        // /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() {}"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "pub "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn param name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a/*caret*/: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn param type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn return type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo()/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "-> u8"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn return type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "-> 8"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { /*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "pub "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { /*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/const FOO: u8 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "pub "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const FOO/*caret*/: u8 = 0;\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const FOO: u8 = 0/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": " for"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo for/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": " Bar"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo { /*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() {}"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo { fn foo(/*caret*/) {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "&self"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl fn body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl Foo { fn foo() { /*caret*/ } }\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => { /*caret*/ } }\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro foo { () => { /*caret*/ } }\n    "
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! { /*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expanded call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => { fn $ i() {} };\n        }\n        foo! { a/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call inside a function (old engine)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn wrapped() { foo! { /*caret*/ } }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call a function (new engine)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn wrapped() { foo! { /*caret*/ } }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vfs file change",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            runWriteAction {\n                VfsUtil.saveText(file, VfsUtil.loadText(file).replace(\"//\", \"\"))\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test vfs file change`() {\n        val p = fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n              //^\n        //- foo.rs\n            // fn bar() {}\n        \"\"\").createAndOpenFileWithCaretMarker()\n        val file = p.psiFile(\"foo.rs\").virtualFile!!\n        checkModCount(INC) {\n            runWriteAction {\n                VfsUtil.saveText(file, VfsUtil.loadText(file).replace(\"//\", \"\"))\n            }\n        }\n    }"
+  },
+  {
+   "name": "test vfs file removal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "named",
+       "name": "depsOp",
+       "value": {
+        "kind": "symbol",
+        "name": "INC"
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n            runWriteAction {\n                file.delete(null)\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test vfs file removal`() {\n        val p = fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n              //^\n        //- foo.rs\n            fn bar() {}\n        \"\"\").createAndOpenFileWithCaretMarker()\n        val file = p.psiFile(\"foo.rs\").virtualFile!!\n        checkModCount(INC, depsOp = INC) {\n            runWriteAction {\n                file.delete(null)\n            }\n        }\n    }"
+  },
+  {
+   "name": "test vfs directory removal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "named",
+       "name": "depsOp",
+       "value": {
+        "kind": "symbol",
+        "name": "INC"
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n            runWriteAction {\n                file.delete(null)\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test vfs directory removal`() {\n        val p = fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n              //^\n        //- foo/mod.rs\n            fn bar() {}\n        \"\"\").createAndOpenFileWithCaretMarker()\n        val file = p.psiFile(\"foo\").virtualFile!!\n        checkModCount(INC, depsOp = INC) {\n            runWriteAction {\n                file.delete(null)\n            }\n        }\n    }"
+  },
+  {
+   "name": "test vfs file rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            runWriteAction {\n                file.rename(null, \"bar.rs\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test vfs file rename`() {\n        val p = fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n              //^\n            mod bar;\n        //- foo.rs\n            fn bar() {}\n        \"\"\").createAndOpenFileWithCaretMarker()\n        val file = p.psiFile(\"foo.rs\").virtualFile!!\n        checkModCount(INC) {\n            runWriteAction {\n                file.rename(null, \"bar.rs\")\n            }\n        }\n    }"
+  },
+  {
+   "name": "test replace function with comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "//"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace expr with block with item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b{ fn bar() {} }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace expr with block with macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b{ macro_rules! foo { () => {} } }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace expr with block with call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NOT_INC"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b{ foo!() }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test delete use item via PSI",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use foo::bar;\n        "
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkModCount",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "INC"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            WriteCommandAction.runWriteCommandAction(project) {\n                myFixture.file.childOfType<RsUseItem>()!!.delete()\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsRustStructureModificationTrackerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test delete use item via PSI`() {\n        InlineFile(\"\"\"\n            use foo::bar;\n        \"\"\")\n\n        checkModCount(INC) {\n            WriteCommandAction.runWriteCommandAction(project) {\n                myFixture.file.childOfType<RsUseItem>()!!.delete()\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkModCount(op: TestAction, depsOp: TestAction = NOT_INC, action: () -> Unit) {\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n        project.defMapService.updateDefMapForAllCrates(multithread = false)\n        val modTracker = project.rustStructureModificationTracker\n        val modTrackerInDeps = project.rustPsiManager.rustStructureModificationTrackerInDependencies\n        val oldCount = modTracker.modificationCount\n        val oldCountInDeps = modTrackerInDeps.modificationCount\n        action()\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n\n        op.check(modTracker, oldCount, \"rustStructureModificationTracker\")\n        depsOp.check(modTrackerInDeps, oldCountInDeps, \"rustStructureModificationTrackerInDependencies\")\n    }",
+  "private fun checkModCount(op: TestAction, @Language(\"Rust\") code: String, text: String) {\n        InlineFile(code).withCaret()\n        checkModCount(op) { myFixture.type(text) }\n    }",
+  "private fun doTest(op: TestAction, @Language(\"Rust\") code: String, text: String = \"a\") {\n        checkModCount(op, code, text)\n        checkModCount(op, \"\"\"\n            fn wrapped() {\n                $code\n            }\n        \"\"\", text)\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsRustStructureModificationTrackerTest.TestAction",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun check(modTracker: ModificationTracker, oldValue: Long, modTrackerName: String) {\n            check(function(modTracker.modificationCount, oldValue)) {\n                \"$modTrackerName $comment\"\n            }\n        }"
+   ]
+  }
+ ]
+}

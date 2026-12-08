@@ -1,0 +1,60 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsStdlibResolveTestEdition2021.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsStdlibResolveTestEdition2021",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.56.0-nightly"
+    }
+   ]
+  },
+  {
+   "name": "MockEdition",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Edition.EDITION_2021"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test 2021 edition prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            char::try_from(0u32);\n        }       //^ .../convert.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

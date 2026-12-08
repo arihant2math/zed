@@ -1,0 +1,584 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsMacroResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsMacroResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve simple matching with multiple pattern definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {\n            ($ test:expr) => (\n               //X\n                $ test\n                 //^\n            )\n            ($ test:expr) => (\n                $ test\n            )\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve simple matching with multiple matching",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {\n            ($ test:expr, $ ty:ty) => (\n               //X\n                $ test\n                 //^\n            )\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve simple matching in complex matching",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {\n            ($ ($ test:expr),+, $ ty:ty) => (\n              //X\n                $ ($ test),+\n                   //^\n            )\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro same scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        //X\n        foo_bar!();\n        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        //X\n        fn main() {\n            foo_bar!();\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro mod lower",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        //X\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        mod a {\n            macro_rules! foo_bar { () => () }\n            //X\n        }\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro mod inner macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            #![macro_use]\n            macro_rules! foo_bar { () => () }\n            //X\n        }\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro mod wrong order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^ unresolved\n            }\n        }\n        #[macro_use]\n        mod a {\n            macro_rules! foo_bar { () => () }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => () }\n        #[macro_use]\n        mod a {\n            macro_rules! foo { () => () }\n            #[macro_use]\n            mod b {\n                macro_rules! foo { () => () }\n                macro_rules! foo { () => () }\n            }  //X\n        }\n        fn main() {\n            foo!();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       #[macro_use]\n        pub mod a {\n            macro_rules! foo { () => () }\n            macro_rules! foo { () => () }\n            //X\n            pub mod b {\n                pub fn foo() {\n                    foo!();\n                    //^\n                }\n            }\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => () }\n        #[macro_use]\n        mod a {\n            macro_rules! bar { () => () }\n            #[macro_use]\n            mod b {\n                macro_rules! foo { () => () }\n                //X\n                macro_rules! bar { () => () }\n            }\n        }\n        fn main() {\n            foo!();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            macro_rules! foo { () => {} }\n                       //X\n            fn main() {\n                foo!();\n            } //^\n            macro_rules! foo { () => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            macro_rules! foo { () => {} }\n            macro_rules! foo { () => {} }\n                       //X\n            fn main() {\n                foo!();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand macro in lexical order 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            struct Foo1;\n                 //X\n            macro_rules! foo { () => { use Foo1 as Foo2; } }\n            foo!();\n            macro_rules! foo { () => {} }\n            fn main() {\n                let x = Foo2;\n            }         //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro in lexical order 7",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            struct Foo1;\n                 //X\n            macro_rules! foo { () => {} }\n            macro_rules! foo { () => { use Foo1 as Foo2; } }\n            foo!();\n            fn main() {\n                let x = Foo2;\n            }         //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro missing macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // Missing #[macro_use] here\n        mod a {\n            macro_rules! foo_bar { () => () }\n        }\n        fn main() {\n            foo_bar!();\n            //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro_export macro is visible in the same crate without macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // #[macro_use] is not needed here\n        mod a {\n            #[macro_export]\n            macro_rules! foo_bar { () => () }\n        }                //X\n        fn main() {\n            foo_bar!();\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro missing macro_use mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // Missing #[macro_use] here\n        mod a {\n            macro_rules! foo_bar { () => () }\n        }\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! r#match { () => () }\n                     //X\n        r#match!();\n           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => () }\n                    //X\n        r#foo!();\n         //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call with crate prefix 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo { () => () }\n                    //X\n        crate::foo!();\n              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call with crate prefix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => () }\n\n        crate::foo!();\n              //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in nested mod (reexport)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkByCode(\"\"\"\n            mod inner {\n                #[macro_export]\n                macro_rules! foo_ {\n                           //X\n                    () => {}\n                }\n                pub use foo_ as foo;\n                      //^\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test legacy textual macro reexported as macro 2 in nested mod (reexport)`() = expect<IllegalStateException> {\n        checkByCode(\"\"\"\n            mod inner {\n                #[macro_export]\n                macro_rules! foo_ {\n                           //X\n                    () => {}\n                }\n                pub use foo_ as foo;\n                      //^\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in nested mod (import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            #[macro_export]\n            macro_rules! foo_ {\n                       //X\n                () => {}\n            }\n            pub use foo_ as foo;\n        }\n        mod test {\n            use crate::inner::foo;\n                            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in nested mod (macro call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            #[macro_export]\n            macro_rules! foo_ {\n                       //X\n                () => {}\n            }\n            pub use foo_ as foo;\n        }\n\n        inner::foo! {}\n             //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in crate root (reexport)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo_ {\n                   //X\n            () => {}\n        }\n        pub use foo_ as foo;\n              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in crate root (import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo_ {\n                   //X\n            () => {}\n        }\n        pub use foo_ as foo;\n        mod test {\n            use crate::foo;\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in crate root (macro call fqn)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo_ {\n                   //X\n            () => {}\n        }\n        pub use foo_ as foo;\n\n        crate::foo! {}\n             //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 in crate root (macro call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo_ {\n                   //X\n            () => {}\n        }\n        pub use foo_ as foo;\n\n        foo! {}\n        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test propagate expanded macro def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod outer {\n            #[macro_use]\n            mod inner {\n                macro_rules! gen_foo {\n                    () => {\n                        macro_rules! foo { () => { use Bar1 as Bar2; } }\n                    }\n                }\n                gen_foo!();\n            }\n            foo!();\n            struct Bar1;\n                 //X\n            fn main() {\n                Bar2;\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generate two macro defs with same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod outer {\n            macro_rules! with_dollar_sign {\n                ($($ body:tt)*) => {\n                    macro_rules! __with_dollar_sign { $($ body)* }\n                    __with_dollar_sign!($);\n                }\n            }\n\n            macro_rules! gen {\n                ($ name:ident) => {\n                    // This replaces $ d with $ in the inner macro.\n                    with_dollar_sign! {\n                        ($ d:tt) => {\n                            macro_rules! $ name {\n                                ($ d i:item) => { $ d i };\n                            }\n                        }\n                    }\n                };\n            }\n\n            struct Foo1;\n                 //X\n            gen!(foo1);\n            foo1!(use Foo1 as Foo2;);\n            gen!(foo2);\n            foo2!(use Foo2 as Foo3;);\n\n            fn main() {\n                Foo3;\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro from including file included to a function-local mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    stubOnlyResolve(\"\"\"\n    //- main.rs\n        macro_rules! foo {\n                   //X\n            () => {}\n        }\n\n        fn main() {\n            mod bar {\n                include!(\"baz.rs\");\n            }\n        }\n    //- baz.rs\n        foo!();\n        //^ main.rs\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve macro from including file included to a function-local mod`() = expect<IllegalStateException> {\n    stubOnlyResolve(\"\"\"\n    //- main.rs\n        macro_rules! foo {\n                   //X\n            () => {}\n        }\n\n        fn main() {\n            mod bar {\n                include!(\"baz.rs\");\n            }\n        }\n    //- baz.rs\n        foo!();\n        //^ main.rs\n    \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

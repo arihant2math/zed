@@ -1,0 +1,494 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/mover/RsItemUpDownMoverTest.kt",
+ "package": "org.rust.ide.actions.mover",
+ "class": "RsItemUpDownMoverTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStatementUpDownMoverTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test step nowhere",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n\n        //EOF\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //EOF\n\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct out of function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn s() {\n            struct /*caret*/Foo {\n                pub f: u32,\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn s() {\n        }\n        struct /*caret*/Foo {\n            pub f: u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move function out of mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod s {\n            fn /*caret*/foo() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod s {\n        }\n        fn /*caret*/foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl prevent step out",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn /*caret*/test() {\n                test!();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait prevent step out",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfImpl::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can move items inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            impl s {\n                const /*caret*/FOO: i32 = 92;\n\n\n                fn foo() {\n\n                }\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            impl s {\n                fn foo() {\n\n                }\n\n\n                const /*caret*/FOO: i32 = 92;\n            }\n        "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over single line function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        fn foo() { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multi line function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        fn foo() {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over single line struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        struct S;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multi line struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        struct S {\n        test: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n        test: u32\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multi line struct with attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        #[derive(Debug)]\n        struct S {\n        test: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct S {\n        test: u32\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multiline impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /*item*/\n        impl S {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multiline trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        #[test]\n        trait S {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        trait S {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multiline macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        test! {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test! {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over single line macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        test!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test!();\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over single line macro rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        macro_rules! test {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {}\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multi line macro rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        macro_rules! test {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over single line mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        mod test;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod test;\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over multi line mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        mod test {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod test {\n\n        }\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        use test::\n            test;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test::\n            test;\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*item*/\n        extern crate test;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate test;\n        /*item*/\n    "
+      }
+     ],
+     "defined_in": "RsItemUpDownMoverTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") _a: String, @Language(\"Rust\") _b: String) {\n        val placeholder = \"/*item*/\"\n        fun replacePlaceholder(_text: String, replacement: String): String {\n            val text = _text.trimIndent()\n            val indent = text.lines().find { placeholder in it }!!.substringBefore(placeholder)\n            return text.replace(\"$indent$placeholder\", replacement.trimIndent().lines().joinToString(\"\\n\") { \"$indent$it\" })\n        }\n\n        for (item in items) {\n            val a = replacePlaceholder(_a, item)\n            val b = replacePlaceholder(_b, item)\n            moveDownAndBackUp(a, b)\n        }\n    }"
+ ],
+ "properties": [
+  "private val items = listOf(\n        \"\"\"\n            struct /*caret*/ A {\n                test: u32\n            }\n        \"\"\",\n        \"\"\"\n            struct /*caret*/ A;\n        \"\"\",\n        \"\"\"\n            #[derive(Debug)]\n            struct /*caret*/ A {\n                test: u32\n            }\n        \"\"\",\n        \"\"\"\n            fn /*caret*/test() {\n\n            }\n        \"\"\",\n        \"\"\"\n            fn <selection>test() {</selection>\n\n            }\n        \"\"\",\n        \"\"\"\n            #[test]\n            fn /*caret*/test() {\n\n            }\n        \"\"\",\n        \"\"\"\n            fn /*caret*/test() { }\n        \"\"\",\n        \"\"\"\n            impl /*caret*/Test {\n\n            }\n        \"\"\",\n        \"\"\"\n            trait /*caret*/Test {\n\n            }\n        \"\"\",\n        \"\"\"\n            mod /*caret*/test {\n\n            }\n        \"\"\",\n        \"\"\"\n            test! /*caret*/ {\n\n            }\n        \"\"\",\n        \"\"\"\n            test! /*caret*/ ();\n        \"\"\",\n        \"\"\"\n            macro_rules! test/*caret*/ {\n\n            }\n        \"\"\",\n        \"\"\"\n            use test::{\n                test\n            };\n        \"\"\"\n    ).map { it.trimIndent() }"
+ ]
+}

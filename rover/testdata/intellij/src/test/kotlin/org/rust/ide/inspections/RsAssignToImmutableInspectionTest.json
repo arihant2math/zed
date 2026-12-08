@@ -1,0 +1,256 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsAssignToImmutableInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsAssignToImmutableInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAssignToImmutableInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0594 assign to immutable borrowed content",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut y = 1;\n            let x = &y;\n            <error descr=\"Cannot assign to immutable borrowed content [E0594]\">*x = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to immutable borrowed content with parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut y = 1;\n            let x = &y;\n            <error descr=\"Cannot assign to immutable borrowed content [E0594]\">((*x)) = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to immutable borrowed content of literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = &16;\n            <error descr=\"Cannot assign to immutable borrowed content [E0594]\">*foo = 32</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to mutable field of immutable binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let x = &foo;\n            <error descr=\"Cannot assign to field of immutable binding [E0594]\">x.a = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to immutable field of immutable binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let foo = Foo { a: 1 };\n            let x = &foo;\n            <error descr=\"Cannot assign to field of immutable binding [E0594]\">x.a = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to field of immutable binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let foo = Foo { a: 1 };\n            <error descr=\"Cannot assign to field of immutable binding [E0594]\">foo.a = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to field of immutable binding while iterating",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foos: [Foo; 1] = [Foo { a: 1 }];\n            for foo in foos.iter() {\n                <error descr=\"Cannot assign to field of immutable binding [E0594]\">foo.a = 2</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to indexed content of immutable binding",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: [i32; 3] = [0; 3];\n            <error descr=\"Cannot assign to indexed content of immutable binding [E0594]\">a[1] = 5</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0594 assign to immutable dereference of raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {}\n        unsafe fn f() {\n            let x = 5;\n            let p = &x as *const i32;\n            <error descr=\"Cannot assign to immutable dereference of raw pointer [E0594]\">*p = 1</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assign to index expr of unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs = &mut unknownType;\n            xs[0] = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assign to field of expr of unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: &mut Unknown) {\n            x.a = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0594 for mutable generic slice of Copy types",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn swap<T>(index_a: usize, index_b: usize, arr: &mut [T]) where T: Copy {\n            let temp = arr[index_a];\n            arr[index_a] = arr[index_b];\n            arr[index_b] = temp;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

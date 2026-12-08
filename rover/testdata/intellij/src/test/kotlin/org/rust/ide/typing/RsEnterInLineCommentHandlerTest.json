@@ -1,0 +1,371 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsEnterInLineCommentHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsEnterInLineCommentHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test before line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            // multi<caret>ply by two\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            // multi\n            // <caret>ply by two\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            // multiply by two<caret>\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            // multiply by two\n            <caret>\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in block comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            /* multi<caret>ply by two */\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            /* multi\n            <caret>ply by two */\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in outer doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// multi<caret>ply by two\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// multi\n        /// <caret>ply by two\n        fn double(x: i32) -> i32 {\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after outer doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in inner doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //! multi<caret>ply by two\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //! multi\n            //! <caret>ply by two\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after inner doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //! multiply by two<caret>\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //! multiply by two\n            //! <caret>\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after module comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! Awesome module\n        //! Does stuff!\n\n\n        <caret>\n        fn undocumented_fn() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! Awesome module\n        //! Does stuff!\n\n\n\n\n        fn undocumented_fn() {}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test directly after token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //<caret>multiply by two\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //\n            // <caret>multiply by two\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //<caret>! multiply by two\n            x * 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            //\n            <caret>! multiply by two\n            x * 2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside comment directly before next token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside comment inside token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// foo //<caret>/ bar\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// foo //\n        /// <caret>/ bar\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test at file beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <caret>\n        // Some comment\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n\n        <caret>\n        // Some comment\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // Taken from issue #185\n\n        fn read_manifest_output() -> String {\n            \"\\\n        {\\\n            \\\"name\\\":\\\"foo\\\",\\\n            \\\"version\\\":\\\"0.5.0\\\",\\\n            \\\"dependencies\\\":[],\\\n            \\\"targets\\\":[{\\\n                \\\"kind\\\":[\\\"bin\\\"],\\\n                \\\"name\\\":\\\"foo\\\",\\\n                \\\"src_path\\\":\\\"src[..]foo.rs\\\"\\\n            }],\\<caret>\n            \\\"manifest_path\\\":\\\"[..]Cargo.toml\\\"\\\n        }\".into()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // Taken from issue #185\n\n        fn read_manifest_output() -> String {\n            \"\\\n        {\\\n            \\\"name\\\":\\\"foo\\\",\\\n            \\\"version\\\":\\\"0.5.0\\\",\\\n            \\\"dependencies\\\":[],\\\n            \\\"targets\\\":[{\\\n                \\\"kind\\\":[\\\"bin\\\"],\\\n                \\\"name\\\":\\\"foo\\\",\\\n                \\\"src_path\\\":\\\"src[..]foo.rs\\\"\\\n            }],\\\n        <caret>\n            \\\"manifest_path\\\":\\\"[..]Cargo.toml\\\"\\\n        }\".into()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue578",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! This crate does something useful\n        <caret>//! Description goes here\n        //! And some notes\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! This crate does something useful\n\n        <caret>//! Description goes here\n        //! And some notes\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in doctest injection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doDoctestTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! ```\n        //! let a =<caret>1;\n        //! ```\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! ```\n        //! let a =\n        //! <caret>1;\n        //! ```\n    "
+      }
+     ],
+     "defined_in": "RsEnterInLineCommentHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test between braces in doctest injection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doDoctestTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! ```\n        //! fn foo() {<caret>}\n        //! ```\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! ```\n        //! fn foo() {\n        //! <caret>}\n        //! ```\n    "
+      }
+     ],
+     "defined_in": "RsEnterInLineCommentHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doDoctestTestByText(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) {\n        doTestByText(before, after, fileName = \"lib.rs\")\n        check(myFixture.file.virtualFile is VirtualFileWindow) {\n            \"No doctest injection found\"\n        }\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/typing/lineComment/fixtures\""
+ ]
+}

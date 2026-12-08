@@ -1,0 +1,98 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsNestedQuantificationOfLifetimeBoundsTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsNestedQuantificationOfLifetimeBoundsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0316 one lifetime quantification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn _foo<T>(t: T)\n        where\n            for<'a, 'b> &'a T: Tr<'a, 'b>,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0316 simple nested lifetime quantification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn _foo<T>(t: T)\n        where\n            for<'a> &'a T: /*error descr=\"Nested quantification of lifetimes [E0316]\"*/for<'b> Tr<'a, 'b>/*error**/,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0316 two nested lifetime quantifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn _foo<T>(t: T)\n        where\n            for<'a> &'a T:\n                /*error descr=\"Nested quantification of lifetimes [E0316]\"*/for<'b> Tr<'a, 'b>/*error**/\n                + /*error descr=\"Nested quantification of lifetimes [E0316]\"*/for<'b> Tr<'a, 'b>/*error**/,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0316 fix by removing inner for quantification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `for<'b> Tr<'a, 'b>` bound"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn _foo<T>(t: T)\n        where\n            for<'a> &'a T: /*error descr=\"Nested quantification of lifetimes [E0316]\"*/for<'b> Tr<'a, 'b>/*error**//*caret*/,\n        {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn _foo<T>(t: T)\n        where\n            for<'a> &'a T:/*caret*/,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,293 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnusedLabelsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnusedLabelsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedLabelsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unused label with empty block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*warning**/ {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*warning**/ while 0 == 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum E<T> { A(T), B }\n            let opt = E::A(0);\n            /*warning descr=\"Unused label\"*/'label:/*warning**/ while let E::A(_) = opt {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*warning**/ for _ in 0..10 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*warning**/ loop {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unused label with nested for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'a: for _ in 0..10 {\n                'b: for _ in 0..10 {\n                    break 'b;\n                }\n                break 'a;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with nested for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'a: for _ in 0..10 {\n                /*warning descr=\"Unused label\"*/'b:/*warning**/ for _ in 0..10 {\n                    break 'a;\n                }\n            }\n\n            /*warning descr=\"Unused label\"*/'c:/*warning**/ for _ in 0..10 {\n                'd: for _ in 0..10 {\n                    break 'd;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with loop and many breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'label: loop {\n                if true {\n                    break 'label;\n                } else {\n                    break 'label;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with nested for and shadowing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'a:/*warning**/ for _ in 0..2 {\n                'a: for _ in 0..2 {\n                    break 'a;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with nested for ",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'a:/*warning**/ for _ in 0..2 {\n                'a: for _ in 0..2 {\n                    break 'a;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused label with use inside macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! mac_break { ($ lt:lifetime) => { break $ lt; } }\n        fn main() {\n            /*warning descr=\"Unused label\"*/'shadowed:/*warning**/ for _ in 0..2 {\n                'shadowed: for _ in 0..2 {\n                    mac_break!('shadowed);\n                }\n            }\n\n            'shadowed: for _ in 0..2 {\n                mac_break!('shadowed);\n                /*warning descr=\"Unused label\"*/'shadowed:/*warning**/ for _ in 0..2 {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow unused_labels",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_labels)]\n        fn main() {\n            'label: while 0 == 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow unused",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused)]\n        fn main() {\n            'label: while 0 == 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove quick fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `'label:`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*caret*//*warning**/ while 0 == 0 {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/while 0 == 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for main fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `unused_labels` for fn main"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*warning descr=\"Unused label\"*/'label:/*caret*//*warning**/ while 0 == 0 {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_labels)]\n        fn main() {\n            'label:/*caret*/ while 0 == 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

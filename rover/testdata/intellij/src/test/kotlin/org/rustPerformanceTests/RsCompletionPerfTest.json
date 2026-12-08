@@ -1,0 +1,66 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsCompletionPerfTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsCompletionPerfTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "repeatTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ timings ->\n        myFixture.configureByText(\"main.rs\", text)\n        timings.measure(\"simple_completion\") {\n            myFixture.completeBasicAllCarets(null)\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCompletionPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test completion`() = repeatTest { timings ->\n        myFixture.configureByText(\"main.rs\", text)\n        timings.measure(\"simple_completion\") {\n            myFixture.completeBasicAllCarets(null)\n        }\n    }"
+  },
+  {
+   "name": "test completion with stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "repeatTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ timings ->\n        myFixture.configureByText(\"main.rs\", text)\n        timings.measure(\"completion_from_index\") {\n            myFixture.completeBasicAllCarets(null)\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCompletionPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test completion with stdlib`() = repeatTest { timings ->\n        myFixture.configureByText(\"main.rs\", text)\n        timings.measure(\"completion_from_index\") {\n            myFixture.completeBasicAllCarets(null)\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun repeatTest(f: (Timings) -> Unit) {\n        repeatBenchmark {\n            Registry.get(\"ide.completion.variant.limit\").setValue(10000, testRootDisposable)\n            f(it)\n            tearDown()\n            setUp()\n        }\n    }"
+ ],
+ "properties": [
+  "private val text = (('a'..'z') + ('A'..'Z')).joinToString(\n            separator = \"\",\n            prefix = \"fn main() {\",\n            postfix = \"}\"\n        ) { \"$it<caret>;\" }"
+ ]
+}

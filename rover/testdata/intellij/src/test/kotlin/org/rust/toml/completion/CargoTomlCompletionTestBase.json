@@ -1,0 +1,49 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlCompletionTestBase.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        completionFixture = CargoTomlCompletionTestFixture(myFixture)\n        completionFixture.setUp()\n    }",
+  "override fun tearDown() {\n        completionFixture.tearDown()\n        super.tearDown()\n    }",
+  "protected fun doSingleCompletion(\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String\n    ) = completionFixture.doSingleCompletion(before, after)",
+  "protected fun doSingleCompletionByFileTree(\n        fileTree: FileTree,\n        @Language(\"TOML\") after: String\n    ) = completionFixture.doSingleCompletionByFileTree(fileTree, after)",
+  "protected fun checkNoCompletion(@Language(\"TOML\") code: String) = completionFixture.checkNoCompletion(code)"
+ ],
+ "properties": [
+  "protected lateinit var completionFixture: RsCompletionTestFixture"
+ ],
+ "other_classes": [
+  {
+   "class": "CargoTomlCompletionTestBase.CargoTomlCompletionTestFixture",
+   "kind": "class",
+   "base_classes": [
+    "RsCompletionTestFixture",
+    "RsCompletionTestFixtureBase",
+    "BaseFixture"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "fixture"
+    },
+    {
+     "kind": "string",
+     "value": "Cargo.toml"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun setUp() {\n            super.setUp()\n            val url = CargoTomlJsonSchemaFileProvider::class.java.getResource(CargoTomlJsonSchemaFileProvider.SCHEMA_PATH)\n            if (url != null) {\n                val path = VfsUtil.convertFromUrl(url).substringAfter(\"://\")\n                VfsRootAccess.allowRootAccess(testRootDisposable, path)\n            }\n        }",
+    "override fun checkAstNotLoaded(fileFilter: (VirtualFile) -> Boolean) {\n            val newFilter = { file: VirtualFile ->\n                // TODO: generalize this approach to take into account all JSON schema files\n                fileFilter(file) && !file.path.endsWith(CargoTomlJsonSchemaFileProvider.SCHEMA_PATH)\n            }\n            super.checkAstNotLoaded(newFilter)\n        }"
+   ]
+  }
+ ]
+}

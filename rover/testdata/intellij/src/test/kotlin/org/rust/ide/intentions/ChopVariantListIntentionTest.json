@@ -1,0 +1,219 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ChopVariantListIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ChopVariantListIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ChopVariantListIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { /*caret*/A }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { /*caret*/A(i32, i32), B }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A(i32, i32),\n            B\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has all line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/A,\n            B,\n            C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, /*caret*/B,\n                   C\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B,\n            C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A, B, C/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B,\n            C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/A, /* comment */\n            B,\n            C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/A, /*\n                comment\n            */B,\n            C\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A, /*\n                comment\n            */\n            B,\n            C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has single line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/A, // comment A\n            B, C // comment C\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            // comment A\n            B,\n            C // comment C\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { /*caret*/A, B, C, }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B,\n            C,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trailing comma with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { /*caret*/A /* comment 1 */, B, C /* comment 2 */, }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A /* comment 1 */,\n            B,\n            C /* comment 2 */,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

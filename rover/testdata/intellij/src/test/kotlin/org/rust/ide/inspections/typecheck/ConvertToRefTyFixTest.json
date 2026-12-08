@@ -1,0 +1,30 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToRefTyFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToRefTyFixTest",
+ "kind": "class",
+ "base_classes": [
+  "ConvertToTyUsingTraitMethodFixTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "literal",
+   "value": false
+  },
+  {
+   "kind": "string",
+   "value": "AsRef"
+  },
+  {
+   "kind": "string",
+   "value": "as_ref"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

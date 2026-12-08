@@ -1,0 +1,213 @@
+{
+ "file": "intelliLang/src/test/kotlin/org/rust/ide/intentions/InjectLanguageIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "InjectLanguageIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "InjectLanguageAction::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test available inside string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"/*caret*/\";\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available before string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = /*caret*/\"123\";\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable inside number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = /*caret*/123;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available string literals inside macro call bodies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foobar!(/*caret*/\"abc(def)\");\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inject RegExp into string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "RegExp"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = /*caret*/\"<inject>abc(def)</inject>\";\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available inside a macro call body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo!(/*caret*/foo bar baz);\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available inside a macro call identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo/*caret*/!(foo bar baz);\n    "
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable inside a macro call without a body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo/*caret*/!\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inject RegExp into macro call body 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "RegExp"
+      },
+      {
+       "kind": "string",
+       "value": "foo! {\n<inject>    /*caret*/abc(def)\n</inject>}"
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inject RegExp into macro call body 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "RegExp"
+      },
+      {
+       "kind": "string",
+       "value": "    foo! {\n<inject>        /*caret*/abc(def)\n</inject>    }"
+      }
+     ],
+     "defined_in": "InjectLanguageIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkAvailable(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent()).withCaret()\n        check(intention.isAvailable(project, myFixture.editor, myFixture.file)) {\n            \"Intention is not available\"\n        }\n    }",
+  "private fun doTest(lang: String, @Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent()).withCaret()\n        val language = InjectedLanguage.findLanguageById(lang)\n        val injectable = Injectable.fromLanguage(language)\n        InjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file, injectable)\n        try {\n            val host = findInjectionHost(myFixture.editor, myFixture.file)\n                ?: error(\"InjectionHost not found\")\n            val injectedList = InjectedLanguageManager.getInstance(project).getInjectedPsiFiles(host)\n                ?: error(\"Language injection failed\")\n            assertEquals(injectedList.size, 1)\n            val injectedPsi = injectedList.first().first\n            assertEquals(injectedPsi.language, language)\n            myFixture.checkHighlighting(false, true, false, false)\n        } finally {\n            UnInjectLanguageAction.invokeImpl(project, myFixture.editor, myFixture.file)\n        }\n    }"
+ ],
+ "top_level": [
+  "private fun findInjectionHost(editor: Editor, file: PsiFile): PsiLanguageInjectionHost? {\n    if (editor is EditorWindow) return null\n    val offset = editor.caretModel.offset\n    val vp = file.viewProvider\n    for (language in vp.languages) {\n        val host = vp.findElementAt(offset, language)\n            ?.ancestorOrSelf<PsiLanguageInjectionHost>()\n        if (host != null && host.isValidHost) {\n            return host\n        }\n    }\n    return null\n}"
+ ]
+}

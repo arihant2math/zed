@@ -1,0 +1,189 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsReprCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsReprCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "listOf(\"C\", \"transparent\", \"align()\") + TyInteger.NAMES"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(/*caret*/)]\n        enum E { A }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete on enum`() = checkContainsCompletion(listOf(\"C\", \"transparent\", \"align()\") + TyInteger.NAMES, \"\"\"\n        #[repr(/*caret*/)]\n        enum E { A }\n    \"\"\")"
+  },
+  {
+   "name": "test complete on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "C"
+        },
+        {
+         "kind": "string",
+         "value": "transparent"
+        },
+        {
+         "kind": "string",
+         "value": "align()"
+        },
+        {
+         "kind": "string",
+         "value": "packed"
+        },
+        {
+         "kind": "string",
+         "value": "packed()"
+        },
+        {
+         "kind": "string",
+         "value": "simd"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(/*caret*/)]\n        struct S { f: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete 'transparent' on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(trans/*caret*/)]\n        enum E { A }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(transparent/*caret*/)]\n        enum E { A }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete attr under cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, repr(trans/*caret*/))]\n        enum E { A }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, repr(transparent/*caret*/))]\n        enum E { A }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no packed layout inside another attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "packed"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[foo(trans/*caret*/)]\n        enum E {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no packed layout on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "packed"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(pack/*caret*/)]\n        enum E {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no primitive repr on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "isize"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(\"isi/*caret*/\")]\n        struct S {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

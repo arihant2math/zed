@@ -1,0 +1,208 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsExternCrateCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsExternCrateCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n    //- lib.rs\n        extern crate dep_l/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate dep_lib_target/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate does not suggest core",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate cor/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate does not suggest our crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate tes/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete lib target of our package",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        extern crate tes/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate test_package/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate does not suggest transitive dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate trans_l/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path suggest dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "test_package"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn main() {\n            ::test_packa/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path suggest std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn main() {\n            ::st/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path suggest aliased extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionByFileTree",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "test_package"
+        },
+        {
+         "kind": "string",
+         "value": "test_package2"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        extern crate test_package as test_package2;\n        fn main() {\n            ::test_packa/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path don't suggest self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn main() {\n            ::self/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

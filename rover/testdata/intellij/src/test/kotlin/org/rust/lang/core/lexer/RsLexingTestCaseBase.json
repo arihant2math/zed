@@ -1,0 +1,13 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/RsLexingTestCaseBase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "RsLexingTestCaseBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "LexerTestCaseBase",
+  "LexerTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

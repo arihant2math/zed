@@ -1,0 +1,197 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddTypeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddTypeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const <error>CONST/*caret*/</error> = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const CONST: i32/*caret*/ = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        static <error>STATIC/*caret*/</error> = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static STATIC: i32/*caret*/ = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type _"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const <error>CONST/*caret*/</error> = S;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const CONST: _/*caret*/ = S;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partially unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type (_, _)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const <error>CONST/*caret*/</error> = (S, S);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const CONST: (_, _)/*caret*/ = (S, S);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = u32;\n\n        const fn foo() -> Foo { 0 }\n\n        const <error>CONST/*caret*/</error> = foo();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = u32;\n\n        const fn foo() -> Foo { 0 }\n\n        const CONST: Foo/*caret*/ = foo();\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T = u32>(T);\n\n        const <error>CONST/*caret*/</error> = Foo(0u32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T = u32>(T);\n\n        const CONST: Foo = Foo(0u32);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing expr",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type"
+      },
+      {
+       "kind": "string",
+       "value": "\n        <error>const <error>CONST/*caret*/</error>;</error>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

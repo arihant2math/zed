@@ -1,0 +1,104 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsWhileTrueLoopInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsWhileTrueLoopInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWhileTrueLoopInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <weak_warning descr=\"Denote infinite loops with `loop { ... }`\">while/*caret*/ true</weak_warning> {\n                let a = 42;\n                println!(\"{}\", a);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                let a = 42;\n                println!(\"{}\", a);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsWhileTrueLoopInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'outer: <weak_warning descr=\"Denote infinite loops with `loop { ... }`\">while/*caret*/ true</weak_warning> {\n                let mut _a = 0;\n                while _a < 10 {\n                    _a += 1;\n                    if _a == 3 {\n                        break 'outer;\n                    }\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'outer: loop {\n                let mut _a = 0;\n                while _a < 10 {\n                    _a += 1;\n                    if _a == 3 {\n                        break 'outer;\n                    }\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsWhileTrueLoopInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with unnecessary parentheses around while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <weak_warning descr=\"Denote infinite loops with `loop { ... }`\">while/*caret*/ (true)</weak_warning> {\n                let a = 42;\n                println!(\"{}\", a);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                let a = 42;\n                println!(\"{}\", a);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsWhileTrueLoopInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow while_true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(while_true)]\n        fn main() {\n            while true {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkFix(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = checkFixByText(\n        \"Use `loop`\",\n        before,\n        after,\n        checkWeakWarn = true\n    )"
+ ]
+}

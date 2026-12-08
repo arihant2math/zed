@@ -1,0 +1,582 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/mover/RsCommaListElementUpDownMoverTest.kt",
+ "package": "org.rust.ide.actions.mover",
+ "class": "RsCommaListElementUpDownMoverTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStatementUpDownMoverTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/x: i32,\n            y: i32,\n        ) { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            y: i32,\n            /*caret*/x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter adds comma 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            x: i32,\n            /*caret*/y: i32\n        ) { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/y: i32,\n            x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter adds comma 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/ x: i32,\n            y: i32\n        ) { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            y: i32,\n            /*caret*/x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter adds comma 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            x: i32,\n            /*caret*/y: i32, z: i32\n        ) { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/y: i32, z: i32,\n            x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter adds comma 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/ x: i32,\n            y: i32, z: i32\n        ) { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            y: i32, z: i32,\n            /*caret*/x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn foo(\n                /*caret*/&self,\n                x: i32\n            ) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn foo(\n                /*caret*/&self,\n                x: i32\n            ) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prevent step out of parameter list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/x: i32,\n        ) { }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/x,\n                y,\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                y,\n                /*caret*/x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function argument adds comma 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                x,\n                /*caret*/y\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/y,\n                x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function argument adds comma 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/x,\n                y\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                y,\n                /*caret*/x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function argument adds comma 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                x,\n                /*caret*/y, z\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/y, z,\n                x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function argument adds comma 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/x,\n                y, z\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                y, z,\n                /*caret*/x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prevent step out of argument list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\n                /*caret*/x,\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prevent step out of use group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{\n            /*caret*/foo\n        };\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,/*caret*/\n            bar: u32,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            bar: u32,\n            foo: u32,/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct adds comma 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,/*caret*/\n            bar: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            bar: u32,\n            foo: u32,/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct adds comma 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,\n            /*caret*/bar: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/bar: u32,\n            foo: u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct adds comma 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,/*caret*/\n            bar: u32, baz: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            bar: u32, baz: u32,\n            foo: u32,/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct adds comma 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,\n            /*caret*/bar: u32, baz: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/bar: u32, baz: u32,\n            foo: u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar(\n                Baz {\n                    x\n                }, vec![\n                    1,/*caret*/\n                    2,\n                    3,\n                ],\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar(\n                Baz {\n                    x\n                }, vec![\n                    2,\n                    1,/*caret*/\n                    3,\n                ],\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move up first vec argument",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBlock::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar(\n                Baz {\n                    x\n                }, vec![\n                    1,/*caret*/\n                    2,\n                    3,\n                ],\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move down last vec argument",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfBlock::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar(\n                Baz {\n                    x\n                }, vec![\n                    1,\n                    2,\n                    3,/*caret*/\n                ],\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec adds comma 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                /*caret*/\"b\",\n                \"c\"\n            ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                \"c\",\n                /*caret*/\"b\",\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec adds comma 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                \"b\",\n                /*caret*/\"c\"\n            ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                /*caret*/\"c\",\n                \"b\",\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec adds comma 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                /*caret*/\"b\",\n                \"c\", \"d\"\n            ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                \"c\", \"d\",\n                /*caret*/\"b\",\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec adds comma 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                \"b\",\n                /*caret*/\"c\", \"d\"\n            ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                \"a\",\n                /*caret*/\"c\", \"d\",\n                \"b\",\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move vec adds comma 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                1,\n                2,/*caret*/\n                {\n                    3\n                }, { 4 }\n            ];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![\n                1,\n                {\n                    3\n                }, { 4 },\n                2,/*caret*/\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

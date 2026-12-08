@@ -1,0 +1,451 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsStdlibCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsStdlibCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            dr/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            drop(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prelude visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {}\n        fn main() {\n            m::dr/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "iter_mut()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let vec: Vec<i32> = Vec::new();\n            let iter = vec.iter_mu/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fmt"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo;\n        fn bar(foo: Foo) {\n            foo.fm/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { unimpl/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { unimplemented!(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with square brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { vec/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { vec![/*caret*/] }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       thread_lo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       thread_local! {/*caret*/}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       #![feature(use_extern_macros)]\n\n       pub use std::unimpl/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       #![feature(use_extern_macros)]\n\n       pub use std::unimplemented;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc doc only macro from prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { stringif/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { stringify!(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc doc only macro from std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { std::stringif/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { std::stringify!(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete all in std in 'use' in crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "vec"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete items from 'os' module unix",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithActualStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use std::os::uni/*caret*/\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            use std::os::unix/*caret*/\n        "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithActualStdlibRustProjectDescriptor::class)\n    fun `test complete items from 'os' module unix`() {\n        if (!SystemInfo.isUnix && project.toolchain !is RsWslToolchain) return\n        doSingleCompletion(\"\"\"\n            use std::os::uni/*caret*/\n        \"\"\", \"\"\"\n            use std::os::unix/*caret*/\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test complete items from 'os' module windows",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithActualStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use std::os::win/*caret*/\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            use std::os::windows/*caret*/\n        "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithActualStdlibRustProjectDescriptor::class)\n    fun `test complete items from 'os' module windows`() {\n        if (!SystemInfo.isWindows || project.toolchain is RsWslToolchain) return\n        doSingleCompletion(\"\"\"\n            use std::os::win/*caret*/\n        \"\"\", \"\"\"\n            use std::os::windows/*caret*/\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test don't complete borrow method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "borrow"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            0.borro/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete iter enumerate (vector)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![1, 2, 3];\n            v.enumerat/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![1, 2, 3];\n            v.iter().enumerate()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete iter enumerate (custom struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn iter(&self) -> impl Iterator<Item=i32> {\n                vec![].into_iter()\n            }\n        }\n        fn main() {\n            let foo = Foo {};\n            foo.enumerat/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn iter(&self) -> impl Iterator<Item=i32> {\n                vec![].into_iter()\n            }\n        }\n        fn main() {\n            let foo = Foo {};\n            foo.iter().enumerate()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete chain methods if iter method is from imported trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "iter().enumerate"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        mod inner {\n            pub trait Trait {\n                fn iter(&self) -> std::vec::IntoIter<i32> {\n                    vec![].into_iter()\n                }\n            }\n            impl Trait for super::Foo {}\n        }\n        use inner::Trait;\n        fn main() {\n            let foo = Foo {};\n            foo.enumerat/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete chain methods if iter method need import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        mod inner {\n            pub trait Trait {\n                fn iter(&self) -> std::vec::IntoIter<i32> {\n                    vec![].into_iter()\n                }\n            }\n            impl Trait for super::Foo {}\n        }\n        fn main() {\n            let foo = Foo {};\n            foo.enumerat/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete chain methods if name is not iter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn iter2(&self) -> impl Iterator<Item=i32> {\n                vec![].into_iter()\n            }\n        }\n        fn main() {\n            let foo = Foo {};\n            foo.enumerat/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete chain methods if type doesn't implement Iterator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar();\n        impl Bar {\n            fn enumerate(&self) {}\n        }\n\n        struct Foo {}\n        impl Foo {\n            fn iter(&self) -> Bar { Bar() }\n        }\n        fn main() {\n            let foo = Foo {};\n            foo.enumerat/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

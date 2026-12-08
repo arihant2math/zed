@@ -1,0 +1,693 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsIntroduceConstantTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsIntroduceConstantTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test insertion binary expression",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/5 + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 5 + 5;\n            let x = I;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expression",
+       "value": {
+        "kind": "string",
+        "value": "5 + 5"
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/5;\n            let y = 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 5;\n            let x = I;\n            let y = I;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insertion nested fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn foo2() {\n                let x = /*caret*/5;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo2"
+        },
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 5;\n            fn foo2() {\n                let x = I;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insertion local",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 5;\n            let x = I;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            fn foo() {\n                let x = /*caret*/5;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "mod a"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: i32 = 5;\n\n        mod a {\n            use crate::I;\n\n            fn foo() {\n                let x = I;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not import at file scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: i32 = 5;\n\n        fn foo() {\n            let x = I;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module inside a function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            mod bar {\n                fn baz() {\n                    let a = /*caret*/5;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn baz"
+        },
+        {
+         "kind": "string",
+         "value": "mod bar"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: i32 = 5;\n\n        fn foo() {\n            mod bar {\n                use crate::I;\n\n                fn baz() {\n                    let a = I;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant at file scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const BUFFER: [u8; /*caret*/1000] = [1000; 1000];\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: usize = 1000;\n        const BUFFER: [u8; I] = [I; I];\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias at file scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type ARRAY = [u8; /*caret*/1000];\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: usize = 1000;\n\n        type ARRAY = [u8; I];\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type inside a struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: [u8; /*caret*/1000],\n            b: [u8; 1000]\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: usize = 1000;\n\n        struct S {\n            a: [u8; I],\n            b: [u8; I]\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression containing a constant",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 1;\n\n        fn foo() {\n            let x = /*caret*/C + 2;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 1;\n\n        const I: i32 = C + 2;\n\n        fn foo() {\n            let x = I;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expression",
+       "value": {
+        "kind": "string",
+        "value": "C + 2"
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name collision file scope 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const I: i32 = 6;\n\n        fn foo() {\n            let x = /*caret*/5;\n            let y = I;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I: i32 = 6;\n\n        const I1: i32 = 5;\n\n        fn foo() {\n            let x = I1;\n            let y = I;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name collision file scope 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = /*caret*/5;\n            let y = I;\n        }\n\n        const I: i32 = 6;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I1: i32 = 5;\n\n        fn foo() {\n            let x = I1;\n            let y = I;\n        }\n\n        const I: i32 = 6;\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name collision file scope respect binding seen by usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(I: i32) {\n            let x = /*caret*/0;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        const I1: i32 = 0;\n\n        fn foo(I: i32) {\n            let x = I1;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name collision function scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 6;\n\n            let x = /*caret*/5;\n            let y = I;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "file"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const I: i32 = 6;\n\n            const I1: i32 = 5;\n            let x = I1;\n            let y = I;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceConstantTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        candidate: List<String>,\n        targetCandidate: Int,\n        @Language(\"Rust\") after: String,\n        expression: String? = null,\n        replaceAll: Boolean = false\n    ) {\n        withMockTargetExpressionChooser(object : ExtractExpressionUi {\n            override fun chooseTarget(exprs: List<RsExpr>): RsExpr {\n                return expression?.let { e ->\n                    exprs.find { it.text == e } ?: throw Exception(\"Expression '$expression' not found\")\n                } ?: exprs[0]\n            }\n\n            override fun chooseOccurrences(expr: RsExpr, occurrences: List<RsExpr>): List<RsExpr> =\n                if (replaceAll) occurrences else listOf(expr)\n        }) {\n            withMockExtractConstantChooser(object : ExtractConstantUi {\n                override fun chooseInsertionPoint(\n                    expr: RsExpr,\n                    candidates: List<InsertionCandidate>\n                ): InsertionCandidate {\n                    assertEquals(candidates.map { it.description() }, candidate)\n                    return candidates[targetCandidate]\n                }\n            }) {\n                checkEditorAction(before, after, \"IntroduceConstant\")\n            }\n        }\n    }"
+ ]
+}

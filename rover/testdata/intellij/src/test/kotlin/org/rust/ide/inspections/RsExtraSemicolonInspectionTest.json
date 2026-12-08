@@ -1,0 +1,258 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsExtraSemicolonInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsExtraSemicolonInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsExtraSemicolonInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not applicable without return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 92; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable for let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 { let x = 92; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable with explicit return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 { return 92; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable with explicit unit type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fun() -> () { 2 + 2; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable with macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fun() -> i32 { panic!(\"diverge\"); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable with trailing fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            loop {}\n            fn f() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable with diverging if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn a() -> i32 {\n            if true { return 0; } else { return 6; };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable in loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {}\n        fn a() -> i32 {\n            loop { test(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove semicolon"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            <warning descr=\"Function returns () instead of i32\">x;<caret></warning>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recurse into block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove semicolon"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            {\n                <warning descr=\"Function returns () instead of i32\">x;/*caret*/</warning>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            {\n                x/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recurse into if expression 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove semicolon"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            if true {\n                <warning descr=\"Function returns () instead of i32\">x;/*caret*/</warning>\n            } else {\n                x\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            if true {\n                x/*caret*/\n            } else {\n                x\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recurse into if expression 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove semicolon"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            if true {\n                x\n            } else {\n                <warning descr=\"Function returns () instead of i32\">x;/*caret*/</warning>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 92;\n            if true {\n                x\n            } else {\n                x/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

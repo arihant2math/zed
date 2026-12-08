@@ -1,0 +1,314 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsMacroTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsMacroTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test let stmt expanded from a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { $ s }; }\n        fn main() {\n            foo! {\n                let a = 0;\n            }\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let stmt (no semicolon) expanded from a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { $ s }; }\n        fn main() {\n            foo! {\n                let a = 0\n            }\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr expanded from a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ e:expr) => { $ e }; }\n        fn main() {\n            let a = foo!(0u16);\n            a;\n        } //^ u16\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test stmt-context macro with an expression is typified 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ e:expr) => { $ e }; }\n        fn main() {\n            foo!(2 + 2);\n               //^ i32\n            foobar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test stmt-context macro with an expression is typified 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ e:expr) => { 0; $ e }; }\n        fn main() {\n            foo!(2 + 2);\n               //^ i32\n            foobar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tail expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { 0u8; $ s }; }\n        fn main() {\n            let a = { foo! { 1u16 } };\n            a;\n        } //^ u16\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tail expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { 0u8; $ s }; }\n        fn main() {\n            let a = { foo!(1u16); };\n            a;\n        } //^ ()\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tail expr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { 0u8; $ s }; }\n        fn main() {\n            let a = { foo!(foo!(1u16)); };\n            a;\n        } //^ ()\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tail expr 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    testExpr (\"\"\"\n        macro_rules! foo { ($($ t:tt)*) => { $($ t)* }; }\n        macro_rules! bar { ($ s:stmt) => { 0u8; $ s }; }\n        fn main() {\n            let a = { foo! { bar!(1u16) } };\n            a;\n        } //^ u16\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tail expr 4`() = expect<IllegalStateException> {\n    testExpr (\"\"\"\n        macro_rules! foo { ($($ t:tt)*) => { $($ t)* }; }\n        macro_rules! bar { ($ s:stmt) => { 0u8; $ s }; }\n        fn main() {\n            let a = { foo! { bar!(1u16) } };\n            a;\n        } //^ u16\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test tail expr 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ t:tt)*) => { 0u8; $($ t)* }; }\n        fn main() {\n            let a = { foo! { foo!(1u16); } };\n            a;\n        } //^ ()\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tail expr 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:expr) => { $ s }; }\n        fn main() {\n            let a = { foo!(1u16) };\n            a;\n        } //^ u16\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ s:stmt) => { $ s }; }\n        fn main() {\n            let a = 0;\n            foo! { a += 1u8 }\n            a;\n        } //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:ident) => { { let $ i = 0u8; a } }; }\n        fn main() {\n            let a = 0u16;\n            let b = foo!(a);\n            b;\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite recursion",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionManager.Testmarks.TooDeepExpansion::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { () => { foo!(); }; }\n        fn main() {\n            let a = foo!();\n            a;\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom log-like macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Data {\n            Value\n        }\n\n        macro_rules! error { () => { Data::Value } }\n\n        fn main() {\n            let a = error!();\n            a;\n        } //^ Data\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure from macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! closure {\n            [$ p:pat => $ tup:expr] => {\n                |$ p| $ tup\n            };\n        }\n\n        fn foo() {\n            let a = vec![(1i32, 2i32)].into_iter().map(\n                closure![(a, b) => (a, b)]\n            ).next().unwrap();\n            a;\n        } //^ (i32, i32)\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val followMacroExpansions: Boolean get() = true"
+ ]
+}

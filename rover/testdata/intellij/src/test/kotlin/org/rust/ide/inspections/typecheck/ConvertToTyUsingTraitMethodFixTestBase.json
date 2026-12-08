@@ -1,0 +1,106 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToTyUsingTraitMethodFixTestBase.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToTyUsingTraitMethodFixTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test Trait with A subs is impl for B",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fixName"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $imports\n\n        struct A;\n        struct B;\n\n        impl $trait<A> for B { fn $method(&self) -> ${ref}A { ${ref}A } }\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $imports\n\n        struct A;\n        struct B;\n\n        impl $trait<A> for B { fn $method(&self) -> ${ref}A { ${ref}A } }\n\n        fn main () {\n            let a: ${ref}A = B.$method();\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Trait with A subs is impl for B`() = checkFixByText(fixName, \"\"\"\n        $imports\n\n        struct A;\n        struct B;\n\n        impl $trait<A> for B { fn $method(&self) -> ${ref}A { ${ref}A } }\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\", \"\"\"\n        $imports\n\n        struct A;\n        struct B;\n\n        impl $trait<A> for B { fn $method(&self) -> ${ref}A { ${ref}A } }\n\n        fn main () {\n            let a: ${ref}A = B.$method();\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test Trait with C subs is impl for B",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fixName"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $imports\n\n        struct A;\n        struct B;\n        struct C;\n\n        impl $trait<C> for B { fn $method(&self) -> ${ref}C { ${ref}C; } }\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Trait with C subs is impl for B`() = checkFixIsUnavailable(fixName, \"\"\"\n        $imports\n\n        struct A;\n        struct B;\n        struct C;\n\n        impl $trait<C> for B { fn $method(&self) -> ${ref}C { ${ref}C; } }\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test Trait is not impl for B",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fixName"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        struct A;\n        struct B;\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Trait is not impl for B`() = checkFixIsUnavailable(fixName, \"\"\"\n        struct A;\n        struct B;\n\n        fn main () {\n            let a: ${ref}A = <error>B<caret></error>;\n        }\n    \"\"\")"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val ref = if (isExpectedMut) \"&mut \" else \"&\"",
+  "private val fixName = \"Convert to ${ref}A using `$trait` trait\""
+ ]
+}

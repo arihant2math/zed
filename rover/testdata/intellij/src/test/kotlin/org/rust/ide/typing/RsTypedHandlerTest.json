@@ -1,0 +1,65 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsTypedHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsTypedHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test autoindent dot in chained call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate()\n                .foo()\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate()\n                .foo()\n                ./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "."
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test autoindent dot with deep indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let matches =\n                App::new(\"Unique Random File Generator\")\n                    .version(\"1.0\")\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let matches =\n                App::new(\"Unique Random File Generator\")\n                    .version(\"1.0\")\n                    ./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "."
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

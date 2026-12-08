@@ -1,0 +1,199 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsTyTraitObjectRegionTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsTyTraitObjectRegionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test trait under ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<'a>(x: &'a Trait) {}\n                    //^ 'a\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait under refs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<'a, 'b>(x: &'a &'b Trait) {}\n                        //^ 'b\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'static region bound in struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Struct<T: 'static> {}\n        fn foo<'a>(x: Struct<Trait>) {}\n                    //^ 'static\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no region bound it struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Struct<'a, T> {}\n        fn foo<'b>(x: Struct<'b, Trait>) {}\n                    //^ 'static\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test region bound it struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Struct<'a, T: 'a> {}\n        fn foo<'b>(x: Struct<'b, Trait>) {}\n                    //^ 'b\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguity region bound it struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Struct<'a, 'b, T: 'a + 'b> {}\n        fn foo<'c, 'd>(x: Struct<'c, 'd, Trait>) {}\n                        //^ '_\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<'a>(x: Box<Trait>) {}\n                    //^ 'static\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box under ref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<'a>(x: &'a Box<Trait>) {}\n                    //^ 'a\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit 'static overrides ref's region",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<'a>(x: &'a Box<Trait + 'static>) {}\n                    //^ 'static\n    "
+      }
+     ],
+     "defined_in": "RsTyTraitObjectRegionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (typeAtCaret, expectedRegion) = findElementAndDataInEditor<RsTypeReference>()\n        val ty = typeAtCaret.rawType\n        val traitObjectTy = ty.walk().asSequence().filterIsInstance<TyTraitObject>().first()\n        val actualRegion = traitObjectTy.region.toString()\n        check(actualRegion == expectedRegion) {\n            \"$actualRegion != $expectedRegion\"\n        }\n    }"
+ ]
+}

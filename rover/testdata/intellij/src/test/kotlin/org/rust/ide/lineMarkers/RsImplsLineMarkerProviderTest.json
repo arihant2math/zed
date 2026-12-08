@@ -1,0 +1,171 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/RsImplsLineMarkerProviderTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "RsImplsLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // ideally don't want a marker here, but that's costly!\n        trait Foo {} // - Has implementations\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}  // - Has implementations\n        struct Bar {} // - Has implementations\n        impl Foo for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}  // - Has implementations\n        mod bar {\n            use super::Foo;\n            struct Bar {} // - Has implementations\n            impl Foo for Bar {}\n        }\n        mod baz {\n            use super::Foo;\n            struct Baz {}  // - Has implementations\n            impl Foo for Baz {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test icon position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///\n        /// Documentation\n        ///\n        #[warn(non_camel_case_types)]\n        trait\n        Foo // - Has implementations\n        {}\n        struct\n        Bar // - Has implementations\n        {}\n        impl Foo for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doPopupTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        struct Bar/*caret*/;\n        impl !Foo for Bar {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "!Foo for Bar"
+      }
+     ],
+     "defined_in": "RsImplsLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impls sorting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doPopupTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bar {}\n        trait Foo {}\n        trait Baz {}\n        struct FooBar/*caret*/;\n\n        impl Foo for FooBar {}\n        impl Bar for FooBar {}\n        impl !Baz for FooBar {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "!Baz for FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "Bar for FooBar"
+      },
+      {
+       "kind": "string",
+       "value": "Foo for FooBar"
+      }
+     ],
+     "defined_in": "RsImplsLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct an trait under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait Foo {}  // - Has implementations\n        #[attr_as_is]\n        struct Bar {} // - Has implementations\n        impl Foo for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doPopupTest(@Language(\"Rust\") code: String, vararg expectedItems: String) {\n        InlineFile(code)\n        val element = myFixture.file.findElementAt(myFixture.caretOffset)!!\n\n        @Suppress(\"UNCHECKED_CAST\")\n        val markerInfo = (myFixture.findGuttersAtCaret().first() as LineMarkerInfo.LineMarkerGutterIconRenderer<PsiElement>).lineMarkerInfo\n        val renderedImpls = markerInfo.invokeNavigationHandler(element, RsImplsLineMarkerProvider.RENDERED_IMPLS)!!\n        assertEquals(expectedItems.toList(), renderedImpls)\n    }"
+ ]
+}

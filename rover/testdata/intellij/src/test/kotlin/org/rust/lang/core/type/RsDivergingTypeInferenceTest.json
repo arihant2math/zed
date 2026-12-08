@@ -1,0 +1,100 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsDivergingTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsDivergingTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test if with all branches diverging",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = if true { return; } else { return; };\n            x;\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one branch diverges",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = if true { return; } else { 92 };\n            x;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block diverges with explicit type annotation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = { let _: i32 = loop {}; 92 };\n            x;\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with divergence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Buck { Full(u32), Empty }\n        fn peek() -> Buck { Buck::Empty }\n\n        fn stuff() -> u32 {\n            let full = match peek() {\n                Buck::Empty => {\n                    return 0;\n                }\n                Buck::Full(bucket) => bucket,\n            };\n            full\n        }  //^ u32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure with divergence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let f = || {\n                if 2 > 1 {\n                    return 1;\n                }\n                unreachable!();\n            };\n            let a = f();\n            a;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

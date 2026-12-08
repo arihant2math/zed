@@ -1,0 +1,100 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsPanicFilterTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsPanicFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "HighlightFilterTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "thread 'main' panicked at 'something went wrong', src/main.rs:24"
+      },
+      {
+       "kind": "string",
+       "value": "thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test one line`() =\n        checkHighlights(filter,\n            \"thread 'main' panicked at 'something went wrong', src/main.rs:24\",\n            \"thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]\")"
+  },
+  {
+   "name": "test one line with line separator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "thread 'main' panicked at 'something went wrong', src/main.rs:24\n"
+      },
+      {
+       "kind": "string",
+       "value": "thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]\n"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test one line with line separator`() =\n        checkHighlights(filter,\n            \"thread 'main' panicked at 'something went wrong', src/main.rs:24\\n\",\n            \"thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]\\n\")"
+  },
+  {
+   "name": "test full output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "/Users/user/.cargo/bin/cargo run\n   Compiling first_rust v0.1.0 (file:///home/user/projects/panics)\n    Finished debug [unoptimized + debuginfo] target(s) in 1.20 secs\n     Running `target/debug/panics`\nthread 'main' panicked at 'something went wrong', src/main.rs:24"
+      },
+      {
+       "kind": "string",
+       "value": "thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]"
+      },
+      {
+       "kind": "literal",
+       "value": 4
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test full output`() =\n        checkHighlights(filter,\n            \"\"\"/Users/user/.cargo/bin/cargo run\n   Compiling first_rust v0.1.0 (file:///home/user/projects/panics)\n    Finished debug [unoptimized + debuginfo] target(s) in 1.20 secs\n     Running `target/debug/panics`\nthread 'main' panicked at 'something went wrong', src/main.rs:24\"\"\",\n            \"thread 'main' panicked at 'something went wrong', [src/main.rs:24 -> main.rs]\", 4)"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val filter: RsPanicFilter get() = RsPanicFilter(project, projectDir)"
+ ]
+}

@@ -1,0 +1,158 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsPatternArgumentInFunctionPointerTypeTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsPatternArgumentInFunctionPointerTypeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0561 mut identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">mut arg</error>: u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">&arg</error>: u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(param: u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(_: u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 no ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 multiple identifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(u8, first: i32, _: &str);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 multiple identifiers one mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(u8, <error descr=\"Patterns aren't allowed in function pointer types [E0561]\">mut first</error>: i32, _: &str);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0561 macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { _ };\n        }\n\n        macro_rules! proxy_foo {\n            () => { foo!() };\n        }\n\n        macro_rules! bad {\n            () => { (a, b) };\n        }\n\n        macro_rules! proxy_bad {\n            () => { bad!() };\n        }\n\n        type A = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">foo!()</error>: (i32, i32));\n        type B = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">proxy_foo!()</error>: (i32, i32));\n        type C = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">bad!()</error>: (i32, i32));\n        type D = fn(<error descr=\"Patterns aren't allowed in function pointer types [E0561]\">proxy_bad!()</error>: (i32, i32));\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

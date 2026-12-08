@@ -1,0 +1,36 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/command/TestCargoCommandConfiguration.kt",
+ "package": "org.rust.cargo.runconfig.command",
+ "class": "TestCargoCommandConfiguration",
+ "kind": "class",
+ "base_classes": [
+  "CargoCommandConfiguration"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "project"
+  },
+  {
+   "kind": "code",
+   "text": "name"
+  },
+  {
+   "kind": "code",
+   "text": "factory"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "Suppress",
+   "args": [
+    {
+     "kind": "string",
+     "value": "unused"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": []
+}

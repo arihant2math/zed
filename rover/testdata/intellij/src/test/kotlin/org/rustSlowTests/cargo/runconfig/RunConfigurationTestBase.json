@@ -1,0 +1,28 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/RunConfigurationTestBase.kt",
+ "package": "org.rustSlowTests.cargo.runconfig",
+ "class": "RunConfigurationTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        val executionManager = ExecutionManagerImpl.getInstance(project)\n        executionManager.forceCompilationInTests = true\n        Disposer.register(testRootDisposable) {\n            executionManager.forceCompilationInTests = false\n        }\n    }",
+  "protected fun createConfiguration(command: String = \"run\"): CargoCommandConfiguration {\n        val configurationType = CargoCommandConfigurationType.getInstance()\n        val factory = configurationType.factory\n        val configuration = factory.createTemplateConfiguration(myModule.project) as CargoCommandConfiguration\n        configuration.command = command\n        return configuration\n    }",
+  "protected fun createExecutableRunConfigurationFromContext(\n        location: Location<PsiElement>? = null\n    ): CargoCommandConfiguration = createRunConfigurationFromContext(CargoExecutableRunConfigurationProducer(), location)",
+  "protected fun createTestRunConfigurationFromContext(\n        location: Location<PsiElement>? = null\n    ): CargoCommandConfiguration = createRunConfigurationFromContext(CargoTestRunConfigurationProducer(), location)",
+  "protected fun createBenchRunConfigurationFromContext(\n        location: Location<PsiElement>? = null\n    ): CargoCommandConfiguration = createRunConfigurationFromContext(CargoBenchRunConfigurationProducer(), location)",
+  "private fun createRunConfigurationFromContext(\n        producer: RunConfigurationProducer<CargoCommandConfiguration>,\n        location: Location<PsiElement>? = null\n    ): CargoCommandConfiguration = createRunnerAndConfigurationSettingsFromContext(producer, location)\n        .configuration as? CargoCommandConfiguration\n        ?: error(\"Can't create run configuration\")",
+  "protected fun createRunnerAndConfigurationSettingsFromContext(\n        producer: RunConfigurationProducer<CargoCommandConfiguration>,\n        location: Location<PsiElement>? = null\n    ): RunnerAndConfigurationSettings {\n        val context = if (location != null) {\n            ConfigurationContext.createEmptyContextForLocation(location)\n        } else {\n            val dataContext = DataManager.getInstance().getDataContext(myFixture.editor.component)\n            ConfigurationContext.getFromContext(dataContext, ActionPlaces.UNKNOWN)\n        }\n        return producer.createConfigurationFromContext(context)\n            ?.configurationSettings\n            ?: error(\"Can't create run configuration settings\")\n    }",
+  "protected fun execute(\n        configuration: RunConfiguration,\n        customizeExecutionEnv: ExecutionEnvironmentBuilder.() -> ExecutionEnvironmentBuilder = { this }\n    ): TestExecutionResult {\n        val connection = project.messageBus.connect(testRootDisposable)\n        val executionListener = TestExecutionListener(testRootDisposable, configuration)\n        connection.subscribe(ExecutionManager.EXECUTION_TOPIC, executionListener)\n\n        ExecutionEnvironmentBuilder.create(DefaultRunExecutor.getRunExecutorInstance(), configuration)\n            .activeTarget()\n            .customizeExecutionEnv()\n            .buildAndExecute()\n        return executionListener.waitFinished() ?: error(\"Process not finished\")\n    }",
+  "protected fun executeAndGetOutput(configuration: RunConfiguration): ProcessOutput {\n        val result = execute(configuration)\n        return result.output ?: error(\"Process failed to start\")\n    }",
+  "protected fun buildProject(command: String = \"build\"): CargoBuildResult {\n        val buildConfiguration = createBuildConfiguration(command)\n        return CargoBuildManager.build(buildConfiguration).get()\n    }",
+  "private fun createBuildConfiguration(command: String): CargoBuildConfiguration {\n        val executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID)!!\n        val runner = ProgramRunner.findRunnerById(CargoCommandRunner.RUNNER_ID)!!\n        val runManager = RunManager.getInstance(project) as RunManagerImpl\n        val configuration = CargoBuildManager.getBuildConfiguration(createConfiguration(command))!!\n        val settings = RunnerAndConfigurationSettingsImpl(runManager, configuration)\n        val environment = ExecutionEnvironment(executor, runner, settings, project)\n        return CargoBuildConfiguration(configuration, environment)\n    }"
+ ],
+ "properties": [
+  "protected val channel: RustChannel\n        get() = rustupFixture.toolchain?.rustc()?.queryVersion()?.channel\n            ?: error(\"Can't get toolchain channel\")"
+ ]
+}

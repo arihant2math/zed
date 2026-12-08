@@ -1,0 +1,209 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsUnsafeExpressionHighlightingAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsUnsafeExpressionHighlightingAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnsafeExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test extern static in unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            static FOO: i32;\n        }\n\n        fn main() {\n            unsafe { let a = <UNSAFE_CODE descr=\"Use of unsafe extern static\">FOO</UNSAFE_CODE>; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static mut FOO : u8 = 0;\n\n        fn main() {\n            unsafe { <UNSAFE_CODE descr=\"Use of unsafe mutable static\">FOO</UNSAFE_CODE> += 1; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable static with complex path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub static mut FOO : u8 = 0;\n        }\n\n        fn main() {\n            unsafe { foo::<UNSAFE_CODE descr=\"Use of unsafe mutable static\">FOO</UNSAFE_CODE> += 1; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n        unsafe fn bar() { <UNSAFE_CODE descr=\"Call to unsafe function\">foo</UNSAFE_CODE>(); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe call with complex path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            unsafe fn foo<T>() {}\n        }\n        unsafe fn bar() { foo::<UNSAFE_CODE descr=\"Call to unsafe function\">foo::<u8></UNSAFE_CODE>(); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            unsafe fn foo(&self) {}\n        }\n        unsafe fn bar() { S.<UNSAFE_CODE descr=\"Call to unsafe function\">foo</UNSAFE_CODE>(); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe method call with type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            unsafe fn foo<T>(&self) {}\n        }\n        unsafe fn bar() { S.<UNSAFE_CODE descr=\"Call to unsafe function\">foo::<u8></UNSAFE_CODE>(); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw pointer dereference in unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = unsafe { <UNSAFE_CODE descr=\"Unsafe dereference of raw pointer\">*</UNSAFE_CODE>char_ptr };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw pointer dereference in unsafe fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n        }\n        unsafe fn foo() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = <UNSAFE_CODE descr=\"Unsafe dereference of raw pointer\">*</UNSAFE_CODE>char_ptr;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no highlighting in batch mode",
+   "annotations": [
+    {
+     "name": "BatchMode"
+    },
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            unsafe fn foo(&self) {}\n        }\n        unsafe fn bar() { S.foo(); }\n        static mut FOO : u8 = 0;\n\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = unsafe { *char_ptr };\n            unsafe { FOO += 1; }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "ignoreExtraHighlighting",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(listOf(RsColor.UNSAFE_CODE.testSeverity))\n    }"
+ ]
+}

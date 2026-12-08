@@ -1,0 +1,109 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/RustfmtProjectSettingsServiceTest.kt",
+ "package": "org.rust.cargo.project",
+ "class": "RustfmtProjectSettingsServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsProjectSettingsServiceTestBase",
+  "LightPlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test serialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "service.loadStateAndCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            <RustfmtProjectSettings>\n              <option name=\"additionalArguments\" value=\"--unstable-features\" />\n              <option name=\"channel\" value=\"nightly\" />\n              <option name=\"envs\">\n                <map>\n                  <entry key=\"ABC\" value=\"123\" />\n                </map>\n              </option>\n              <option name=\"runRustfmtOnSave\" value=\"true\" />\n              <option name=\"useRustfmt\" value=\"true\" />\n            </RustfmtProjectSettings>\n        "
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "--unstable-features"
+      },
+      {
+       "kind": "code",
+       "text": "service.additionalArguments"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RustChannel.NIGHTLY"
+      },
+      {
+       "kind": "code",
+       "text": "service.channel"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "ABC"
+         },
+         "second": {
+          "kind": "string",
+          "value": "123"
+         }
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "service.envs"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "code",
+       "text": "service.useRustfmt"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "code",
+       "text": "service.runRustfmtOnSave"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test serialization`() {\n        val service = RustfmtProjectSettingsService(project)\n        service.loadStateAndCheck(\"\"\"\n            <RustfmtProjectSettings>\n              <option name=\"additionalArguments\" value=\"--unstable-features\" />\n              <option name=\"channel\" value=\"nightly\" />\n              <option name=\"envs\">\n                <map>\n                  <entry key=\"ABC\" value=\"123\" />\n                </map>\n              </option>\n              <option name=\"runRustfmtOnSave\" value=\"true\" />\n              <option name=\"useRustfmt\" value=\"true\" />\n            </RustfmtProjectSettings>\n        \"\"\")\n        assertEquals(\"--unstable-features\", service.additionalArguments)\n        assertEquals(RustChannel.NIGHTLY, service.channel)\n        assertEquals(mapOf(\"ABC\" to \"123\"), service.envs)\n        assertEquals(true, service.useRustfmt)\n        assertEquals(true, service.runRustfmtOnSave)\n    }"
+  }
+ ],
+ "helpers": []
+}

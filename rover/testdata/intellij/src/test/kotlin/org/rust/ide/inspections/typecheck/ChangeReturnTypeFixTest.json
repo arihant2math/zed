@@ -1,0 +1,689 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ChangeReturnTypeFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ChangeReturnTypeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test str vs () in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            <error>\"Hello World!\"<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &'static str {\n            \"Hello World!\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return str vs () in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            return <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &'static str {\n            return \"Hello World!\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str vs i32 in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            <error>\"Hello World!\"<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &'static str {\n            \"Hello World!\"\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return str vs i32 in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &'static str {\n            return \"Hello World!\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str vs i32 in closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of closure to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = || -> i32 <error>\"Hello World!\"<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = || -> &'static str \"Hello World!\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return str vs i32 in closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of closure to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = || -> i32 { return <error>\"Hello World!\"<caret></error>; };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _ = || -> &'static str { return \"Hello World!\"; };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str vs i32 in method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of method 'foo' to '&str'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) -> i32 {\n                <error>\"Hello World!\"<caret></error>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) -> &'static str {\n                \"Hello World!\"\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't show () return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '()'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            <error>()<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'A'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type A = S;\n        fn foo(a: A) {\n            <error>a<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type A = S;\n        fn foo(a: A) -> A {\n            a\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'S'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn foo(a: S) {\n            <error>a<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn foo(a: S) -> S {\n            a\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type (add)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '(S, A)'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() {\n            <error>bar()<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, bar, S};\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() -> (S, A) {\n            bar()\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() -> (S, A) {\n            bar()\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type (replace)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '(S, A)'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() -> i32 {\n            <error>bar()<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, bar, S};\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() -> (S, A) {\n            bar()\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub fn bar() -> (S, A) { (S, A) }\n        }\n\n        fn foo() -> (S, A) {\n            bar()\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import skip default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'S'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn bar() -> S { S(R) }\n        }\n\n        fn foo() -> i32 {\n            <error>bar()<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{bar, S};\n\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn bar() -> S { S(R) }\n        }\n\n        fn foo() -> S {\n            bar()\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn bar() -> S { S(R) }\n        }\n\n        fn foo() -> S {\n            bar()\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'S'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct R;\n            pub type S = R;\n            pub fn bar() -> S { R }\n        }\n\n        fn foo() -> i32 {\n            <error>bar()<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{bar, S};\n\n        mod a {\n            pub struct R;\n            pub type S = R;\n            pub fn bar() -> S { R }\n        }\n\n        fn foo() -> S {\n            bar()\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::bar;\n\n        mod a {\n            pub struct R;\n            pub type S = R;\n            pub fn bar() -> S { R }\n        }\n\n        fn foo() -> S {\n            bar()\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer fix in closure without an explicit return type passed to a function",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of closure"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F>(f: F) -> i32\n            where F: Fn(i32) -> i32 {\n            f(0)\n        }\n        fn bar() {\n            foo(|x| <error>true<caret></error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer fix in closure without an explicit return type assigned to a variable",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of closure"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: fn() -> i32 = || <error>true<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test offer fix in closure with an explicit return type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of closure"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: fn() -> i32 = || -> i32 <error>true<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: fn() -> i32 = || -> bool true;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use qualified name for ambiguous type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'crate::a::Foo'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Foo;\n        }\n        struct Foo;\n\n        fn foo() -> Foo {\n            <error>a::Foo<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Foo;\n        }\n        struct Foo;\n\n        fn foo() -> crate::a::Foo {\n            a::Foo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use qualified name for ambiguous nested type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to '(crate::a::S, crate::b::S)'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        mod a {\n            pub struct S;\n        }\n        mod b {\n            pub struct S;\n        }\n\n        fn foo() {\n            <error>(a::S<caret>, b::S)</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        mod a {\n            pub struct S;\n        }\n        mod b {\n            pub struct S;\n        }\n\n        fn foo() -> (crate::a::S, crate::b::S) {\n            (a::S, b::S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not qualify type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'crate::b::S<T>'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S<T>(T);\n        mod b {\n            pub struct S<T>(T);\n        }\n\n        fn foo() -> S<T> {\n            <error>b::S::<T>(T)<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S<T>(T);\n        mod b {\n            pub struct S<T>(T);\n        }\n\n        fn foo() -> crate::b::S<T> {\n            b::S::<T>(T)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualify ambiguous type with reexported path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'foo' to 'crate::a::S'"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        mod a {\n            pub use b::S;\n\n            mod b {\n                pub struct S;\n            }\n        }\n\n        fn foo() -> S {\n            <error>a::S<caret></error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        mod a {\n            pub use b::S;\n\n            mod b {\n                pub struct S;\n            }\n        }\n\n        fn foo() -> crate::a::S {\n            a::S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use correct path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'func' to 'Foo'"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n    //- main.rs\n        pub use test_package::Foo;\n        mod inner {\n            fn func() {\n                <error>test_package::Foo/*caret*/</error>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n    //- main.rs\n        pub use test_package::Foo;\n        mod inner {\n            use test_package::Foo;\n\n            fn func() -> Foo {\n                test_package::Foo/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        pub use test_package::Foo;\n        mod inner {\n            fn func() -> Foo {\n                test_package::Foo\n            }\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use correct path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change return type of function 'func' to 'test_package::Foo'"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n    //- main.rs\n        pub use test_package::Foo;\n        mod inner {\n            struct Foo;\n            fn func() {\n                <error>test_package::Foo/*caret*/</error>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n    //- main.rs\n        pub use test_package::Foo;\n        mod inner {\n            struct Foo;\n            fn func() -> test_package::Foo {\n                test_package::Foo/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

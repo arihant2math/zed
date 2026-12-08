@@ -1,0 +1,15 @@
+{
+ "file": "src/test/kotlin/org/rust/InlineFile.kt",
+ "package": "org.rust",
+ "class": "InlineFile",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun withCaret() {\n        check(hasCaretMarker) {\n            \"Please, add `/*caret*/` or `<caret>` marker to\\n$code\"\n        }\n    }"
+ ],
+ "properties": [
+  "private val hasCaretMarker = \"/*caret*/\" in code || \"<caret>\" in code"
+ ]
+}

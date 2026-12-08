@@ -1,0 +1,318 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsRawLiteralHashesBalancerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsRawLiteralHashesBalancerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple open",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#<caret>#\"aaa\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##<caret>#\"aaa\"###\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple close",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"aaa\"#<caret>#\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r###\"aaa\"##<caret>#\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before r",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <caret>r##\"aaa\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #<caret>r##\"aaa\"##\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after r",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r<caret>##\"aaa\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#<caret>##\"aaa\"###\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##<caret>\"aaa\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r###<caret>\"aaa\"###\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"aaa\"<caret>##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r###\"aaa\"#<caret>##\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test at end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"aaa\"##<caret>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r###\"aaa\"###<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test at total end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // Caret at EOL is important here!\n        fn main() {\n            r##\"aaa\"##<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        // Caret at EOL is important here!\n        fn main() {\n            r###\"aaa\"###<caret>"
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"<caret>\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r##\"#<caret>\"##\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r<caret>\"aaa\"\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#<caret>\"aaa\"#\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no quotes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r\"aaa\"<caret>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#\"aaa\"#<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multicursor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r\"aa\"<caret>;\n            r##\"aa\"#<caret>#;\n            r##<caret>##\"aaa\"####;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r#\"aa\"#<caret>;\n            r###\"aa\"##<caret>#;\n            r###<caret>##\"aaa\"#####;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            br#<caret>#\"aaa\"##\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            br##<caret>#\"aaa\"###\n        }\n    "
+      }
+     ],
+     "defined_in": "RsRawLiteralHashesBalancerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't messup broken literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static CHILD_TEMPLATE: &'static str = r<caret>\"\n        {% extends \"parent.html\" %}\n        \";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static CHILD_TEMPLATE: &'static str = r#<caret>\"\n        {% extends \"parent.html\" %}\n        \";\n    "
+      },
+      {
+       "kind": "char",
+       "value": "#"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(before: String, after: String) {\n        // First type a pound sign...\n        doTestByText(before, after, '#')\n        // ...then delete it.\n        doTestByText(after, before, '\\b')\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/typing/rawHashes/fixtures\""
+ ]
+}

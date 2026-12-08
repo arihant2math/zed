@@ -1,0 +1,75 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsCompilerSourcesLazyBlockStubCreationTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsCompilerSourcesLazyBlockStubCreationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLazyBlockStubCreationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test stdlib source",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRustFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "sources"
+      },
+      {
+       "kind": "named",
+       "name": "ignored",
+       "value": {
+        "kind": "call",
+        "callee": "setOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "tests"
+         },
+         {
+          "kind": "string",
+          "value": "test"
+         },
+         {
+          "kind": "string",
+          "value": "doc"
+         },
+         {
+          "kind": "string",
+          "value": "etc"
+         },
+         {
+          "kind": "string",
+          "value": "grammar"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test stdlib source`() {\n        val sources = rustSrcDir()\n        checkRustFiles(\n            sources,\n            ignored = setOf(\"tests\", \"test\", \"doc\", \"etc\", \"grammar\")\n        )\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun rustSrcDir(): VirtualFile = WithStdlibRustProjectDescriptor.stdlib!!"
+ ]
+}

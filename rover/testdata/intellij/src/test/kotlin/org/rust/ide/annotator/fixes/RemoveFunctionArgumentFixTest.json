@@ -1,0 +1,222 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RemoveFunctionArgumentFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RemoveRedundantFunctionArgumentsFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo<selection>(<error>1, 2</error>)</selection>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo(<error>1/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(1, <error>2/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple redundant arguments 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo(<error>1/*caret*/, 2</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple redundant arguments 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(0, <error>1/*caret*/, 2</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn foo(s: S) {\n            s.foo(<error>1/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn foo(s: S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x| x + 1;\n            foo(0, <error>1/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |x| x + 1;\n            foo(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test avoid infinite loop with syntax error",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &u32) {}\n\n        fn main() {\n            let a = 1;\n            foo(&<error>'/*caret*/</error>static<error> </error><error>a</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &u32) {}\n\n        fn main() {\n            let a = 1;\n            foo(&'static);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

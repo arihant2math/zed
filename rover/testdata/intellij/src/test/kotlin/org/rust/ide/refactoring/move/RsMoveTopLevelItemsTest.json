@@ -1,0 +1,2728 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveTopLevelItemsTest.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveTopLevelItemsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMoveTopLevelItemsTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithEnabledInspections",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsUnusedImportInspection::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item with same name exists in new mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item with same name exists in new mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            struct foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item with same name exists in new mod 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            struct foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to private item of old mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() { bar(); }\n            fn bar() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to item which has pub(in old_parent_mod) visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() { bar::bar_func(); }\n            pub mod bar {\n                pub(super) fn bar_func() {}  // private for mod2\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to private method of struct in old mod using UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() { Bar::bar(); }\n            pub struct Bar {}\n            impl Bar {\n                fn bar() {}  // private\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to public method of struct in old mod using UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() { Bar::bar(); }\n            pub struct Bar {}\n            impl Bar {\n                pub fn bar() {}  // public\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Bar {}\n            impl Bar {\n                pub fn bar() {}  // public\n            }\n        }\n        mod mod2 {\n            use crate::mod1::Bar;\n\n            fn foo() { Bar::bar(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference, when new mod is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn bar() { foo(); }\n            fn foo/*caret*/() {}\n        }\n        mod inner {\n            // private\n            mod mod2/*target*/ {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference from other crate, when new mod is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn foo/*caret*/() {}\n        mod mod1/*target*/ {}\n    //- main.rs\n        fn main() {\n            test_package::foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { field: i32 }\n            fn bar(foo: &Foo) { let _ = &foo.field; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { pub field: i32 }\n            fn bar(foo: &Foo) { let _ = &foo.field; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field in constructor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { field: i32 }\n            fn bar() { let _ = Foo { field: 0 }; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public field in constructor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { pub field: i32 }\n            fn bar() { let _ = Foo { field: 0 }; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field in destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { field: i32 }\n            fn bar(foo: &Foo) { let Foo { field } = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public field in destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { pub field: i32 }\n            fn bar(foo: &Foo) { let Foo { field } = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field in destructuring using type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { field: i32 }\n            type Bar = Foo;\n            fn bar(foo: &Bar) { let Bar { field } = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public field in destructuring using type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/ { pub field: i32 }\n            type Bar = Foo;\n            fn bar(foo: &Bar) { let Bar { field } = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field of tuple struct in destructuring 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/(i32);\n            fn bar(foo: &Foo) { let Foo(_) = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private field of tuple struct in destructuring 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/(pub i32, i32);\n            fn bar(foo: &Foo) { let Foo(_, ..) = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public field of tuple struct in destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo/*caret*/(pub i32);\n            fn bar(foo: &Foo) { let Foo(_) = foo; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n            impl Foo/*caret*/ {\n                fn func(&self) {}\n            }\n            fn bar(foo: &Foo) { foo.func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n            impl Foo/*caret*/ {\n                pub fn func(&self) {}\n            }\n            fn bar(foo: &Foo) { foo.func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to private method UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n            impl Foo/*caret*/ {\n                fn func() {}\n            }\n            fn bar() { Foo::func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to public method UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n            impl Foo/*caret*/ {\n                pub fn func() {}\n            }\n            fn bar() { Foo::func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub enum Foo/*caret*/ { Foo1, Foo2 }\n            fn bar() { let _ = Foo::Foo1; }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references to private method and fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            struct Foo1/*caret*/ { field: i32 }\n            fn bar1/*caret*/() {\n                let foo1 = Foo1 { field: 0 };\n                let _ = foo1.field;\n                let Foo { field } = foo1;\n            }\n            struct Foo2/*caret*/(i32);\n            fn bar2/*caret*/() {\n                let foo2 = Foo2(0);\n                let _ = foo2.field;\n                let Foo2(_) = foo2;\n            }\n            struct Foo3/*caret*/ {}\n            impl Foo3/*caret*/ {\n                fn func(&self) {}\n            }\n            fn bar3/*caret*/(foo: &Foo3) {\n                Foo3::func(foo);\n                foo.func();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to reexported function in private mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub use mod1_inner::*;\n            mod mod1_inner {\n                pub fn bar() {}\n            }\n            fn foo/*caret*/() { mod1_inner::bar(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to method of reexported struct in private mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub use mod1_inner::*;\n            mod mod1_inner {\n                pub struct Bar;\n                impl Bar {\n                    pub fn bar() {}\n                }\n            }\n            fn foo/*caret*/() { mod1_inner::Bar::bar(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no exception when source file has reference to expanded item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n            fn bar(s: Struct) {\n                s.field;\n            }\n\n            macro_rules! gen_struct {\n                () => { struct Struct { field: i32 } };\n            }\n            gen_struct!();\n        }\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to moved items if necessary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod foo1/*caret*/ { pub fn foo1_func() {} }\n            fn foo2/*caret*/() {}\n            struct Foo3/*caret*/ {}\n            struct Foo4/*caret*/ { pub field: i32 }\n            struct Foo5/*caret*/ { pub field: i32 }\n            struct Foo6/*caret*/(pub i32);\n            struct Foo7/*caret*/(pub i32);\n            fn bar() {\n                foo1::foo1_func();\n                foo2();\n                let _ = Foo3 {};\n                let _ = Foo4 { field: 0 };\n                let Foo5 { field: _ } = None.unwrap();\n                let _ = Foo6(0);\n                let Foo7(_) = None.unwrap();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2;\n            use crate::mod2::{foo1, Foo3, Foo4, Foo5, Foo6, Foo7};\n\n            fn bar() {\n                foo1::foo1_func();\n                mod2::foo2();\n                let _ = Foo3 {};\n                let _ = Foo4 { field: 0 };\n                let Foo5 { field: _ } = None.unwrap();\n                let _ = Foo6(0);\n                let Foo7(_) = None.unwrap();\n            }\n        }\n        mod mod2 {\n            pub mod foo1 { pub fn foo1_func() {} }\n\n            pub fn foo2() {}\n\n            pub struct Foo3 {}\n\n            pub struct Foo4 { pub field: i32 }\n\n            pub struct Foo5 { pub field: i32 }\n\n            pub struct Foo6(pub i32);\n\n            pub struct Foo7(pub i32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to moved items if necessary when items has doc comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            // comment 1\n            #[rustfmt::attr1]\n            fn foo1/*caret*/() {}\n            /// comment 2\n            #[rustfmt::attr2]\n            struct Foo2/*caret*/ {}\n            fn bar() {\n                foo1();\n                let _ = Foo2 {};\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2;\n            use crate::mod2::Foo2;\n\n            fn bar() {\n                mod2::foo1();\n                let _ = Foo2 {};\n            }\n        }\n        mod mod2 {\n            // comment 1\n            #[rustfmt::attr1]\n            pub fn foo1() {}\n\n            /// comment 2\n            #[rustfmt::attr2]\n            pub struct Foo2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to moved items if necessary when moving to other crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            fn foo1/*caret*/() {}\n            pub(self) fn foo2/*caret*/() {}\n            pub(in mod1) fn foo3/*caret*/() {}\n            fn bar() {\n                foo1();\n                foo2();\n                foo3();\n            }\n        }\n    //- lib.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            fn bar() {\n                test_package::foo1();\n                test_package::foo2();\n                test_package::foo3();\n            }\n        }\n    //- lib.rs\n        pub fn foo1() {}\n\n        pub fn foo2() {}\n\n        pub fn foo3() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change scope for pub(in) visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            mod inner2 {\n                mod inner3 {\n                    mod mod1 {\n                        pub(crate) fn foo1/*caret*/() {}\n                        pub(self) fn foo2/*caret*/() {}\n                        pub(super) fn foo3/*caret*/() {}\n                        pub(in super::super) fn foo4/*caret*/() {}\n                        pub(in crate::inner1) fn foo5/*caret*/() {}\n                    }\n                }\n                mod mod2/*target*/ {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            mod inner2 {\n                mod inner3 {\n                    mod mod1 {}\n                }\n                mod mod2 {\n                    pub(crate) fn foo1() {}\n\n                    pub(self) fn foo2() {}\n\n                    pub(in crate::inner1::inner2) fn foo3() {}\n\n                    pub(in crate::inner1::inner2) fn foo4() {}\n\n                    pub(in crate::inner1) fn foo5() {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inherent impl without struct to different crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo {}\n        impl Foo/*caret*/ {}\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inherent impl without struct to different crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod foo1 {\n            pub struct Foo {}\n        }\n        pub mod foo2/*caret*/ {\n            use crate::foo1::Foo;\n            impl Foo {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inherent impl without struct to same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n            impl Foo/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo {}\n        }\n        mod mod2 {\n            use crate::mod1::Foo;\n\n            impl Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inherent impl together with struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            struct Foo/*caret*/ {}\n            impl/*caret*/ Foo {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            struct Foo {}\n\n            impl Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct without inherent impl to different crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        pub struct Foo/*caret*/ {}\n        impl Foo {}\n    //- lib.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct without inherent impl to different crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        pub mod foo1/*caret*/ {\n            pub struct Foo {}\n        }\n        pub mod foo2 {\n            use crate::foo1::Foo;\n            impl Foo {}\n        }\n    //- lib.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct without inherent impl to same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            struct Foo/*caret*/ {}\n            impl Foo {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2::Foo;\n\n            impl Foo {}\n        }\n        mod mod2 {\n            pub struct Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct with inherent impl to different crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            struct Foo/*caret*/ {}\n            impl Foo/*caret*/ {}\n        }\n    //- lib.rs\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {}\n    //- lib.rs\n        mod mod2 {\n            struct Foo {}\n\n            impl Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait impl without trait to different crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub trait Foo {}\n        impl Foo for ()/*caret*/ {}\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait impl without trait to different crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub trait Foo {}\n            impl Foo for Bar/*caret*/ {}\n            pub struct Bar {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait impl without trait to different crate 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub trait Foo<T> {}\n            impl Foo<Bar2> for Bar1/*caret*/ {}\n            pub struct Bar1 {}\n            pub struct Bar2 {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait impl with implementing type to different crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub trait Foo {}\n            impl Foo for Bar/*caret*/ {}\n            pub struct Bar/*caret*/ {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait impl with implementing type to different crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub trait Foo<T> {}\n            impl Foo<Bar> for ()/*caret*/ {}\n            pub struct Bar/*caret*/ {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move trait with trait impl to different crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNoConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub trait Foo/*caret*/ {}\n            impl Foo for ()/*caret*/ {}\n        }\n    //- main.rs\n        pub mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C1/*caret*/: i32 = 0;\n            const C2/*caret*/: i32 = 0;\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            const C1: i32 = 0;\n            const C2: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C1/*caret*/: i32 = 0;\n            const C2: i32 = 0;\n            const C3/*caret*/: i32 = 0;\n            const C4: i32 = 0;\n        }\n        mod mod2/*target*/ {\n            const D1: i32 = 0;\n            const D2: i32 = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C2: i32 = 0;\n            const C4: i32 = 0;\n        }\n        mod mod2 {\n            const D1: i32 = 0;\n            const D2: i32 = 0;\n            const C1: i32 = 0;\n            const C3: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C0: i32 = 0;\n\n            const C1/*caret*/: i32 = 0;\n            const C2: i32 = 0;\n\n\n            const C3/*caret*/: i32 = 0;\n            const C4: i32 = 0;\n            const C5/*caret*/: i32 = 0;\n        }\n        mod mod2/*target*/ {\n            const D1: i32 = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C0: i32 = 0;\n            const C2: i32 = 0;\n            const C4: i32 = 0;\n        }\n        mod mod2 {\n            const D1: i32 = 0;\n\n            const C1: i32 = 0;\n\n\n            const C3: i32 = 0;\n            const C5: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C0: i32 = 0;\n            const C1/*caret*/: i32 = 0;\n\n            const C2: i32 = 0;\n            const C3/*caret*/: i32 = 0;\n\n\n            const C4: i32 = 0;\n            const C5/*caret*/: i32 = 0;\n        }\n        mod mod2/*target*/ {\n            const D1: i32 = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            const C0: i32 = 0;\n\n            const C2: i32 = 0;\n\n\n            const C4: i32 = 0;\n        }\n        mod mod2 {\n            const D1: i32 = 0;\n            const C1: i32 = 0;\n            const C3: i32 = 0;\n            const C5: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove double newline at end of target file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1;\n        mod mod2;\n    //- mod1.rs\n        fn foo/*caret*/() {}\n\n        fn mod1_func() {}\n    //- mod2.rs\n        /*target*/fn mod2_func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1;\n        mod mod2;\n    //- mod1.rs\n        fn mod1_func() {}\n    //- mod2.rs\n        fn mod2_func() {}\n\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove double newline at end of source file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1;\n        mod mod2;\n    //- mod1.rs\n        fn mod1_func() {}\n\n        fn foo/*caret*/() {}\n    //- mod2.rs\n        /*target*/fn mod2_func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1;\n        mod mod2;\n    //- mod1.rs\n        fn mod1_func() {}\n    //- mod2.rs\n        fn mod2_func() {}\n\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move doc comments together with items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            /// comment 1\n            fn foo1/*caret*/() {}\n            /// comment 2\n            struct Foo2/*caret*/ {}\n            /// comment 3\n            impl Foo2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            /// comment 1\n            fn foo1() {}\n\n            /// comment 2\n            struct Foo2 {}\n\n            /// comment 3\n            impl Foo2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move usual comments together with items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            // comment 1\n            fn foo1/*caret*/() {}\n            // comment 2\n            struct Foo2/*caret*/ {}\n            // comment 3\n            impl Foo2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            // comment 1\n            fn foo1() {}\n\n            // comment 2\n            struct Foo2 {}\n\n            // comment 3\n            impl Foo2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy usual imports from old mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::bar;\n            use crate::bar::BarStruct;\n            fn foo/*caret*/() {\n                bar::bar_func();\n                let _ = BarStruct {};\n            }\n        }\n        mod mod2/*target*/ {}\n        mod bar {\n            pub fn bar_func() {}\n            pub struct BarStruct {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use crate::bar;\n            use crate::bar::BarStruct;\n\n            fn foo() {\n                bar::bar_func();\n                let _ = BarStruct {};\n            }\n        }\n        mod bar {\n            pub fn bar_func() {}\n            pub struct BarStruct {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add usual imports for items in old mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use inner::Bar4;\n            fn foo/*caret*/() {\n                bar1();\n                let _ = Bar2 {};\n                inner::bar3();\n                let _ = Bar4 {};\n            }\n            pub mod inner {\n                pub fn bar3() {}\n                pub struct Bar4 {}\n            }\n            pub fn bar1() {}\n            pub struct Bar2 {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub mod inner {\n                pub fn bar3() {}\n                pub struct Bar4 {}\n            }\n            pub fn bar1() {}\n            pub struct Bar2 {}\n        }\n        mod mod2 {\n            use crate::mod1;\n            use crate::mod1::{Bar2, inner};\n            use crate::mod1::inner::Bar4;\n\n            fn foo() {\n                mod1::bar1();\n                let _ = Bar2 {};\n                inner::bar3();\n                let _ = Bar4 {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to function in old mod when move from crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo/*caret*/() { bar(); }\n        fn bar() {}\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn bar() {}\n        mod mod2 {\n            fn foo() { crate::bar(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy trait imports from old mod (method call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::bar::Bar;\n            fn foo/*caret*/() { ().bar_func(); }\n        }\n        mod mod2/*target*/ {}\n        mod bar {\n            pub trait Bar { fn bar_func(&self) {} }\n            impl Bar for () {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use crate::bar::Bar;\n\n            fn foo() { ().bar_func(); }\n        }\n        mod bar {\n            pub trait Bar { fn bar_func(&self) {} }\n            impl Bar for () {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to trait in old mod (method call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() { ().bar(); }\n            pub trait Bar { fn bar(&self) {} }\n            impl Bar for () {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub trait Bar { fn bar(&self) {} }\n            impl Bar for () {}\n        }\n        mod mod2 {\n            use crate::mod1::Bar;\n\n            fn foo() { ().bar(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self reference to trait (method call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1/*caret*/() { ().foo(); }\n            pub trait Foo2/*caret*/ { fn foo(&self) {} }\n            impl Foo2 for ()/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo1() { ().foo(); }\n\n            pub trait Foo2 { fn foo(&self) {} }\n\n            impl Foo2 for () {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to moved trait (method call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub trait Foo/*caret*/ { fn foo(&self) {} }\n            impl Foo for ()/*caret*/ {}\n            fn bar() { ().foo(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2::Foo;\n\n            fn bar() { ().foo(); }\n        }\n        mod mod2 {\n            pub trait Foo { fn foo(&self) {} }\n\n            impl Foo for () {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy trait imports from old mod (UFCS)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::foo::{Foo, Trait};\n            fn func/*caret*/(foo: &Foo) { Foo::func(foo); }\n        }\n        mod mod2/*target*/ {}\n        mod foo {\n            pub struct Foo;\n            pub trait Trait { fn func(&self) {} }\n            impl Trait for Foo {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use crate::foo::{Foo, Trait};\n\n            fn func(foo: &Foo) { Foo::func(foo); }\n        }\n        mod foo {\n            pub struct Foo;\n            pub trait Trait { fn func(&self) {} }\n            impl Trait for Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to trait in old mod (UFCS)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo;\n            pub trait Trait { fn func(&self) {} }\n            impl Trait for Foo {}\n            fn func/*caret*/(foo: &Foo) { Foo::func(foo); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Foo;\n            pub trait Trait { fn func(&self) {} }\n            impl Trait for Foo {}\n        }\n        mod mod2 {\n            use crate::mod1::{Foo, Trait};\n\n            fn func(foo: &Foo) { Foo::func(foo); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self reference to trait (UFCS)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            struct Foo/*caret*/;\n            pub trait Trait/*caret*/ { fn func(&self) {} }\n            impl Trait for Foo/*caret*/ {}\n            fn func/*caret*/(foo: &Foo) { Foo::func(foo); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            struct Foo;\n\n            pub trait Trait { fn func(&self) {} }\n\n            impl Trait for Foo {}\n\n            fn func(foo: &Foo) { Foo::func(foo); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to moved trait (UFCS)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub trait Trait/*caret*/ { fn func(&self) {} }\n            pub struct Foo;\n            impl Trait for Foo/*caret*/ {}\n            fn func(foo: &Foo) { Foo::func(foo); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2::Trait;\n\n            pub struct Foo;\n\n            fn func(foo: &Foo) { Foo::func(foo); }\n        }\n        mod mod2 {\n            use crate::mod1::Foo;\n\n            pub trait Trait { fn func(&self) {} }\n\n            impl Trait for Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy trait imports from old mod (assoc const)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::foo::{Foo, Trait};\n            fn func/*caret*/() {\n                let _ = Foo::C;\n            }\n        }\n\n        mod mod2/*target*/ {}\n\n        mod foo {\n            pub trait Trait { const C: i32 = 1; }\n            pub struct Foo;\n            impl Trait for Foo {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n\n        mod mod2 {\n            use crate::foo::{Foo, Trait};\n\n            fn func() {\n                let _ = Foo::C;\n            }\n        }\n\n        mod foo {\n            pub trait Trait { const C: i32 = 1; }\n            pub struct Foo;\n            impl Trait for Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self reference to trait (assoc const)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            struct Foo/*caret*/;\n            pub trait Trait/*caret*/ { const C: i32 = 0; }\n            impl Trait for Foo/*caret*/ {}\n            fn func/*caret*/() { let _ = Foo::C; }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            struct Foo;\n\n            pub trait Trait { const C: i32 = 0; }\n\n            impl Trait for Foo {}\n\n            fn func() { let _ = Foo::C; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference to moved trait (assoc const)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub trait Trait/*caret*/ { const C: i32 = 0; }\n            pub struct Foo;\n            impl Trait for Foo/*caret*/ {}\n            fn func() { let _ = Foo::C; }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2::Trait;\n\n            pub struct Foo;\n\n            fn func() { let _ = Foo::C; }\n        }\n        mod mod2 {\n            use crate::mod1::Foo;\n\n            pub trait Trait { const C: i32 = 0; }\n\n            impl Trait for Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references which starts with super 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub fn inner1_func() {}\n            pub mod inner2 {\n                pub fn inner2_func() {}\n                mod mod1 {\n                    fn foo/*caret*/() {\n                        super::super::inner1_func();\n                        super::inner2_func();\n                    }\n                }\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub fn inner1_func() {}\n            pub mod inner2 {\n                pub fn inner2_func() {}\n                mod mod1 {}\n            }\n        }\n        mod mod2 {\n            use crate::inner1;\n            use crate::inner1::inner2;\n\n            fn foo() {\n                inner1::inner1_func();\n                inner2::inner2_func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references which starts with super 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub fn inner1_func() {}\n            pub mod inner2 {\n                pub fn inner2_func() {}\n                mod mod1 {\n                    fn foo1/*caret*/() {\n                        use super::super::inner1_func;\n                        inner1_func();\n\n                        use super::inner2_func;\n                        inner2_func();\n                    }\n\n                    fn foo2/*caret*/() {\n                        use super::super::*;\n                        inner1_func();\n\n                        use super::*;\n                        inner2_func();\n                    }\n                }\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub fn inner1_func() {}\n            pub mod inner2 {\n                pub fn inner2_func() {}\n                mod mod1 {}\n            }\n        }\n        mod mod2 {\n            fn foo1() {\n                use crate::inner1::inner1_func;\n                inner1_func();\n\n                use crate::inner1::inner2::inner2_func;\n                inner2_func();\n            }\n\n            fn foo2() {\n                use crate::inner1::*;\n                inner1_func();\n\n                use crate::inner1::inner2::*;\n                inner2_func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to items in new mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1/*caret*/() { crate::mod2::bar1(); }\n            fn foo2/*caret*/() {\n                use crate::mod2;\n                mod2::bar1();\n            }\n            mod inner/*caret*/ {\n                fn foo3() { crate::mod2::bar1(); }\n                fn foo4() {\n                    use crate::mod2;\n                    mod2::bar1();\n                }\n            }\n        }\n        mod mod2/*target*/ {\n            pub fn bar1() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn bar1() {}\n\n            fn foo1() { bar1(); }\n\n            fn foo2() {\n                use crate::mod2;\n                bar1();\n            }\n\n            mod inner {\n                fn foo3() { crate::mod2::bar1(); }\n                fn foo4() {\n                    use crate::mod2;\n                    mod2::bar1();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to items in submodule of new mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1/*caret*/() {\n                crate::mod2::inner1::bar1();\n                crate::mod2::inner1::bar2();\n            }\n            fn foo2/*caret*/() {\n                use crate::mod2::inner1;\n                inner1::bar1();\n                inner1::bar2();\n            }\n            mod inner/*caret*/ {\n                fn foo3() {\n                    crate::mod2::inner1::bar1();\n                    crate::mod2::inner1::bar2();\n                }\n                fn foo4() {\n                    use crate::mod2::inner1;\n                    inner1::bar1();\n                    inner1::bar2();\n                }\n            }\n        }\n        mod mod2/*target*/ {\n            pub mod inner1 {\n                pub use inner2::*;\n                mod inner2 { pub fn bar2() {} }\n                pub fn bar1() {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub mod inner1 {\n                pub use inner2::*;\n                mod inner2 { pub fn bar2() {} }\n                pub fn bar1() {}\n            }\n\n            fn foo1() {\n                crate::mod2::inner1::bar1();\n                crate::mod2::inner1::bar2();\n            }\n\n            fn foo2() {\n                inner1::bar1();\n                inner1::bar2();\n            }\n\n            mod inner {\n                fn foo3() {\n                    crate::mod2::inner1::bar1();\n                    crate::mod2::inner1::bar2();\n                }\n                fn foo4() {\n                    use crate::mod2::inner1;\n                    inner1::bar1();\n                    inner1::bar2();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to static method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                Bar::func();\n            }\n            pub struct Bar {}\n            impl Bar { pub fn func() {} }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Bar {}\n            impl Bar { pub fn func() {} }\n        }\n        mod mod2 {\n            use crate::mod1::Bar;\n\n            fn foo() {\n                Bar::func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to items from prelude",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                let _ = String::new();\n                let _ = Some(1);\n                let _ = Vec::<i32>::new();\n                let _: Vec<i32> = Vec::new();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo() {\n                let _ = String::new();\n                let _ = Some(1);\n                let _ = Vec::<i32>::new();\n                let _: Vec<i32> = Vec::new();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to macros from prelude",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                println!(\"foo\");\n                let _ = format!(\"{}\", 1);\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo() {\n                println!(\"foo\");\n                let _ = format!(\"{}\", 1);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to macro from other crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen { () => {} }\n    //- main.rs\n        mod mod1 {\n            use test_package::gen;\n            fn foo/*caret*/() {\n                gen!();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen { () => {} }\n    //- main.rs\n        mod mod1 {}\n        mod mod2 {\n            use test_package::gen;\n\n            fn foo() {\n                gen!();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to items from stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use std::fs;\n            fn foo/*caret*/() {\n                let _ = fs::read_dir(\".\");\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use std::fs;\n\n            fn foo() {\n                let _ = fs::read_dir(\".\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to Arc from stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use std::sync::Arc;\n            fn foo/*caret*/(_: Arc<i32>) {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use std::sync::Arc;\n\n            fn foo(_: Arc<i32>) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to Debug trait in derive",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            #[derive(Debug)]\n            struct Foo/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            #[derive(Debug)]\n            struct Foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference inside println macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                println!(\"{}\", BAR);\n            }\n            pub const BAR: i32 = 0;\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub const BAR: i32 = 0;\n        }\n        mod mod2 {\n            use crate::mod1::BAR;\n\n            fn foo() {\n                println!(\"{}\", BAR);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references, should add import for parent mod when target mod has same name in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                let _ = Bar {};\n            }\n            pub struct Bar {}\n        }\n        mod mod2/*target*/ {\n            struct Bar {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Bar {}\n        }\n        mod mod2 {\n            use crate::mod1;\n\n            struct Bar {}\n\n            fn foo() {\n                let _ = mod1::Bar {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1/*caret*/() { bar1(); }\n            fn foo2/*caret*/() { crate::mod1::bar2(); }\n            fn bar1/*caret*/() {}\n            fn bar2/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo1() { bar1(); }\n\n            fn foo2() { bar2(); }\n\n            fn bar1() {}\n\n            fn bar2() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references from inner mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod foo1/*caret*/ {\n                use crate::mod1;\n                fn test() { mod1::bar1(); }\n            }\n            mod foo2/*caret*/ {\n                use crate::mod1::*;\n                fn test() { bar2(); }\n            }\n            fn bar1/*caret*/() {}\n            fn bar2/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod foo1 {\n                use crate::mod2;\n                fn test() { mod2::bar1(); }\n            }\n\n            mod foo2 {\n                use crate::mod2::bar2;\n\n                fn test() { bar2(); }\n            }\n\n            fn bar1() {}\n\n            fn bar2() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references from inner mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod foo1/*caret*/ {\n                use crate::mod1::Bar1;\n                fn test() { let _ = Bar1 {}; }\n            }\n            mod foo2/*caret*/ {\n                use crate::mod1::*;\n                fn test() { let _ = Bar2 {}; }\n            }\n            struct Bar1/*caret*/ {}\n            struct Bar2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod foo1 {\n                use crate::mod2::Bar1;\n                fn test() { let _ = Bar1 {}; }\n            }\n\n            mod foo2 {\n                use crate::mod2::Bar2;\n\n                fn test() { let _ = Bar2 {}; }\n            }\n\n            struct Bar1 {}\n\n            struct Bar2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references from inner mod using super",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod foo/*caret*/ {\n                mod test {\n                    use super::*;\n\n                    fn baz() {\n                        bar();\n                    }\n                }\n                fn bar() {}\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod foo {\n                mod test {\n                    use super::*;\n\n                    fn baz() {\n                        bar();\n                    }\n                }\n                fn bar() {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references to inner mod (absolute path)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod foo1/*caret*/ {\n                pub fn func() {}\n            }\n            fn foo2/*caret*/() { foo1::func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod foo1 {\n                pub fn func() {}\n            }\n\n            fn foo2() { foo1::func(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references to inner mod (using import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use foo1::func;\n            mod foo1/*caret*/ {\n                pub fn func() {}\n            }\n            fn foo2/*caret*/() { func(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            use foo1::func;\n\n            pub mod foo1 {\n                pub fn func() {}\n            }\n\n            fn foo2() { func(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from new mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub mod inner1/*caret*/ {\n                pub use inner2::*;\n                mod inner2 { pub fn foo3() {} }\n                pub fn foo2() {}\n            }\n            pub fn foo1/*caret*/() {}\n            pub fn foo4/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            fn bar1() {\n                crate::mod1::foo1();\n                crate::mod1::inner1::foo2();\n                crate::mod1::inner1::foo3();\n            }\n            fn bar2() {\n                use crate::mod1::foo4;\n                foo4();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn bar1() {\n                foo1();\n                inner1::foo2();\n                inner1::foo3();\n            }\n            fn bar2() {\n                foo4();\n            }\n\n            pub mod inner1 {\n                pub use inner2::*;\n                mod inner2 { pub fn foo3() {} }\n                pub fn foo2() {}\n            }\n\n            pub fn foo1() {}\n\n            pub fn foo4() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from child mod of new mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            mod inner1 {\n                fn test() { crate::mod1::foo(); }\n            }\n            mod inner2 {\n                fn test() {\n                    use crate::mod1;\n                    mod1::foo();\n                }\n            }\n            mod inner3 {\n                fn test() {\n                    use crate::mod1::*;\n                    foo();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod inner1 {\n                fn test() { crate::mod2::foo(); }\n            }\n            mod inner2 {\n                fn test() {\n                    use crate::{mod1, mod2};\n                    mod2::foo();\n                }\n            }\n            mod inner3 {\n                fn test() {\n                    use crate::mod1::*;\n                    use crate::mod2::foo;\n                    foo();\n                }\n            }\n\n            pub fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from old mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub struct Foo2/*caret*/ {}\n            pub enum Foo3/*caret*/ { V1 }\n            fn bar() {\n                foo1();\n                let _ = Foo2 {};\n                let _ = Foo3::V1;\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod2;\n            use crate::mod2::{Foo2, Foo3};\n\n            fn bar() {\n                mod2::foo1();\n                let _ = Foo2 {};\n                let _ = Foo3::V1;\n            }\n        }\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub struct Foo2 {}\n\n            pub enum Foo3 { V1 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references absolute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub struct Foo2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n\n        mod usage {\n            fn test() {\n                crate::mod1::foo1();\n                let _ = crate::mod1::Foo2 {};\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub struct Foo2 {}\n        }\n\n        mod usage {\n            fn test() {\n                crate::mod2::foo1();\n                let _ = crate::mod2::Foo2 {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references starting with super",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub struct Foo2/*caret*/ {}\n\n            mod usage {\n                fn test() {\n                    super::foo1();\n                    let _ = super::Foo2 {};\n                }\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod usage {\n                use crate::mod2;\n                use crate::mod2::Foo2;\n\n                fn test() {\n                    mod2::foo1();\n                    let _ = Foo2 {};\n                }\n            }\n        }\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub struct Foo2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references, should add fully qualified import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub struct Foo2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n\n        mod usage {\n            use crate::mod1::foo1;\n            use crate::mod1::Foo2;\n            fn test() {\n                foo1();\n                let _ = Foo2 {};\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub struct Foo2 {}\n        }\n\n        mod usage {\n            use crate::mod2::foo1;\n            use crate::mod2::Foo2;\n            fn test() {\n                foo1();\n                let _ = Foo2 {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references, should add import for parent mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub struct Foo2/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n\n        mod usage {\n            use crate::mod1;\n            fn test() {\n                mod1::foo1();\n                let _ = mod1::Foo2 {};\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub struct Foo2 {}\n        }\n\n        mod usage {\n            use crate::mod2;\n            fn test() {\n                mod2::foo1();\n                let _ = mod2::Foo2 {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references, should add import for grandparent mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub mod mod1 {\n                pub fn foo1/*caret*/() {}\n                pub struct Foo2/*caret*/ {}\n            }\n        }\n        mod inner2 {\n            pub mod mod2/*target*/ {}\n        }\n\n        mod usage {\n            use crate::inner1;\n\n            fn test() {\n                inner1::mod1::foo1();\n                let _ = inner1::mod1::Foo2 {};\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub mod mod1 {}\n        }\n        mod inner2 {\n            pub mod mod2 {\n                pub fn foo1() {}\n\n                pub struct Foo2 {}\n            }\n        }\n\n        mod usage {\n            use crate::inner2;\n\n            fn test() {\n                inner2::mod2::foo1();\n                let _ = inner2::mod2::Foo2 {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference when parent of public target mod reexports item from target mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n            fn bar() {\n                foo();\n            }\n        }\n        mod inner {\n            // can't use this reexport for foo\n            pub use mod2::bar;\n            pub mod mod2/*target*/ {\n                pub fn bar() {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::inner::mod2;\n\n            fn bar() {\n                mod2::foo();\n            }\n        }\n        mod inner {\n            // can't use this reexport for foo\n            pub use mod2::bar;\n            pub mod mod2 {\n                pub fn bar() {}\n\n                pub fn foo() {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference when parent of private target mod reexports item from target mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n            fn bar() {\n                foo();\n            }\n        }\n        mod inner {\n            pub use mod2::bar;  // can't use this reexport for foo\n            mod mod2/*target*/ {\n                pub fn bar() {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute outside reference which should be changed because of reexports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use bar::*;\n            mod mod1 {\n                fn foo/*caret*/() { crate::inner1::bar::bar_func(); }\n            }\n            // private\n            mod bar { pub fn bar_func() {} }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use bar::*;\n            mod mod1 {}\n            // private\n            mod bar { pub fn bar_func() {} }\n        }\n        mod mod2 {\n            fn foo() { crate::inner1::bar_func(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to reexported item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub use mod1_inner::bar;\n            mod mod1_inner {\n                pub fn bar() {}\n            }\n            fn foo/*caret*/() { mod1_inner::bar(); }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub use mod1_inner::bar;\n            mod mod1_inner {\n                pub fn bar() {}\n            }\n        }\n        mod mod2 {\n            use crate::mod1;\n\n            fn foo() { mod1::bar(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference, moved item under reexport before move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner {\n            pub use mod1::*;\n            // private\n            mod mod1 {\n                pub fn foo/*caret*/() {}\n            }\n            pub mod mod2/*target*/ {}\n        }\n        mod usage {\n            fn test() { crate::inner::foo(); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner {\n            pub use mod1::*;\n            // private\n            mod mod1 {}\n            pub mod mod2 {\n                pub fn foo() {}\n            }\n        }\n        mod usage {\n            fn test() { crate::inner::mod2::foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference, moved item under reexport after move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner {\n            pub use mod2::*;\n            pub mod mod1 {\n                pub fn foo/*caret*/() {}\n            }\n            // private\n            mod mod2/*target*/ {\n                pub fn bar() {}\n            }\n        }\n        mod usage {\n            fn test() { crate::inner::mod1::foo(); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner {\n            pub use mod2::*;\n            pub mod mod1 {}\n            // private\n            mod mod2 {\n                pub fn bar() {}\n\n                pub fn foo() {}\n            }\n        }\n        mod usage {\n            fn test() { crate::inner::foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference, both source and target parent modules under reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use inner2::*;\n            mod inner2 {\n                pub mod mod1 {\n                    pub fn foo/*caret*/() {}\n                }\n                pub mod mod2/*target*/ {}\n            }\n        }\n        mod usage {\n            fn test() { crate::inner1::mod1::foo(); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use inner2::*;\n            mod inner2 {\n                pub mod mod1 {}\n                pub mod mod2 {\n                    pub fn foo() {}\n                }\n            }\n        }\n        mod usage {\n            fn test() { crate::inner1::mod2::foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside reference, grandparent module under reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use inner2::*;\n            mod inner2 {  // private\n                pub mod mod1 {\n                    pub fn foo/*caret*/() {}\n                }\n                pub mod mod2/*target*/ {}\n            }\n        }\n\n        fn test1() { inner1::mod1::foo(); }\n        mod usages {\n            fn test2() { crate::inner1::mod1::foo(); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner1 {\n            pub use inner2::*;\n            mod inner2 {  // private\n                pub mod mod1 {}\n                pub mod mod2 {\n                    pub fn foo() {}\n                }\n            }\n        }\n\n        fn test1() { inner1::mod2::foo(); }\n        mod usages {\n            fn test2() { crate::inner1::mod2::foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                let _ = Bar::<i32> { field: 0 };\n            }\n            pub struct Bar<T> { pub field: T }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub struct Bar<T> { pub field: T }\n        }\n        mod mod2 {\n            use crate::mod1::Bar;\n\n            fn foo() {\n                let _ = Bar::<i32> { field: 0 };\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to generic function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                bar::<i32>();\n            }\n            pub fn bar<T>() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn bar<T>() {}\n        }\n        mod mod2 {\n            use crate::mod1;\n\n            fn foo() {\n                mod1::bar::<i32>();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references to generic function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1<T>/*caret*/() {}\n            fn foo2/*caret*/() {\n                foo1::<i32>();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn foo1<T>() {}\n\n            fn foo2() {\n                foo1::<i32>();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references to generic function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo<T>/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n        fn main() {\n            mod1::foo::<i32>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo<T>() {}\n        }\n        fn main() {\n            mod2::foo::<i32>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references to generic function parametrized by generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo<T>/*caret*/() {}\n            pub struct Foo<T>/*caret*/ {}\n        }\n        mod mod2/*target*/ {}\n        fn main() {\n            mod1::foo::<mod1::Foo<i32>>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo<T>() {}\n\n            pub struct Foo<T> {}\n        }\n        fn main() {\n            mod2::foo::<mod2::Foo<i32>>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from new mod in use group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub fn foo2/*caret*/() {}\n        }\n        mod mod2/*target*/ {\n            use crate::mod1::{foo1, foo2};\n            fn bar() {\n                foo1();\n                foo2();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            fn bar() {\n                foo1();\n                foo2();\n            }\n\n            pub fn foo1() {}\n\n            pub fn foo2() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from use group 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub fn foo2/*caret*/() {}\n            pub fn bar() {}\n        }\n        mod mod2/*target*/ {}\n        mod usage {\n            use crate::mod1::{foo1, foo2, bar};\n\n            fn foo() {\n                foo1();\n                foo2();\n                bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn bar() {}\n        }\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub fn foo2() {}\n        }\n        mod usage {\n            use crate::mod1::bar;\n            use crate::mod2::{foo1, foo2};\n\n            fn foo() {\n                foo1();\n                foo2();\n                bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from use group 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub mod foo1/*caret*/ {\n                pub fn foo1_func() {}\n                pub mod foo1_inner {\n                    pub fn foo1_inner_func() {}\n                }\n            }\n            pub mod foo2/*caret*/ {\n                pub fn foo2_func() {}\n            }\n        }\n        mod mod2/*target*/ {}\n        mod usage1 {\n            use crate::mod1::{\n                foo1::{foo1_func, foo1_inner::foo1_inner_func},\n                foo2::foo2_func,\n            };\n\n            fn foo() {\n                foo1_func();\n                foo1_inner_func();\n                foo2_func();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub mod foo1 {\n                pub fn foo1_func() {}\n                pub mod foo1_inner {\n                    pub fn foo1_inner_func() {}\n                }\n            }\n\n            pub mod foo2 {\n                pub fn foo2_func() {}\n            }\n        }\n        mod usage1 {\n            use crate::mod2::foo1::{foo1_func, foo1_inner::foo1_inner_func};\n            use crate::mod2::foo2::foo2_func;\n\n            fn foo() {\n                foo1_func();\n                foo1_inner_func();\n                foo2_func();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references from use group with attributes and visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo1/*caret*/() {}\n            pub fn foo2/*caret*/() {}\n            pub fn bar() {}\n        }\n        mod mod2/*target*/ {}\n        mod usage {\n            #[attr]\n            pub use crate::mod1::{foo1, foo2, bar};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn bar() {}\n        }\n        mod mod2 {\n            pub fn foo1() {}\n\n            pub fn foo2() {}\n        }\n        mod usage {\n            #[attr]\n            pub use crate::mod1::bar;\n            #[attr]\n            pub use crate::mod2::foo1;\n            #[attr]\n            pub use crate::mod2::foo2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to enum variant in old mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use Bar::*;\n            pub enum Bar { Bar1, Bar2 }\n            fn foo/*caret*/() {\n                let _ = Bar1;\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use Bar::*;\n            pub enum Bar { Bar1, Bar2 }\n        }\n        mod mod2 {\n            use crate::mod1::Bar::Bar1;\n\n            fn foo() {\n                let _ = Bar1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to enum variant in other mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::bar::Bar::*;\n            fn foo/*caret*/() {\n                let _ = Bar1;\n            }\n        }\n        mod mod2/*target*/ {}\n        mod bar {\n            pub enum Bar { Bar1, Bar2 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::bar::Bar::*;\n        }\n        mod mod2 {\n            use crate::bar::Bar::Bar1;\n\n            fn foo() {\n                let _ = Bar1;\n            }\n        }\n        mod bar {\n            pub enum Bar { Bar1, Bar2 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to enum variant in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use Bar::*;\n            pub enum Bar { Bar1, Bar2 }\n            fn foo/*caret*/(bar: Bar) {\n                match bar {\n                    Bar1 | Bar2 => ()\n                }\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use Bar::*;\n            pub enum Bar { Bar1, Bar2 }\n        }\n        mod mod2 {\n            use crate::mod1::Bar;\n            use crate::mod1::Bar::{Bar1, Bar2};\n\n            fn foo(bar: Bar) {\n                match bar {\n                    Bar1 | Bar2 => ()\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to other crate simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            fn foo/*caret*/() {}\n        }\n    //- lib.rs\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {}\n    //- lib.rs\n        mod mod2 {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to other crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            pub fn foo/*caret*/() {}\n            fn bar() {\n                foo();\n            }\n        }\n    //- lib.rs\n        pub mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            use test_package::mod2;\n\n            fn bar() {\n                mod2::foo();\n            }\n        }\n    //- lib.rs\n        pub mod mod2 {\n            pub fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to other crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            fn foo/*caret*/() {\n                bar();\n            }\n            pub fn bar() {}\n        }\n    //- main.rs\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod mod1 {\n            pub fn bar() {}\n        }\n    //- main.rs\n        mod mod2 {\n            use test_package::mod1;\n\n            fn foo() {\n                mod1::bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute reference to library crate when move from library to binary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                crate::bar();\n            }\n        }\n        pub fn bar() {}\n    //- main.rs\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        pub fn bar() {}\n    //- main.rs\n        mod mod2 {\n            fn foo() {\n                test_package::bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute reference to library crate when move from binary to library",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                test_package::bar();\n            }\n        }\n    //- lib.rs\n        mod mod2/*target*/ {}\n        pub fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {}\n    //- lib.rs\n        mod mod2 {\n            fn foo() {\n                crate::bar();\n            }\n        }\n        pub fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute reference to binary crate when move from binary to library",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestConflictsError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1 {\n            fn foo/*caret*/() {\n                crate::bar();\n            }\n        }\n        pub fn bar() {}\n    //- lib.rs\n        mod mod2/*target*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references with import alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo {\n            pub struct Foo {}\n        }\n        mod mod1 {\n            use crate::foo::Foo as Bar;\n            pub fn func/*caret*/(foo: Bar) {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo {\n            pub struct Foo {}\n        }\n        mod mod1 {}\n        mod mod2 {\n            use crate::foo::Foo as Bar;\n\n            pub fn func(foo: Bar) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self references with import alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod inner1/*caret*/ {\n                pub struct Foo;\n            }\n            mod inner2/*caret*/ {\n                use crate::mod1::inner1::Foo as Bar;\n                fn test(bar: Bar) {}\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            mod inner1 {\n                pub struct Foo;\n            }\n\n            mod inner2 {\n                use crate::mod2::inner1::Foo as Bar;\n                fn test(bar: Bar) {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside references with import alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            pub fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n        mod usage {\n            use crate::mod1::foo as bar;\n            fn test() {\n                bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n        mod mod2 {\n            pub fn foo() {}\n        }\n        mod usage {\n            use crate::mod2::foo as bar;\n            fn test() {\n                bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't reorder use items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod inner {}\n            use aaa;\n            fn foo/*caret*/() {}\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            mod inner {}\n            use aaa;\n        }\n        mod mod2 {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert import at correct location",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod1::A;\n            use crate::mod3::C;\n            fn foo/*caret*/() {}\n            fn bar() {\n                foo();\n            }\n        }\n        mod mod2/*target*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            use crate::mod1::A;\n            use crate::mod2;\n            use crate::mod3::C;\n\n            fn bar() {\n                mod2::foo();\n            }\n        }\n        mod mod2 {\n            pub fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move create file 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestCreateFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn func/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo;\n    //- foo.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move create file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestCreateFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn func/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo;\n    //- foo/mod.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move create file 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestCreateFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner;\n        fn func/*caret*/() {}\n    //- inner.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner;\n    //- inner.rs\n        mod foo;\n    //- inner/foo.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move create file 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestCreateFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner/foo/mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner;\n        fn func/*caret*/() {}\n    //- inner.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner;\n    //- inner.rs\n        mod foo;\n    //- inner/foo/mod.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't add mod decl when created file is crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestCreateFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            func();\n        }\n        fn func/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            test_package::func();\n        }\n    //- lib.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

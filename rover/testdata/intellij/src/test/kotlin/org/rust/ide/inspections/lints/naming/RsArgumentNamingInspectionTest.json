@@ -1,0 +1,198 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsArgumentNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsArgumentNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsArgumentNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fn_par(\n            par_ok: u32,\n            <warning descr=\"Argument `ParFoo` should have a snake case name such as `par_foo`\">ParFoo</warning>: u32) {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function arguments suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        fn fn_par(ParFoo: u32) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function arguments fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `arg_baz`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test (<warning descr=\"Argument `Arg__Baz_` should have a snake case name such as `arg_baz`\">Arg__<caret>Baz_</warning>: u32) {\n            println!(\"{}\", Arg__Baz_);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test (arg_baz: u32) {\n            println!(\"{}\", arg_baz);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn fn_par(\n                par_ok: u32,\n                <warning descr=\"Argument `ParFoo` should have a snake case name such as `par_foo`\">ParFoo</warning>: u32,) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method arguments suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        struct Foo {}\n        impl Foo {\n            fn fn_par(ParFoo: u32,) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method arguments fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `m_arg`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn print(&self, <warning descr=\"Argument `mArg` should have a snake case name such as `m_arg`\">m<caret>Arg</warning>: u32) {\n                println!(\"{}\", mArg);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn print(&self, m_arg: u32) {\n                println!(\"{}\", m_arg);\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun argument not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test(名字: &str) { }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method argument not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn fn_par(名字: &str) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

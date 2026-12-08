@@ -1,0 +1,1082 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsNeedlessLifetimesInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsNeedlessLifetimesInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsNeedlessLifetimesInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no output lifetimes 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(s: &'a str)</weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(s: &str) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no output lifetimes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(i: i32, s: &'a str)</weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(i: i32, s: &str) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(s: &'a str, i: i32) -> &'a str</weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(s: &str, i: i32) -> &str { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        <weak_warning>fn <caret>foo<'a>(x: &'a str) -> S<'a></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        fn <caret>foo(x: &str) -> S { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(x: &'a str) -> Box<&'a str></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(x: &str) -> Box<&str> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime (fn pointer with parameter lifetime)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*weak_warning*/fn /*caret*/foo<'a>(s: &'a str, b: fn(&'a i32)) -> &'a i32/*weak_warning**/ { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: &str, b: fn(&i32)) -> &i32 { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime (Fn trait with parameter lifetime)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*weak_warning*/fn /*caret*/foo<'a>(s: &'a str, b: impl Fn(&'a i32)) -> &'a i32/*weak_warning**/ { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: &str, b: impl Fn(&i32)) -> &i32 { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime (fn pointer with path lifetime)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType<'a>;\n            fn foo<'a>(_: &'a str, _: fn(Self::AssocType<'a>)) -> &'a i32 { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one input lifetime (Fn trait with path lifetime)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType<'a>;\n            fn foo<'a>(_: &'a str, _: impl Fn(Self::AssocType<'a>)) -> &'a i32 { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no input lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &str { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(x: &'a str) -> Box<Iterator<Item=&'a str>></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(x: &str) -> Box<Iterator<Item=&str>> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test all params and arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A<'a, T, const N: usize> { type Item; }\n        <weak_warning>fn <caret>foo<'a, T, const N: usize>(x: &'a str) -> Box<A<'a, T, { N + 1 }, Item=i32>></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<'a, T, const N: usize> { type Item; }\n        fn <caret>foo<T, const N: usize>(x: &str) -> Box<A<T, { N + 1 }, Item=i32>> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check struct, enum, trait, alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>;\n        enum E<'a> {}\n        trait T<'a> {}\n        type A<'a> = S<'a>;\n\n        fn foo1<'a>(d: &'a S) -> &'a () { unimplemented!() }\n        fn foo2<'a>(d: &'a E) -> &'a () { unimplemented!() }\n        fn foo3<'a>(d: &'a T) -> &'a () { unimplemented!() }\n        fn foo4<'a>(d: &'a A) -> &'a () { unimplemented!() }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two input lifetimes no output lifetimes 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(a: &'a str, b: &str)</weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &str, b: &str) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two input lifetimes no output lifetimes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        fn foo<'a>(s: &'a str, t: S<'a>) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two input lifetimes one output lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(s: &'a str, t: &str) -> &str { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test output trait type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {}\n        impl <'a> T<'a> for () {}\n        /*weak_warning*/fn /*caret*/foo<'a>(a: &'a str) -> impl T<'a>/*weak_warning**/ { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {}\n        impl <'a> T<'a> for () {}\n        fn /*caret*/foo(a: &str) -> impl T { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test input struct with implicit lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        <weak_warning>fn <caret>foo<'a>(s: &'a str, t: S)</weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        fn <caret>foo(s: &str, t: S) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test input struct with type argument and implicit lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s, T: 's>(&'s T);\n        <weak_warning>fn <caret>foo<'a>(s: &'a S<i32>)</weak_warning> { unimplemented!(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s, T: 's>(&'s T);\n        fn <caret>foo(s: &S<i32>) { unimplemented!(); }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            <weak_warning>fn <caret>foo<'a>(&'a mut self) -> &'a mut S</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn <caret>foo(&mut self) -> &mut S { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            <weak_warning>fn <caret>foo<'a, 'b>(&'a self, x: &'b str) -> &'a str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn <caret>foo(&self, x: &str) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            <weak_warning>fn <caret>foo<'a, 'b>(&'a self, b: &'b str) -> &'a str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn <caret>foo(&self, b: &str) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            <weak_warning>fn <caret>foo<'a, 'b, 'c>(&'a self, b: &'b str, c: &'c str) -> &'a str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn <caret>foo(&self, b: &str, c: &str) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            <weak_warning>fn <caret>foo<'a, 'b, 'c>(&'a self, b: &'b str, c: &'c str) -> &str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn <caret>foo(&self, b: &str, c: &str) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo<'b, 'c>(self, b: &'b str, c: &'c str) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 7 (&Self)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*weak_warning*/fn /*caret*/foo<'a, 'b>(self: &'a Self, _: &'b i32) -> &'a i32/*weak_warning**/ { &0 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self: &Self, _: &i32) -> &i32 { &0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self 8 (Box)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            /*weak_warning*/fn /*caret*/foo<'a, 'b>(self: Box<&'a Self>, _: &'b i32) -> &'a i32/*weak_warning**/ { &0 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self: Box<&Self>, _: &i32) -> &i32 { &0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        <weak_warning>fn <caret>foo<'a>(x: &'a mut [u8]) -> S<'a></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        fn <caret>foo(x: &mut [u8]) -> S { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {\n            fn foo(&'a self) -> &'a str { unimplemented!() }\n            <weak_warning>fn <caret>bar<'b>(&'b self) -> &'b str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {\n            fn foo(&'a self) -> &'a str { unimplemented!() }\n            fn <caret>bar(&self) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {\n            fn foo(&'a self) -> &'a str;\n            fn bar(&self) -> &str;\n        }\n        impl<'a> T<'a> for &'a str {\n            fn foo(&'a self) -> &'a str { unimplemented!() }\n            <weak_warning>fn <caret>bar<'b>(&'b self) -> &'b str</weak_warning> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<'a> {\n            fn foo(&'a self) -> &'a str;\n            fn bar(&self) -> &str;\n        }\n        impl<'a> T<'a> for &'a str {\n            fn foo(&'a self) -> &'a str { unimplemented!() }\n            fn <caret>bar(&self) -> &str { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no refs only structs 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        <weak_warning>fn <caret>foo<'a>(t: S<'a>) -> S<'a></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        fn <caret>foo(t: S) -> S { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no refs only structs 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s, T: 's>(&'s T);\n        <weak_warning>fn <caret>foo<'a>(t: S<'a, i32>) -> S<'a, i32></weak_warning> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s, T: 's>(&'s T);\n        fn <caret>foo(t: S<i32>) -> S<i32> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for struct and impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        trait T {}\n        impl<'a> T for S<'a> {}\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision input struct with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        fn foo<'a>(s: &'a str, t: S<'a>) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in bound 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'s>(&'s str);\n        fn foo<'a>(s: &'a str, t: S<'a>) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in bound 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait S<'s> {}\n        fn foo<'a, T: S<'a>>(s: &'a str, t: T) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in where 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b>(s: &'a str, t: &'b str) where 'b: 'a { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in where 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait S<'s> {}\n        fn foo<'a, T>(s: &'a str, t: T) where T: S<'a> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in where 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A<'b> {}\n\n        struct C<T>(T);\n\n        impl<T> C<T> {\n            fn d<'e>(&'e self) where T: A<'e> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision when lifetime in body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(s: &'a str) { let x: &'a str = unimplemented!(); }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for 'static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: &'static str) { unimplemented!(); }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: for<'a> fn(&'a str)) { unimplemented!(); }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for bounded LT parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b: 'a>(a: &'a str, b: &'b str) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision if there are lifetime bounds in trait type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(a: &'a [i32]) -> Box<Iterator<Item=i32> + 'a> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore 'static in body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(s: &'a str)</weak_warning> { let x: &'static str = unimplemented!(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(s: &str) { let x: &'static str = unimplemented!(); }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore items in body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn <caret>foo<'a>(s: &'a str)</weak_warning> {\n            fn bar<'b>(s: &'b str, t: &str) -> &str { unimplemented!(); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <caret>foo(s: &str) {\n            fn bar<'b>(s: &'b str, t: &str) -> &str { unimplemented!(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for impl 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(_: impl Into<&'a ()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for impl 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n        fn _foo<'a>(_: impl Into<S<'a>>) {}\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no elision for impl 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(_: impl Iterator<Item = &'a ()>) {}\n    "
+      }
+     ],
+     "defined_in": "RsNeedlessLifetimesInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <weak_warning>fn foo1<'a>(_: &'a str)</weak_warning> {}\n\n        #[allow(clippy::needless_lifetimes)]\n        fn foo2<'a>(_: &'a str) {}\n\n        #[allow(clippy::complexity)]\n        fn foo3<'a>(_: &'a str) {}\n\n        #[allow(clippy::all)]\n        fn foo4<'a>(_: &'a str) {}\n\n        #[allow(clippy)]\n        fn foo5<'a>(_: &'a str) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test global allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(clippy::needless_lifetimes)]\n\n        fn foo1<'a>(_: &'a str) {}\n\n        fn foo2<'a>(_: &'a str) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a>(&'a str);\n\n        async fn foo1<'a>(a: S<'a>) -> S<'a> {}\n\n        async <weak_warning>fn foo2<'a>(a: &'a str) -> &'a str</weak_warning> {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") text: String\n    ) = checkFixIsUnavailable(FIX_NAME, text, checkWeakWarn = true)",
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = checkFixByText(FIX_NAME, before, after, checkWeakWarn = true)"
+ ],
+ "properties": [
+  "private const val FIX_NAME: String = \"Elide lifetimes\""
+ ]
+}

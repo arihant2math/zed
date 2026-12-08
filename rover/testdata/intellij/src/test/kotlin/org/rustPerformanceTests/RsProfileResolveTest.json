@@ -1,0 +1,158 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsProfileResolveTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsProfileResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPerfTestBase",
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "profileResolve",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/cargo"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "src/cargo/core/resolver/mod.rs"
+      }
+     ],
+     "defined_in": "RsProfileResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mysql_async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "profileResolve",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/blackbeam/mysql_async"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "src/conn/mod.rs"
+      }
+     ],
+     "defined_in": "RsProfileResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "profileResolve",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/clap-rs/clap"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "clap_derive/src/parse.rs"
+      }
+     ],
+     "defined_in": "RsProfileResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test core_arch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "profileResolve",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "stdarch"
+        },
+        {
+         "kind": "string",
+         "value": "stdarch"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/stdarch"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "crates/core_arch/src/x86/avx512f.rs"
+      }
+     ],
+     "defined_in": "RsProfileResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun profileResolve(info: RealProjectInfo, filePath: String) {\n        openProject(info)\n        myFixture.configureFromTempProjectFile(filePath)\n\n        val references = myFixture.file.descendantsOfType<RsReferenceElement>()\n        profile(\"Resolved all file references\") {\n            project.rustPsiManager.incRustStructureModificationCount()\n            references.forEach { it.reference?.resolve() }\n        }\n    }"
+ ]
+}

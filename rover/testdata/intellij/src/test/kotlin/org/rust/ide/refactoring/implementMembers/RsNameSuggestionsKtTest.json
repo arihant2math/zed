@@ -1,0 +1,302 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/implementMembers/RsNameSuggestionsKtTest.kt",
+ "package": "org.rust.ide.refactoring.implementMembers",
+ "class": "RsNameSuggestionsKtTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test argument names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, veryCoolVariableName: i32) {\n            a + b\n        }\n\n        fn bar() {\n            foo(4, 10/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i"
+        },
+        {
+         "kind": "string",
+         "value": "name"
+        },
+        {
+         "kind": "string",
+         "value": "variable_name"
+        },
+        {
+         "kind": "string",
+         "value": "cool_variable_name"
+        },
+        {
+         "kind": "string",
+         "value": "very_cool_variable_name"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non direct argument names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, veryCoolVariableName: i32) {\n            a + b\n        }\n\n        fn bar() {\n            foo(4, 1/*caret*/0 + 2)\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn get_foo(a: i32, veryCoolVariableName: i32) -> i32 {\n            a + b\n        }\n\n        fn bar() {\n            get_f/*caret*/oo(4, 10 + 2)\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i"
+        },
+        {
+         "kind": "string",
+         "value": "foo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string new",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn read_file() -> Result<String, Error> {\n            let file = File::open(\"res/input.txt\")?;\n\n            file.read_to_string(&mut String:/*caret*/:new())?;\n    }"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "string"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let string = \"hi\";\n            let b = String:/*caret*/:new();\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call as argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(board_size: i32) {}\n\n        fn bar() {\n            foo(Default::de/*caret*/fault());\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "size"
+        },
+        {
+         "kind": "string",
+         "value": "board_size"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32,\n            baz: i32,\n        }\n\n        impl Foo {\n            fn new() -> Foo {\n                Foo{bar: 5, baz: 1/*caret*/0}\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i"
+        },
+        {
+         "kind": "string",
+         "value": "baz"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> {\n            t: T,\n        }\n\n        impl <T> Foo<T> {\n            fn new(t: T) -> Foo<T> {\n                Foo {t: t}\n            }\n        }\n\n        fn bar() {\n            Foo:/*caret*/:<i32>::new(10)\n        }\n        "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't blow up on non-nominal type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            (1, 2, 3)/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't blow up on non-trivial parameter name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo((x, y): (i32, i32)) {}\n        fn main() {\n            foo((0, /*caret*/ 1))\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "RsNameSuggestionsKtTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, expected: List<String>) {\n        InlineFile(before).withCaret()\n        openFileInEditor(\"main.rs\")\n        val expr = findCandidateExpressionsToExtract(myFixture.editor, myFixture.file as RsFile).first()\n        val suggestedNames = expr.suggestedNames()\n        TestCase.assertEquals(expected, suggestedNames.all.toList())\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/lang/refactoring/fixtures/introduce_variable/\""
+ ]
+}

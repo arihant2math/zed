@@ -1,0 +1,230 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/fixes/ReplaceCastWithSuffixTest.kt",
+ "package": "org.rust.ide.inspections.fixes",
+ "class": "ReplaceCastWithSuffixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsReplaceCastWithSuffixInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test integer cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `1i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/1 /*caret*/as i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative integer cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `-1i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/-1 /*caret*/as i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = -1i32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test float cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `1.0f64`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/1.0 /*caret*/as f64/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1.0f64;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative float cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `-1.0f32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/-1.0 /*caret*/as f32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = -1.0f32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test isize cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `1isize`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/1 /*caret*/as isize/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1isize;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hex cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `0xffi32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = /*weak_warning*/0xff /*caret*/as i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 0xffi32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

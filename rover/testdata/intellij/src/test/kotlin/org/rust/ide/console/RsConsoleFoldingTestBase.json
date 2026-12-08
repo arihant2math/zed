@@ -1,0 +1,23 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/console/RsConsoleFoldingTestBase.kt",
+ "package": "org.rust.ide.console",
+ "class": "RsConsoleFoldingTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "public override fun setUp() {\n        super.setUp()\n\n        console = createConsole()\n        console.setUpdateFoldingsEnabled(true)\n    }",
+  "public override fun tearDown() {\n        try {\n            Disposer.dispose(console)\n        } catch (e: Throwable) {\n            addSuppressedException(e)\n        } finally {\n            super.tearDown()\n        }\n    }",
+  "protected fun doFoldingTest(tree: String, text: String) {\n        fileTreeFromText(tree).create()\n\n        val (input, expectedFolds) = createConsoleFoldInput(text)\n\n        val console = console\n        console.print(input, ConsoleViewContentType.NORMAL_OUTPUT)\n        console.flushDeferredText()\n\n        val editor = console.editor\n        val regions = editor.foldingModel.allFoldRegions\n\n        val expectedText = renderTextWithFolds(input, expectedFolds)\n        val actualText = renderTextWithFolds(input,\n            regions.map { Fold(it.placeholderText, it.startOffset, it.endOffset) })\n        assertEquals(expectedText, actualText)\n    }",
+  "private fun createConsole(): ConsoleViewImpl {\n        val console = RsConsoleView(project)\n        console.component // initialize component\n        val processHandler: ProcessHandler = NopProcessHandler()\n        processHandler.startNotify()\n        console.attachToProcess(processHandler)\n        return console\n    }",
+  "private fun renderTextWithFolds(text: String, folds: List<Fold>): String = buildString {\n            var offset = 0\n            folds.forEach { fold ->\n                append(text.substring(offset until fold.startOffset))\n                append(fold.text)\n                offset = fold.endOffset\n            }\n            append(text.substring(offset))\n        }",
+  "private fun createConsoleFoldInput(text: String): Pair<String, List<Fold>> {\n            val expectedFolds = mutableListOf<Fold>()\n            val input = buildString {\n                var offset = 0\n                var currentText: String? = null\n                var currentStartOffset: Int? = null\n                for (line in text.trimIndent().lineSequence()) {\n                    when {\n                        line.startsWith(\"//foldstart\") -> {\n                            currentText = line.removePrefix(\"//foldstart \").trim()\n                            currentStartOffset = offset\n                        }\n                        line.startsWith(\"//foldend\") -> {\n                            check(currentText != null)\n                            check(currentStartOffset != null)\n                            expectedFolds.add(Fold(currentText, currentStartOffset, offset - 1))\n                            currentText = null\n                            currentStartOffset = null\n                        }\n                        else -> {\n                            append(line)\n                            append('\\n')\n                            offset += line.length + 1\n                        }\n                    }\n                }\n                assertNull(currentText)\n                assertNull(currentStartOffset)\n            }\n            return Pair(input, expectedFolds)\n        }"
+ ],
+ "properties": [
+  "private lateinit var console: ConsoleViewImpl"
+ ]
+}

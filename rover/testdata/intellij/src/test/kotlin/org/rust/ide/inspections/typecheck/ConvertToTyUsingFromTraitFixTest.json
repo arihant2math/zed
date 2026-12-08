@@ -1,0 +1,203 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToTyUsingFromTraitFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToTyUsingFromTraitFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test B from A when impl From A for B is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to B using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B;\n\n        impl From<A> for B { fn from(item: A) -> Self { B } }\n\n        fn main () {\n            let b: B = <error>A<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B;\n\n        impl From<A> for B { fn from(item: A) -> Self { B } }\n\n        fn main () {\n            let b: B = B::from(A);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl From A for B is not available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to B using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B;\n        struct C;\n\n        impl From<A> for C { fn from(item: A) -> Self { C } }\n\n        fn main () {\n            let b: B = <error>A<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test From impl provided by std lib",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to u32 using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x: u32 = <error>'X'<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let x: u32 = u32::from('X');\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test From impl for generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Vec<u8> using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let v: Vec<u8> = <error>String::new()<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let v: Vec<u8> = Vec::from(String::new());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test From impl for generic type with default type params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to B using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B<T = i32>(T);\n\n        impl<T> From<A> for B<T> { fn from(item: A) -> Self { todo!() } }\n\n        fn foo(a: A) {\n            let b: B = <error>a/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B<T = i32>(T);\n\n        impl<T> From<A> for B<T> { fn from(item: A) -> Self { todo!() } }\n\n        fn foo(a: A) {\n            let b: B = B::from(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test From impl for reference type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to &[u8] using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        impl From<A> for &[u8] { fn from(item: A) -> Self { &[] } }\n\n        fn main() {\n            let b: &[u8] = <error>A<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        impl From<A> for &[u8] { fn from(item: A) -> Self { &[] } }\n\n        fn main() {\n            let b: &[u8] = <&[u8]>::from(A);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test From impl for tuple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to (i32, i32) using `From` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        impl From<A> for (i32, i32) { fn from(item: A) -> Self { (0, 0) } }\n\n        fn main() {\n            let b: (i32, i32) = <error>A<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        impl From<A> for (i32, i32) { fn from(item: A) -> Self { (0, 0) } }\n\n        fn main() {\n            let b: (i32, i32) = <(i32, i32)>::from(A);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

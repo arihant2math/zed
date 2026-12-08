@@ -1,0 +1,417 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/decl/RsMacroGraphWalkerTest.kt",
+ "package": "org.rust.lang.core.macros.decl",
+ "class": "RsMacroGraphWalkerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n            ($ i:ident) => (1);\n        }\n\n        fn main() {\n            my_macro!(x/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Expr"
+        },
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ident"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple (macro 2)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro my_macro($ e:expr) {\n            1\n        }\n\n        fn main() {\n            my_macro!(x/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Expr"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n        }\n\n        fn main() {\n            my_macro!(x * (y.a/*caret*/ - y.b) * z);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Expr"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ident zero-or-more repetition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident)* $ t:ty) => (1);\n        }\n\n        fn main() {\n            my_macro!(x y z/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ident"
+        },
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ident repetition +",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident),+ ) => (1);\n        }\n\n        fn main() {\n            my_macro!(x, y/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ident"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ident option repetition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident)? $ t:ty) => (1);\n        }\n\n        fn main() {\n            my_macro!(x y/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ i:ident($ t:ty)) => (1);\n        }\n        fn main() {\n            my_macro!(foo(i/*caret*/));\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test many rules 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n            ($ ($ id:ident)+ ) => (2);\n            ($ x:expr, $ y:ident) => (2);\n            ($ x:literal, $ y:expr) => (4);\n        }\n\n        fn main() {\n            my_macro!(5, 5+7, i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nom method 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! method {\n            ($ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n        }\n\n        fn main() {\n            method!(pub foo<MyType, u8, i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nom method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! method {\n            ($ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ o:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>, $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ i:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            ($ name:ident<$ a:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>( $ i:ty ) -> $ o:ty, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty,$ e:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ i:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty,$ o:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n            (pub $ name:ident<$ a:ty>, mut $ self_:ident, $ submac:ident!( $ ($ args:tt)* )) => (1);\n        }\n\n        fn main() {\n            method!(foo<i/*caret*/>, bar, baz!(a));\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test thread_local 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            thread_local! {\n               pub static FOO: RefCell<i/*caret*/> = RefCell::new(1);\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ty"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test thread_local 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            thread_local! {\n               pub static FOO: RefCell<i32> = RefCell::new(i/*caret*/);\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Expr"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cond reduce",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! cond_reduce {\n            ($ i:expr, $ cond:expr, $ submac:ident!( $($ args:tt)* )) => (1);\n            ($ i:expr, $ cond:expr) => (1);\n            ($ i:expr, $ cond:expr, $ f:expr) => (1);\n        }\n\n        fn main() {\n            cond_reduce!(foo, foo.bar(i/*caret*/), foobar!(a b c));\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Expr"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test collapsed tokens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            (&& $ i:ident) => (1);\n        }\n\n        fn main() {\n            my_macro!(&& foo/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "hashSetOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "FragmentKind.Ident"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMacroGraphWalkerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun check(@Language(\"Rust\") code: String, expected: HashSet<FragmentKind>) {\n        InlineFile(code)\n        val macroCall = myFixture.file.descendantsOfType<RsMacroCall>().single()\n        val macro = macroCall.resolveToMacro()!!\n        val graph = macro.graph!!\n\n        val position = myFixture.file.findElementAt(myFixture.caretOffset - 1)!!\n        val bodyTextRange = macroCall.bodyTextRange!!\n        val offset = position.endOffset - bodyTextRange.startOffset\n\n        val walker = MacroGraphWalker(myFixture.project, graph, macroCall.macroBody!!, offset)\n        val actual = walker.run().map { it.kind }.toSet()\n        assertEquals(expected, actual)\n    }"
+ ]
+}

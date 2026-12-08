@@ -1,0 +1,297 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionFromUnresolvedImportTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionFromUnresolvedImportTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo;\n        fn main() {\n            f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            use inner::foo;\n            f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::bar as foo;\n        fn main() {\n            f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unnamed alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo"
+        },
+        {
+         "kind": "string",
+         "value": "_"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo as _;\n        fn main() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test glob import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo::*;\n        fn main() {\n            f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled import",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        use inner::foo;\n        fn main() {\n            f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolved import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner { pub fn foo() {} }\n        use inner::foo;\n        fn main() {\n            fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner { pub fn foo() {} }\n        use inner::foo;\n        fn main() {\n            foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi resolved path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo;\n        mod inner {\n            pub fn foo() {}\n            pub fn foo() {}\n        }\n        fn main() {\n            let _: fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo;\n        fn main() {\n            bar::fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo;\n        fn main() {\n            ::fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use inner::foo;\n        fn main() {\n            <Foo>::fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should have low priority",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::dropunresolved;\n        fn main() {\n            dr/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::dropunresolved;\n        fn main() {\n            drop(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,270 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToTyUsingTryFromTraitFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToTyUsingTryFromTraitFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test B from A when impl TryFrom A for B is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main () {\n            let b: Bb = <error>Aa<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main () {\n            let b: Bb = Bb::try_from(Aa).unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test B from A when impl TryFrom A for B is available and fn ret Result with Err match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn foo() -> Result<B, Ee> {\n            let b: Bb = <error>Aa<caret></error>;\n            return Ok(b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn foo() -> Result<B, Ee> {\n            let b: Bb = Bb::try_from(Aa)?;\n            return Ok(b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test B from A when impl TryFrom A for B is available and fn ret Result with Err match with normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = Result<B, Ee>; }\n\n        fn foo() -> <Struct as Trait>::Item {\n            let b: Bb = <error>Aa<caret></error>;\n            return Ok(b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = Result<B, Ee>; }\n\n        fn foo() -> <Struct as Trait>::Item {\n            let b: Bb = Bb::try_from(Aa)?;\n            return Ok(b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test B from A when impl TryFrom A for B is available and fn ret Result with Err mismatch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn foo() -> Result<B, Ee2> {\n            let b: Bb = <error>Aa<caret></error>;\n            return Ok(b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn foo() -> Result<B, Ee2> {\n            let b: Bb = Bb::try_from(Aa).unwrap();\n            return Ok(b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test B from A when impl TryFrom A for B is available and fn ret Result with Err match through From trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n        impl From<Ee> for Ee2 { fn from(e: Ee) -> Self {Ee2} }\n\n        fn foo() -> Result<B, Ee2> {\n            let b: Bb = <error>Aa<caret></error>;\n            return Ok(b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n        impl From<Ee> for Ee2 { fn from(e: Ee) -> Self {Ee2} }\n\n        fn foo() -> Result<B, Ee2> {\n            let b: Bb = Bb::try_from(Aa)?;\n            return Ok(b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test B from A when impl TryFrom A for B is available and lambda ret Result with Err match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main() {\n            let f = || -> Result<B, Ee> { let b: Bb = <error>Aa<caret></error>; return Ok(b);};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main() {\n            let f = || -> Result<B, Ee> { let b: Bb = Bb::try_from(Aa)?; return Ok(b);};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Result of B from A when impl TryFrom A for B is available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main () {\n            let b: Result<Bb, Ee> = <error>Aa<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main () {\n            let b: Result<Bb, Ee> = Bb::try_from(Aa);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl TryFrom A for B has wrong Err type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n\n        struct Aa;\n        struct Bb;\n        #[derive(Debug)] struct Ee;\n        #[derive(Debug)] struct Ee2;\n\n        impl TryFrom<Aa> for Bb { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Bb)} }\n\n        fn main () {\n            let b: Result<Bb, Ee2> = <error>Aa<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl TryFrom A for B is not available with simple From impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Aa;\n        struct Bb;\n\n        impl From<Aa> for Bb {\n            fn from(a: Aa) -> Self { Bb }\n        }\n\n        fn main () {\n            let b: Bb = <error>Aa<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix when impl TryFrom A for B is not available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Bb using `TryFrom` trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(try_from)]\n        use std::convert::TryFrom;\n        struct Aa;\n        struct Bb;\n        struct Cc;\n        struct Dd;\n        #[derive(Debug)] struct Ee;\n\n        impl TryFrom<Cc> for Bb { type Error = Ee; fn try_from(c: Cc) -> Result<Self, Self::Error> {Ok(Bb)} }\n        impl TryFrom<Aa> for Dd { type Error = Ee; fn try_from(a: Aa) -> Result<Self, Self::Error> {Ok(Dd)} }\n\n        fn main () {\n            let b: Bb = <error>Aa<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

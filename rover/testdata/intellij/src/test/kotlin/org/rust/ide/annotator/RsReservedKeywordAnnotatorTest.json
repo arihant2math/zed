@@ -1,0 +1,165 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsReservedKeywordAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsReservedKeywordAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test annotate reserved keyword 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <error descr=\"`do` is reserved keyword\">do</error> = 123;\n            let a: <error descr=\"`typeof` is reserved keyword\">typeof</error> = 1;\n        }\n        fn <error descr=\"`unsized` is reserved keyword\">unsized</error>() {}\n\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test annotate reserved keyword 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"`priv` is reserved keyword\">priv</error><error descr=\"'!' or '::' expected, got 'fn'\"> </error>fn bar() {}\n\n        trait Trait {\n            <error descr=\"`virtual` is reserved keyword\">virtual</error><error descr=\"'!' or '::' expected, got 'fn'\"> </error>fn foo();\n        }\n\n        impl Trait for Struct {\n            <error descr=\"`override` is reserved keyword\">override</error><error descr=\"'!' or '::' expected, got 'type'\"> </error>type Type = i32;\n            <error descr=\"`final` is reserved keyword\">final</error><error descr=\"'!' or '::' expected, got 'fn'\"> </error>fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test annotate reserved keyword in declarative macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(decl_macro)]\n\n        #[macro_export]\n        macro_rules! m {\n            (final $ x:ident) => { fn $ x() {} };\n            (override $ x:ident) => { m!(final $ x) };\n        }\n\n        macro m2(priv $ x:ident) {\n            m!(final $ x)\n        }\n\n        fn main() {\n            m!(final foo);\n            m!(override bar);\n            m2!(priv baz);\n            <error descr=\"`do` is reserved keyword\">do</error>!();\n            dbg!(<error descr=\"`abstract` is reserved keyword\">abstract</error>);\n            println!(\"Hello! {}\", <error descr=\"`become` is reserved keyword\">become</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test annotate reserved keyword in attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(do)] // Should be annotated\n\n        #[<error descr=\"`final` is reserved keyword\">final</error>]\n        fn foo() {}\n\n        #[proc_macro(virtual)]\n        fn bar() {}\n\n\n        #[derive(typeof)] // Should be annotated\n        struct Struct {\n            #[<error descr=\"`unsized` is reserved keyword\">unsized</error>] field1: (),\n            #[helper(virtual)] field2: (),\n            #[helper { abstract }] field3: (),\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test escape reserved keyword fix 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Escape reserved keyword"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <error descr=\"`final` is reserved keyword\">final/*caret*/</error> = 123;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let r#final/*caret*/ = 123;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test escape reserved keyword fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Escape reserved keyword"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn <error descr=\"`virtual` is reserved keyword\">virtual/*caret*/</error>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn r#virtual/*caret*/() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no escape reserved keyword fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a: <error descr=\"`abstract` is reserved keyword\">abstract/*caret*/</error> = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

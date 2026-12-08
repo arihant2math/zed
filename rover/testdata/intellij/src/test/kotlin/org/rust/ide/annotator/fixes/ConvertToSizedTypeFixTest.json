@@ -1,0 +1,124 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ConvertToSizedTypeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ConvertToSizedTypeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test convert function arg to reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to reference"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(slice: <error>[u8]/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(slice: &[u8]) {}\n    "
+      }
+     ],
+     "defined_in": "ConvertToSizedTypeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function return type to reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to reference"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> <error>[u8]/*caret*/</error> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &[u8] { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "ConvertToSizedTypeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function arg to Box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Box"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo(foo: <error>Foo/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo(foo: Box<Foo>) {}\n    "
+      }
+     ],
+     "defined_in": "ConvertToSizedTypeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function return type to Box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to Box"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo() -> <error>Foo/*caret*/</error> { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo() -> Box<Foo> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "ConvertToSizedTypeFixTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n    ) = checkFixByText(\n        fixName,\n        \"#[lang = \\\"sized\\\"] trait Sized {}\\n\" + before.trimIndent(),\n        \"#[lang = \\\"sized\\\"] trait Sized {}\\n\" + after.trimIndent(),\n    )"
+ ]
+}

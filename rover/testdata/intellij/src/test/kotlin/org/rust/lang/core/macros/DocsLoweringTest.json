@@ -1,0 +1,500 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/DocsLoweringTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "DocsLoweringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test EOL doc 0 spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///foo\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test EOL doc 1 space",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// foo\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test EOL doc 2 spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///  foo\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"  foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 EOL comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// foo\n        /// bar\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo\"]\n        #[doc=\" bar\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 EOL comments with different indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// foo\n            /// bar\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo\"]\n        #[doc=\" bar\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty EOL comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///\n        /// foo\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\"]\n        #[doc=\" foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one-line block comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**foo*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one-line block comment with space before",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /** foo*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one-line block comment with space before and after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /** foo */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one-line block comment with extra asterisk",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**foo**/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"foo*\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         * foo\n         */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\\n * foo\\n \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment with extra asterisk",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         * foo\n         **/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\\n * foo\\n *\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment 2 lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         * foo\n         * bar\n         */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\\n * foo\\n * bar\\n \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment with docs on the first line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /** foo\n         *  bar\n         *  baz\n         */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" foo\\n *  bar\\n *  baz\\n \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment 2 lines with docs on the last line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         * foo\n         * bar */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\\n * foo\\n * bar \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment without infix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         foo\n         */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"\\n foo\\n \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test quote escaping",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// \"foo\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" \\\"foo\\\"\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test apostrophe escaping",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// 'foo'\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" \\'foo\\'\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple emoji is not escaped",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ❤\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" ❤\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test character from Grapheme_Extend",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "ComparisonFailure"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doTest(\"\"\"\n        /// ${0x981.toChar()}\n    \"\"\", \"\"\"\n        #[doc=\" \\u{981}\"]\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test character from Grapheme_Extend`() = expect<ComparisonFailure> {\n    doTest(\"\"\"\n        /// ${0x981.toChar()}\n    \"\"\", \"\"\"\n        #[doc=\" \\u{981}\"]\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test non-printable character",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        /// ${1.toChar()}\n    \"\"\""
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\" \\u{1}\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test non-printable character`() = doTest(\"\"\"\n        /// ${1.toChar()}\n    \"\"\", \"\"\"\n        #[doc=\" \\u{1}\"]\n    \"\"\")"
+  },
+  {
+   "name": "test inner EOL doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! foo\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![doc=\" foo\"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner block doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*! foo */\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![doc=\" foo \"]\n    "
+      }
+     ],
+     "defined_in": "DocsLoweringTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\", suffix = \"fn foo() {}\") expected: String\n    ) {\n        val (expanded, _) = project.createRustPsiBuilder(code.trimIndent()).lowerDocComments()\n            ?: error(\"No doc comments in the source\")\n        assertEquals(expected.trimIndent() + \"\\n\", expanded.toString())\n    }"
+ ]
+}

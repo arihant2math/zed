@@ -1,0 +1,230 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/RsAnsiEscapeDecoderTest.kt",
+ "package": "org.rust.cargo.runconfig",
+ "class": "RsAnsiEscapeDecoderTest",
+ "kind": "class",
+ "base_classes": [
+  "HeavyPlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test standard 24-bit colors foreground",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make24BitColorCtrlSeq(0, 0, 0, isForeground = true) + \"BLACK\" +\n                make24BitColorCtrlSeq(129, 0, 0, isForeground = true) + \"RED\" +\n                make24BitColorCtrlSeq(0, 129, 0, isForeground = true) + \"GREEN\" +\n                make24BitColorCtrlSeq(129, 129, 0, isForeground = true) + \"YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 129, isForeground = true) + \"BLUE\" +\n                make24BitColorCtrlSeq(129, 0, 129, isForeground = true) + \"MAGENTA\" +\n                make24BitColorCtrlSeq(0, 129, 129, isForeground = true) + \"CYAN\" +\n                make24BitColorCtrlSeq(193, 193, 193, isForeground = true) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test standard 24-bit colors foreground`() = check(\n        ColoredText(\n            make24BitColorCtrlSeq(0, 0, 0, isForeground = true) + \"BLACK\" +\n                make24BitColorCtrlSeq(129, 0, 0, isForeground = true) + \"RED\" +\n                make24BitColorCtrlSeq(0, 129, 0, isForeground = true) + \"GREEN\" +\n                make24BitColorCtrlSeq(129, 129, 0, isForeground = true) + \"YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 129, isForeground = true) + \"BLUE\" +\n                make24BitColorCtrlSeq(129, 0, 129, isForeground = true) + \"MAGENTA\" +\n                make24BitColorCtrlSeq(0, 129, 129, isForeground = true) + \"CYAN\" +\n                make24BitColorCtrlSeq(193, 193, 193, isForeground = true) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))\n    )"
+  },
+  {
+   "name": "test standard 24-bit colors background",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make24BitColorCtrlSeq(0, 0, 0, isForeground = false) + \"BLACK\" +\n                make24BitColorCtrlSeq(129, 0, 0, isForeground = false) + \"RED\" +\n                make24BitColorCtrlSeq(0, 129, 0, isForeground = false) + \"GREEN\" +\n                make24BitColorCtrlSeq(129, 129, 0, isForeground = false) + \"YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 129, isForeground = false) + \"BLUE\" +\n                make24BitColorCtrlSeq(129, 0, 129, isForeground = false) + \"MAGENTA\" +\n                make24BitColorCtrlSeq(0, 129, 129, isForeground = false) + \"CYAN\" +\n                make24BitColorCtrlSeq(193, 193, 193, isForeground = false) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test standard 24-bit colors background`() = check(\n        ColoredText(\n            make24BitColorCtrlSeq(0, 0, 0, isForeground = false) + \"BLACK\" +\n                make24BitColorCtrlSeq(129, 0, 0, isForeground = false) + \"RED\" +\n                make24BitColorCtrlSeq(0, 129, 0, isForeground = false) + \"GREEN\" +\n                make24BitColorCtrlSeq(129, 129, 0, isForeground = false) + \"YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 129, isForeground = false) + \"BLUE\" +\n                make24BitColorCtrlSeq(129, 0, 129, isForeground = false) + \"MAGENTA\" +\n                make24BitColorCtrlSeq(0, 129, 129, isForeground = false) + \"CYAN\" +\n                make24BitColorCtrlSeq(193, 193, 193, isForeground = false) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))\n    )"
+  },
+  {
+   "name": "test bright 24-bit colors foreground",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make24BitColorCtrlSeq(127, 127, 127, isForeground = true) + \"BRIGHT BLACK\" +\n                make24BitColorCtrlSeq(254, 0, 0, isForeground = true) + \"BRIGHT RED\" +\n                make24BitColorCtrlSeq(0, 254, 0, isForeground = true) + \"BRIGHT GREEN\" +\n                make24BitColorCtrlSeq(254, 254, 0, isForeground = true) + \"BRIGHT YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 254, isForeground = true) + \"BRIGHT BLUE\" +\n                make24BitColorCtrlSeq(254, 0, 254, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make24BitColorCtrlSeq(0, 254, 254, isForeground = true) + \"BRIGHT CYAN\" +\n                make24BitColorCtrlSeq(254, 254, 254, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bright 24-bit colors foreground`() = check(\n        ColoredText(\n            make24BitColorCtrlSeq(127, 127, 127, isForeground = true) + \"BRIGHT BLACK\" +\n                make24BitColorCtrlSeq(254, 0, 0, isForeground = true) + \"BRIGHT RED\" +\n                make24BitColorCtrlSeq(0, 254, 0, isForeground = true) + \"BRIGHT GREEN\" +\n                make24BitColorCtrlSeq(254, 254, 0, isForeground = true) + \"BRIGHT YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 254, isForeground = true) + \"BRIGHT BLUE\" +\n                make24BitColorCtrlSeq(254, 0, 254, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make24BitColorCtrlSeq(0, 254, 254, isForeground = true) + \"BRIGHT CYAN\" +\n                make24BitColorCtrlSeq(254, 254, 254, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))\n    )"
+  },
+  {
+   "name": "test bright 24-bit colors background",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make24BitColorCtrlSeq(127, 127, 127, isForeground = false) + \"BRIGHT BLACK\" +\n                make24BitColorCtrlSeq(254, 0, 0, isForeground = false) + \"BRIGHT RED\" +\n                make24BitColorCtrlSeq(0, 254, 0, isForeground = false) + \"BRIGHT GREEN\" +\n                make24BitColorCtrlSeq(254, 254, 0, isForeground = false) + \"BRIGHT YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 254, isForeground = false) + \"BRIGHT BLUE\" +\n                make24BitColorCtrlSeq(254, 0, 254, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make24BitColorCtrlSeq(0, 254, 254, isForeground = false) + \"BRIGHT CYAN\" +\n                make24BitColorCtrlSeq(254, 254, 254, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bright 24-bit colors background`() = check(\n        ColoredText(\n            make24BitColorCtrlSeq(127, 127, 127, isForeground = false) + \"BRIGHT BLACK\" +\n                make24BitColorCtrlSeq(254, 0, 0, isForeground = false) + \"BRIGHT RED\" +\n                make24BitColorCtrlSeq(0, 254, 0, isForeground = false) + \"BRIGHT GREEN\" +\n                make24BitColorCtrlSeq(254, 254, 0, isForeground = false) + \"BRIGHT YELLOW\" +\n                make24BitColorCtrlSeq(0, 0, 254, isForeground = false) + \"BRIGHT BLUE\" +\n                make24BitColorCtrlSeq(254, 0, 254, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make24BitColorCtrlSeq(0, 254, 254, isForeground = false) + \"BRIGHT CYAN\" +\n                make24BitColorCtrlSeq(254, 254, 254, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))\n    )"
+  },
+  {
+   "name": "test standard 8-bit colors foreground",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(0, isForeground = true) + \"BLACK\" +\n                make8BitColorCtrlSeq(1, isForeground = true) + \"RED\" +\n                make8BitColorCtrlSeq(2, isForeground = true) + \"GREEN\" +\n                make8BitColorCtrlSeq(3, isForeground = true) + \"YELLOW\" +\n                make8BitColorCtrlSeq(4, isForeground = true) + \"BLUE\" +\n                make8BitColorCtrlSeq(5, isForeground = true) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(6, isForeground = true) + \"CYAN\" +\n                make8BitColorCtrlSeq(7, isForeground = true) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test standard 8-bit colors foreground`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(0, isForeground = true) + \"BLACK\" +\n                make8BitColorCtrlSeq(1, isForeground = true) + \"RED\" +\n                make8BitColorCtrlSeq(2, isForeground = true) + \"GREEN\" +\n                make8BitColorCtrlSeq(3, isForeground = true) + \"YELLOW\" +\n                make8BitColorCtrlSeq(4, isForeground = true) + \"BLUE\" +\n                make8BitColorCtrlSeq(5, isForeground = true) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(6, isForeground = true) + \"CYAN\" +\n                make8BitColorCtrlSeq(7, isForeground = true) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))\n    )"
+  },
+  {
+   "name": "test standard 8-bit colors background",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(0, isForeground = false) + \"BLACK\" +\n                make8BitColorCtrlSeq(1, isForeground = false) + \"RED\" +\n                make8BitColorCtrlSeq(2, isForeground = false) + \"GREEN\" +\n                make8BitColorCtrlSeq(3, isForeground = false) + \"YELLOW\" +\n                make8BitColorCtrlSeq(4, isForeground = false) + \"BLUE\" +\n                make8BitColorCtrlSeq(5, isForeground = false) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(6, isForeground = false) + \"CYAN\" +\n                make8BitColorCtrlSeq(7, isForeground = false) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test standard 8-bit colors background`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(0, isForeground = false) + \"BLACK\" +\n                make8BitColorCtrlSeq(1, isForeground = false) + \"RED\" +\n                make8BitColorCtrlSeq(2, isForeground = false) + \"GREEN\" +\n                make8BitColorCtrlSeq(3, isForeground = false) + \"YELLOW\" +\n                make8BitColorCtrlSeq(4, isForeground = false) + \"BLUE\" +\n                make8BitColorCtrlSeq(5, isForeground = false) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(6, isForeground = false) + \"CYAN\" +\n                make8BitColorCtrlSeq(7, isForeground = false) + \"WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))\n    )"
+  },
+  {
+   "name": "test bright 8-bit colors foreground",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(8, isForeground = true) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(9, isForeground = true) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(10, isForeground = true) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(11, isForeground = true) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(12, isForeground = true) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(13, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(14, isForeground = true) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(15, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\",make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bright 8-bit colors foreground`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(8, isForeground = true) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(9, isForeground = true) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(10, isForeground = true) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(11, isForeground = true) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(12, isForeground = true) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(13, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(14, isForeground = true) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(15, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\",make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))\n    )"
+  },
+  {
+   "name": "test bright 8-bit colors background",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(8, isForeground = false) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(9, isForeground = false) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(10, isForeground = false) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(11, isForeground = false) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(12, isForeground = false) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(13, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(14, isForeground = false) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(15, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bright 8-bit colors background`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(8, isForeground = false) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(9, isForeground = false) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(10, isForeground = false) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(11, isForeground = false) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(12, isForeground = false) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(13, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(14, isForeground = false) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(15, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))\n    )"
+  },
+  {
+   "name": "test rgb 8-bit colors foreground",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(232, isForeground = true) + \"BLACK\" +\n                make8BitColorCtrlSeq(88, isForeground = true) + \"RED\" +\n                make8BitColorCtrlSeq(28, isForeground = true) + \"GREEN\" +\n                make8BitColorCtrlSeq(142, isForeground = true) + \"YELLOW\" +\n                make8BitColorCtrlSeq(18, isForeground = true) + \"BLUE\" +\n                make8BitColorCtrlSeq(90, isForeground = true) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(30, isForeground = true) + \"CYAN\" +\n                make8BitColorCtrlSeq(250, isForeground = true) + \"WHITE\" +\n                make8BitColorCtrlSeq(240, isForeground = true) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(196, isForeground = true) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(46, isForeground = true) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(226, isForeground = true) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(21, isForeground = true) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(201, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(51, isForeground = true) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(255, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rgb 8-bit colors foreground`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(232, isForeground = true) + \"BLACK\" +\n                make8BitColorCtrlSeq(88, isForeground = true) + \"RED\" +\n                make8BitColorCtrlSeq(28, isForeground = true) + \"GREEN\" +\n                make8BitColorCtrlSeq(142, isForeground = true) + \"YELLOW\" +\n                make8BitColorCtrlSeq(18, isForeground = true) + \"BLUE\" +\n                make8BitColorCtrlSeq(90, isForeground = true) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(30, isForeground = true) + \"CYAN\" +\n                make8BitColorCtrlSeq(250, isForeground = true) + \"WHITE\" +\n                make8BitColorCtrlSeq(240, isForeground = true) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(196, isForeground = true) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(46, isForeground = true) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(226, isForeground = true) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(21, isForeground = true) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(201, isForeground = true) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(51, isForeground = true) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(255, isForeground = true) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = true))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = true))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = true))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = true))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = true))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = true))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = true))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = true))\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = true))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = true))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = true))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = true))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = true))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = true))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = true))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(if (SystemInfo.isWindows) 0 else 15, isForeground = true))\n    )"
+  },
+  {
+   "name": "test rgb 8-bit colors background",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\n            make8BitColorCtrlSeq(232, isForeground = false) + \"BLACK\" +\n                make8BitColorCtrlSeq(88, isForeground = false) + \"RED\" +\n                make8BitColorCtrlSeq(28, isForeground = false) + \"GREEN\" +\n                make8BitColorCtrlSeq(142, isForeground = false) + \"YELLOW\" +\n                make8BitColorCtrlSeq(18, isForeground = false) + \"BLUE\" +\n                make8BitColorCtrlSeq(90, isForeground = false) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(30, isForeground = false) + \"CYAN\" +\n                make8BitColorCtrlSeq(250, isForeground = false) + \"WHITE\" +\n                make8BitColorCtrlSeq(240, isForeground = false) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(196, isForeground = false) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(46, isForeground = false) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(226, isForeground = false) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(21, isForeground = false) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(201, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(51, isForeground = false) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(255, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rgb 8-bit colors background`() = check(\n        ColoredText(\n            make8BitColorCtrlSeq(232, isForeground = false) + \"BLACK\" +\n                make8BitColorCtrlSeq(88, isForeground = false) + \"RED\" +\n                make8BitColorCtrlSeq(28, isForeground = false) + \"GREEN\" +\n                make8BitColorCtrlSeq(142, isForeground = false) + \"YELLOW\" +\n                make8BitColorCtrlSeq(18, isForeground = false) + \"BLUE\" +\n                make8BitColorCtrlSeq(90, isForeground = false) + \"MAGENTA\" +\n                make8BitColorCtrlSeq(30, isForeground = false) + \"CYAN\" +\n                make8BitColorCtrlSeq(250, isForeground = false) + \"WHITE\" +\n                make8BitColorCtrlSeq(240, isForeground = false) + \"BRIGHT BLACK\" +\n                make8BitColorCtrlSeq(196, isForeground = false) + \"BRIGHT RED\" +\n                make8BitColorCtrlSeq(46, isForeground = false) + \"BRIGHT GREEN\" +\n                make8BitColorCtrlSeq(226, isForeground = false) + \"BRIGHT YELLOW\" +\n                make8BitColorCtrlSeq(21, isForeground = false) + \"BRIGHT BLUE\" +\n                make8BitColorCtrlSeq(201, isForeground = false) + \"BRIGHT MAGENTA\" +\n                make8BitColorCtrlSeq(51, isForeground = false) + \"BRIGHT CYAN\" +\n                make8BitColorCtrlSeq(255, isForeground = false) + \"BRIGHT WHITE\"\n        )\n            .addExpected(\"BLACK\", make8BitColorCtrlSeq(0, isForeground = false))\n            .addExpected(\"RED\", make8BitColorCtrlSeq(1, isForeground = false))\n            .addExpected(\"GREEN\", make8BitColorCtrlSeq(2, isForeground = false))\n            .addExpected(\"YELLOW\", make8BitColorCtrlSeq(3, isForeground = false))\n            .addExpected(\"BLUE\", make8BitColorCtrlSeq(4, isForeground = false))\n            .addExpected(\"MAGENTA\", make8BitColorCtrlSeq(5, isForeground = false))\n            .addExpected(\"CYAN\", make8BitColorCtrlSeq(6, isForeground = false))\n            .addExpected(\"WHITE\", make8BitColorCtrlSeq(7, isForeground = false))\n            .addExpected(\"BRIGHT BLACK\", make8BitColorCtrlSeq(8, isForeground = false))\n            .addExpected(\"BRIGHT RED\", make8BitColorCtrlSeq(9, isForeground = false))\n            .addExpected(\"BRIGHT GREEN\", make8BitColorCtrlSeq(10, isForeground = false))\n            .addExpected(\"BRIGHT YELLOW\", make8BitColorCtrlSeq(11, isForeground = false))\n            .addExpected(\"BRIGHT BLUE\", make8BitColorCtrlSeq(12, isForeground = false))\n            .addExpected(\"BRIGHT MAGENTA\", make8BitColorCtrlSeq(13, isForeground = false))\n            .addExpected(\"BRIGHT CYAN\", make8BitColorCtrlSeq(14, isForeground = false))\n            .addExpected(\"BRIGHT WHITE\", make8BitColorCtrlSeq(15, isForeground = false))\n    )"
+  },
+  {
+   "name": "test multiple attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ColoredText(\"${CSI}0m${CSI}48;$ANSI_24_BIT_COLOR_FORMAT;0;0;0m${CSI}38;$ANSI_8_BIT_COLOR_FORMAT;255mTEXT\")\n            .addExpected(\"TEXT\", \"${CSI}0;48;$ANSI_8_BIT_COLOR_FORMAT;0;38;$ANSI_8_BIT_COLOR_FORMAT;${if (SystemInfo.isWindows) 0 else 15}m\")"
+      }
+     ],
+     "defined_in": "RsAnsiEscapeDecoderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multiple attributes`() = check(\n        ColoredText(\"${CSI}0m${CSI}48;$ANSI_24_BIT_COLOR_FORMAT;0;0;0m${CSI}38;$ANSI_8_BIT_COLOR_FORMAT;255mTEXT\")\n            .addExpected(\"TEXT\", \"${CSI}0;48;$ANSI_8_BIT_COLOR_FORMAT;0;38;$ANSI_8_BIT_COLOR_FORMAT;${if (SystemInfo.isWindows) 0 else 15}m\")\n    )"
+  }
+ ],
+ "helpers": [
+  "private fun check(text: ColoredText) {\n            val decoder = RsAnsiEscapeDecoder()\n            val actualColoredChunks = mutableListOf<Pair<String, String>>()\n            val acceptor = AnsiEscapeDecoder.ColoredTextAcceptor { s, attrs ->\n                actualColoredChunks.add(Pair(s, attrs.escapeSequence))\n            }\n            decoder.escapeText(text.rawText, text.outputType, acceptor)\n            val expectedColoredChunks = mutableListOf<Pair<String, String>>()\n            expectedColoredChunks.addAll(text.expectedColoredChunks)\n            assertEquals(expectedColoredChunks, actualColoredChunks)\n        }",
+  "private fun make24BitColorCtrlSeq(r: Int, g: Int, b: Int, isForeground: Boolean): String =\n            \"${CSI}0;${if (isForeground) \"38;\" else \"48;\"}$ANSI_24_BIT_COLOR_FORMAT;$r;$g;${b}m\"",
+  "private fun make8BitColorCtrlSeq(n: Int, isForeground: Boolean): String =\n            \"${CSI}0;${if (isForeground) \"38;\" else \"48;\"}$ANSI_8_BIT_COLOR_FORMAT;${n}m\""
+ ],
+ "other_classes": [
+  {
+   "class": "RsAnsiEscapeDecoderTest.ColoredText",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun addExpected(text: String, colorKey: String): ColoredText {\n            expectedColoredChunks.add(Pair(text, colorKey))\n            return this\n        }"
+   ],
+   "properties": [
+    "val expectedColoredChunks: MutableList<Pair<String, String>> = mutableListOf()"
+   ]
+  }
+ ]
+}

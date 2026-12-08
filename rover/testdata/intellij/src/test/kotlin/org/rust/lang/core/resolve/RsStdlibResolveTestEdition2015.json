@@ -1,0 +1,68 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsStdlibResolveTestEdition2015.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsStdlibResolveTestEdition2015",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MockEdition",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Edition.EDITION_2015"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test try! macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: u32 }\n                    //X\n        fn foo() -> Result<S, ()> { unimplemented!() }\n\n        //noinspection RsTryMacro\n        fn main() {\n            let s = try!(foo());\n            s.field;\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with no_std attribute 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n\n        extern crate alloc;\n\n        use alloc::vec::Vec;\n\n        fn foo(v: Vec) {}\n                 //^ ...alloc/src/vec/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,261 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/toolchain/CargoTest.kt",
+ "package": "org.rust.cargo.toolchain",
+ "class": "CargoTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test run arguments preserved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"parity\", \"--\", \"--prune\", \"archive\")))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo run --color=always --bin parity -- --prune archive\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe run --color=always --bin parity -- --prune archive\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test run arguments preserved`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--bin\", \"parity\", \"--\", \"--prune\", \"archive\"))), \"\"\"\n        cmd: /usr/bin/cargo run --color=always --bin parity -- --prune archive\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe run --color=always --bin parity -- --prune archive\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test basic command",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toGeneralCommandLine(project, CargoCommandLine(\"test\", wd, listOf(\"--all\")))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo test --all\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe test --all\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test basic command`() = checkCommandLine(\n        cargo.toGeneralCommandLine(project, CargoCommandLine(\"test\", wd, listOf(\"--all\"))), \"\"\"\n        cmd: /usr/bin/cargo test --all\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe test --all\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test propagates proxy settings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toGeneralCommandLine(project, CargoCommandLine(\"check\", wd))"
+      },
+      {
+       "kind": "string",
+       "value": "\n            cmd: /usr/bin/cargo check\n            env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi, http_proxy=http://user:pwd@host:3268/\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n            cmd: C:/usr/bin/cargo.exe check\n            env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi, http_proxy=http://user:pwd@host:3268/\n        "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test propagates proxy settings`() {\n        val http = HttpConfigurable().apply {\n            USE_HTTP_PROXY = true\n            PROXY_AUTHENTICATION = true\n            PROXY_HOST = \"host\"\n            PROXY_PORT = 3268\n            proxyLogin = \"user\"\n            plainProxyPassword = \"pwd\"\n        }\n        val cargo = cargo.apply { setHttp(http) }\n        checkCommandLine(\n            cargo.toGeneralCommandLine(project, CargoCommandLine(\"check\", wd)), \"\"\"\n            cmd: /usr/bin/cargo check\n            env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi, http_proxy=http://user:pwd@host:3268/\n            \"\"\", \"\"\"\n            cmd: C:/usr/bin/cargo.exe check\n            env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi, http_proxy=http://user:pwd@host:3268/\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test adds colors for common commands",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\")))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo run --color=always --release -- foo\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe run --color=always --release -- foo\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test adds colors for common commands`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\"))), \"\"\"\n        cmd: /usr/bin/cargo run --color=always --release -- foo\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe run --color=always --release -- foo\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test don't add color for unknown command",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"tree\", wd))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo tree\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe tree\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't add color for unknown command`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"tree\", wd)), \"\"\"\n        cmd: /usr/bin/cargo tree\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe tree\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test adds nightly channel",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\"), channel = RustChannel.NIGHTLY))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo +nightly run --color=always --release -- foo\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe +nightly run --color=always --release -- foo\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test adds nightly channel`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\"), channel = RustChannel.NIGHTLY)), \"\"\"\n        cmd: /usr/bin/cargo +nightly run --color=always --release -- foo\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe +nightly run --color=always --release -- foo\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test use +nightly explicitly",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, toolchain = \"nightly\"))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo +nightly run --color=always\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe +nightly run --color=always\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use +nightly explicitly`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, toolchain = \"nightly\")), \"\"\"\n        cmd: /usr/bin/cargo +nightly run --color=always\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe +nightly run --color=always\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test override explicitly used +toolchain flag if channel is set",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCommandLine",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, toolchain = \"nightly\", channel = RustChannel.BETA))"
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: /usr/bin/cargo +beta run --color=always\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        cmd: C:/usr/bin/cargo.exe +beta run --color=always\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    "
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test override explicitly used +toolchain flag if channel is set`() = checkCommandLine(\n        cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, toolchain = \"nightly\", channel = RustChannel.BETA)), \"\"\"\n        cmd: /usr/bin/cargo +beta run --color=always\n        env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\", \"\"\"\n        cmd: C:/usr/bin/cargo.exe +beta run --color=always\n        env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n    \"\"\")"
+  },
+  {
+   "name": "test adds --offline option",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.36.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "withOfflineMode",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkCommandLine(cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\"))), \"\"\"\n            cmd: /usr/bin/cargo --offline run --color=always --release -- foo\n            env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n            \"\"\", \"\"\"\n            cmd: C:/usr/bin/cargo.exe --offline run --color=always --release -- foo\n            env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "CargoTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockRustcVersion(\"1.36.0\")\n    fun `test adds --offline option`() = withOfflineMode {\n        checkCommandLine(cargo.toColoredCommandLine(project, CargoCommandLine(\"run\", wd, listOf(\"--release\", \"--\", \"foo\"))), \"\"\"\n            cmd: /usr/bin/cargo --offline run --color=always --release -- foo\n            env: RUSTC=/usr/bin/rustc, RUST_BACKTRACE=short, TERM=ansi\n            \"\"\", \"\"\"\n            cmd: C:/usr/bin/cargo.exe --offline run --color=always --release -- foo\n            env: RUSTC=C:/usr/bin/rustc.exe, RUST_BACKTRACE=short, TERM=ansi\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun withOfflineMode(action: () -> Unit) {\n        val oldStatus = project.rustSettings.useOffline\n        try {\n            project.rustSettings.modify { it.useOffline = true }\n            action()\n        } finally {\n            project.rustSettings.modify { it.useOffline = oldStatus }\n        }\n    }",
+  "private fun checkCommandLine(\n        cmd: GeneralCommandLine,\n        expected: String,\n        expectedWin: String\n    ) {\n        val cleaned = (if (SystemInfo.isWindows) expectedWin else expected).trimIndent()\n        val actual = cmd.debug().trim()\n        assertEquals(cleaned, actual)\n    }",
+  "private fun GeneralCommandLine.debug(): String {\n        val env = environment.entries.sortedBy { it.key }\n\n        var result = buildString {\n            append(\"cmd: $commandLineString\")\n            append(\"\\n\")\n            append(\"env: ${env.joinToString { (key, value) -> \"$key=$value\" }}\")\n        }\n\n        if (SystemInfo.isWindows) {\n            result = result.toUnixSlashes().replace(drive, \"C:/\")\n        }\n\n        return result\n    }",
+  "private fun String.toUnixSlashes(): String = replace(\"\\\\\", \"/\")"
+ ],
+ "properties": [
+  "private val toolchain get() = RsLocalToolchain(Paths.get(\"/usr/bin\"))",
+  "private val cargo = toolchain.cargo()",
+  "private val drive = Paths.get(\"/\").toAbsolutePath().toString().toUnixSlashes()",
+  "private val wd = Paths.get(\"/my-crate\")"
+ ]
+}

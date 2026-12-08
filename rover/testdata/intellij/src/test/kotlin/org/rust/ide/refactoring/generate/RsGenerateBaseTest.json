@@ -1,0 +1,29 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/generate/RsGenerateBaseTest.kt",
+ "package": "org.rust.ide.refactoring.generate",
+ "class": "RsGenerateBaseTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(\n        @Language(\"Rust\") code: String,\n        chooser: List<MemberSelection>,\n        @Language(\"Rust\") expected: String\n    ) {\n        withMockStructMemberChooserUi(object : StructMemberChooserUi {\n            override fun selectMembers(\n                project: Project,\n                all: List<RsStructMemberChooserObject>\n            ): List<RsStructMemberChooserObject> {\n                assertEquals(chooser.map { it.member }, all.map { it.text })\n                val selected = chooser.filter { it.isSelected }.map { it.member }\n                return all.filter { it.text in selected }\n            }\n        }) {\n            checkEditorAction(code, expected, generateId)\n        }\n    }",
+  "protected fun doUnavailableTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n\n        withMockStructMemberChooserUi(object : StructMemberChooserUi {\n            override fun selectMembers(project: Project, all: List<RsStructMemberChooserObject>): List<RsStructMemberChooserObject>? {\n                error(\"unreachable\")\n            }\n        }) {\n            val presentation = myFixture.testAction(ActionManagerEx.getInstanceEx().getAction(generateId))\n            check(!presentation.isEnabled)\n        }\n    }"
+ ],
+ "properties": [
+  "abstract val generateId: String"
+ ],
+ "other_classes": [
+  {
+   "class": "RsGenerateBaseTest.MemberSelection",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

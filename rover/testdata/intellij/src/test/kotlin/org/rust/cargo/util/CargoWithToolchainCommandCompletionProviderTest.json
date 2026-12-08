@@ -1,0 +1,71 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/util/CargoWithToolchainCommandCompletionProviderTest.kt",
+ "package": "org.rust.cargo.util",
+ "class": "CargoWithToolchainCommandCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test target triple completion includes popular targets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertContainsElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "completions"
+      },
+      {
+       "kind": "string",
+       "value": "aarch64-unknown-linux-gnu"
+      },
+      {
+       "kind": "string",
+       "value": "i686-pc-windows-gnu"
+      },
+      {
+       "kind": "string",
+       "value": "i686-pc-windows-msvc"
+      },
+      {
+       "kind": "string",
+       "value": "i686-pc-windows-msvc"
+      },
+      {
+       "kind": "string",
+       "value": "x86_64-apple-darwin"
+      },
+      {
+       "kind": "string",
+       "value": "x86_64-pc-windows-gnu"
+      },
+      {
+       "kind": "string",
+       "value": "x86_64-pc-windows-msvc"
+      },
+      {
+       "kind": "string",
+       "value": "x86_64-pc-windows-gnu"
+      },
+      {
+       "kind": "string",
+       "value": "wasm32-unknown-unknown"
+      },
+      {
+       "kind": "string",
+       "value": "wasm32-wasi"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test target triple completion includes popular targets`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n\n        val cargoProjects = testProject.psiFile(\"src/main.rs\").project.cargoProjects\n        val cargoProject = cargoProjects.allProjects.first()\n        val completions = CargoCommandCompletionProviderTest.complete(\"build --target \", cargoProjects, cargoProject.workspace)\n\n        assertContainsElements(\n            completions,\n            // Tier 1\n            \"aarch64-unknown-linux-gnu\",\n            \"i686-pc-windows-gnu\",\n            \"i686-pc-windows-msvc\",\n            \"i686-pc-windows-msvc\",\n            \"x86_64-apple-darwin\",\n            \"x86_64-pc-windows-gnu\",\n            \"x86_64-pc-windows-msvc\",\n            \"x86_64-pc-windows-gnu\",\n            // Other popular\n            \"wasm32-unknown-unknown\",\n            \"wasm32-wasi\"\n        )\n    }"
+  }
+ ],
+ "helpers": []
+}

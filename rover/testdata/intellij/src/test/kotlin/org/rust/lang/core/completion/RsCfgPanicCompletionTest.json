@@ -1,0 +1,107 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCfgPanicCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCfgPanicCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple in literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unwind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = \"/*caret*/\")]\n        fn foo() {}\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = \"unwind\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unwind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = /*caret*/)]\n        fn foo() {}\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(panic = \"unwind\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex in literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(panic = \"abort\", panic = \"u/*caret*/\"))]\n        fn foo() {}\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(panic = \"abort\", panic = \"unwind/*caret*/\"))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(panic = \"abort\", panic = u/*caret*/))]\n        fn foo() {}\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(panic = \"abort\", panic = \"unwind/*caret*/\"))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

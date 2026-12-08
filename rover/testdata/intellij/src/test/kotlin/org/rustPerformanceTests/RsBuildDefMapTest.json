@@ -1,0 +1,393 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsBuildDefMapTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsBuildDefMapTest",
+ "kind": "class",
+ "base_classes": [
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test build rustc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "named",
+         "name": "name",
+         "value": {
+          "kind": "string",
+          "value": "rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "path",
+         "value": {
+          "kind": "string",
+          "value": "rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "repository",
+         "value": {
+          "kind": "string",
+          "value": "https://github.com/rust-lang/rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "exclude",
+         "value": {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "string",
+            "value": "src/llvm"
+           },
+           {
+            "kind": "string",
+            "value": "src/llvm-emscripten"
+           },
+           {
+            "kind": "string",
+            "value": "src/binaryen"
+           },
+           {
+            "kind": "string",
+            "value": "src/test"
+           },
+           {
+            "kind": "string",
+            "value": "src/ci"
+           },
+           {
+            "kind": "string",
+            "value": "src/rt"
+           },
+           {
+            "kind": "string",
+            "value": "src/compiler-rt"
+           },
+           {
+            "kind": "string",
+            "value": "src/jemalloc"
+           },
+           {
+            "kind": "string",
+            "value": "build"
+           },
+           {
+            "kind": "string",
+            "value": "tmp"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/cargo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build mysql_async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/blackbeam/mysql_async"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build tokio",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/tokio-rs/tokio"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build bevy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bevy"
+        },
+        {
+         "kind": "string",
+         "value": "bevy"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/bevyengine/bevy"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build clap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/clap-rs/clap"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build diesel",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "diesel"
+        },
+        {
+         "kind": "string",
+         "value": "diesel"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/diesel-rs/diesel"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build rust_analyzer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "rust-analyzer"
+        },
+        {
+         "kind": "string",
+         "value": "rust-analyzer"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-analyzer/rust-analyzer"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build xi_editor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "xi-editor"
+        },
+        {
+         "kind": "string",
+         "value": "xi-editor/rust"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/xi-editor/xi-editor"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build juniper",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "juniper"
+        },
+        {
+         "kind": "string",
+         "value": "juniper"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/graphql-rust/juniper"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsBuildDefMapTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(info: RealProjectInfo) {\n        val disposable = project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(MacroExpansionScope.ALL, name)\n        try {\n            openRealProject(info)\n\n            val defMaps = project.getAllDefMaps()\n            if (DUMP_HEAP) {\n                dumpHeap(info.name)\n            }\n            check(defMaps.isNotEmpty())\n        } finally {\n            Disposer.dispose(disposable)\n        }\n    }"
+ ],
+ "top_level": [
+  "private const val DUMP_HEAP: Boolean = false",
+  "private fun dumpHeap(name: String) {\n    val mxBean = ManagementFactory.newPlatformMXBeanProxy(ManagementFactory.getPlatformMBeanServer(), \"com.sun.management:type=HotSpotDiagnostic\", HotSpotDiagnosticMXBean::class.java)\n    mxBean.dumpHeap(\"../dumps/$name-${System.currentTimeMillis()}.hprof\", true)\n}"
+ ]
+}

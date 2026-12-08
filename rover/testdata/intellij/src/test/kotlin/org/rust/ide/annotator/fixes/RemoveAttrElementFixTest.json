@@ -1,0 +1,51 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RemoveAttrElementFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RemoveAttrElementFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAttrErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test repr on empty enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove attribute `repr`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Enum with no variants can't have `repr` attribute [E0084]\">repr/*caret*/</error>(u8)]\n        enum Test {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Test {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

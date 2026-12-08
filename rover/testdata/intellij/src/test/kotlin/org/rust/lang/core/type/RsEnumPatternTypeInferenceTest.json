@@ -1,0 +1,151 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsEnumPatternTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsEnumPatternTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test enum pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            X\n        }\n        fn main() {\n            let x = E::X;\n            x;\n          //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum pattern with unnamed args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            X(i32, i16)\n        }\n        fn bar() -> E {}\n\n        fn main() {\n            let E::X(_, i) = bar();\n            i;\n          //^ i16\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum pattern with named args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            X { _1: i32, _2: i64 }\n        }\n        fn bar() -> E {}\n\n        fn main() {\n            let E::X(_, i) = bar();\n            i;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum tuple out of bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            V(i32, i32)\n        }\n\n        fn main() {\n            let E::V(_, _, x): E = unimplemented!();\n            x\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Centimeters(f64);\n        struct Inches(i32);\n\n        impl Inches {\n            fn to_centimeters(&self) -> Centimeters {\n                let &Inches(inches) = self;\n\n                inches;\n              //^ i32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding with pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        enum Result {\n            Ok(S),\n            Failure\n        }\n\n        fn foo(r: Result) {\n            let Result::Ok(s @ S { x, .. }) = r;\n            s;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding with pat failure 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        enum Result {\n            Ok(S),\n            Failure\n        }\n\n        fn foo(r: Result) {\n            let Result::Ok(s @ S { j /* non-existing field */ }) = r;\n            s;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding with pat failure 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        enum Result {\n            Ok(S),\n            Failure\n        }\n\n        fn foo(r: Result) {\n            let Result::Ok(s @ S { x /* missing fields */ }) = r;\n            s;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

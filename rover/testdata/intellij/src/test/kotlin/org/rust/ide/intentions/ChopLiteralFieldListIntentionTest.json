@@ -1,0 +1,240 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ChopLiteralFieldListIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ChopLiteralFieldListIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ChopLiteralFieldListIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        fn foo {\n            S { /*caret*/x: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        fn foo() {\n            S { /*caret*/x: 0, y: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        fn foo() {\n            S {\n                x: 0,\n                y: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has all line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                /*caret*/x: 0,\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n        fn foo() {\n            S { x: 0, /*caret*/y: 0,\n                z: 0\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                x: 0,\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                x: 0, y: 0, z: 0/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                x: 0,\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                /*caret*/x: 0, /* comment */\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                /*caret*/x: 0, /*\n                    comment\n                */y: 0,\n                z: 0\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                x: 0, /*\n                    comment\n                */\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has single line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                /*caret*/x: 0, // comment x\n                y: 0, z: 0 // comment z\n            };\n        }\n   "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            S {\n                x: 0, // comment x\n                y: 0,\n                z: 0 // comment z\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test init shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            let x = 1;\n            let y = 2;\n            S {\n                /*caret*/x, z: 3, y\n            };\n        }\n   "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            let x = 1;\n            let y = 2;\n            S {\n                x,\n                z: 3,\n                y\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dotdot",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            let s = S { x: 0, y: 0, z: 0 };\n            S { /*caret*/x: 1, ..s };\n        }\n   "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {  x: i32, y: i32, z: i32 }\n        fn foo() {\n            let s = S { x: 0, y: 0, z: 0 };\n            S {\n                x: 1,\n                ..s\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A { x: i32, y: i32, z: i32 } }\n        fn foo() {\n            let e = E::A { /*caret*/ x: 0, y: 0, z: 0 };\n        }\n   "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A { x: i32, y: i32, z: i32 } }\n        fn foo() {\n            let e = E::A {\n                x: 0,\n                y: 0,\n                z: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

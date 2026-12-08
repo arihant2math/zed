@@ -1,0 +1,85 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/CargoTomlCyclicFeatureInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "CargoTomlCyclicFeatureInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CargoTomlCyclicFeatureInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test feature depending on itself",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = [<error descr=\"Cyclic feature dependency: feature `foo` depends on itself\">\"foo\"</error>]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCyclicFeatureInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test features depending on themselves",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = [\"bar\"]\n        bar = [\"foo\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCyclicFeatureInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test features depending acyclically",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [\"foo\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCyclicFeatureInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"TOML\") code: String) {\n        myFixture.configureByText(MANIFEST_FILE, code)\n        myFixture.checkHighlighting()\n    }"
+ ]
+}

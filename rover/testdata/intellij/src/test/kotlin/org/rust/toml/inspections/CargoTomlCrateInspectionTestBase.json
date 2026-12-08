@@ -1,0 +1,36 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/CargoTomlCrateInspectionTestBase.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "CargoTomlCrateInspectionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "inspectionClass"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> =\n        RsAnnotationTestFixture(\n            this,\n            myFixture,\n            inspectionClasses = listOf(inspectionClass),\n            baseFileName = CargoConstants.MANIFEST_FILE\n        )",
+  "protected fun doTest(@Language(\"TOML\") code: String, vararg crates: Pair<String, CargoRegistryCrate>) {\n        runTest(crates.toList()) {\n            myFixture.configureByText(CargoConstants.MANIFEST_FILE, code)\n            myFixture.checkHighlighting()\n        }\n    }",
+  "protected fun checkFix(\n        fixName: String,\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runTest(crates.toList()) {\n            checkFixByText(fixName, before, after, checkWeakWarn = true)\n        }\n    }",
+  "private fun runTest(crates: List<Pair<String, CargoRegistryCrate>>, action: () -> Unit) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                action()\n            }\n        }\n    }"
+ ]
+}

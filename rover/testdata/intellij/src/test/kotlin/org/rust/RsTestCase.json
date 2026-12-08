@@ -1,0 +1,15 @@
+{
+ "file": "src/test/kotlin/org/rust/RsTestCase.kt",
+ "package": "org.rust",
+ "class": "RsTestCase",
+ "kind": "interface",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "properties": [
+  "override val testFileExtension: String get() = \"rs\""
+ ]
+}

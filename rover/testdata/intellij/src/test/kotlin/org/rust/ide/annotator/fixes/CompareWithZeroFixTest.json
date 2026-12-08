@@ -1,0 +1,93 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/CompareWithZeroFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "CompareWithZeroFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsCastToBoolInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix numeric cast to bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Compare with zero"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <error descr=\"It is not allowed to cast to a bool. [E0054]\">5 as bool</error>/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            5 != 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix numeric cast to bool in expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Compare with zero"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = !(<error descr=\"It is not allowed to cast to a bool. [E0054]\">5 as bool</error>/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = !(5 != 0/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absent fix nonnumerical cast to bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Compare with zero"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <error descr=\"It is not allowed to cast to a bool. [E0054]\">'a' as bool</error>/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

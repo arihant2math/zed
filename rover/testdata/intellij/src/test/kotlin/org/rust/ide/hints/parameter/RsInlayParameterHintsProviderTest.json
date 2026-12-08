@@ -1,0 +1,499 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/parameter/RsInlayParameterHintsProviderTest.kt",
+ "package": "org.rust.ide.hints.parameter",
+ "class": "RsInlayParameterHintsProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test fn args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32, arg2: u32) {}\n        fn main() { foo(/*hint text=\"arg:\"*/0, /*hint text=\"arg2:\"*/1); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test arg out of bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32) {}\n        fn main() { foo(/*hint text=\"arg:\"*/0, 1); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn args with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            #[cfg(not(intellij_rust))] arg1: u16,\n            #[cfg(intellij_rust)]      arg2: u32,\n            arg3: u64,\n        ) {}\n        fn main() { foo(/*hint text=\"arg2:\"*/0, /*hint text=\"arg3:\"*/1); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, arg: u32, arg2: u32) {}\n        }\n        fn main() {\n            let s = S;\n            s.foo(/*hint text=\"arg:\"*/0, /*hint text=\"arg2:\"*/1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fn arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, arg: u32) {}\n        }\n        fn main() {\n            let s = S;\n            S::foo(/*hint text=\"self:\"*/s, /*hint text=\"arg:\"*/0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint same parameter name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32, arg2: u32) {}\n        fn main() {\n            let arg = 0;\n            foo(arg, /*hint text=\"arg2:\"*/1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint method start with set",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn set_foo(self, arg: u32) {}\n        }\n        fn main() {\n            let s = S;\n            s.set_foo(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint self call start with set",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn set_foo(self, arg: u32) {}\n        }\n        fn main() {\n            let s = S;\n            S::set_foo(s, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint same function name and single parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32) {}\n        fn main() {\n            let foo = 0;\n            foo(foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint parameter name and ref input",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: &u32) {}\n        fn main() {\n            let arg = 0;\n            foo(&arg);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint same method name and single parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, foo: u32) {}\n        }\n        fn main() {\n            let s = S;\n            s.foo(10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint same method name (self call) and single parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, foo: u32) {}\n        }\n        fn main() {\n            let s = S;\n            S::foo(s, 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart should not annotate tuple structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct TS(i32, f32);\n        fn main() {\n            let s = TS(5i32, 10.0f32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart should not annotate single lambda argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(bar: impl Fn(i32) -> i32) {}\n        fn main() {\n            foo(|x| x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg with mut ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(mut arg: u32) {}\n        fn main() { foo(/*hint text=\"arg:\"*/0); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg with mut array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo([mut x, y]: [i32; 2]) {}\n        fn main() { foo(/*hint text=\"[x, y]:\"*/0); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg with mut tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo((mut x, y): (i32, i32)) {}\n        fn main() { foo(/*hint text=\"(x, y):\"*/0); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg with mut struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        fn foo(S { mut x, y }: S) {}\n        fn main() { foo(/*hint text=\"S {x, y}:\"*/0); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg with mut tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32);\n        fn foo(S(mut x, y): S) {}\n        fn main() { foo(/*hint text=\"S(x, y):\"*/0); }\n    "
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum variant single parameter smart mode disabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Result<T, E> {\n            Ok(T),\n            Err(E)\n        }\n\n        fn main() {\n            Result::Ok(/*hint text=\"T:\"*/0);\n            Result::Err(/*hint text=\"E:\"*/0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "smart",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum variant single parameter smart mode enabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Result<T, E> {\n            Ok(T),\n            Err(E)\n        }\n\n        fn main() {\n            Result::Ok(0);\n            Result::Err(0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "smart",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum variant multiple parameters smart mode disabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T, E> {\n            Bar(T, E),\n        }\n\n        fn main() {\n            Foo::Bar(/*hint text=\"T:\"*/0, /*hint text=\"E:\"*/0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "smart",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum variant multiple parameters smart mode enabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T, E> {\n            Bar(T, E),\n        }\n\n        fn main() {\n            Foo::Bar(/*hint text=\"T:\"*/0, /*hint text=\"E:\"*/0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "smart",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsInlayParameterHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't touch ast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAstNotLoaded",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "VirtualFileFilter.ALL"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inlays.size == 1"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't touch ast`() {\n        fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n            use foo::Foo;\n\n            fn main() {\n                Foo.bar(92)\n            }     //^\n        //- foo.rs\n            struct Foo;\n            impl Foo { fn bar(&self, x: i32) {} }\n        \"\"\").createAndOpenFileWithCaretMarker()\n\n        val handler = RsInlayParameterHintsProvider()\n        val target = findElementInEditor<RsMethodCall>(\"^\")\n        checkAstNotLoaded(VirtualFileFilter.ALL)\n        val inlays = handler.getParameterHints(target)\n        check(inlays.size == 1)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkByText(@Language(\"Rust\") code: String, smart: Boolean = true) {\n        check(\"fn main() {\" in code) { \"Please use hints inside `fn main` function - needed for testing with attr macros\" }\n\n        doTest(code, smart)\n        doTest(code.replace(\"fn main() {\", \"#[test_proc_macros::attr_as_is] fn main() {\"), smart)\n    }",
+  "@Suppress(\"UnstableApiUsage\")\n    private fun doTest(@Language(\"Rust\") code: String, smart: Boolean) {\n        InlineFile(code.replace(HINT_COMMENT_PATTERN, \"<$1/>\"))\n\n        RsInlayParameterHints.smartOption.set(smart)\n\n        myFixture.testInlays({ (it.renderer as HintRenderer).text }) { it.renderer is HintRenderer }\n    }"
+ ],
+ "properties": [
+  "private val HINT_COMMENT_PATTERN = Regex(\"\"\"/\\*(hint.*?)\\*/\"\"\")"
+ ]
+}

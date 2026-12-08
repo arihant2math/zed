@@ -1,0 +1,12 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/testCargoProjects.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": null,
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "top_level": [
+  "val Project.testCargoProjects: TestCargoProjectsServiceImpl get() = cargoProjects as TestCargoProjectsServiceImpl"
+ ]
+}

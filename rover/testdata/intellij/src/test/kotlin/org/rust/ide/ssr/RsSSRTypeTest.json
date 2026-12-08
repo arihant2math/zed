@@ -1,0 +1,269 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/ssr/RsSSRTypeTest.kt",
+ "package": "org.rust.ide.ssr",
+ "class": "RsSSRTypeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSSRTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test Path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub struct Foo; }\n        mod bar { pub struct Foo; }\n        /*warning*/struct S1(Foo);/*warning**/\n        /*warning*/struct S2(foo::Foo);/*warning**/\n        /*warning*/struct S4(bar::Foo);/*warning**/\n        struct S5(Bar);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(Foo);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RefLikeType",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(&A);/*warning**/\n        struct S2(A);\n        struct S3(&mut A);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(&A);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RefLikeType refref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(&&A);/*warning**/\n        struct S2(&A);\n        struct S3(A);\n        struct S4(&mut A);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(&&A);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RefLikeType mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(&mut A);/*warning**/\n        struct S2(A);\n        struct S3(&A);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(&mut A);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RefLikeType star mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(*mut A);/*warning**/\n        struct S2(&mut A);\n        struct S3(&*mut A);\n        struct S4(A);\n        struct S5(&A);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(*mut A);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsLifetime QUOTE_IDENTIFIER",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1<'a>(&'a u32);/*warning**/\n        /*warning*/struct S2<'b>(&'b u32);/*warning**/\n        struct S3(&u32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(&\\''_ u32)"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsTypeArgumentList",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(x<T1>);/*warning**/\n        struct S2(x);\n        struct S3(x<T2>);\n        struct S4(T1);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(x<T1>);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsTypeArgumentList with 2 entries",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(X<u8, u8>);/*warning**/\n        /*warning*/struct S2(X<String, u8>);/*warning**/\n        struct S3(X<u8, u16>);\n        struct S4(X<u8>);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(X<'_, u8>);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsTypeArgumentList with 3 or 4 entries",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(X<A1, B1, B2, A2>);/*warning**/\n        /*warning*/struct S2(X<A1, B1, A2>);/*warning**/\n        struct S3(X<A1, B1, B2, B3, A2>);\n        struct S4(X<A1, A2>);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(X<A1, '_{1,2}, A2>);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsTypeParameterList",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1<T: T1 + T2 + 'static, U: Into<T3>>(u8);/*warning**/\n        /*warning*/struct S2<U: Into<T3>, T: T1 + T2 + 'static>(u8);/*warning**/\n        struct S3<'a, T: T1 + T2 + 'a, U: Into<T3>>(u8);\n        struct S4<T: T1 + T2, U: Into<T3>>(u8);\n        struct S5<T: T1 + 'static, U: Into<T3>>(u8);\n        struct S6<T: T1 + T2 + 'static>(u8);\n        struct S7<T, U>(u8);\n        struct S8<T: T1 + T2 + 'static, U: Into>(u8);\n        struct S9<U: Into<T3>>(u8);\n        struct S10(u8);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_<T: T1 + T2 + \\'static, U: Into<T3>>('_);"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsWherePred",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1<'a, T> where T: 'a {}/*warning**/\n        struct S2<'b, T> where T: 'b {}\n        struct S3<'a> where T: 'a {}\n        struct S4<'b, U> where U: 'b {}\n        struct S5<'a, T> where U: 'a {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_<\\'a, T> where T: \\'a {}"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Path RsConstParameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1<X, const Y: usize>([X; Y]);/*warning**/\n        struct S2<X, const Z: usize>([X; Y]);\n        struct S3<X, const Y: usize>([X; Z]);\n        struct S4<X, const Y: usize>([A; Y]);\n        struct S5<X, const Y: usize>([X; A]);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_<X, const Y: usize>([X; Y])"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

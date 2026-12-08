@@ -1,0 +1,98 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/expression/RsWithNotSurrounderTest.kt",
+ "package": "org.rust.ide.surroundWith.expression",
+ "class": "RsWithNotSurrounderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSurrounderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsWithNotSurrounder",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>true</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            !(true)<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            <selection>func()</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            !(func())<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>1234</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test number call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> i32 {\n            1234\n        }\n\n        fn main() {\n            <selection>func()</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

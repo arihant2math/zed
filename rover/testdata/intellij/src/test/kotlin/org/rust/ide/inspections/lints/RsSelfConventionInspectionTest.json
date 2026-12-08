@@ -1,0 +1,253 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsSelfConventionInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsSelfConventionInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSelfConventionInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test from",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn from_nothing(<warning descr=\"methods called `from_*` usually take no self; consider choosing a less ambiguous name\">self</warning>) -> T { T() }\n            fn from_ok(x: i32) -> T { T() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test into",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn into_u32(self) -> u32 { 0 }\n            fn into_u32_mut(mut self) -> u32 { 0 }\n            fn into_u16(<warning descr=\"methods called `into_*` usually take self by value; consider choosing a less ambiguous name\">&self</warning>) -> u16 { 0 }\n            fn <warning descr=\"methods called `into_*` usually take self by value; consider choosing a less ambiguous name\">into_without_self</warning>() -> u16 { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test to",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn to_a(self) -> u32 { 0 }\n            fn to_b(&self) -> u32 { 92 }\n            fn to_c(<warning descr=\"methods called `to_*` usually take self by reference or self by value; consider choosing a less ambiguous name\">&mut self</warning>) -> u32 { 92 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test to mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn to_a_mut(<warning descr=\"methods called `to_*_mut` usually take self by mutable reference; consider choosing a less ambiguous name\">self</warning>) -> u32 { 0 }\n            fn to_b_mut(<warning descr=\"methods called `to_*_mut` usually take self by mutable reference; consider choosing a less ambiguous name\">&self</warning>) -> u32 { 0 }\n            fn to_c_mut(&mut self) -> u32 { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test as",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn as_foo(<warning descr=\"methods called `as_*` usually take self by reference or self by mutable reference; consider choosing a less ambiguous name\">self</warning>) -> u32 { 0 }\n            fn as_bar(&self) -> u32 { 92 }\n            fn as_baz(&mut self) -> u32 { 92 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn is_awesome(<warning descr=\"methods called `is_*` usually take self by reference or no self; consider choosing a less ambiguous name\">self</warning>) {}\n            fn is_awesome_ref(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is suppressed for copyable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy)]\n        struct Copyable;\n        impl Copyable {\n            fn is_ok(self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is suppressed for copyable on trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::marker::Copy;\n        trait Copyable: Copy {\n            fn is_ok(self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppress to on trait impls but not on traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        trait Bar {\n            fn to_something(<warning descr=\"methods called `to_*` usually take self by reference or self by value; consider choosing a less ambiguous name\">&mut self</warning>) -> u32;\n        }\n        impl Bar for Foo {\n            fn to_something(self) -> u32 { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test arbitrary self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang=\"deref\"]\n        trait Deref {\n            type Target;\n        }\n\n        struct Wrapper<T>(T);\n\n        impl<T> Deref for Wrapper<T> {\n            type Target = T;\n        }\n\n        struct Foo;\n        impl Foo {\n            fn as_foo(self: Wrapper<Self>) -> u32 { 0 }\n            fn is_awesome(self: Wrapper<Self>) {}\n            fn from_nothing(<warning descr=\"methods called `from_*` usually take no self; consider choosing a less ambiguous name\">self: Wrapper<Self></warning>) -> u32 { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn as_foo(<warning descr=\"methods called `as_*` usually take self by reference or self by mutable reference; consider choosing a less ambiguous name\">self: Self</warning>) -> u32 { 0 }\n            fn as_foo_2(self: &Self) -> u32 { 0 }\n            fn as_foo_mut(self: &mut Self) -> u32 { 0 }\n            fn is_awesome(self: &Self) {}\n            fn into_foo(<warning descr=\"methods called `into_*` usually take self by value; consider choosing a less ambiguous name\">self: &Self</warning>) -> u32 { 0 }\n            fn into_foo_mut(<warning descr=\"methods called `into_*` usually take self by value; consider choosing a less ambiguous name\">self: &mut Self</warning>) -> u32 { 0 }\n            fn from_nothing(<warning descr=\"methods called `from_*` usually take no self; consider choosing a less ambiguous name\">self: Self</warning>) -> u32 { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            #[allow(clippy::wrong_self_convention)]\n            fn to_f32<'a>(a: String) -> Foo {\n                Foo\n            }\n\n            #[allow(clippy::style)]\n            fn from_string<'a>(&self) -> String {\n                3.7\n            }\n\n            #[allow(clippy::all)]\n            fn to_foo(self) -> String {\n                String::new()\n            }\n\n            #[allow(clippy)]\n            fn from_feet<'a>(&self) -> i32 {\n                7\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test global allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(clippy::wrong_self_convention)]\n\n        struct Foo;\n        impl Foo {\n            fn from_i32(self) -> i32 {\n                7\n            }\n\n            fn to_f32(self) -> Foo {\n                7.6\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

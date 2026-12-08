@@ -1,0 +1,77 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsParsingPerfTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsParsingPerfTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test stdlib source",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRustFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "sources"
+      },
+      {
+       "kind": "named",
+       "name": "ignored",
+       "value": {
+        "kind": "call",
+        "callee": "setOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "tests"
+         },
+         {
+          "kind": "string",
+          "value": "test"
+         },
+         {
+          "kind": "string",
+          "value": "doc"
+         },
+         {
+          "kind": "string",
+          "value": "etc"
+         },
+         {
+          "kind": "string",
+          "value": "grammar"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsParsingPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test stdlib source`() {\n        val sources = rustSrcDir()\n        checkRustFiles(\n            sources,\n            ignored = setOf(\"tests\", \"test\", \"doc\", \"etc\", \"grammar\")\n        )\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkRustFiles(directory: VirtualFile, ignored: Collection<String>) {\n        val files = collectRustFiles(directory, ignored)\n\n        repeatBenchmark { timings ->\n            for (file in files) {\n                val psi = file.toInMemoryPsiFile()\n\n                timings.measureSum(\"root\") {\n                    TreeUtil.ensureParsed(psi.node)\n                }\n\n                val lazyNodes = SyntaxTraverser.psiTraverser(psi)\n                    .expand { it.elementType !is ILazyParseableElementTypeBase }\n                    .filter { it.elementType is ILazyParseableElementTypeBase }\n                    .toList()\n\n                timings.measureSum(\"lazy docs\") {\n                    for (node in lazyNodes) {\n                        if (node is RsDocComment) {\n                            TreeUtil.ensureParsed(node.node)\n                        }\n                    }\n                }\n\n                timings.measureSum(\"lazy code blocks\") {\n                    for (node in lazyNodes) {\n                        if (node is RsBlock) {\n                            TreeUtil.ensureParsed(node.node)\n                        }\n                    }\n                }\n\n                timings.measureSum(\"lazy other\") {\n                    for (node in lazyNodes) {\n                        TreeUtil.ensureParsed(node.node)\n                    }\n                }\n            }\n        }\n    }",
+  "private fun collectRustFiles(directory: VirtualFile, ignored: Collection<String>): List<VirtualFile> {\n        val files = mutableListOf<VirtualFile>()\n        fullyRefreshDirectoryInUnitTests(directory)\n        VfsUtilCore.visitChildrenRecursively(directory, object : VirtualFileVisitor<Void>() {\n            override fun visitFileEx(file: VirtualFile): Result {\n                if (file.isDirectory && file.name in ignored) return SKIP_CHILDREN\n                if (file.fileType != RsFileType) return CONTINUE\n\n                files += file\n\n                return CONTINUE\n            }\n        })\n        return files\n    }",
+  "private fun VirtualFile.toInMemoryPsiFile(): PsiFile {\n        return PsiFileFactory.getInstance(project).createFileFromText(\n            name,\n            fileType,\n            String(contentsToByteArray()),\n            LocalTimeCounter.currentTime(),\n            true,\n            false\n        )\n    }",
+  "private fun rustSrcDir(): VirtualFile = WithStdlibRustProjectDescriptor.stdlib!!"
+ ]
+}

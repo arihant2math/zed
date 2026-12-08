@@ -1,0 +1,63 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/search/RsUsageViewTreeTest.kt",
+ "package": "org.rust.ide.search",
+ "class": "RsUsageViewTreeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test grouping function usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n          //^\n\n        fn bar() {\n            foo();\n        }\n\n        fn baz() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <root> (2)\n         Function\n          foo\n         Usages in Project Files (2)\n          function call (2)\n           main.rs (2)\n            6foo();\n            10foo();\n    "
+      }
+     ],
+     "defined_in": "RsUsageViewTreeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test grouping struct usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n             //^\n            a: usize,\n        }\n\n        impl S {}\n        impl S {}\n\n        fn foo(s1: &S) {}\n\n        fn bar() {\n            let s1 = S { a: 1 };\n            let a = 1;\n            let s2 = S { a };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <root> (5)\n         Struct\n          S\n         Usages in Project Files (5)\n          impl (2)\n           main.rs (2)\n            7impl S {}\n            8impl S {}\n          init struct (2)\n           main.rs (2)\n            13let s1 = S { a: 1 };\n            15let s2 = S { a };\n          type reference (1)\n           main.rs (1)\n            10fn foo(s1: &S) {}\n    "
+      }
+     ],
+     "defined_in": "RsUsageViewTreeTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        val settings = UsageViewSettings.instance\n        XmlSerializerUtil.copyBean(settings.state, originalSettings)\n\n        settings.isGroupByFileStructure = false\n        settings.isGroupByModule = false\n        settings.isGroupByPackage = false\n        settings.isGroupByUsageType = true\n        settings.isGroupByScope = false\n    }",
+  "override fun tearDown() {\n        UsageViewSettings.instance.loadState(originalSettings)\n        super.tearDown()\n    }",
+  "private fun doTestByText(@Language(\"Rust\") code: String, representation: String) {\n        InlineFile(code)\n        val source = findElementInEditor<RsNamedElement>()\n\n        val textRepresentation = myFixture.getUsageViewTreeTextRepresentation(source)\n        assertEquals(representation.trimIndent(), textRepresentation.trimIndent())\n    }"
+ ],
+ "properties": [
+  "private val originalSettings = UsageViewSettings()"
+ ]
+}

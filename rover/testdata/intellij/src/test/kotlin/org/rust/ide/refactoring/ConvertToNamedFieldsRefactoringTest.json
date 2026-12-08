@@ -1,0 +1,247 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/ConvertToNamedFieldsRefactoringTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "ConvertToNamedFieldsRefactoringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test (pub usize,/*caret*/ i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {\n            pub _0: usize,\n            _1: i32,\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test (/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {}\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Test{\n            A(usize,/*caret*/ i32),\n            B\n        }\n        fn main(){\n            let Test::A(a, b) = Test::A(0, 0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Test{\n            A { _0: usize, _1: i32 },\n            B\n        }\n        fn main(){\n            let Test::A { _0: a, _1: b } = Test::A {\n                _0: 0,\n                _1: 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert tuple literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize,/*caret*/ i32);\n        fn main (){\n            let a = Test(0, 0);\n            let Test{0: a, 1: b}= Test{0: 0, 1: 0};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {\n            pub _0: usize,\n            _1: i32,\n        }\n\n        fn main (){\n            let a = Test {\n                _0: 0,\n                _1: 0\n            };\n            let Test{ _0: a, _1: b}= Test{ _0: 0, _1: 0};\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert field access",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize,/*caret*/ i32);\n        fn main (){\n            let var = Test(0, 0);\n            let x = var.0;\n            let x = var.1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {\n            pub _0: usize,\n            _1: i32,\n        }\n\n        fn main (){\n            let var = Test {\n                _0: 0,\n                _1: 0\n            };\n            let x = var._0;\n            let x = var._1;\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize,/*caret*/ i32);\n        fn main (){\n            let var = Test(0, 0);\n            let Test(a, b) = &var;\n            let Test(ref a, mut b) = &var;\n            let Test(a, _) = &var;\n            let Test(a, ..) = &var;\n            let Test(.. ,b) = &var;\n            let Test(_, b) = &var;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {\n            pub _0: usize,\n            _1: i32,\n        }\n\n        fn main (){\n            let var = Test {\n                _0: 0,\n                _1: 0\n            };\n            let Test { _0: a, _1: b } = &var;\n            let Test { _0: ref a, _1: mut b } = &var;\n            let Test { _0: a, _1: _ } = &var;\n            let Test { _0: a, .. } = &var;\n            let Test { _1: b, .. } = &var;\n            let Test { _0: _, _1: b } = &var;\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(/*caret*/u32);\n        impl S {\n            fn new(v: u32) -> S {\n                S(v)\n            }\n        }\n\n        fn main() {\n            let s = S::new(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            _0: u32,\n        }\n\n        impl S {\n            fn new(v: u32) -> S {\n                S { _0: v }\n            }\n        }\n\n        fn main() {\n            let s = S::new(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function call in mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod nested {\n            pub struct S(/*caret*/pub u32);\n            impl S {\n                pub fn new(v: u32) -> S {\n                    S(v)\n                }\n            }\n        }\n\n        fn main() {\n            let s1 = nested::S(1);\n            let s2 = nested::S::new(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod nested {\n            pub struct S {\n                pub _0: u32,\n            }\n\n            impl S {\n                pub fn new(v: u32) -> S {\n                    S { _0: v }\n                }\n            }\n        }\n\n        fn main() {\n            let s1 = nested::S { _0: 1 };\n            let s2 = nested::S::new(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test/*caret*/<T>(T) where T: Trait ;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T> where T: Trait {\n            _0: T,\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause (multiline)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test/*caret*/<T1, T2>(T1, T2)\n            where\n                T1: Trait,\n                T2: Trait;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T1, T2>\n            where\n                T1: Trait,\n                T2: Trait\n        {\n            _0: T1,\n            _1: T2,\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert Self in impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test/*caret*/(i32);\n        impl Test {\n            fn new() -> Self {\n                Self(0)\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test {\n            _0: i32,\n        }\n\n        impl Test {\n            fn new() -> Self {\n                Self { _0: 0 }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToNamedFieldsRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doAvailableTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        InlineFile(before.trimIndent()).withCaret()\n        myFixture.launchAnAction(\"Rust.RsConvertToNamedFields\")\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }"
+ ]
+}

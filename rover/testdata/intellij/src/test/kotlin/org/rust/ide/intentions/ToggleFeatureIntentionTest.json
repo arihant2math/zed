@@ -1,0 +1,156 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ToggleFeatureIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ToggleFeatureIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ToggleFeatureIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.ATTR_PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "SkipTestWrapping"
+    },
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<selection>feature = \"foo\"</selection>)]\n        #[cfg(not(<selection>feature = \"foo\"</selection>))]\n        #[cfg_attr(<selection>feature = \"foo\"</selection>, foobar)]\n        #[cfg_attr(foo, cfg_attr(<selection>feature = \"foo\"</selection>, foobar))]\n        #[cfg_attr(foobar, feature = \"foo\")]\n        #[foobar(feature = \"foo\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"bar\"/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enable",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\"/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "symbol",
+       "name": "FeatureState.Disabled"
+      }
+     ],
+     "defined_in": "ToggleFeatureIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disable",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\"/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "symbol",
+       "name": "FeatureState.Enabled"
+      }
+     ],
+     "defined_in": "ToggleFeatureIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, featureName: String, initialState: FeatureState) {\n        val cargoProject = project.cargoProjects.singleProject()\n        val pkg = cargoProject.workspaceOrFail().packages.single { it.origin == PackageOrigin.WORKSPACE }\n        val feature = pkg.features.find { it.name == featureName } ?: error(\"Feature $featureName not found in test\")\n        project.cargoProjects.modifyFeatures(cargoProject, setOf(feature), initialState)\n\n        InlineFile(code.trimIndent()).withCaret()\n        val previewChecker = launchAction()\n\n        val cargoProjectRefreshed = project.cargoProjects.singleProject()\n        val pkgRefreshed = cargoProjectRefreshed.workspaceOrFail().packages.single { it.origin == PackageOrigin.WORKSPACE }\n\n        assertEquals(!initialState, pkgRefreshed.featureState[featureName])\n        previewChecker.checkPreview()\n    }"
+ ],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

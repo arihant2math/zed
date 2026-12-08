@@ -1,0 +1,76 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsCrateDocLineMarkerProviderTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsCrateDocLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test documentation link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(windows))]\n        extern crate dep_lib_target;             // - Open documentation for `dep_lib`\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test documentation link with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate dep_lib_target as dlib;     // - Open documentation for `dep_lib`\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no documentation link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate nosrc_lib;                  // It's a package name, no documentation\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

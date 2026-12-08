@@ -1,0 +1,161 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsMethodNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsMethodNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsMethodNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn met_ok(&self) {}\n            fn <warning descr=\"Method `MET_BAR` should have a snake case name such as `met_bar`\">MET_BAR</warning>(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test methods suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        struct Foo {}\n        impl Foo {\n            fn MET_BAR(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test methods fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `met_bar`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn <warning descr=\"Method `MetBar` should have a snake case name such as `met_bar`\">MetB<caret>ar</warning>(&self) {}\n        }\n        fn method_use() {\n            let f = Foo {};\n            f.MetBar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn met_bar(&self) {}\n        }\n        fn method_use() {\n            let f = Foo {};\n            f.met_bar();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn met_ok() {}\n            fn <warning descr=\"Method `MET_BAR` should have a snake case name such as `met_bar`\">MET_BAR</warning>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait methods suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            #[allow(non_snake_case)]\n            fn MET_BAR() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct  Foo {}\n        impl Foo {\n            fn 测试函数(&self) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn 特质函数(){ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

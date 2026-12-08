@@ -1,0 +1,314 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/UnwrapToMatchIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "UnwrapToMatchIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "UnwrapToMatchIntention::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test option base case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: Option<i32> = Some(42);\n            let a = a.unwrap/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: Option<i32> = Some(42);\n            let a = match a {\n                Some(x) => x,\n                None => todo!(),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test result base case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: Result<i32, &str> = Ok(42);\n            let a = a.unwrap/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: Result<i32, &str> = Ok(42);\n            let a = match a {\n                Ok(x) => x,\n                Err(_) => todo!(),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - redundant whitespaces are ignored",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a : Option<&str> = None;\n            let a = a           .\n\n                unwrap()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a : Option<&str> = None;\n            let a = match a {\n                Some(x) => x,\n                None => todo!(),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain of dot expessions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = Test{};\n            a.b().unwrap/*caret*/().d().e().f();\n        }\n\n        struct Test {}\n\n        impl Test {\n            fn b(&self) -> Option<i32> {\n                Some(42)\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = Test{};\n            match a.b() {\n                Some(x) => x,\n                None => todo!(),\n            }.d().e().f();\n        }\n\n        struct Test {}\n\n        impl Test {\n            fn b(&self) -> Option<i32> {\n                Some(42)\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unwrap() as method call parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = Some(50);\n            f(a, b.unwrap/*caret*/(), c)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = Some(50);\n            f(a, match b {\n                Some(x) => x,\n                None => todo!(),\n            }, c)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expression with unwrap() result",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, &str> = Err(\"test\");\n            let x = x.unwrap/*caret*/() + 42;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, &str> = Err(\"test\");\n            let x = match x {\n                Ok(x) => x,\n                Err(_) => todo!(),\n            } + 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain of unwrap()-s",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(Some(Some(42)));\n            let x = x.unwrap().unwrap/*caret*/().unwrap();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(Some(Some(42)));\n            let x = match x.unwrap() {\n                Some(x) => x,\n                None => todo!(),\n            }.unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - nor Option or Result type being unwrapped",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum Foobar {\n                Foo,\n                Bar\n            }\n\n            let a = Foo;\n            a.unwrap/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - type cannot be inferred",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            a.unwrap/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - brackets missing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         fn main() {\n            let a = Some(5);\n            let a = a.unwrap/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - incorrect method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         fn main() {\n            let a = Some(5);\n            let a = a.unwra/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - no unwrap() call receiver",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         fn foo(a: Option<i32>) {\n            let a = unwrap/*caret*/();\n         }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - unwrap() call with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         fn main() {\n            let a = Some(5);\n            let a = unwrap/*caret*/(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - call with blank type specialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = Some(5);\n            let a = a.unwrap::<>/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base case - call with non-blank type specialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = Some(5);\n            let a = a.unwrap::<i32>/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

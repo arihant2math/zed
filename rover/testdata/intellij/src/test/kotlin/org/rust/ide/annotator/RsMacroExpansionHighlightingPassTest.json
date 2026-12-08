@@ -1,0 +1,188 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsMacroExpansionHighlightingPassTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsMacroExpansionHighlightingPassTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test attributes inside macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingInsideMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <ATTRIBUTE>#[doc = \"\"]</ATTRIBUTE>\n        fn <FUNCTION>main</FUNCTION>() {\n            <ATTRIBUTE>#![crate_type = <STRING>\"lib\"</STRING>]</ATTRIBUTE>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionHighlightingPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlightingInsideMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE>#[cfg(not(intellij_rust))]\n        fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionHighlightingPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes under attribute proc macro",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use <CRATE>test_proc_macros</CRATE>::<FUNCTION>attr_as_is</FUNCTION>;\n\n        <ATTRIBUTE>#[<FUNCTION>attr_as_is</FUNCTION>]</ATTRIBUTE>\n        <ATTRIBUTE>#[allow(foo)]</ATTRIBUTE>\n        fn <FUNCTION>main</FUNCTION>() {\n            <ATTRIBUTE>#![crate_type = <STRING>\"lib\"</STRING>]</ATTRIBUTE>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes under attribute proc macro 2",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use <CRATE>test_proc_macros</CRATE>::<FUNCTION>attr_as_is</FUNCTION>;\n\n        <ATTRIBUTE>#[<FUNCTION>attr_as_is</FUNCTION>]</ATTRIBUTE>\n        <ATTRIBUTE>#[<FUNCTION>attr_as_is</FUNCTION>]</ATTRIBUTE>\n        <ATTRIBUTE>#[allow(foo)]</ATTRIBUTE>\n        fn <FUNCTION>main</FUNCTION>() {\n            <ATTRIBUTE>#![crate_type = <STRING>\"lib\"</STRING>]</ATTRIBUTE>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite recursive macro",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionManager.Testmarks.TooDeepExpansion::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => { foo!($ i) };\n        }\n        fn main() {\n            let _ = foo!(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkHighlightingInsideMacro(@Language(\"Rust\") text: String) {\n        checkHighlighting(\"\"\"\n            macro_rules! as_is {\n                ($($ t:tt)*) => {$($ t)*};\n            }\n            as_is! {\n                $text\n            }\n        \"\"\")\n    }",
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(RsColor.values().map(RsColor::testSeverity))\n    }",
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> =\n        RsAnnotationTestFixture(\n            this,\n            myFixture,\n            annotatorClasses = listOf(\n                RsHighlightingAnnotator::class,\n                RsAttrHighlightingAnnotator::class,\n                RsCfgDisabledCodeAnnotator::class\n            )\n        )"
+ ]
+}

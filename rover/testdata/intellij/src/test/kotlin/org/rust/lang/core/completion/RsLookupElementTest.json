@@ -1,0 +1,1065 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsLookupElementTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsLookupElementTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) -> Option<String> {}\n          //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "Option<String>"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn foo(&self, x: i32) {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "()"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait by method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn foo(&self, x: i32);\n        }\n        struct S;\n        impl T for S {\n            fn foo(&self, x: i32) {\n              //^\n                unimplemented!()\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32) of T"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "()"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const item with non-const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: S = unimplemented!();\n            //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "S"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const item with evaluated const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 0;\n            //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": " = 0"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const item with unevaluated const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 2 + 2;\n            //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": " = 4"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static C: S = unimplemented!();\n             //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "S"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(f32, i64);\n             //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(f32, i64)"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi-line tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(\n             //^\n            f32,\n            i64\n        );\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(f32, i64)"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: String }\n             //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": " { ... }"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X, Y }\n           //^\n    "
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum struct variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X {} }\n               //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": " { ... }"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "E"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum tuple variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X(i32, String) }\n               //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(i32, String)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "E"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi-line enum tuple variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            X(\n          //^\n                i32,\n                String\n            )\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(i32, String)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "E"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test named field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: String }\n                   //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "String"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "isBold",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkInner",
+     "type_args": [
+      "RsTupleFieldDecl"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(String);\n                 //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "String"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "isBold",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test {\n            ($ test:expr) => ($ test)\n                //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "expr"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! test { () => () }\n                     //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "!"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro test() {}\n              //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "!"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bang proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro]\n        pub fn function_like_as_is(input: TokenStream) -> TokenStream { input }\n               //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "!"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        fn foo() {}\n          //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "()"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "()"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "isStrikeout",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated const item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        const C: S = unimplemented!();\n            //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "S"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "isStrikeout",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        enum E { X, Y }\n           //^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "isStrikeout",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "presentation.icon"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "presentation.itemText"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test mod`() {\n        myFixture.configureByText(\"foo.rs\", \"\")\n        val lookup = createLookupElement(\n            SimpleScopeEntry(\"foo\", myFixture.file as RsFile, TYPES),\n            RsCompletionContext()\n        )\n        val presentation = lookup.presentation\n        assertNotNull(presentation.icon)\n        assertEquals(\"foo\", presentation.itemText)\n    }"
+  },
+  {
+   "name": "test generic field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A> { foo: A }\n\n        fn main() {\n            let s = S { foo: 0 };\n            s.foo;\n             //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "isBold",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic method (impl)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        impl <B> S<B> {\n            fn foo(&self, x: B) -> B { x }\n        }\n\n        fn main() {\n            let s = S(0);\n            s.foo;\n             //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic method (trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        trait T<B> {\n            fn foo(&self, x: B) -> B { x }\n        }\n\n        impl <C> T<C> for S<C> {\n        }\n\n        fn main() {\n            let s = S(0);\n            s.foo;\n             //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic method (impl trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        trait T<B> {\n            fn foo(&self, x: B) -> B;\n        }\n\n        impl <C> T<C> for S<C> {\n            fn foo(&self, x: C) -> C { x }\n        }\n\n        fn main() {\n            let s = S(0);\n            s.foo;\n             //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32) of T<i32>"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic method (impl trait for reference)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        trait T<B> {\n            fn foo(&self, x: B) -> B;\n        }\n\n        impl <C> T<C> for &S<C> {\n            fn foo(&self, x: C) -> C { x }\n        }\n\n        fn main() {\n            let s = &S(0);\n            s.foo;\n             //^\n        }\n\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(&self, x: i32) of T<i32>"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic function (impl)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        impl <B> S<B> {\n            fn foo(x: B) -> B { x }\n        }\n\n        fn main() {\n            S::<i32>::foo;\n                     //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic function (trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        trait T<B> {\n            fn foo(x: B) -> B { x }\n        }\n\n        impl <C> T<C> for S<C> {\n        }\n\n        fn main() {\n            S::<i32>::foo;\n                     //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(x: i32)"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic function (impl trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(A);\n\n        trait T<B> {\n            fn foo(x: B) -> B;\n        }\n\n        impl <C> T<C> for S<C> {\n            fn foo(x: C) -> C { x }\n        }\n\n        fn main() {\n            S::<i32>::foo;\n                     //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "(x: i32) of T<i32>"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "i32"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkProvider",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>(i32);\n\n        trait T<const M: usize> {\n            fn foo();\n        }\n\n        impl <const K: usize> T<{ K }> for S<{ K }> {\n            fn foo() {}\n        }\n\n        fn main() {\n            S::<1>::foo;\n                   //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "tailText",
+       "value": {
+        "kind": "string",
+        "value": "() of T<1>"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "typeText",
+       "value": {
+        "kind": "string",
+        "value": "()"
+       }
+      }
+     ],
+     "defined_in": "RsLookupElementTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun check(\n        @Language(\"Rust\") code: String,\n        tailText: String? = null,\n        typeText: String? = null,\n        isBold: Boolean = false,\n        isStrikeout: Boolean = false\n    ) = checkInner<RsNamedElement>(code, tailText, typeText, isBold, isStrikeout)",
+  "private inline fun <reified T> checkInner(\n        @Language(\"Rust\") code: String,\n        tailText: String? = null,\n        typeText: String? = null,\n        isBold: Boolean = false,\n        isStrikeout: Boolean = false\n    ) where T : NavigatablePsiElement, T : RsElement {\n        if (\"//-\" in code) {\n            fileTreeFromText(code).createAndOpenFileWithCaretMarker()\n        } else {\n            InlineFile(code)\n        }\n\n        val element = findElementInEditor<T>()\n        val lookup = createLookupElement(\n            SimpleScopeEntry(element.name!!, element as RsElement, TYPES_N_VALUES),\n            RsCompletionContext()\n        )\n\n        checkLookupPresentation(\n            lookup,\n            tailText = tailText,\n            typeText = typeText,\n            isBold = isBold,\n            isStrikeout = isStrikeout\n        )\n    }",
+  "private fun checkProvider(\n        @Language(\"Rust\") code: String,\n        tailText: String? = null,\n        typeText: String? = null,\n        isBold: Boolean = false,\n        isStrikeout: Boolean = false\n    ) {\n        InlineFile(code)\n        val element = findElementInEditor<RsReferenceElement>()\n        val context = RsCompletionContext(element)\n\n        val lookups = mutableListOf<LookupElement>()\n        val result = object : CompletionResultSet(PrefixMatcher.ALWAYS_TRUE, null, null) {\n            override fun caseInsensitive(): CompletionResultSet = this\n            override fun withPrefixMatcher(matcher: PrefixMatcher): CompletionResultSet = this\n            override fun withPrefixMatcher(prefix: String): CompletionResultSet = this\n            override fun restartCompletionOnPrefixChange(prefixCondition: ElementPattern<String>?) {}\n            override fun addLookupAdvertisement(text: String) {}\n            override fun withRelevanceSorter(sorter: CompletionSorter): CompletionResultSet = this\n            override fun restartCompletionWhenNothingMatches() {}\n            override fun addElement(element: LookupElement) {\n                lookups.add(element)\n            }\n        }\n\n        RsCommonCompletionProvider.addCompletionVariants(element, result, context, MultiMap())\n        if (element is RsMethodOrField) {\n            RsCommonCompletionProvider.addMethodAndFieldCompletion(element, result, context)\n        }\n\n        val lookup = lookups.single {\n            val namedElement = it.psiElement as? RsNamedElement\n            namedElement?.name == element.referenceName\n        }\n        checkLookupPresentation(\n            lookup,\n            tailText = tailText,\n            typeText = typeText,\n            isBold = isBold,\n            isStrikeout = isStrikeout\n        )\n    }",
+  "private fun checkLookupPresentation(\n        lookup: LookupElement,\n        tailText: String?,\n        typeText: String?,\n        isBold: Boolean,\n        isStrikeout: Boolean\n    ) {\n        val presentation = lookup.presentation\n\n        assertNotNull(\"Item icon should be not null\", presentation.icon)\n        assertEquals(\"Tail text mismatch\", tailText, presentation.tailText)\n        assertEquals(\"Type text mismatch\", typeText, presentation.typeText)\n        assertEquals(\"Bold text attribute mismatch\", isBold, presentation.isItemTextBold)\n        assertEquals(\"Strikeout text attribute mismatch\", isStrikeout, presentation.isStrikeout)\n    }"
+ ]
+}

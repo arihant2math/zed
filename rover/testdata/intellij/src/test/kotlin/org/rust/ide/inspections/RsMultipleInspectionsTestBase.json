@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsMultipleInspectionsTestBase.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsMultipleInspectionsTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> {\n        return RsAnnotationTestFixture(this, myFixture, inspectionClasses = inspectionClasses.toList())\n    }"
+ ]
+}

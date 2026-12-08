@@ -1,0 +1,64 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsFormatMacroAnnotatorToolchainTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsFormatMacroAnnotatorToolchainTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainAnnotatorTestBase",
+  "RsWithToolchainAnnotationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsFormatMacroAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ExpandMacros"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test log macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            log = \"0.4\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use std::fmt;\n                struct S;\n                impl fmt::Display for S {\n                    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n                }\n\n                /*caret*/\n                fn main() {\n                    log::trace!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::debug!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::info!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::warn!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::error!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::log!(log::Level::Warn, \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                }\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsWithToolchainAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test log macro`() = check {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            log = \"0.4\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use std::fmt;\n                struct S;\n                impl fmt::Display for S {\n                    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n                }\n\n                /*caret*/\n                fn main() {\n                    log::trace!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::debug!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::info!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::warn!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::error!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::log!(log::Level::Warn, \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                }\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test log macro with target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            log = \"0.4\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use std::fmt;\n                struct S;\n                impl fmt::Display for S {\n                    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n                }\n\n                /*caret*/\n                fn main() {\n                    log::debug!(target: \"events\", \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::log!(target: \"events\", log::Level::Warn, \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                }\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsWithToolchainAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test log macro with target`() = check {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            log = \"0.4\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use std::fmt;\n                struct S;\n                impl fmt::Display for S {\n                    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n                }\n\n                /*caret*/\n                fn main() {\n                    log::debug!(target: \"events\", \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                    log::log!(target: \"events\", log::Level::Warn, \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n                }\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(RsColor.values().map(RsColor::testSeverity))\n    }"
+ ]
+}

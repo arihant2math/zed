@@ -1,0 +1,353 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddStructFieldsPatIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddStructFieldsPatIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddStructFieldsPatIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple case match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { a, b, ./*caret*/. } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { a, b, c, d /*caret*/} => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fields match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { ./*caret*/. } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { a, b, c, d /*caret*/} => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple let expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, ./*caret*/. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, c, d /*caret*/} = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fields let expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { ./*caret*/. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, c, d /*caret*/} = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match one field missing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { a, b, c, ./*caret*/. } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            match foo {\n                Foo { a, b, c, d /*caret*/} => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let one field missing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, c, ./*caret*/. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, c, d /*caret*/} = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order with existing 2 last fields in descending order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { d, c, ./*caret*/. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, d, c /*caret*/} = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filling order with the second field existing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { b, ./*caret*/. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n            d: i32,\n        }\n        fn f(foo: Foo) {\n            let Foo { a, b, c, d /*caret*/} = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with dots",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n        fn f(foo: Foo) {\n            match foo {\n                Foo (a, b, ./*caret*/.) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n        fn f(foo: Foo) {\n            match foo {\n                Foo (a, b, _0/*caret*/) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with no spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n\n        fn f(foo: Foo) {\n            let Foo {a,b,./*caret*/.} = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n\n        fn f(foo: Foo) {\n            let Foo {a,b,/*caret*/ c } = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with no spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n        fn f(foo: Foo) {\n            match foo {\n                Foo (a,b,./*caret*/.) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n        fn f(foo: Foo) {\n            match foo {\n                Foo (a, b, _0/*caret*/) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intention not available in range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            match 1 {\n                0./*caret*/.2 => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with dots in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, ./*caret*/., c) = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, _0/*caret*/, c) = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with dots in the middle and trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, ./*caret*/., c,) = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, _0/*caret*/, c,) = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with dots in the middle and 4 fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, ./*caret*/., c) = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, _0/*caret*/, _1, c) = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with dots in the middle and 5 fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, ./*caret*/., c) = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32, i32, i32, i32);\n\n        fn f(foo: Foo) {\n            let Foo (a, _0/*caret*/, _1, _2, c) = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

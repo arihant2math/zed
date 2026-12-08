@@ -1,0 +1,735 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/match/RsUnreachablePatternsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.match",
+ "class": "RsUnreachablePatternsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnreachablePatternsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple boolean useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => {}\n                false => {}\n                <warning descr=\"Unreachable pattern\">true</warning> => {}\n                <warning descr=\"Unreachable pattern\">true</warning> => {}\n                <warning descr=\"Unreachable pattern\">false</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unreachable match arm"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            match x {\n                y => {}\n                <warning descr=\"Unreachable pattern\">z/*caret*/</warning> => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            match x {\n                y => {}\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test integer literals useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2;\n            match a {\n                123 => {}\n                <warning descr=\"Unreachable pattern\">0x7B</warning> => {},\n                <warning descr=\"Unreachable pattern\">0o173</warning> => {},\n                <warning descr=\"Unreachable pattern\">0b01_11_10_11</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple double useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 9.9;\n            match a {\n                1.0 => {}\n                2.3 => {}\n                3.6 => {}\n                <warning descr=\"Unreachable pattern\">2.3</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple string useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"str\";\n            match a {\n                \"test\" => {}\n                \"test2\" => {}\n                <warning descr=\"Unreachable pattern\">\"test\"</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple char useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'h';\n            match a {\n                'c' => {}\n                'd' => {}\n                <warning descr=\"Unreachable pattern\">'c'</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple range useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2;\n            match a {\n                0...10 => {}\n                <warning descr=\"Unreachable pattern\">3...8</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple path enum useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn main() {\n            let a = E::A;\n            match a {\n                E::A => {}\n                E::B => {}\n                <warning descr=\"Unreachable pattern\">E::A</warning> => {}\n                <warning descr=\"Unreachable pattern\">E::B</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple path struct wfUseless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            match a {\n                S => {}\n                <warning descr=\"Unreachable pattern\">S</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with boolean useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(bool) }\n        fn main() {\n            let a = E::A(true);\n            match a {\n                E::A(true) => {}\n                E::A(false) => {}\n                <warning descr=\"Unreachable pattern\">E::A(true)</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with int useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let a = E::A(2);\n            match a {\n                E::A(3) => {}\n                E::A(5) => {}\n                <warning descr=\"Unreachable pattern\">E::A(3)</warning> => {}\n                E::A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with double useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(f64) }\n        fn main() {\n            let a = E::A(2.3);\n            match a {\n                E::A(3.6) => {}\n                E::A(5.8) => {}\n                <warning descr=\"Unreachable pattern\">E::A(3.6)</warning> => {}\n                E::A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with string useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(str) }\n        fn main() {\n            let a = E::A(\"str\");\n            match a {\n                E::A(\"test\") => {}\n                E::A(\"test2\") => {}\n                <warning descr=\"Unreachable pattern\">E::A(\"test\")</warning> => {}\n                E::A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with char useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(char) }\n        fn main() {\n            let a = E::A('c');\n            match a {\n                E::A('d') => {}\n                E::A('b') => {}\n                <warning descr=\"Unreachable pattern\">E::A('b')</warning> => {}\n                E::A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with path enum useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        enum F { A(E) }\n        fn main() {\n            let a = F::A(E::A);\n            match a {\n                F::A(E::A) => {}\n                F::A(E::B) => {}\n                <warning descr=\"Unreachable pattern\">F::A(E::A)</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with path struct wf useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { A(S) }\n        fn main() {\n            let a = E::A(S);\n            match a {\n                E::A(S) => {}\n                <warning descr=\"Unreachable pattern\">E::A(S)</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with enum useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        enum F { A(str), B(E) }\n        enum G { A(F) }\n        fn main() {\n            let a = G::A(F::B(E::A(2)));\n            match a {\n                G::A(F::B(E::A(3))) => {}\n                G::A(F::B(E::A(x))) => {}\n                G::A(F::B(E::B)) => {}\n                G::A(F::A(\"str\")) => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::B(E::A(5)))</warning> => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::B(E::A(_)))</warning> => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::B(E::B))</warning> => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::B(_))</warning> => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::A(\"str\"))</warning> => {}\n                G::A(F::A(_)) => {}\n                <warning descr=\"Unreachable pattern\">G::A(F::A(\"str2\"))</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum useless pattern with guard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unreachable pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B(i32) }\n        fn foo(e: E) {\n            match e {\n                E::A(_) => {}\n                E::B(x) | <warning descr=\"Unreachable pattern\">E::A(x)/*caret*/</warning> if x > 0 => {}\n                E::B(_) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B(i32) }\n        fn foo(e: E) {\n            match e {\n                E::A(_) => {}\n                E::B(x) if x > 0 => {}\n                E::B(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with boolean useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: bool }\n        fn main() {\n            let a = S { a: true };\n            match a {\n                S { a: true } => {}\n                S { a: false } => {}\n                <warning descr=\"Unreachable pattern\">S { a: true }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a }</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with int useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let a = S { a: 1 };\n            match a {\n                S { a: 3 } => {}\n                S { a: 4 } => {}\n                <warning descr=\"Unreachable pattern\">S { a: 3 }</warning> => {}\n                S { a } => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with double useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: f64 }\n        fn main() {\n            let a = S { a: 1.6 };\n            match a {\n                S { a: 3.4 } => {}\n                S { a: 4.1 } => {}\n                <warning descr=\"Unreachable pattern\">S { a: 3.4 }</warning> => {}\n                S { a } => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with string useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: str }\n        fn main() {\n            let a = S { a: \"str\" };\n            match a {\n                S { a: \"test\" } => {}\n                S { a: \"test2\" } => {}\n                <warning descr=\"Unreachable pattern\">S { a: \"test\" }</warning> => {}\n                S { a } => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with char useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: char }\n        fn main() {\n            let a = S { a: 'c' };\n            match a {\n                S { a: 'w' } => {}\n                S { a: 'c' } => {}\n                <warning descr=\"Unreachable pattern\">S { a: 'w' }</warning> => {}\n                S { a } => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with path enum useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        struct S { a: E }\n        fn main() {\n            let a = S { a: E::A };\n            match a {\n                S { a: E::A } => {}\n                S { a: E::B } => {}\n                <warning descr=\"Unreachable pattern\">S { a: E::A }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with path struct wfUseless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct E;\n        struct S { a: E }\n        fn main() {\n            let a = S { a: E };\n            match a {\n                S { a: E } => {}\n                <warning descr=\"Unreachable pattern\">S { a: E }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a }</warning> => {}\n                <warning descr=\"Unreachable pattern\">S { a: x }</warning> => {}\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with struct useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct E { a: i32, b: char }\n        struct S { a: E }\n        fn main() {\n            let a = S { a: E {a: 2, b: 'c'} };\n            match a {\n                S { a: E { a: 2, b: 'w' } } => {}\n                <warning descr=\"Unreachable pattern\">S { a: E { b: 'w', a: 2 } }</warning> => {}\n                S { a: E { a: _, b: 'w' } } => {}\n                <warning descr=\"Unreachable pattern\">S { a: E { b: 'w', a: 999 } }</warning> => {}\n                S { a: E { a: _, b: _ } } => {}\n                <warning descr=\"Unreachable pattern\">_</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref pattern useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        enum E { A, B(S) }\n\n        fn foo(e: E) {\n            match e {\n                E::A => {}\n                E::B(ref s) if s.x > 0 => {}\n                E::B(s) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first ref pattern useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        enum E { A, B(S) }\n\n        fn foo(e: E) {\n            match e {\n                E::B(ref s) if s.x > 0 => {}\n                E::B(s) => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test integer literals useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(n: i32) {\n            match n {\n                123 => {}\n                0x7C => {}\n                0o175 => {}\n                0b01_11_11_10 => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: MyEnum) {\n            match s {\n                MyEnum::A => {}\n                MyEnum::B => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const ONE: i32 = 1;\n        const TWO: i32 = 2;\n        fn foo(n: i32) {\n            match n {\n                ONE => {}\n                TWO => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            match &e {\n                A(x) => {}\n                B => {}\n            }\n            match &e {\n                B => {}\n                A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match reference useful",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            match e {\n                &A(x) => {}\n                &B => {}\n            }\n            match &e {\n                &B => {}\n                &A(x) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const int expr evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        const MAX: i32 = 10;\n        const MIN: i32 = -10;\n        const MID: i32 = (MAX + MIN) / 2;\n    //- foo.rs\n        use super::{MAX, MIN, MID};\n        fn foo(v: i32) {\n            match v/*caret*/ {\n                1 => {}\n                MIN...MAX => {}\n                <warning descr=\"Unreachable pattern\">-3</warning> => {}\n                <warning descr=\"Unreachable pattern\">-5..MID</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const bool expr evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        const TRUE: bool = true;\n        const FALSE: bool = !TRUE;\n        const VALUE: bool = FALSE && true || TRUE;\n    //- foo.rs\n        use super::{FALSE, VALUE};\n        fn foo(v: bool) {\n            match v/*caret*/ {\n                true => {}\n                FALSE => {}\n                <warning descr=\"Unreachable pattern\">VALUE</warning> => {}\n                <warning descr=\"Unreachable pattern\">_</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const float expr evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        const PI: f32 = 3.14;\n        const E: f32 = 2.718;\n    //- foo.rs\n        use super::{PI, E};\n        fn foo(v: f32) {\n            match v/*caret*/ {\n                PI => {}\n                E => {}\n                <warning descr=\"Unreachable pattern\">3.14</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const char expr evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        const A: char = 'A';\n        const Z: char = 'Z';\n        const F: char = 'f';\n    //- foo.rs\n        use super::{A, F, Z};\n        fn foo(v: char) {\n            match v/*caret*/ {\n                A...'Z' => {}\n                F => {}\n                'a' => {}\n                <warning descr=\"Unreachable pattern\">Z</warning> => {}\n                <warning descr=\"Unreachable pattern\">'f'</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const str expr evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        const HELLO: &str = \"hello!\";\n        const FOO: &'static str = \"FOO\";\n    //- foo.rs\n        use super::{HELLO, FOO};\n        fn foo(v: &str) {\n            match v/*caret*/ {\n                \"hello\" => {}\n                \"hello!\" => {}\n                <warning descr=\"Unreachable pattern\">HELLO</warning> => {}\n                FOO => {}\n                <warning descr=\"Unreachable pattern\">\"FOO\"</warning> => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match 42 {\n                0..UNRESOLVED => {}\n                20..50 => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny unreachable_patterns useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deny(unreachable_patterns)]\n        fn foo(a: bool) {\n            match a {\n                true => {}\n                false => {}\n                <error descr=\"Unreachable pattern\">true</error> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow unreachable_patterns useless",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unreachable_patterns)]\n        fn foo(a: bool) {\n            match a {\n                true => {}\n                false => {}\n                true => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

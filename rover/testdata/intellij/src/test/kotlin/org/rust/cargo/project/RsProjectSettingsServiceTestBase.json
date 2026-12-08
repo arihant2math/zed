@@ -1,0 +1,14 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/RsProjectSettingsServiceTestBase.kt",
+ "package": "org.rust.cargo.project",
+ "class": "RsProjectSettingsServiceTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "LightPlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected inline fun <reified T : RsProjectSettingsBase<T>> RsProjectSettingsServiceBase<T>.loadStateAndCheck(\n        @Language(\"XML\") xml: String,\n        @Language(\"XML\") expected: String = xml\n    ) {\n        val element = elementFromXmlString(xml.trimIndent())\n        val state = XmlSerializer.deserialize(element, T::class.java)\n        loadState(state)\n        val actualState = getState()\n        val actual = XmlSerializer.serialize(actualState).toXmlString()\n        assertEquals(expected.trimIndent(), actual)\n    }"
+ ]
+}

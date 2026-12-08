@@ -1,0 +1,42 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/NotPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "NotPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "NotPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            assert!(nodes.is_empty().not/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            assert!(!nodes.is_empty()/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

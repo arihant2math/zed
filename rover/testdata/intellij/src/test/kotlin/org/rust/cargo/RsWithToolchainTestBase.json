@@ -1,0 +1,41 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/RsWithToolchainTestBase.kt",
+ "package": "org.rust.cargo",
+ "class": "RsWithToolchainTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "protected fun FileTree.create(): TestProject =\n        create(project, cargoProjectDirectory).apply {\n            rustupFixture.toolchain\n                ?.rustc()\n                ?.getStdlibPathFromSysroot(cargoProjectDirectory.pathAsPath)\n                ?.let { VfsRootAccess.allowRootAccess(testRootDisposable, it) }\n\n            refreshWorkspace()\n        }",
+  "protected fun refreshWorkspace() {\n        project.testCargoProjects.discoverAndRefreshSync()\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        val skipReason = rustupFixture.skipTestReason\n        if (skipReason != null) {\n            System.err.println(\"SKIP \\\"$name\\\": $skipReason\")\n            return\n        }\n\n        val reason = checkRustcVersionRequirements {\n            val rustcVersion = rustupFixture.toolchain!!.rustc().queryVersion()?.semver\n            if (rustcVersion != null) RsResult.Ok(rustcVersion) else RsResult.Err(\"\\\"$name\\\": failed to query Rust version\")\n        }\n        if (reason != null) {\n            System.err.println(\"SKIP $reason\")\n            return\n        }\n\n        val testmark = collectTestmarksFromAnnotations()\n\n        testmark.checkHit { super.runTestRunnable(testRunnable) }\n    }",
+  "override fun setUp() {\n        super.setUp()\n        rustupFixture = createRustupFixture()\n        rustupFixture.setUp()\n        if (disableMissedCacheAssertions) {\n            RecursionManager.disableMissedCacheAssertions(testRootDisposable)\n        }\n        setupExperimentalFeatures()\n        findAnnotationInstance<ExpandMacros>()?.let { ann ->\n            Disposer.register(\n                earlyTestRootDisposable,\n                project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(\n                    ann.mode,\n                    ann.cache.takeIf { it.isNotEmpty() } ?: name\n                )\n            )\n        }\n        // RsExperiments.FETCH_ACTUAL_STDLIB_METADATA significantly slows down tests.\n        // It's possible to make it cheap, we just need to wrap `Rustup.fetchStdlib()` call into\n        // `UnitTestRustcCache.cached()`\n        setExperimentalFeatureEnabled(RsExperiments.FETCH_ACTUAL_STDLIB_METADATA, fetchActualStdlibMetadata, testRootDisposable)\n    }",
+  "private fun setupExperimentalFeatures() {\n        for (feature in findAnnotationInstance<WithExperimentalFeatures>()?.features.orEmpty()) {\n            setExperimentalFeatureEnabled(feature, true, testRootDisposable)\n        }\n    }",
+  "override fun tearDown() {\n        runAll(\n            {\n                // Fixes flaky tests\n                (ProjectLevelVcsManagerEx.getInstance(project) as ProjectLevelVcsManagerImpl).waitForInitialized()\n            },\n            { Disposer.dispose(earlyTestRootDisposable) },\n            { rustupFixture.tearDown() },\n            { super.tearDown() },\n        )\n    }",
+  "protected open fun createRustupFixture(): RustupTestFixture = RustupTestFixture(project)",
+  "override fun getTestRootDisposable(): Disposable {\n        return if (myFixture != null) myFixture.testRootDisposable else super.getTestRootDisposable()\n    }",
+  "protected fun buildProject(builder: FileTreeBuilder.() -> Unit): TestProject =\n        fileTree { builder() }.create()",
+  "protected fun runWithInvocationEventsDispatching(\n        errorMessage: String = \"Failed to invoke `action` successfully\",\n        retries: Int = 1000,\n        action: () -> Boolean\n    ) {\n        repeat(retries) {\n            UIUtil.dispatchAllInvocationEvents()\n            if (action()) {\n                return\n            }\n            Thread.sleep(10)\n        }\n        error(errorMessage)\n    }"
+ ],
+ "properties": [
+  "protected lateinit var rustupFixture: RustupTestFixture",
+  "open val dataPath: String = \"\"",
+  "open val disableMissedCacheAssertions: Boolean get() = true",
+  "protected open val fetchActualStdlibMetadata: Boolean get() = false",
+  "protected val cargoProjectDirectory: VirtualFile get() = myFixture.findFileInTempDir(\".\")",
+  "private val earlyTestRootDisposable = Disposer.newDisposable()"
+ ]
+}

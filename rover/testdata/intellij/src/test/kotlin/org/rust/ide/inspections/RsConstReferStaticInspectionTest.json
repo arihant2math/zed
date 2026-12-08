@@ -1,0 +1,379 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsConstReferStaticInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsConstReferStaticInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsConstReferStaticInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test const refer to static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const Y: usize = <error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const Y: usize = <error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error> + 5;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within complex expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const Y: bool = 0 + (<error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error> - 42) / 2 == 0;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static with extra modifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub static X: usize = 0;\n        const Y: usize = <error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within const function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n\n        const fn times_five(x: usize) -> usize {\n            x * 5\n        }\n\n        const Y: usize = times_five(<error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error>) / 5;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const Y: (usize, usize) = (<error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error>, 42);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const Y: usize = { <error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error> };\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to static within array literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 1;\n        const Y: [usize; 3] = [0, <error descr=\"Const `Y` cannot refer to static `X` [E0013]\">X</error>, 2];\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static reference in const array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static SIZE: usize = 5;\n\n        fn main() {\n            let _: [usize; <error descr=\"Array size cannot refer to static `SIZE` [E0013]\">SIZE</error>];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static reference in expression of const array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static SIZE: usize = 5;\n\n        fn main() {\n            let _: [usize; 4 + <error descr=\"Array size cannot refer to static `SIZE` [E0013]\">SIZE</error>];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static reference in enum discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: isize = 5;\n\n        enum Bad {\n            First = <error descr=\"Enum variant `First`'s discriminant value cannot refer to static `X` [E0013]\">X</error>,\n            Second\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const reference in enum discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X: isize = 5;\n\n        enum Good {\n            First = X,\n            Second\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const call to non-const fn with static argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn times_five(x: usize) -> usize {\n            x * 5\n        }\n\n        static X: usize = 2;\n        const TEN: usize = times_five(<error descr=\"Const `TEN` cannot refer to static `X` [E0013]\">X</error>);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const refer to const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X: usize = 0;\n        const Y: usize = X;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static refer to static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        static Y: usize = X;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const array expression length is static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static S: usize = 3;\n\n        fn main() {\n            [isize; <error descr=\"Array size cannot refer to static `S` [E0013]\">S</error>];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (expr) is static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static S: usize = 42;\n\n        fn foo<const C: usize>() {}\n\n        fn main() {\n            foo::<{ <error descr=\"Const generic argument cannot refer to static `S` [E0013]\">S</error> }>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (base type) is static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static S: usize = 42;\n\n        fn foo<const C: usize>() {}\n\n        fn main() {\n            foo::<<error descr=\"Const generic argument cannot refer to static `S` [E0013]\">S</error>>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (unit struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(adt_const_params)]\n\n        #[derive(PartialEq, Eq)]\n        struct S;\n\n        fn foo<const C: S>() {}\n\n        fn main() {\n            foo::<{ S }>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (complex path) is static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static A: usize = 42;\n\n        struct S<const N: usize>;\n\n        impl <const N: usize> S<N> {\n            fn foo<const M: usize>(&self) {}\n        }\n\n        fn main() {\n            S::<{ <error descr=\"Const generic argument cannot refer to static `A` [E0013]\">A</error> }>.foo::<{ <error descr=\"Const generic argument cannot refer to static `A` [E0013]\">A</error> }>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const fn refer to static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static X: usize = 0;\n        const fn foo() -> usize {\n            <error descr=\"Constant function `foo` cannot refer to static `X` [E0013]\">X</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

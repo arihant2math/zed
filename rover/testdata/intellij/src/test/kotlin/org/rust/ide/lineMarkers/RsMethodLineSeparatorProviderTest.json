@@ -1,0 +1,106 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/RsMethodLineSeparatorProviderTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "RsMethodLineSeparatorProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            struct Foo {} // - Has implementations\n            impl Foo {\n                const C1: i32 = 1;\n                fn f1() {}\n                fn f2() {}\n                fn f3() { // - null\n                }\n                fn f4() { // - null\n                }\n                fn f5() {} // - null\n        "
+      }
+     ],
+     "defined_in": "RsMethodLineSeparatorProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            trait Foo { // - Has implementations\n                const C1: i32 = 1; // - Has implementations\n                fn f1(); // - null,Has implementations\n                fn f2(); // - null,Has implementations\n                fn f3() { // - Has implementations\n                }\n                fn f4() { // - null,Has implementations\n                }\n                fn f5(); // - null,Has implementations\n            }\n        "
+      }
+     ],
+     "defined_in": "RsMethodLineSeparatorProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            extern {\n                fn f1();\n                fn f2();\n                fn f3();\n            }\n        "
+      }
+     ],
+     "defined_in": "RsMethodLineSeparatorProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top level",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            const C1: i32 = 1;\n            fn f1() {}\n            fn f2() {}\n            fn f3() { // - null\n            }\n            fn f4() { // - null\n            }\n            fn f5() {} // - null\n        "
+      }
+     ],
+     "defined_in": "RsMethodLineSeparatorProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not show",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            const C1: i32 = 1;\n            fn f1() {}\n            fn f2() {}\n            fn f3() {\n            }\n            fn f4() {\n            }\n            fn f5() {}\n        "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsMethodLineSeparatorProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(source: String, showMethodSeparator: Boolean = true) {\n        try {\n            DaemonCodeAnalyzerSettings.getInstance().SHOW_METHOD_SEPARATORS = showMethodSeparator\n            doTestByText(source)\n        } finally {\n            DaemonCodeAnalyzerSettings.getInstance().SHOW_METHOD_SEPARATORS = false\n        }\n    }"
+ ]
+}

@@ -1,0 +1,370 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsImplForCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsImplForCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner::class"
+    }
+   ]
+  },
+  {
+   "name": "Parameterized.UseParametersRunnerFactory",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters.Factory::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test impl trait for completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        struct S {}\n\n        impl A f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        struct S {}\n\n        impl A for /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for bracket completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        struct S {}\n\n        impl A f/*caret*/ {\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        struct S {}\n\n        impl A for /*caret*/ {\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl generic trait for completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        struct S<T> {}\n\n        impl<T> A<T> f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        struct S<T> {}\n\n        impl<T> A<T> for /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl generic trait for bracket completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        struct S<T> {}\n\n        impl<T> A<T> f/*caret*/ {\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        struct S<T> {}\n\n        impl<T> A<T> for /*caret*/ {\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for where completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        struct S {}\n\n        impl<T> A f/*caret*/ where T: B\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        struct S {}\n\n        impl<T> A for /*caret*/ where T: B\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for where bracket completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        struct S {}\n\n        impl<T> A f/*caret*/ where T: B {\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        struct S {}\n\n        impl<T> A for /*caret*/ where T: B {\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait alias for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionInDumbModeOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        type B = A;\n        struct S {}\n\n        // type aliases cannot be used as traits\n        impl B f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        type B = A;\n        struct S {}\n\n        // type aliases cannot be used as traits\n        impl B for /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsImplForCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl struct for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionInDumbModeOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        impl S f/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        impl S for /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsImplForCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl struct where for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {}\n        trait A {}\n\n        impl<T> S where T: A f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl struct for where no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletionInDumbModeOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {}\n        trait A {}\n\n        impl<T> S f/*caret*/ where T: A\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {}\n        trait A {}\n\n        impl<T> S for /*caret*/ where T: A\n    "
+      }
+     ],
+     "defined_in": "RsImplForCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {}\n        trait A {}\n\n        impl<T> f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl (trait) for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        trait A {}\n\n        impl (A) f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl dyn trait for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        trait A {}\n\n        impl dyn A f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait+trait for no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "for"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        trait A {}\n        trait B {}\n\n        impl A+B f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkCompletionInDumbModeOnly(\n        lookupString: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        completionChar: Char = '\\n'\n    )  {\n        if (runInMode == WithDumbMode.SmartDumbMode.DUMB) {\n            checkCompletion(lookupString, before, after, completionChar)\n        } else {\n            checkNotContainsCompletion(lookupString, before)\n        }\n    }",
+  "@JvmStatic\n        @Parameterized.Parameters\n        fun data(): Iterable<Any> {\n            return listOf(WithDumbMode.SmartDumbMode.SMART, WithDumbMode.SmartDumbMode.DUMB)\n        }"
+ ],
+ "properties": [
+  "@Parameter(0)\n    override lateinit var runInMode: WithDumbMode.SmartDumbMode"
+ ]
+}

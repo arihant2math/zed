@@ -1,0 +1,178 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/MatchPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "MatchPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MatchPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Message {\n            Quit,\n            ChangeColor(i32, i32, i32),\n            Move { x: i32, y: i32 },\n            Write(String),\n        }\n\n        fn process_message() {\n            let msg = Message::ChangeColor(255, 255, 255);\n            msg.match/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Message {\n            Quit,\n            ChangeColor(i32, i32, i32),\n            Move { x: i32, y: i32 },\n            Write(String),\n        }\n\n        fn process_message() {\n            let msg = Message::ChangeColor(255, 255, 255);\n            match msg {\n                Message::Quit => {/*caret*/}\n                Message::ChangeColor(_, _, _) => {}\n                Message::Move { .. } => {}\n                Message::Write(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const THE_ANSWER: i32 = 42;\n\n        fn check(x: i32) {\n            x.match/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const THE_ANSWER: i32 = 42;\n\n        fn check(x: i32) {\n            match x { _ => {/*caret*/} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            S { a: 0 }.match/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            match (S { a: 0 }) { S { .. } => {/*caret*/} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match a {\n                _ => b.match/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match a {\n                _ => match b { _ => {/*caret*/} }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test subexpression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 1 + 2.match/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match 1 + 2 { _ => {/*caret*/} };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: String) {\n            s.match/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: String) {\n            match s.as_str() {\n                \"\" => {/*caret*/}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: &str) {\n            s.match/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: &str) {\n            match s {\n                \"\" => {/*caret*/}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

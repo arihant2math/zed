@@ -1,0 +1,54 @@
+{
+ "file": "src/test/kotlin/org/rust/RsJUnit4ParameterizedTestRunner.kt",
+ "package": "org.rust",
+ "class": "RsJUnit4ParameterizedTestRunner",
+ "kind": "class",
+ "base_classes": [
+  "Parameterized"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "testClass"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun filter(filter: Filter) {\n        val wrappedFilter = object : Filter() {\n            override fun shouldRun(description: Description): Boolean {\n                if (filter.shouldRun(description)) return true\n\n                val descriptionCopy = Description.createSuiteDescription(\n                    description.displayName,\n                    *description.annotations.toTypedArray()\n                )\n                for (child in description.children) {\n                    descriptionCopy.addChild(removeParamsFromDescription(child))\n                }\n                return filter.shouldRun(descriptionCopy)\n            }\n\n            override fun describe(): String = filter.describe()\n            override fun apply(child: Any) = filter.apply(child)\n        }\n        super.filter(wrappedFilter)\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters",
+   "kind": "class",
+   "base_classes": [
+    "BlockJUnit4ClassRunnerWithParameters"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "test"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun filter(filter: Filter) {\n            val wrappedFilter = object : Filter() {\n                override fun shouldRun(description: Description): Boolean {\n                    if (filter.shouldRun(description)) return true\n                    return filter.shouldRun(removeParamsFromDescription(description))\n                }\n\n                override fun describe(): String = filter.describe()\n                override fun apply(child: Any) = filter.apply(child)\n            }\n            super.filter(wrappedFilter)\n        }",
+    "override fun computeTestMethods(): List<FrameworkMethod> =\n            RsJUnit4TestRunner.addJUnit3Methods(super.computeTestMethods(), testClass)"
+   ]
+  },
+  {
+   "class": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters.Factory",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createRunnerForTestWithParameters(test: TestWithParameters): Runner =\n                RsRunnerForParameters(test)"
+   ]
+  }
+ ],
+ "top_level": [
+  "private fun removeParamsFromDescription(description: Description): Description? {\n    val name = description.displayName\n    val i = name.indexOf(\"[\")\n    if (i == -1) return description\n\n    return Description.createTestDescription(\n        description.testClass,\n        name.substring(0, i),\n        *description.annotations.toTypedArray()\n    )\n}"
+ ]
+}

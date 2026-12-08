@@ -1,0 +1,22 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/HighlightFilterTestBase.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "HighlightFilterTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        runWriteAction {\n            projectDir\n                .createChildDirectory(this, \"src\")\n                .createChildData(this, \"main.rs\")\n        }\n    }",
+  "protected fun checkNoHighlights(filter: Filter, text: String) {\n        val items = filter.applyFilter(text, text.length)?.resultItems ?: return\n        check(items.size == 0) {\n            \"Expected zero highlights, got $items\"\n        }\n    }",
+  "protected fun checkHighlights(\n        filter: Filter,\n        @Language(\"Rust\") code: String,\n        before: String,\n        after: String,\n        lineIndex: Int = 0\n    ) {\n        configureByFileTree(code)\n        checkHighlights(filter, before, after, lineIndex)\n    }",
+  "fun checkHighlights(filter: Filter, before: String, after: String, lineIndex: Int = 0) {\n            val line = before.splitLinesKeepSeparators()[lineIndex]\n            val result = checkNotNull(filter.applyFilter(line, before.length)) {\n                \"No match in \\\"${StringUtil.escapeStringCharacters(line)}\\\"\"\n            }\n            var checkText = before\n            val items = ArrayList(result.resultItems)\n            items.sortByDescending { it.highlightEndOffset }\n            items.forEach { item ->\n                val range = IntRange(item.highlightStartOffset, item.highlightEndOffset - 1)\n                var itemText = before.substring(range)\n                (item.getHyperlinkInfo() as? OpenFileHyperlinkInfo)?.let { link ->\n                    itemText = \"$itemText -> ${link.descriptor?.file?.name}\"\n                }\n                checkText = checkText.replaceRange(range, \"[$itemText]\")\n            }\n            checkText = checkText.splitLinesKeepSeparators()[lineIndex]\n            assertEquals(after, checkText)\n        }",
+  "private fun String.splitLinesKeepSeparators() = split(\"(?<=\\n)\".toRegex())"
+ ],
+ "properties": [
+  "val projectDir: VirtualFile get() = myFixture.tempDirFixture.getFile(\"\")\n        ?: error(\"Can't get temp directory for console filter tests\")"
+ ]
+}

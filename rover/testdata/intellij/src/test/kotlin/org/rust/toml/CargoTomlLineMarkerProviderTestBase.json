@@ -1,0 +1,19 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoTomlLineMarkerProviderTestBase.kt",
+ "package": "org.rust.toml",
+ "class": "CargoTomlLineMarkerProviderTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        lineMarkerTestHelper = LineMarkerTestHelper(myFixture)\n    }",
+  "protected fun doTestByText(@Language(\"Toml\") source: String) {\n        lineMarkerTestHelper.doTestByText(\"Cargo.toml\", source)\n    }"
+ ],
+ "properties": [
+  "private lateinit var lineMarkerTestHelper: LineMarkerTestHelper"
+ ]
+}

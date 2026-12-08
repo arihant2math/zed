@@ -1,0 +1,181 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsTypeInferenceCachingTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsTypeInferenceCachingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test reinferred only current function after insert",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { /*caret*/ }\n        fn bar() {  }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reinferred only current function after insert`() = checkReinferred(type(), \"\"\"\n        fn foo() { /*caret*/ }\n        fn bar() {  }\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test reinferred only current function after remove",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\b\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2/*caret*/ }\n        fn bar() {  }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reinferred only current function after remove`() = checkReinferred(type(\"\\b\"), \"\"\"\n        fn foo() { 2/*caret*/ }\n        fn bar() {  }\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test reinferred only current function after replace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type(\"\\ba\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2/*caret*/ }\n        fn bar() {  }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reinferred only current function after replace`() = checkReinferred(type(\"\\ba\"), \"\"\"\n        fn foo() { 2/*caret*/ }\n        fn bar() {  }\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test nothing reinferred after completion invocation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "complete"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { /*caret*/ }\n        fn bar() {  }\n    "
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test nothing reinferred after completion invocation`() = checkReinferred(complete, \"\"\"\n        fn foo() { /*caret*/ }\n        fn bar() {  }\n    \"\"\")"
+  },
+  {
+   "name": "test reinferred everything on structure change 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { /*caret*/ }\n        fn foo() {  }\n        fn bar() {  }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reinferred everything on structure change 1`() = checkReinferred(type(), \"\"\"\n        struct S { /*caret*/ }\n        fn foo() {  }\n        fn bar() {  }\n    \"\"\", \"foo\", \"bar\")"
+  },
+  {
+   "name": "test reinferred everything on structure change 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReinferred",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { struct S { /*caret*/ } }\n        fn bar() {  }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsTypeInferenceCachingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reinferred everything on structure change 2`() = checkReinferred(type(), \"\"\"\n        fn foo() { struct S { /*caret*/ } }\n        fn bar() {  }\n    \"\"\", \"foo\", \"bar\")"
+  }
+ ],
+ "helpers": [
+  "private fun type(text: String = \"a\"): () -> Unit = { myFixture.type(text) }",
+  "private fun List<RsFunction>.collectStamps(): Map<String, Long> =\n        associate { it.name!! to it.selfInferenceResult.getTimestamp() }",
+  "private fun checkReinferred(action: () -> Unit, @Language(\"Rust\") code: String, vararg names: String) {\n        InlineFile(code).withCaret()\n        val fns = myFixture.file.childrenOfType<RsFunction>()\n        val oldStamps = fns.collectStamps()\n        action()\n        PsiDocumentManager.getInstance(project).commitAllDocuments() // process PSI modification events\n        val changed = fns.collectStamps().entries\n            .filter { oldStamps[it.key] != it.value }\n            .map { it.key }\n        check(changed == names.toList()) {\n            \"Expected to reinfer types in ${names.asList()}, reinferred in $changed instead\"\n        }\n    }"
+ ],
+ "properties": [
+  "private val complete: () -> Unit = { myFixture.completeBasic() }"
+ ]
+}

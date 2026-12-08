@@ -1,0 +1,314 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsBreadcrumbsInfoProviderTest.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsBreadcrumbsInfoProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test multiple line breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doWholeFileTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn generic<T: Copy>() -> i32 {}\n        struct Foo<'a> {}\n        enum E<T> where T: Copy {}\n        trait T {}\n        impl S {}\n        impl S<S> for X<T> {}\n        impl T for (i32, i32) {}\n        macro_rules! foo {}\n        const C: u32 = 1;\n        type TA = u32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo()\n        generic()\n        Foo\n        E\n        T\n        impl S\n        S for X\n        T for (i32, i32)\n        foo!\n        C\n        TA\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            {\n                loop {\n                    'my: while true {\n                        for i in 0..5 {\n                            if true {\n                                match option {\n                                    Some(x) => println!(\"{}\"/*caret*/, x),\n                                    _ => break,\n                                }\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        {...}\n        loop\n        'my: while true\n        for i in 0..5\n        if true\n        match option\n        Some(x) =>\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {\n            } else {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        if true\n        else\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if block breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n            if /*caret*/ { }\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        if {...}\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while block breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while /*caret*/ {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        while {...}\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty for breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for in /*caret*/{\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        for {...}\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda breadcrumbs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n            |a| {/*caret*/};\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        |a| {...}\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test long if expr truncation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if 1 > 2 && 3 > 4 && 1 > 2 && 3 > 4 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        main()\n        if 1 > 2 && 3 > 4 $ellipsis\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test long if expr truncation`() = doTextTest(\"\"\"\n        fn main() {\n            if 1 > 2 && 3 > 4 && 1 > 2 && 3 > 4 {\n                /*caret*/\n            }\n        }\n    \"\"\", \"\"\"\n        main()\n        if 1 > 2 && 3 > 4 $ellipsis\n    \"\"\")"
+  },
+  {
+   "name": "test long match expr truncation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match 1 > 2 && 3 > 4 && 1 > 2 && 3 > 4 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        main()\n        match 1 > 2 && 3 > 4 $ellipsis\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test long match expr truncation`() = doTextTest(\"\"\"\n        fn main() {\n            match 1 > 2 && 3 > 4 && 1 > 2 && 3 > 4 {\n                /*caret*/\n            }\n        }\n    \"\"\", \"\"\"\n        main()\n        match 1 > 2 && 3 > 4 $ellipsis\n    \"\"\")"
+  },
+  {
+   "name": "test long for expr truncation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for _ in 0..000000000000000000002 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        main()\n        for _ in 0..000000000000$ellipsis\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test long for expr truncation`() = doTextTest(\"\"\"\n        fn main() {\n            for _ in 0..000000000000000000002 {\n                /*caret*/\n            }\n        }\n    \"\"\", \"\"\"\n        main()\n        for _ in 0..000000000000$ellipsis\n    \"\"\")"
+  },
+  {
+   "name": "test block expr label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main (){\n            let _ = 'block: {\n                for &v in container.iter() {\n                    if v > 0 { break 'block v; }\n                }\n                /*caret*/\n                0\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        'block: {...}\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'one: loop {\n                /*caret*/\n                return;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        'one: loop\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'one: for _ in 1..2 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        'one: for _ in 1..2\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'one: while false {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        main()\n        'one: while false\n    "
+      }
+     ],
+     "defined_in": "RsBreadcrumbsInfoProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doWholeFileTextTest(@Language(\"Rust\") content: String, info: String) {\n        InlineFile(content)\n        val actual = myFixture.file.descendantsOfType<RsElement>()\n            .map { it.text }\n            .mapNotNull {\n                InlineFile(\"/*caret*/$it\")\n                myFixture.breadcrumbsAtCaret.firstOrNull()?.text\n            }.joinToString(separator = \"\\n\")\n\n        UsefulTestCase.assertSameLines(info.trimIndent(), actual)\n    }",
+  "private fun doTextTest(@Language(\"Rust\") content: String, info: String) {\n        InlineFile(content.trimIndent())\n        val crumbs = myFixture.breadcrumbsAtCaret.joinToString(separator = \"\\n\") { it.text }\n        UsefulTestCase.assertSameLines(info.trimIndent(), crumbs)\n    }"
+ ]
+}

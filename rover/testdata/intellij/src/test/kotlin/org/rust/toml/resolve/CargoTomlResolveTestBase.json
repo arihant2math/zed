@@ -1,0 +1,17 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlResolveTestBase.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlResolveTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected inline fun <reified R : TomlElement, reified T : TomlElement> checkByCodeToml(@Language(\"Toml\") code: String) =\n        checkByCodeGeneric2<R, T>(code, \"Cargo.toml\")",
+  "protected inline fun <reified T : TomlElement> doResolveTest(noinline builder: FileTreeBuilder.() -> Unit) {\n        val fileTree = fileTree(builder)\n        stubOnlyResolve<T>(fileTree, resolveFileProducer = this::getActualResolveFile)\n    }"
+ ]
+}

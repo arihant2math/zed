@@ -1,0 +1,242 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsVariableNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsVariableNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsVariableNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test variables",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn loc_var() {\n            let var_ok = 12;\n            let <warning descr=\"Variable `VarFoo` should have a snake case name such as `var_foo`\">VarFoo</warning> = 12;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        fn loc_var() {\n            let VarFoo = 12;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables within struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { fld: u32 }\n        fn test() {\n            let Foo { fld: <warning descr=\"Variable `FLD_VAL` should have a snake case name such as `fld_val`\">FLD_VAL</warning> } = Foo { fld: 17 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `dwarfs_count`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let <warning descr=\"Variable `DWARFS_COUNT` should have a snake case name such as `dwarfs_count`\">DWARF<caret>S_COUNT</warning> = 7;\n            let legs_count = DWARFS_COUNT * 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let dwarfs_count = 7;\n            let legs_count = dwarfs_count * 2;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple variables",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn loc_var() {\n            let (var1_ok, var2_ok) = (17, 83);\n            let (<warning descr=\"Variable `VarFoo` should have a snake case name such as `var_foo`\">VarFoo</warning>, var2_ok) = (120, 30);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple variables fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `real`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let (<warning descr=\"Variable `Real` should have a snake case name such as `real`\">Re<caret>al</warning>, imaginary) = (7.2, 3.5);\n            println!(\"{} + {}i\", Real, imaginary);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let (real, imaginary) = (7.2, 3.5);\n            println!(\"{} + {}i\", real, imaginary);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables not applied",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test_not_applied() {\n            match Some(()) {\n                None => ()\n            }\n\n            match 1 {\n                Foo => { }\n            }\n\n            let seven = Some(7);\n            if let Some(Number) = seven {\n            }\n\n            let (a, b) = (Some(10), Some(12));\n            match (a, b) {\n                (None, Some(x)) => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn loc_var() {\n            let 变量 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple variable not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn loc_var() {\n            let (一, 二) = (1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a variable - unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let Foo = Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

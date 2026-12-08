@@ -1,0 +1,163 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlFeatureDependencyCompletionProviderTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlFeatureDependencyCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test feature completion (in literal)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [\"f<caret>\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [\"foo<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature completion (without literal) 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [f<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [\"foo<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature completion (without literal) 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = []\n        baz = [\"bar\", f<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = []\n        baz = [\"bar\", \"foo<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature single completion without itself",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = [\"foo<caret>\"]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature in another package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [features]\n            foo = [ \"dep-lib/feature_foo<caret>\" ]\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test feature in another package`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [features]\n                foo = [ \"dep<caret>\" ]\n\n                [dependencies]\n                dep-lib = \"0.1.0\"\n            \"\"\")\n            dir(\"dep-lib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [features]\n                    feature_foo = []\n                \"\"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [features]\n            foo = [ \"dep-lib/feature_foo<caret>\" ]\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test feature in another package (without literal)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [features]\n            foo = [ \"dep-lib/feature_foo<caret>\" ]\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test feature in another package (without literal)`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [features]\n                foo = [ dep<caret> ]\n\n                [dependencies]\n                dep-lib = \"0.1.0\"\n            \"\"\")\n            dir(\"dep-lib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [features]\n                    feature_foo = []\n                \"\"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [features]\n            foo = [ \"dep-lib/feature_foo<caret>\" ]\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

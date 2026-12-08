@@ -1,0 +1,163 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/WrapTypePathPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "WrapTypePathPostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "WrapTypePathPostfixTemplate::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test ignore path expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let a = S.wrap/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32.wrap/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Wrapper\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: Wrapper<u32>/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path with type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        fn foo(a: S<u32>.wrap/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Wrapper\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        fn foo(a: Wrapper<S<u32>>/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        fn foo(a: bar::S.wrap/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Wrapper\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        fn foo(a: Wrapper<bar::S>/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        fn foo(a: S<u32.wrap/*caret*/>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Wrapper\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        fn foo(a: S<Wrapper<u32>/*caret*/>) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: (u32, u32).wrap/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Wrapper\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: Wrapper<(u32, u32)>/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

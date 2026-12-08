@@ -1,0 +1,451 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsStubOnlyTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsStubOnlyTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        const COUNT: usize = 2;\n        pub fn foo(a: i32) -> [i32; (2 * COUNT + 3) << (4 / 2)] { unimplemented!() }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo(0);\n            x;\n          //^ [i32; 28]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        const COUNT: usize = 2;\n        pub fn foo(a: i32, b: [i32; (2 * COUNT + 3) << (4 / 2)]) { unimplemented!() }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo();\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const expr in a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        const COUNT: usize = 2;\n        foo! { pub fn foo() -> [i32; COUNT] { unimplemented!() } }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo();\n            x;\n          //^ [i32; 2]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in path (explicit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<const N1: usize>;\n\n        pub fn foo<const N2: usize>() -> S<{ N2 }> { S }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo::<0>();\n            x;\n          //^ S<0>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in path (implicit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        #[derive(Clone, Copy)]\n        pub struct S<const N1: usize>;\n\n        pub fn foo<const N2: usize>() -> S<{ N2 }> { S }\n        pub fn bar<const N3: usize>(s: S<{ N3 }>) -> S<{ N3 }> { s }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo();\n            let y: foo::S<0> = foo::bar(x);\n            x;\n          //^ S<0>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in path (not inferred)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        #[derive(Clone, Copy)]\n        pub struct S<const N1: usize>;\n\n        pub fn foo<const N2: usize>() -> S<{ N2 }> { S }\n        pub fn bar<const N3: usize>(s: S<{ N3 }>) -> S<{ N3 }> { s }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo();\n            let y = foo::bar(x);\n            x;\n          //^ S<<unknown>>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in path (wrong arguments order)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<T1, const N1: usize>;\n\n        pub fn foo<T2, const N2: usize>() -> S<{ N2 }, T2> { S }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::foo::<0, usize>();\n            x;\n          //^ S<T1, <unknown>>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (block expr) 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<const N: usize>;\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::S::<{ 0 }>;\n            x;\n          //^ S<0>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (block expr) 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<const N: usize>;\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::S::<{ 1 + 1 }>;\n            x;\n          //^ S<2>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic (block expr) 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<const N: usize>;\n\n        pub fn add1<const N: usize>() -> S<{ N + 1 }> { S }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::add1::<1>();\n            x;\n          //^ S<2>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in method call (explicit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S1<const N1: usize>;\n        pub struct S2<const N2: usize, const M2: usize>;\n\n        impl<const N3: usize> S1<{ N3 }> {\n            pub fn foo<const M3: usize>(&self) -> S2<{ N3 }, { M3 }> { S2 }\n        }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::S1::<0>.foo::<1usize>();\n            x;\n          //^ S2<0, 1>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in method call (implicit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S1<const N1: usize>;\n\n        #[derive(Clone, Copy)]\n        pub struct S2<const N2: usize, const M2: usize>;\n\n        impl<const N3: usize> S1<{ N3 }> {\n            pub fn foo<const M3: usize>(&self) -> S2<{ N3 }, { M3 }> { S2 }\n        }\n\n        pub fn bar<const N4: usize, const M4: usize>(s: S2<{ N4 }, { M4 }>) -> S2<{ N4 }, { M4 }> { s }\n\n    //- main.rs\n        mod foo;\n\n        fn main() {\n            let x = foo::S1.foo();\n            let y: foo::S2<0, 1> = foo::bar(x);\n            x;\n          //^ S2<0, 1>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in base type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<const N1: usize>;\n\n    //- lib.rs\n        mod foo;\n\n        fn bar<const N2: usize>() -> foo::S<{ N2 }> { foo::S }\n                                             //^ usize\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic in trait ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S;\n\n        pub trait T<const N1: usize> {}\n\n    //- lib.rs\n        mod foo;\n\n        impl <const N2: usize> foo::T<{ N2 }> for foo::S {}\n                                       //^ usize\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic rendering order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n\n        pub struct S<\n            'a,\n            'b,\n            'c,\n            const A: usize,\n            R,\n            const B: usize,\n            T,\n            const C: usize,\n            U=u32\n        >(&'a [R; A], &'b [T; B], &'c [U; C]);\n\n    //- lib.rs\n        mod foo;\n\n        fn main() {\n            let s = foo::S(&[1i32], &[2u32], &[3u32]);\n            s;\n          //^ S<1, i32, 1, u32, 1, u32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const argument that looks like a type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n        pub struct S<const N1: usize>;\n        pub fn bar<const N2: usize>() -> S<N2> { S }\n    //- lib.rs\n        mod foo;\n        const C: usize = 42;\n        fn main() {\n            let a = foo::bar::<C>();\n            a;\n        } //^ S<42>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const with normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n        pub struct S<const N1: usize>;\n        pub fn bar<const N2: usize>() -> S<N2> { S }\n    //- lib.rs\n        mod foo;\n\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = usize; }\n\n        const C: <Struct as Trait>::Item = 42;\n        fn main() {\n            let a = foo::bar::<C>();\n            a;\n        } //^ S<42>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const argument in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        #![feature(const_generics)]\n        pub struct S<const N1: usize>;\n        pub const C: usize = 42;\n    //- lib.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let a = S::<{ C }> {};\n            a;\n        } //^ S<42>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const argument in a path qualifier type parameter list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct S<const A: i32>;\n        impl<const B: i32> S<B> {\n            fn foo() -> Self { todo!() }\n        }\n        pub const C: i32 = 1;\n    //- lib.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let a = S::<{ C }>::foo();\n            a;\n        } //^ S<1>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern function to function pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        extern {\n            pub fn foo(a: i8) -> u64;\n        }\n    //- lib.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let f: unsafe fn(i8) -> u64 = foo;\n            f;\n        } //^ unsafe fn(i8) -> u64\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe function to function pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub unsafe fn foo(a: i8) -> u64 { 1u64 }\n    //- lib.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let f: unsafe fn(i8) -> u64 = foo;\n            f;\n        } //^ unsafe fn(i8) -> u64\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite recursion in const evaluation 1",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "IllegalStateException::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct Uint<const LIMBS: usize> { }\n\n        impl<const LIMBS: usize> Uint<LIMBS> {\n            pub const LIMBS: usize = LIMBS;\n        }\n\n        pub type U896 = Uint<{ 896 / 64 }>;\n\n        pub trait Tr<T> {}\n\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{14}> {}\n    //- main.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let a = foo(U896{});\n            a;\n        } //^ Uint<7>\n\n        fn foo<A: Tr<B>, B>(a: A) -> B { todo!() }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite recursion in const evaluation 2",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "IllegalStateException::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct Uint<const LIMBS: usize> { }\n\n        impl<const LIMBS: usize> Uint<LIMBS> {\n            pub const LIMBS: usize = LIMBS;\n        }\n\n        pub type U896 = Uint<{ 896 / 64 }>;\n\n        pub trait Tr<T> {}\n\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS}> {}\n\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 1}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 2}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 3}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 4}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 5}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 6}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 7}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 8}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 9}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 10}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 11}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 12}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 13}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 14}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 15}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 16}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 17}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 18}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 19}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 20}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 21}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 22}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 23}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 24}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 25}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 26}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 27}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 28}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 29}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 30}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 31}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 32}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 33}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 34}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 35}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 36}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 37}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 38}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 39}> {}\n        impl Tr<Uint<{<U896>::LIMBS / 2}>> for Uint<{<U896>::LIMBS + 40}> {}\n\n    //- main.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let a = foo(U896{});\n            a;\n        } //^ Uint<7>\n\n        fn foo<A: Tr<B>, B>(a: A) -> B { todo!() }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no StackOverflow with infinite recursion in const evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct Uint<const LIMBS: usize> { }\n\n        pub type U128 = Uint<{ 128 }>;\n\n        impl Uint<0> {\n            const NEXT: usize = 32;\n        }\n\n        impl Uint<32> {\n            const NEXT: usize = 64;\n        }\n\n        impl Uint<{ <Uint<{32}>>::NEXT }> { // Uint<64>\n            const NEXT: usize = 128;\n        }\n\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n        impl Uint<{ <Uint<{64}>>::NEXT }> { const NEXT: usize = 256; }\n    //- main.rs\n        mod foo;\n        use foo::*;\n\n        fn main() {\n            let a = Uint::<{ <Uint::<{ 64 }>>::NEXT }>{};\n            a;\n        } //^ Uint<<unknown>>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

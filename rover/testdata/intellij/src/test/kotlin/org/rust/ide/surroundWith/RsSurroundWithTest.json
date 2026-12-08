@@ -1,0 +1,40 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/RsSurroundWithTest.kt",
+ "package": "org.rust.ide.surroundWith",
+ "class": "RsSurroundWithTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test insert pair curly brace in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "withOptionValue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "CodeInsightSettings.getInstance()::SURROUND_SELECTION_ON_QUOTE_TYPED"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "code",
+       "text": "{\n            checkByText(\n                \"use std::<selection>mem</selection>;\",\n                \"use std::{mem};\"\n            ) {\n                myFixture.type(\"{\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test insert pair curly brace in use item`() =\n        withOptionValue(CodeInsightSettings.getInstance()::SURROUND_SELECTION_ON_QUOTE_TYPED, true) {\n            checkByText(\n                \"use std::<selection>mem</selection>;\",\n                \"use std::{mem};\"\n            ) {\n                myFixture.type(\"{\")\n            }\n        }"
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,318 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/CargoFeaturesModificationTest.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": "CargoFeaturesModificationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test independent features",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = [] # [x]\n        bar = [] # [x]\n    "
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"foo\", \"\"\"\n        foo = [] # [ ]\n        bar = [] # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"bar\", \"\"\"\n        foo = [] # [ ]\n        bar = [] # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"foo\", \"\"\"\n        foo = [] # [x]\n        bar = [] # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"bar\", \"\"\"\n        foo = [] # [x]\n        bar = [] # [x]\n    \"\"\")"
+      }
+     ],
+     "defined_in": "CargoFeaturesModificationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockCargoFeatures(\"foo\", \"bar\")\n    fun `test independent features`() = doTest(\"\"\"\n        foo = [] # [x]\n        bar = [] # [x]\n    \"\"\", disable(\"foo\", \"\"\"\n        foo = [] # [ ]\n        bar = [] # [x]\n    \"\"\"), disable(\"bar\", \"\"\"\n        foo = [] # [ ]\n        bar = [] # [ ]\n    \"\"\"), enable(\"foo\", \"\"\"\n        foo = [] # [x]\n        bar = [] # [ ]\n    \"\"\"), enable(\"bar\", \"\"\"\n        foo = [] # [x]\n        bar = [] # [x]\n    \"\"\"))"
+  },
+  {
+   "name": "test 2 dependent features",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo=[dep]"
+      },
+      {
+       "kind": "string",
+       "value": "dep"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = [\"dep\"] # [x]\n        dep = []      # [x]\n    "
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\")"
+      }
+     ],
+     "defined_in": "CargoFeaturesModificationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockCargoFeatures(\"foo=[dep]\", \"dep\")\n    fun `test 2 dependent features`() = doTest(\"\"\"\n        foo = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\", disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\"), enable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\"), disable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\"), disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\"), enable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\"))"
+  },
+  {
+   "name": "test 3 dependent features",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo=[dep]"
+      },
+      {
+       "kind": "string",
+       "value": "bar=[dep]"
+      },
+      {
+       "kind": "string",
+       "value": "dep"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    "
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"bar\", \"\"\"\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"bar\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\")"
+      }
+     ],
+     "defined_in": "CargoFeaturesModificationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockCargoFeatures(\"foo=[dep]\", \"bar=[dep]\", \"dep\")\n    fun `test 3 dependent features`() = doTest(\"\"\"\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\", disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\"), enable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\"), enable(\"bar\", \"\"\"\n        foo = [\"dep\"] # [x]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\"), disable(\"foo\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [x]\n        dep = []      # [x]\n    \"\"\"), disable(\"bar\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\"), disable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [ ]\n    \"\"\"), enable(\"dep\", \"\"\"\n        foo = [\"dep\"] # [ ]\n        bar = [\"dep\"] # [ ]\n        dep = []      # [x]\n    \"\"\"))"
+  },
+  {
+   "name": "test external dependency 2 dependent features",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "test-package/foo=[dep-lib-2/dep]"
+      },
+      {
+       "kind": "string",
+       "value": "dep-lib-2/dep"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    "
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\")"
+      }
+     ],
+     "defined_in": "CargoFeaturesModificationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    @MockCargoFeatures(\"test-package/foo=[dep-lib-2/dep]\", \"dep-lib-2/dep\")\n    fun `test external dependency 2 dependent features`() = doTestByTree(\"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\", disable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [ ]\n    \"\"\"), enable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\"))"
+  },
+  {
+   "name": "test external dependency 3 dependent features",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "test-package/foo=[dep-lib-2/dep]"
+      },
+      {
+       "kind": "string",
+       "value": "test-package/bar=[dep-lib-2/dep]"
+      },
+      {
+       "kind": "string",
+       "value": "dep-lib-2/dep"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    "
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "disable(\"bar\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n        bar = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [ ]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\")"
+      },
+      {
+       "kind": "code",
+       "text": "enable(\"bar\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\")"
+      }
+     ],
+     "defined_in": "CargoFeaturesModificationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    @MockCargoFeatures(\"test-package/foo=[dep-lib-2/dep]\", \"test-package/bar=[dep-lib-2/dep]\", \"dep-lib-2/dep\")\n    fun `test external dependency 3 dependent features`() = doTestByTree(\"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\", disable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\"), disable(\"bar\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [ ]\n        bar = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [ ]\n    \"\"\"), enable(\"foo\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [ ]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\"), enable(\"bar\", \"\"\"\n    #- test-package\n        foo = [\"dep-lib-2/dep\"] # [x]\n        bar = [\"dep-lib-2/dep\"] # [x]\n    #- dep-lib-2\n        dep = []                # [x]\n    \"\"\"))"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"TOML\") toml: String, vararg checkingSteps: CheckingStep) {\n        val tomlTrimmed = toml.trimIndent()\n        val baseFeatures = tomlTrimmed.lines().map {\n            val line = it.removeAfter(\"#\")\n            val feature = it.removeAfter(\"=\").trim()\n            feature to line\n        }\n\n        var pfs = ProjectPackageFeatureState.capture(project)\n        assertEquals(tomlTrimmed, baseFeatures.withState(pfs.pkg.featureState))\n\n        for ((i, action) in checkingSteps.withIndex()) {\n            project.cargoProjects.modifyFeatures(pfs.cargoProject, setOf(PackageFeature(pfs.pkg, action.feature)), action.action)\n            pfs = ProjectPackageFeatureState.capture(project)\n            assertEquals(\"${i + 1}th iteration, just ${action.action.toString().lowercase()} `${action.feature}` \",\n                action.result.trimIndent(),\n                baseFeatures.withState(pfs.pkg.featureState)\n            )\n        }\n    }",
+  "private fun doTestByTree(@Language(\"TOML\") treeToml: String, vararg checkingSteps: CheckingStep) {\n        val tomlTrimmed = treeToml.trimIndent()\n        val tree = fileTreeFromText(tomlTrimmed, \"#\")\n        val baseFeatures =  tree.rootDirectory.children.entries.associate { (name, value) ->\n            val toml = (value as Entry.File).text!!.trimIndent()\n            val baseFeatures = toml.lines().map {\n                val line = it.removeAfter(\"#\")\n                val feature = it.removeAfter(\"=\").trim()\n                feature to line\n            }\n            name to baseFeatures\n        }\n\n        var pfs = ProjectPackageFeatureState.capture(project)\n        assertEquals(tomlTrimmed, baseFeatures.withState(pfs.featureState))\n\n        for ((i, action) in checkingSteps.withIndex()) {\n            project.cargoProjects.modifyFeatures(pfs.cargoProject, setOf(PackageFeature(pfs.pkg, action.feature)), action.action)\n            pfs = ProjectPackageFeatureState.capture(project)\n            assertEquals(\"${i + 1}th iteration, just ${action.action.toString().lowercase()} `${action.feature}` \",\n                action.result.trimIndent(),\n                baseFeatures.withState(pfs.featureState)\n            )\n        }\n    }",
+  "private fun enable(\n        @Language(\"TOML\", suffix = \"=1\") feature: String,\n        @Language(\"TOML\") result: String\n    ): CheckingStep = CheckingStep(feature, FeatureState.Enabled, result)",
+  "private fun disable(\n        @Language(\"TOML\", suffix = \"=1\") feature: String,\n        @Language(\"TOML\") result: String\n    ): CheckingStep = CheckingStep(feature, FeatureState.Disabled, result)"
+ ],
+ "other_classes": [
+  {
+   "class": "CargoFeaturesModificationTest.CheckingStep",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "CargoFeaturesModificationTest.ProjectPackageFeatureState",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun capture(project: Project): ProjectPackageFeatureState {\n                val cargoProject = project.cargoProjects.singleProject()\n                val pkg = cargoProject.workspaceOrFail().packages.single { it.origin == PackageOrigin.WORKSPACE }\n                val featureState = cargoProject.workspaceOrFail().packages\n                    .filter { it.origin == PackageOrigin.WORKSPACE || it.origin == PackageOrigin.DEPENDENCY }\n                    .associate { it.name to it.featureState }\n\n                return ProjectPackageFeatureState(cargoProject, pkg, featureState)\n            }"
+   ]
+  }
+ ],
+ "top_level": [
+  "private fun List<Pair<String, String>>.withState(featureState: Map<String, FeatureState>): String {\n    return joinToString(separator = \"\\n\") {\n        val state = featureState[it.first] ?: error(\"Feature `${it.first}` not found\")\n        val sign = if (state.isEnabled) \"x\" else \" \"\n        it.second + \"# [$sign]\"\n    }\n}",
+  "private fun Map<String, List<Pair<String, String>>>.withState(featureState: Map<String, Map<String, FeatureState>>): String {\n    return entries.joinToString(separator = \"\\n\") { (name, value) ->\n        \"#- $name\\n\" + value.withState(featureState[name].orEmpty()).prependIndent(\"    \")\n    }\n}",
+  "private fun String.removeAfter(s: String): String {\n    val index = indexOf(s).takeIf { it != -1 } ?: return this\n    return substring(0, index)\n}"
+ ]
+}

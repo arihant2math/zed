@@ -1,0 +1,157 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsIsUnderCfgTestTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsIsUnderCfgTestTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test cfg test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        mod tests {\n            fn foo() {}\n             //^ true\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg not test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(test))]\n        mod tests {\n            fn foo() {}\n             //^ false\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn foo() {\n            foo;\n        } //^ true\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg or option test mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(test, intellij_rust))]\n        mod tests {\n            fn foo() {}\n             //^ false\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg and option test mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(all(test, intellij_rust))]\n        mod tests {\n            fn foo() {}\n             //^ true\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg test out-of-line mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(test)]\n        mod tests;\n    //- tests.rs\n        fn foo() {}\n          //^ true\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg test out-of-line mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod tests;\n    //- tests.rs\n        #![cfg(test)]\n        fn foo() {}\n          //^ true\n    "
+      }
+     ],
+     "defined_in": "RsIsUnderCfgTestTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        doTest()\n    }",
+  "private fun doTestByTree(@Language(\"Rust\") code: String) {\n        fileTreeFromText(code).createAndOpenFileWithCaretMarker()\n        doTest()\n    }",
+  "private fun doTest() {\n        val (element, data) = findElementAndDataInEditor<RsElement>()\n\n        val expected = when (data) {\n            \"true\" -> true\n            \"false\" -> false\n            else -> error(\"Unknown value `$data`\")\n        }\n        val actual = element.isUnderCfgTest\n        assertEquals(expected, actual)\n    }"
+ ]
+}

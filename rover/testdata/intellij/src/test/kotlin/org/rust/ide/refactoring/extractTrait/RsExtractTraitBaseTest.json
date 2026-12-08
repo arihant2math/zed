@@ -1,0 +1,20 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/extractTrait/RsExtractTraitBaseTest.kt",
+ "package": "org.rust.ide.refactoring.extractTrait",
+ "class": "RsExtractTraitBaseTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) {\n        check(\"/*caret*/\" in before)\n        checkByText(before.trimIndent(), after.trimIndent()) {\n            markItemsUnderCarets()\n            myFixture.performEditorAction(ACTION_ID)\n        }\n    }",
+  "protected fun doUnavailableTest(@Language(\"Rust\") before: String) {\n        check(\"/*caret*/\" in before)\n        checkByText(before.trimIndent(), before.trimIndent()) {\n            markItemsUnderCarets()\n            myFixture.performEditorAction(ACTION_ID)\n        }\n    }",
+  "private fun markItemsUnderCarets() {\n        for (caret in myFixture.editor.caretModel.allCarets) {\n            val element = myFixture.file.findElementAt(caret.offset)!!\n            val item = element.ancestorOrSelf<RsItemElement>()!!\n            item.putUserData(RS_EXTRACT_TRAIT_MEMBER_IS_SELECTED, true)\n        }\n    }"
+ ],
+ "top_level": [
+  "private const val ACTION_ID: String = \"Rust.RsExtractTrait\""
+ ]
+}

@@ -1,0 +1,699 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsVisibilityCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsVisibilityCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test named field decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/a: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            pub /*caret*/a: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside struct block fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move caret after completing pub()",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/a: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            pub(/*caret*/) a: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in named field decl of enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            S {\n                /*caret*/a: u32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in named field decl with visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            pub /*caret*/ a: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(/*caret*/u32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(pub /*caret*/u32);\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside struct tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(/*caret*/);\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in tuple field decl of enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            S(/*caret*/u32)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in tuple field decl with visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(pub /*caret*/u32);\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion before enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/ V1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion inside trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            /*caret*/ fn foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion inside trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo();\n        }\n        impl Trait for () {\n            /*caret*/ fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for function after unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe /*caret*/fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for function after extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" /*caret*/fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for function after const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const /*caret*/fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for function after async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "pub"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async /*caret*/fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/const FOO: u32 = 0;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/static FOO: u32 = 0;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/struct S;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/enum E { V1 }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/use foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/extern crate foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "pub"
+        },
+        {
+         "kind": "string",
+         "value": "pub(crate)"
+        },
+        {
+         "kind": "string",
+         "value": "pub(super)"
+        },
+        {
+         "kind": "string",
+         "value": "pub()"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val DEFAULT_VISIBILITIES = listOf(\"pub\", \"pub(crate)\", \"pub(super)\", \"pub()\")"
+ ]
+}

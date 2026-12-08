@@ -1,0 +1,532 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/editable/RsEditablePostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix.editable",
+ "class": "RsEditablePostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test 'template id' after reload",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "myId"
+      },
+      {
+       "kind": "code",
+       "text": "reloadRustTemplate(template).id"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test 'template id' after reload`() {\n        val template = RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\",\n            emptySet(), true, myProvider\n        )\n        assertEquals(\"myId\", reloadRustTemplate(template).id)\n    }"
+  },
+  {
+   "name": "test 'template key' after reload",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".myKey"
+      },
+      {
+       "kind": "code",
+       "text": "reloadRustTemplate(template).key"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test 'template key' after reload`() {\n        val template = RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\", emptySet(), true, myProvider\n        )\n        assertEquals(\".myKey\", reloadRustTemplate(template).key)\n    }"
+  },
+  {
+   "name": "test attribute 'topmost' after reload",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloadRustTemplate(template).isUseTopmostExpression"
+      }
+     ]
+    },
+    {
+     "callee": "assertFalse",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloadRustTemplate(template).isUseTopmostExpression"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test attribute 'topmost' after reload`() {\n        var template = RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\", emptySet(),\n            true, myProvider\n        )\n        assertTrue(reloadRustTemplate(template).isUseTopmostExpression)\n        template = RsEditablePostfixTemplate(\"myId\", \"myKey\", \"\", \"\", emptySet(), false, myProvider)\n        assertFalse(reloadRustTemplate(template).isUseTopmostExpression)\n    }"
+  },
+  {
+   "name": "test changed builtin template",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertInstanceOf",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloaded"
+      },
+      {
+       "kind": "code",
+       "text": "PostfixChangedBuiltinTemplate::class.java"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "myId"
+      },
+      {
+       "kind": "code",
+       "text": "reloaded.id"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "template.builtinTemplate.id"
+      },
+      {
+       "kind": "code",
+       "text": "(reloaded as PostfixChangedBuiltinTemplate).builtinTemplate.id"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloaded.isBuiltin()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test changed builtin template`() {\n        val customTemplate = RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\", emptySet(), true, myProvider\n        )\n\n        val builtinTemplate = AssertPostfixTemplate(myProvider)\n        val template = PostfixChangedBuiltinTemplate(customTemplate, builtinTemplate)\n\n        val reloaded = reloadTemplate(template)\n        assertInstanceOf(reloaded, PostfixChangedBuiltinTemplate::class.java)\n        assertEquals(\"myId\", reloaded.id)\n        assertEquals(template.builtinTemplate.id, (reloaded as PostfixChangedBuiltinTemplate).builtinTemplate.id)\n        assertTrue(reloaded.isBuiltin())\n    }"
+  },
+  {
+   "name": "test type conditions after reload",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type in TemplateCondition.Type.values().filter { it != TemplateCondition.Type.UserEntered }"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val condition = TemplateCondition(type)\n            assertSameElements(reloadConditions(templateWithCondition(condition)), condition)\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type conditions after reload`() {\n        for (type in TemplateCondition.Type.values().filter { it != TemplateCondition.Type.UserEntered }) {\n            val condition = TemplateCondition(type)\n            assertSameElements(reloadConditions(templateWithCondition(condition)), condition)\n        }\n    }"
+  },
+  {
+   "name": "test user entered type name condition after reload",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloadedConditions"
+      },
+      {
+       "kind": "call",
+       "callee": "TemplateCondition",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "TemplateCondition.Type.UserEntered"
+        },
+        {
+         "kind": "string",
+         "value": "Test::TypeName"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test user entered type name condition after reload`() {\n        val condition = TemplateCondition(TemplateCondition.Type.UserEntered, \"Test::TypeName\")\n        val reloadedConditions = reloadConditions(templateWithCondition(condition))\n        assertSameElements(reloadedConditions, condition)\n    }"
+  },
+  {
+   "name": "test reload several type conditions at once",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "reloadConditions(template)"
+      },
+      {
+       "kind": "code",
+       "text": "conditions"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reload several type conditions at once`() {\n        val conditions = TemplateCondition.Type.values().filter { it != TemplateCondition.Type.UserEntered }\n            .map { TemplateCondition(it) }.toSet()\n        val template = RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\", conditions, true, myProvider\n        )\n        assertSameElements(reloadConditions(template), conditions)\n    }"
+  },
+  {
+   "name": "test $EXPR$ variable marks expression position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                let x = 0;\n                x.key<caret>\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                let x = 0;\n                x * xx\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "string",
+       "value": "$EXPR$ * $EXPR$$EXPR$"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test $END$ variable marks last caret position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n                fn main() {\n                    10.add<caret>\n                }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n                fn main() {\n                    (10 + <caret>)\n                }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "add"
+      },
+      {
+       "kind": "string",
+       "value": "($EXPR$ + $END$)"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let template",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n                fn main() {\n                    enum MyEnum {A, B(i32), C}\n                    let value = MyEnum::B(10);\n                    value.myiflet<caret>\n                }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n                fn main() {\n                    enum MyEnum {A, B(i32), C}\n                    let value = MyEnum::B(10);\n                    if let PAT = value {}\n                }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "myiflet"
+      },
+      {
+       "kind": "string",
+       "value": "if let $PAT$ = $EXPR$ {$END$}"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test template without selected type will work with any type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "v in values"
+      }
+     ]
+    },
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n                fn main() {\n                    let i = {$v};\n                    i.key<caret>\n                }\n            \"\"\""
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": []
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test template without selected type will work with any type`() {\n        val values = listOf(\n            \"true\", \"123\", \"\\\"test string\\\"\", \"(1,2,3)\", \"()\", \"struct S; S{}\", \"[1,2,3]\",\n            \"let s: &[i32] = &[1,2,3][..]; s\"\n        )\n\n        for (v in values)\n            checkApplicability(\n                true, \"key\", \"\"\"\n                fn main() {\n                    let i = {$v};\n                    i.key<caret>\n                }\n            \"\"\", setOf()\n            )\n    }"
+  },
+  {
+   "name": "test template with one specific type is not applicable to other types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "a in valuesAndTypes"
+      }
+     ]
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "b in valuesAndTypes"
+      }
+     ]
+    },
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "code",
+       "text": "a == b"
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n                    fn main() {\n                        let i = {${b.first}};\n                        i.key<caret>\n                    }\n                \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "setOf(a.second)"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test template with one specific type is not applicable to other types`() {\n        val valuesAndTypes = listOf(\n            \"true\" to TemplateCondition(TemplateCondition.Type.Bool),\n            \"123\" to TemplateCondition(TemplateCondition.Type.Number),\n            \"(1,2,3)\" to TemplateCondition(TemplateCondition.Type.Tuple),\n            \"()\" to TemplateCondition(TemplateCondition.Type.Unit),\n            \"struct S; S{}\" to TemplateCondition(TemplateCondition.Type.ADT),\n            \"[1,2,3]\" to TemplateCondition(TemplateCondition.Type.Array),\n            \"let s: &[i32] = &[1,2,3][..]; s\" to TemplateCondition(TemplateCondition.Type.Slice)\n        )\n\n        for (a in valuesAndTypes)\n            for (b in valuesAndTypes)\n                checkApplicability(\n                    a == b, \"key\", \"\"\"\n                    fn main() {\n                        let i = {${b.first}};\n                        i.key<caret>\n                    }\n                \"\"\", setOf(a.second)\n                )\n    }"
+  },
+  {
+   "name": "test template applicable to user entered type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "string",
+       "value": "\n                enum MyEnum { A, B, C }\n                fn main() {\n                    let e = MyEnum::A;\n                    e.key<caret>\n                }\n            "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "TemplateCondition",
+         "args": [
+          {
+           "kind": "symbol",
+           "name": "TemplateCondition.Type.UserEntered"
+          },
+          {
+           "kind": "string",
+           "value": "MyEnum"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    },
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "string",
+       "value": "\n                enum MyEnum2 { A, B, C }\n                fn main() {\n                    let e = MyEnum2::A;\n                    e.key<caret>\n                }\n            "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "TemplateCondition",
+         "args": [
+          {
+           "kind": "symbol",
+           "name": "TemplateCondition.Type.UserEntered"
+          },
+          {
+           "kind": "string",
+           "value": "MyEnum"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test template user entered type with full path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "string",
+       "value": "\n                mod myMod { enum MyEnum { A, B, C } }\n                enum MyEnum { C, B, A }\n\n                fn main() {\n                    let e = myMod::MyEnum::A;\n                    e.key<caret>\n                }\n            "
+      },
+      {
+       "kind": "code",
+       "text": "setOf(type)"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    },
+    {
+     "callee": "checkApplicability",
+     "args": [
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "string",
+       "value": "key"
+      },
+      {
+       "kind": "string",
+       "value": "\n                mod myMod { enum MyEnum { A, B, C } }\n                enum MyEnum { C, B, A }\n\n                fn main() {\n                    let e = MyEnum::A;\n                    e.key<caret>\n                }\n            "
+      },
+      {
+       "kind": "code",
+       "text": "setOf(type)"
+      }
+     ],
+     "defined_in": "RsEditablePostfixTemplateTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test template user entered type with full path`() {\n        val projectName = myFixture.project.cargoProjects.singleProject().presentableName\n        val type = TemplateCondition(TemplateCondition.Type.UserEntered, \"${projectName}::myMod::MyEnum\")\n        checkApplicability(\n            true, \"key\", \"\"\"\n                mod myMod { enum MyEnum { A, B, C } }\n                enum MyEnum { C, B, A }\n\n                fn main() {\n                    let e = myMod::MyEnum::A;\n                    e.key<caret>\n                }\n            \"\"\", setOf(type)\n        )\n        checkApplicability(\n            false, \"key\", \"\"\"\n                mod myMod { enum MyEnum { A, B, C } }\n                enum MyEnum { C, B, A }\n\n                fn main() {\n                    let e = MyEnum::A;\n                    e.key<caret>\n                }\n            \"\"\", setOf(type)\n        )\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkApplicability(\n        isApplicable: Boolean, templateName: String, testCase: String,\n        conditions: Set<TemplateCondition> = setOf()\n    ) {\n        InlineFile(testCase).withCaret()\n        createAndRegisterTemplate(templateName, \"\", conditions)\n\n        val result = runReadAction {\n            PostfixLiveTemplate.isApplicableTemplate(myProvider, \".$templateName\", myFixture.file, myFixture.editor)\n        }\n\n        val types = conditions.joinToString { it.presentableName }\n        check(result == isApplicable) {\n            \"custom postfix template ${if (types.isNotEmpty()) \"with types: '$types' \" else \"\"} \" +\n                \"${if (isApplicable) \"should\" else \"shouldn't\"} be applicable to given case:\\n$testCase\"\n        }\n    }",
+  "private fun doTest(\n        before: String, after: String, templateName: String, templateText: String,\n        conditions: Set<TemplateCondition> = setOf()\n    ) {\n        createAndRegisterTemplate(templateName, templateText, conditions)\n        checkByText(before.trimIndent(), after.trimIndent()) { myFixture.type(\"\\t\") }\n    }",
+  "private fun templateWithCondition(condition: TemplateCondition): RsEditablePostfixTemplate {\n        return RsEditablePostfixTemplate(\n            \"myId\", \"myKey\", \"\", \"\", setOf(condition), true, myProvider\n        )\n    }",
+  "private fun reloadTemplate(template: PostfixTemplate): PostfixTemplate {\n        val saveStorage = PostfixTemplateStorage()\n        saveStorage.setTemplates(myProvider, listOf(template))\n        val loadStorage = PostfixTemplateStorage.getInstance()\n        loadStorage.loadState(saveStorage.state!!)\n        return ContainerUtil.getFirstItem(loadStorage.getTemplates(myProvider))\n    }",
+  "private fun reloadRustTemplate(template: RsEditablePostfixTemplate): RsEditablePostfixTemplate {\n        return reloadTemplate(template) as RsEditablePostfixTemplate\n    }",
+  "private fun reloadConditions(template: RsEditablePostfixTemplate): Set<TemplateCondition> {\n        return reloadRustTemplate(template).expressionConditions\n    }",
+  "private fun createAndRegisterTemplate(\n        templateName: String, templateText: String,\n        conditions: Set<TemplateCondition> = setOf()\n    ) {\n        val template = RsEditablePostfixTemplate(\"myId\", templateName, templateText, \"\", conditions, true, myProvider)\n        PostfixTemplateStorage.getInstance().setTemplates(myProvider, setOf(template))\n    }"
+ ],
+ "properties": [
+  "private val myProvider: RsPostfixTemplateProvider = RsPostfixTemplateProvider()"
+ ]
+}

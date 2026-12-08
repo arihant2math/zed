@@ -1,0 +1,295 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ConvertUFCSToMethodCallIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ConvertUFCSToMethodCallIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ConvertUFCSToMethodCallIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32, _: u32) {}\n        }\n        fn foo(s: &S) {\n            <selection>S::foo</selection>(&s, 1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: S) {\n            s./*caret*/foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            /*caret*/foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for associated functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {}\n        }\n        fn foo() {\n            S::/*caret*/foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available without self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo() {\n            S::/*caret*/foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep other arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32, _: u32) {}\n        }\n        fn foo(s: &S) {\n            S::/*caret*/foo(&s, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32, _: u32) {}\n        }\n        fn foo(s: &S) {\n            s.foo(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self ref receiver move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: S) {\n            S::/*caret*/foo(&s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self ref receiver ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: &S) {\n            S::/*caret*/foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: &S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self mut ref receiver move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn foo(mut s: S) {\n            S::/*caret*/foo(&mut s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn foo(mut s: S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self mut ref receiver mut ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn foo(s: &mut S) {\n            S::/*caret*/foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn foo(s: &mut S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn bar() -> S { S }\n        fn foo() {\n            S::/*caret*/foo(bar());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn bar() -> S { S }\n        fn foo() {\n            bar().foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex self argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo() {\n            S::/*caret*/foo(x1() + x2());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo() {\n            (x1() + x2()).foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo(&self, _: &T) {}\n        }\n        fn foo<T>(s: S<T>, t: T) {\n            S::<T>::/*caret*/foo(&s, &t);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo(&self, _: &T) {}\n        }\n        fn foo<T>(s: S<T>, t: T) {\n            s.foo(&t);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n        fn foo(s: &dyn Trait) {\n            <dyn Trait>::/*caret*/foo(s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n        fn foo(s: &dyn Trait) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

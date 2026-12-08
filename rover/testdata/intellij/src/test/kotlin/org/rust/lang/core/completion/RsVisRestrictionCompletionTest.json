@@ -1,0 +1,207 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsVisRestrictionCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsVisRestrictionCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete vis restriction without in keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "super"
+        },
+        {
+         "kind": "string",
+         "value": "crate"
+        },
+        {
+         "kind": "string",
+         "value": "self"
+        },
+        {
+         "kind": "string",
+         "value": "in "
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete vis restriction with in keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "in "
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in /*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(i/*caret*/) struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in /*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not add colon colon after module insertion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(c/*caret*/) struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(crate/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self without colon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in sel/*caret*/) struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in self/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete super without colon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in sup/*caret*/) struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in super/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete super without colon after self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "super"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in self::sup/*caret*/) struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(in self::super/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete general paths in vis restriction path without in",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(crate::f/*caret*/) struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

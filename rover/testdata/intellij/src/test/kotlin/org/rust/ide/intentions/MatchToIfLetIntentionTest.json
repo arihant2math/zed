@@ -1,0 +1,771 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/MatchToIfLetIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "MatchToIfLetIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MatchToIfLetIntention::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption { Some(u32) }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            <selection>match</selection> color {\n                MyOption::Some(42) => {\n                    let a = x + 1;\n                }\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailability empty match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption { Some(u32) }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            /*caret*/match color {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expr without line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum OptionColor {\n            NoColor,\n            Color(i32, i32, i32),\n        }\n\n        fn main() {\n            let color = OptionColor::Color(255, 255, 255);\n\n            /*caret*/match color {\n                OptionColor::Color(255, 255, 255) => { 1 },\n                OptionColor::Color(_, _, _) => { 2 }\n                OptionColor::NoColor => { 3 }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum OptionColor {\n            NoColor,\n            Color(i32, i32, i32),\n        }\n\n        fn main() {\n            let color = OptionColor::Color(255, 255, 255);\n\n            if let OptionColor::Color(255, 255, 255) = color {\n                1\n            } else if let OptionColor::Color(_, _, _) = color {\n                2\n            } else {\n                3\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expr with line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum OptionColor {\n            NoColor,\n            Color(i32, i32, i32),\n        }\n\n        fn main() {\n            let color = OptionColor::Color(255, 255, 255);\n\n            /*caret*/match color {\n                OptionColor::Color(255, 255, 255) => {\n                    1\n                },\n                OptionColor::Color(_, _, _) => {\n                    2\n                }\n                OptionColor::NoColor => {\n                    3\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum OptionColor {\n            NoColor,\n            Color(i32, i32, i32),\n        }\n\n        fn main() {\n            let color = OptionColor::Color(255, 255, 255);\n\n            if let OptionColor::Color(255, 255, 255) = color {\n                1\n            } else if let OptionColor::Color(_, _, _) = color {\n                2\n            } else {\n                3\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add braces to expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn main() {\n            let a = Enum::A;\n\n            /*caret*/match a {\n                Enum::A => 1,\n                Enum::B => 2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn main() {\n            let a = Enum::A;\n\n            if let Enum::A = a {\n                1\n            } else {\n                2\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip empty last arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption {\n            Some(u32)\n        }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            /*caret*/match color {\n                MyOption::Some(42) => {\n                    let a = x + 1;\n                    let b = x + 2;\n                    let c = a + b;\n                }\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption {\n            Some(u32)\n        }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            if let MyOption::Some(42) = color {\n                let a = x + 1;\n                let b = x + 2;\n                let c = a + b;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shorten last wild pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption {\n            Some(u32)\n        }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            /*caret*/match color {\n                MyOption::Some(42) => {\n                    let a = x + 1;\n                    let b = x + 2;\n                    let c = a + b;\n                }\n                _ => {\n                    let d = 5;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum MyOption {\n            Some(u32)\n        }\n\n        fn main() {\n            let color = MyOption::Some(52);\n\n            if let MyOption::Some(42) = color {\n                let a = x + 1;\n                let b = x + 2;\n                let c = a + b;\n            } else {\n                let d = 5;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple with range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 4;\n            /*caret*/match e {\n                1..=5 => println!(\"got {}\", e),\n                _ => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 4;\n            if let 1..=5 = e {\n                println!(\"got {}\", e)\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple with const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 4;\n            /*caret*/match e {\n                4 => println!(\"got {}\", e),\n                _ => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 4;\n            if let 4 = e {\n                println!(\"got {}\", e)\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple with struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            /*caret*/match point {\n                Point { x: true, .. } => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            if let Point { x: true, .. } = point {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple with struct 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            /*caret*/match point {\n                Point { x: true, y: f } => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            if let Point { x: true, y: f } = point {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            /*caret*/match point {\n                Point { x, .. } => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: bool,\n            y: bool,\n        }\n\n        fn main() {\n            let point = Point { x: false, y: true };\n            if let Point { x, .. } = point {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            /*caret*/match e {\n                a => println!(\"got {}\", a.unwrap()),\n                _ => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            if let a = e {\n                println!(\"got {}\", a.unwrap())\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with tup",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            /*caret*/match e {\n                (a) => println!(\"got {:?}\", a),\n                _ => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            if let (a) = e {\n                println!(\"got {:?}\", a)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available pattern with tup",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            /*caret*/match e {\n                (Some(42)) => println!(\"got {:?}\", a),\n                _ => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(32);\n            if let (Some(42)) = e {\n                println!(\"got {:?}\", a)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available pattern with tup 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = (42, 50);\n            /*caret*/match e {\n                (a, 50) => println!(\"got {:?}\", a),\n                _ => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = (42, 50);\n            if let (a, 50) = e {\n                println!(\"got {:?}\", a)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable pattern with guard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 42;\n            /*caret*/match e {\n                a if a < 6 => println!(\"got {}\", a),\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable pattern with attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = Some(42);\n            /*caret*/match e {\n                #[cold] Some(a) => println!(\"got {}\", a),\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            /*caret*/match x {\n                [f] => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            if let [f] = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with slice 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            /*caret*/match x {\n                [..] => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            if let [..] = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with slice 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            /*caret*/match x {\n                [f @ ..] => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2];\n            if let [f @ ..] = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = box 42;\n            /*caret*/match x {\n                box 42 => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = box 42;\n            if let box 42 = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = box 42;\n            /*caret*/match x {\n                box a => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = box 42;\n            if let box a = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = &42;\n            /*caret*/match x {\n                &42 => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = &42;\n            if let &42 = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test irrefutable pattern with ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = &42;\n            /*caret*/match x {\n                &a => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = &42;\n            if let &a = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with some",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(42);\n            /*caret*/match x {\n                Some(a) => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(42);\n            if let Some(a) = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with none",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(42);\n            /*caret*/match x {\n                None => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(42);\n            if let None = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with ok",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            /*caret*/match x {\n                Ok(a) => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            if let Ok(a) = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with err",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            /*caret*/match x {\n                Err(e) => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            if let Err(e) = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available with unnecessary parentheses around pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            /*caret*/match x {\n                (((Err(e)))) => println!(\"42\"),\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: Result<i32, i32> = Ok(42);\n            if let (((Err(e)))) = x {\n                println!(\"42\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple if let pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V { V1(i32), V2(i32), V3 }\n        fn foo(v: V) {\n            /*caret*/match v {\n                V::V1(x) | V::V2(x) => {\n                    println!(\"{}\", x);\n                }\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum V { V1(i32), V2(i32), V3 }\n        fn foo(v: V) {\n            if let V::V1(x) | V::V2(x) = v {\n                println!(\"{}\", x);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple if let pattern with a leading vertical bar",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V { V1(i32), V2(i32), V3 }\n        fn foo(v: V) {\n            /*caret*/match v {\n                | V::V1(x) | V::V2(x) => {\n                    println!(\"{}\", x);\n                }\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum V { V1(i32), V2(i32), V3 }\n        fn foo(v: V) {\n            if let | V::V1(x) | V::V2(x) = v {\n                println!(\"{}\", x);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arms exhaustive no bindings in last arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) -> u32 {\n            /*caret*/match e {\n                Enum::A => 1,\n                Enum::B => 2\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) -> u32 {\n            if let Enum::A = e {\n                1\n            } else {\n                2\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arms exhaustive bindings in last arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B(u32)\n        }\n\n        fn foo(e: Enum) -> u32 {\n            /*caret*/match e {\n                Enum::A => 1,\n                Enum::B(x) => x\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B(u32)\n        }\n\n        fn foo(e: Enum) -> u32 {\n            if let Enum::A = e {\n                1\n            } else if let Enum::B(x) = e {\n                x\n            } else {\n                unreachable!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arms exhaustive last arm empty block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) {\n            /*caret*/match e {\n                Enum::A => { 1 },\n                Enum::B => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) {\n            if let Enum::A = e {\n                1\n            } else {\n                unreachable!()\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip empty last arm when expression type is unit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) {\n            /*caret*/match e {\n                Enum::A => { println!(\"foo\"); },\n                Enum::B => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            A,\n            B\n        }\n\n        fn foo(e: Enum) {\n            if let Enum::A = e {\n                println!(\"foo\");\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

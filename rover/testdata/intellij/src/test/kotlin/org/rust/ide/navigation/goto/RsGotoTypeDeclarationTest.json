@@ -1,0 +1,475 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/navigation/goto/RsGotoTypeDeclarationTest.kt",
+ "package": "org.rust.ide.navigation.goto",
+ "class": "RsGotoTypeDeclarationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo/*caret_before*/() -> Foo { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum /*caret_after*/Bar { BAR }\n        struct Foo;\n        impl Foo {\n            fn bar/*caret_before*/(&self) -> Bar { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Bar;\n        struct Foo {\n            bar/*caret_before*/: Bar\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        const FOO/*caret_before*/: Foo = Foo;\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn main() {\n            let a/*caret_before*/ = Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test argument declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo(foo/*caret_before*/: Foo) { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo() -> Foo { unimplemented!() }\n        fn main() {\n            foo/*caret_before*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum /*caret_after*/Bar { BAR }\n        struct Foo;\n        impl Foo {\n            fn bar(&self) -> Bar { unimplemented!() }\n        }\n        fn main() {\n            Foo.bar/*caret_before*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field using",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Bar;\n        struct Foo {\n            bar: Bar\n        }\n        fn foo(foo: Foo) -> Bar {\n            foo.bar/*caret_before*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable using",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn main() {\n            let a = Foo;\n            a/*caret_before*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo/*caret_before*/<'a>(_: &'a i32) -> &'a Foo { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo/*caret_before*/() -> *const Foo { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo/*caret_before*/() -> [Foo; 2] { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        fn foo/*caret_before*/<'a>(_: &'a i32) -> &'a [Foo] { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {}\n        fn foo/*caret_before*/<'a>(_: &'a i32) -> &'a Foo { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo</*caret_after*/T>() -> T { unimplemented!() }\n        fn main() {\n            let x = foo/*caret_before*/::<i32>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(&self) -> Self::Bar;\n        }\n        struct Baz;\n        struct /*caret_after*/Qwe;\n        impl Foo for Baz {\n            type Bar = Qwe;\n\n            fn foo(&self) -> Self::Bar {\n                unimplemented!()\n            }\n        }\n\n        fn main() {\n            let x = Baz.foo/*caret_before*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {}\n        fn foo() -> impl Foo { unimplemented!() }\n\n        fn main() {\n            foo/*caret_before*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self param in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        impl Foo {\n            fn bar(/*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &self param in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        impl Foo {\n            fn bar(&self/*caret_before*/) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut self param in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        impl Foo {\n            fn bar(&mut /*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut self param in impl with spacing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret_after*/Foo;\n        impl Foo {\n            fn bar(  &  mut /*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self param in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {\n            fn bar(/*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &self param in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {\n            fn bar(&self/*caret_before*/) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut self param in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {\n            fn bar(&mut /*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut self param in trait with spacing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait /*caret_after*/Foo {\n            fn bar(  &  mut /*caret_before*/self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type declared by a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* }; }\n        as_is! { struct /*caret_after*/S; }\n        fn main() {\n            let /*caret_before*/a = S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoTypeDeclarationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) = checkCaretMove(code) {\n        myFixture.performEditorAction(ACTION_GOTO_TYPE_DECLARATION)\n    }"
+ ]
+}

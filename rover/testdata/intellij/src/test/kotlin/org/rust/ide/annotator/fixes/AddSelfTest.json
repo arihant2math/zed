@@ -1,0 +1,97 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddSelfTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddSelfTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test has no parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo() {\n                /*error*/self/*caret*//*error**/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                self/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(a: i32) {\n                /*error*/self/*caret*//*error**/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self, a: i32) {\n                self/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has parameters under cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(#[cfg(intellij_rust)] a: i32) {\n                /*error*/self/*caret*//*error**/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self, #[cfg(intellij_rust)] a: i32) {\n                self/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

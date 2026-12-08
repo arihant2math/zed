@@ -1,0 +1,31 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveTopLevelItemsTestBase.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveTopLevelItemsTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkByDirectory(before.trimIndent(), after.trimIndent(), false, ::performMove)",
+  "protected fun doTestCreateFile(\n        targetFile: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = checkByDirectory(before.trimIndent(), after.trimIndent(), false) { performMove(it, targetFile) }",
+  "protected fun doTestConflictsError(@Language(\"Rust\") before: String) =\n        expect<BaseRefactoringProcessor.ConflictsInTestsException> {\n            checkByDirectory(before.trimIndent(), \"\", true, ::performMove)\n        }",
+  "protected fun doTestNoConflicts(@Language(\"Rust\") before: String) =\n        checkByDirectory(before.trimIndent(), \"\", true, ::performMove)",
+  "private fun prepareSourceFile(testProject: TestProject): PsiFile {\n        val fileWithCaret = testProject.fileWithCaretOrSelection\n        val sourceFile = myFixture.findFileInTempDir(fileWithCaret).toPsiFile(project)!!\n        myFixture.configureFromExistingVirtualFile(sourceFile.virtualFile)\n        return sourceFile\n    }",
+  "private fun performMove(testProject: TestProject) {\n        val sourceFile = prepareSourceFile(testProject)\n\n        val root = myFixture.findFileInTempDir(\".\").toPsiDirectory(project)!!\n        val targetMod = searchElementInAllFiles(root.virtualFile) { it.getElementAtMarker(TARGET_MARKER) }\n            ?.ancestorOrSelf<RsMod>()\n            ?: error(\"Please add $TARGET_MARKER marker for target mod\")\n        sourceFile.putUserData(MOVE_TARGET_MOD_KEY, targetMod)\n\n        myFixture.performEditorAction(IdeActions.ACTION_MOVE)\n    }",
+  "private fun performMove(testProject: TestProject, targetFile: String? = null) {\n        val sourceFile = prepareSourceFile(testProject)\n\n        val targetFilePath = Path.of(myFixture.findFileInTempDir(\".\").path, targetFile)\n        sourceFile.putUserData(MOVE_TARGET_FILE_PATH_KEY, targetFilePath)\n\n        myFixture.performEditorAction(IdeActions.ACTION_MOVE)\n    }",
+  "private fun <T> searchElementInAllFiles(root: VirtualFile, searcher: (PsiFile) -> T?): T? {\n        var result: T? = null\n        VfsUtilCore.visitChildrenRecursively(root, object : VirtualFileVisitor<Unit>() {\n            override fun visitFileEx(file: VirtualFile): Result {\n                val psiFile = file.toPsiFile(project) ?: return CONTINUE\n                val resultCurrent = searcher(psiFile) ?: return CONTINUE\n                result = resultCurrent\n                return skipTo(root)\n            }\n        })\n        return result\n    }"
+ ],
+ "properties": [
+  "private const val TARGET_MARKER: String = \"/*target*/\""
+ ],
+ "top_level": [
+  "private fun PsiFile.getElementAtMarker(marker: String = \"<caret>\"): PsiElement? =\n    getElementsAtMarker(marker).singleOrNull()",
+  "private fun PsiFile.getElementsAtMarker(marker: String = \"<caret>\"): List<PsiElement> =\n    extractMultipleMarkerOffsets(project, marker).map {\n        if (it == textLength) this else findElementAt(it)!!\n    }",
+  "private fun PsiFile.extractMultipleMarkerOffsets(project: Project, marker: String): List<Int> =\n    virtualFile.document!!.extractMultipleMarkerOffsets(project, marker)",
+  "private fun Document.extractMultipleMarkerOffsets(project: Project, marker: String): List<Int> {\n    if (!text.contains(marker)) return emptyList()\n\n    val offsets = mutableListOf<Int>()\n    runWriteAction {\n        val text = StringBuilder(text)\n        while (true) {\n            val offset = text.indexOf(marker)\n            if (offset >= 0) {\n                text.delete(offset, offset + marker.length)\n                offsets += offset\n            } else {\n                break\n            }\n        }\n        setText(text.toString())\n    }\n\n    PsiDocumentManager.getInstance(project).commitAllDocuments()\n    PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(this)\n    return offsets\n}"
+ ]
+}

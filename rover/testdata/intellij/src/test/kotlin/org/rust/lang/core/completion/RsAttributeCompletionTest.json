@@ -1,0 +1,909 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsAttributeCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsAttributeCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAttributeCompletionTestBase",
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test derive on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[der/*caret*/]\n        struct Bar;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(/*caret*/)]\n        struct Bar;\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test warn on trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[war/*caret*/]\n        trait Bar {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[warn(/*caret*/)]\n        trait Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline on fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[inl/*caret*/]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[inline/*caret*/]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer allow on fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allo/*caret*/]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner allow on fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #![allo/*caret*/]\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #![allow(/*caret*/)]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simd on tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[si/*caret*/]\n        struct Bar(u8, u8);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[simd/*caret*/]\n        struct Bar(u8, u8);\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test forbid on static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[forb/*caret*/]\n        static BAR: u8 = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[forbid(/*caret*/)]\n        static BAR: u8 = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test thread local on static mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[thre/*caret*/]\n        static mut BAR: u8 = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[thread_local/*caret*/]\n        static mut BAR: u8 = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[den/*caret*/]\n        enum Foo {\n            BAR,\n            BAZ\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deny(/*caret*/)]\n        enum Foo {\n            BAR,\n            BAZ\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no mangle on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[no_ma/*caret*/]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[no_mangle/*caret*/]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer deny on file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![den/*caret*/]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![deny(/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro use on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macr/*caret*/]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use/*caret*/]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro use on mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macr/*caret*/]\n        mod foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use/*caret*/]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer warn on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #![war/*caret*/]\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #![warn(/*caret*/)]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test export name on trait impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct HasDrop;\n        impl Drop for HasDrop {\n            #[allo/*caret*/]\n            fn drop(&mut self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct HasDrop;\n        impl Drop for HasDrop {\n            #[allow(/*caret*/)]\n            fn drop(&mut self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test linked from on extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[linke/*caret*/]\n        extern {\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[linked_from/*caret*/]\n        extern {\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test linkage on extern block decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            #[linka/*caret*/]\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            #[linkage/*caret*/]\n            fn bar(baz: size_t) -> size_t;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no link on extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[no_l/*caret*/]\n        extern crate bar;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[no_link/*caret*/]\n        extern crate bar;\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro export on macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macr/*caret*/]\n        macro_rules! bar {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export/*caret*/]\n        macro_rules! bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "cfg"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cf/*caret*/]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg on file inner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "cfg"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![cf/*caret*/]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[dep/*caret*/]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated/*caret*/]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete existing attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        #[dep/*caret*/]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test repr completion on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rep/*caret*/]\n        enum Foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(/*caret*/)]\n        enum Foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test repr completion on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rep/*caret*/]\n        struct Foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(/*caret*/)]\n        struct Foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test track_caller on function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[track/*caret*/]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[track_caller/*caret*/]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no track_caller on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[track/*caret*/]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non_exhaustive on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[non_/*caret*/]\n        enum Foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[non_exhaustive/*caret*/]\n        enum Foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non_exhaustive on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[non_/*caret*/]\n        struct S {\n            a: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[non_exhaustive/*caret*/]\n        struct S {\n            a: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non_exhaustive on enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            #[non_/*caret*/]\n            A\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            #[non_exhaustive/*caret*/]\n            A\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no non_exhaustive on function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[non_/*caret*/]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no builtin attr completion for qualified path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[tokio::tes/*caret*/]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no builtin attr completion for qualified path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[::tes/*caret*/]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macro (unqualified)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn attr_as_is(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::attr_as_is;\n        #[attr_as_/*caret*/]\n        fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use dep_proc_macro::attr_as_is;\n        #[attr_as_is/*caret*/]\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macro (qualified)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn attr_as_is(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        #[dep_proc_macro::attr_as_/*caret*/]\n        fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[dep_proc_macro::attr_as_is/*caret*/]\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no function like proc macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn function_like_as_is(input: TokenStream) -> TokenStream { return input; }\n    //- lib.rs\n        use dep_proc_macro::function_like_as_is;\n        #[function_like_/*caret*/]\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single variant when there is local import",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn attr_as_is(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        fn main() {\n            use dep_proc_macro::attr_as_is;\n            #[attr_as_/*caret*/]\n            fn func() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            use dep_proc_macro::attr_as_is;\n            #[attr_as_is]\n            fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test target_feature on function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[target_f/*caret*/]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[target_feature(/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no target_feature on type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[target_f/*caret*/]\n        type Foo = bool;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc_macro completions on function in proc-macro crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAttributeCompletionByFileTree",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "proc_macro"
+        },
+        {
+         "kind": "string",
+         "value": "proc_macro_derive"
+        },
+        {
+         "kind": "string",
+         "value": "proc_macro_attribute"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n        #[proc_ma/*caret*/]\n        fn mac() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no proc_macro attributes on function in non-proc-macro crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[proc_ma/*caret*/]\n        fn mac() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

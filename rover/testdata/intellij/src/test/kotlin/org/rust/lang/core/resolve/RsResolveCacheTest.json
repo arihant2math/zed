@@ -1,0 +1,502 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsResolveCacheTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsResolveCacheTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test cache invalidated on rust structure change",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.RustStructureDependentCacheCleared::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a { pub struct S; }\n                         //X\n        mod b { pub struct S; }\n                         //Y\n        use a/*caret*/::S;\n        type T = S;\n               //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\bb"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve correctly without global cache invalidation 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.RemoveChangedElement::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n             //X\n        struct S2;\n             //Y\n        fn main() {\n            let a: S1/*caret*/;\n        }        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve correctly without global cache invalidation 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.RemoveChangedElement::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a { pub struct S; }\n                         //X\n        mod b { pub struct S; }\n                         //Y\n        fn main() {\n            let _: a/*caret*/\n                ::S;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\bb"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve correctly without global cache invalidation 3",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.RemoveChangedElement::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1 { type Item; }\n                          //X\n        trait Trait2 { type Item; }\n                          //Y\n        impl Trait1 for S { type Item = (); }\n        impl Trait2 for S { type Item = (); }\n        fn main() {\n            let _: <S as Trait1/*caret*/>\n                ::Item;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve correctly without global cache invalidation 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod really_long_name { pub struct S; }\n           //Y\n        mod bar {\n            mod really_long_name { pub struct S; }\n               //X\n            fn baz() {\n                /*caret*/\n                really_long_name::S;\n            }             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "crate::"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit local pat binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a/*caret*/ = 0;\n            a;//X\n        } //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit fn-signature pat binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a/*caret*/: i32) {\n             //X\n            a;\n        } //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit label declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'label/*caret*/: loop {\n             //X\n                break 'label\n            }         //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit label usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'label1: loop {\n              //X\n                'label2: loop {\n                 //Y\n                    break 'label1/*caret*/\n                }         //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit local lifetime declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: &dyn for<'lifetime/*caret*/>\n                            //X\n                Trait<'lifetime>;\n        }               //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit local lifetime usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: &dyn for<'lifetime1,\n                            //X\n                            'lifetime2>\n                            //Y\n                Trait<'lifetime1/*caret*/>;\n        }               //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit fn-signature lifetime declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'lifetime/*caret*/>() {\n                //X\n            let _: &dyn Trait<'lifetime>;\n        }                     //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit fn-signature lifetime usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'lifetime1,\n                //X\n                'lifetime2>() {\n                //Y\n            let _: &dyn Trait<'lifetime1/*caret*/>;\n        }                     //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit macro meta variable declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ item_var/*caret*/:item) => {\n                //X\n                $ item_var\n            };    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit macro meta variable usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ item_var1:item,\n                //X\n            $ item_var2:item) => {\n                //Y\n                $ item_var1/*caret*/\n            };    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal field reference edit field declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            field/*caret*/: i32\n        }   //X\n        fn main() {\n            S { field: 0 };\n        }       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal field reference edit usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            field1: i32,\n            //X\n            field2: i32\n        }   //Y\n        fn main() {\n            S { field1/*caret*/: 0 };\n        }       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit macro declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedAndThenUnresolved",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo/*caret*/ {\n                    //X\n            () => { fn foo() {} };\n        }\n        foo!();\n        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo1 {\n                    //X\n            () => { fn foo() {} };\n        }\n        macro_rules! foo2 {\n                    //Y\n            () => { fn foo() {} };\n        }\n        foo1/*caret*/!();\n        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        fn foo<\n            const N1: usize,\n            //X\n            const N2: usize\n            //Y\n        >() {\n            let _: S<{ N1/*caret*/ }>;\n        }             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edit function-local macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolvedToXY",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* }; }\n        struct S1;\n             //Y\n        fn main() {\n            as_is! { struct S1/*caret*/; }\n                          //X\n            let a: S1;\n        }        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\b2"
+      }
+     ],
+     "defined_in": "RsResolveCacheTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkResolvedToXY(@Language(\"Rust\") code: String, textToType: String) {\n        InlineFile(code).withCaret()\n\n        val (refElement, _, offset) = findElementWithDataAndOffsetInEditor<RsReferenceElement>(\"^\")\n\n        refElement.checkResolvedTo(\"X\", offset)\n\n        myFixture.type(textToType)\n        PsiDocumentManager.getInstance(project).commitAllDocuments() // process PSI modification events\n        check(refElement.isValid)\n\n        refElement.checkResolvedTo(\"Y\", offset)\n    }",
+  "private fun checkResolvedAndThenUnresolved(@Language(\"Rust\") code: String, textToType: String) {\n        InlineFile(code).withCaret()\n\n        val (refElement, _, offset) = findElementWithDataAndOffsetInEditor<RsReferenceElement>(\"^\")\n\n        refElement.checkResolvedTo(\"X\", offset)\n\n        myFixture.type(textToType)\n        PsiDocumentManager.getInstance(project).commitAllDocuments() // process PSI modification events\n        check(refElement.isValid)\n\n        check(refElement.reference!!.resolve() == null)\n    }",
+  "private fun RsReferenceElement.checkResolvedTo(marker: String, offset: Int) {\n        val resolved = checkedResolve(offset)\n        val target = findElementInEditor<RsNamedElement>(marker)\n\n        check(resolved == target) {\n            \"$this `${this.text}` should resolve to $target, was $resolved instead\"\n        }\n    }"
+ ],
+ "properties": [
+  "override val followMacroExpansions: Boolean\n        get() = true"
+ ]
+}

@@ -1,0 +1,1016 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWrongGenericArgumentsNumberInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWrongGenericArgumentsNumberInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWrongGenericArgumentsNumberInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test ignores Fn-traits",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &mut FnOnce(u32) -> bool) {}  // No annotation despite the fact that FnOnce has a type parameter\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignores Fn-traits in type bounds",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn(&str) -> u32>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignores Self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> { t: T }\n        impl<T> Foo<T> {\n            fn foo(s: Self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too few type arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo1<T> { t: T }\n        struct Foo2<T, U> { t: T, u: U }\n        struct Foo2to3<T, U, V = bool> { t: T, u: U, v: V }\n\n        struct Ok {\n            ok1: Foo1<u32>,\n            ok2: Foo2<u32, bool>,\n            ok3: Foo2to3<u8, u8>,\n            ok4: Foo2to3<u8, u8, u8>\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">Foo1</error>,\n            err2: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">Foo2<u32></error>,\n            err3: <error descr=\"Wrong number of type arguments: expected at least 2, found 1 [E0107]\">Foo2to3<u32></error>,\n        }\n\n        impl <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">Foo1</error> {}\n        fn err(f: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">Foo2<u32></error>) -> <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">Foo1</error> {}\n        type Type = <error descr=\"Wrong number of type arguments: expected at least 2, found 1 [E0107]\">Foo2to3<u8></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too few const arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct Foo1<const T: i32>;\n        struct Foo2<const T: i32, const U: i32>;\n\n        struct Ok {\n            ok1: Foo1<1>,\n            ok2: Foo2<1, 2>\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of const arguments: expected 1, found 0 [E0107]\">Foo1</error>,\n            err2: <error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">Foo2<1></error>\n        }\n\n        impl <error descr=\"Wrong number of const arguments: expected 1, found 0 [E0107]\">Foo1</error> {}\n        fn err(f: <error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">Foo2<1></error>) -> <error descr=\"Wrong number of const arguments: expected 1, found 0 [E0107]\">Foo1</error> {}\n        type Type = <error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">Foo2<1></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too few generic arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct Foo1<T, const N: i32> { t: T }\n        struct Foo2<T, U, const N: i32, const M: i32> { t: T, u: U }\n        struct Foo2to3<T, U, V = bool, const N: i32, const M: i32> { t: T, u: U, v: V }\n\n        struct Ok {\n            ok1: Foo1<u32, 1>,\n            ok2: Foo2<u32, bool, 1, 2>,\n            ok3: Foo2to3<u8, u8, 1, 2>,\n            ok4: Foo2to3<u8, u8, u8, 1, 2>\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of generic arguments: expected 2, found 0 [E0107]\">Foo1</error>,\n            err2: <error descr=\"Wrong number of generic arguments: expected 4, found 2 [E0107]\">Foo2<u32, 1></error>,\n            err3: <error descr=\"Wrong number of generic arguments: expected at least 4, found 2 [E0107]\">Foo2to3<u32, 1></error>,\n        }\n\n        impl <error descr=\"Wrong number of generic arguments: expected 2, found 0 [E0107]\">Foo1</error> {}\n        fn err(f: <error descr=\"Wrong number of generic arguments: expected 4, found 2 [E0107]\">Foo2<u32, 1></error>) -> <error descr=\"Wrong number of generic arguments: expected 2, found 0 [E0107]\">Foo1</error> {}\n        type Type = <error descr=\"Wrong number of generic arguments: expected at least 4, found 2 [E0107]\">Foo2to3<u8, 1></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too many type arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo0;\n        struct Foo1<T> { t: T }\n        struct Foo1to2<T, U = bool> { t: T, u: U }\n\n        struct Ok {\n            ok1: Foo0,\n            ok2: Foo1<u32>,\n            ok3: Foo1to2<u8>,\n            ok4: Foo1to2<u8, bool>,\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of type arguments: expected 0, found 2 [E0107]\">Foo0<u32, bool></error>,\n            err2: <error descr=\"Wrong number of type arguments: expected 1, found 2 [E0107]\">Foo1<u8, f64></error>,\n            err3: <error descr=\"Wrong number of type arguments: expected at most 2, found 3 [E0107]\">Foo1to2<u32, f32, bool></error>,\n        }\n\n        impl <error descr=\"Wrong number of type arguments: expected 0, found 1 [E0107]\">Foo0<u8></error> {}\n        fn err(f: <error descr=\"Wrong number of type arguments: expected 1, found 2 [E0107]\">Foo1<u32, bool></error>) -> <error descr=\"Wrong number of type arguments: expected at most 2, found 3 [E0107]\">Foo1to2<u8, u8, u8></error> {}\n        type Type = <error descr=\"Wrong number of type arguments: expected 1, found 3 [E0107]\">Foo1<u8, bool, f64></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too many const arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct Foo0;\n        struct Foo1<const N: i32>;\n\n        struct Ok {\n            ok1: Foo0,\n            ok2: Foo1<1>,\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of const arguments: expected 0, found 2 [E0107]\">Foo0<1, 2></error>,\n            err2: <error descr=\"Wrong number of const arguments: expected 1, found 2 [E0107]\">Foo1<1, 2></error>,\n        }\n\n        impl <error descr=\"Wrong number of const arguments: expected 0, found 1 [E0107]\">Foo0<1></error> {}\n        fn err(f: <error descr=\"Wrong number of const arguments: expected 1, found 2 [E0107]\">Foo1<1, 2></error>) -> <error descr=\"Wrong number of const arguments: expected 1, found 3 [E0107]\">Foo1<1, 2, 3></error> {}\n        type Type = <error descr=\"Wrong number of const arguments: expected 1, found 3 [E0107]\">Foo1<1, 2, 3></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too many generic arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct Foo0;\n        struct Foo1<T, const N: i32> { t: T }\n        struct Foo1to2<T, const N: i32, U = bool> { t: T, u: U }\n\n        struct Ok {\n            ok1: Foo0,\n            ok2: Foo1<u32, 1>,\n            ok3: Foo1to2<u8, 1>,\n            ok4: Foo1to2<u8, 1, bool>,\n        }\n\n        struct Err {\n            err1: <error descr=\"Wrong number of generic arguments: expected 0, found 2 [E0107]\">Foo0<u32, 1></error>,\n            err2: <error descr=\"Wrong number of generic arguments: expected 2, found 3 [E0107]\">Foo1<u8, 1, f64></error>,\n            err3: <error descr=\"Wrong number of generic arguments: expected at most 3, found 4 [E0107]\">Foo1to2<u32, 1, f32, bool></error>,\n        }\n\n        impl <error descr=\"Wrong number of generic arguments: expected 0, found 2 [E0107]\">Foo0<u8, 1></error> {}\n        fn err(f: <error descr=\"Wrong number of generic arguments: expected 2, found 3 [E0107]\">Foo1<u32, 1, bool></error>) -> <error descr=\"Wrong number of generic arguments: expected at most 3, found 4 [E0107]\">Foo1to2<u8, 1, u8, u8></error> {}\n        type Type = <error descr=\"Wrong number of generic arguments: expected 2, found 3 [E0107]\">Foo1<u8, 1, bool></error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing arguments in struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { t: T }\n\n        fn main() {\n            let x: S</*caret*/u32>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong number of type arguments method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test;\n\n        impl Test {\n            fn method1<T, R>(&self, u: &[T], v: &[R]){}\n        }\n\n        fn main() {\n            let x = Test;\n            let u = &[0];\n            let v = &[0];\n\n            x.<error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">method1::<i32>(u, v)</error>;\n            x.<error descr=\"Wrong number of type arguments: expected 2, found 3 [E0107]\">method1::<i32, i32, i32>(u, v)</error>;\n            x.method1::<>(u, v);\n            x.method1(u, v);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong number of const arguments method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct Test;\n\n        impl Test {\n            fn method1<const T: usize, const R: usize>(&self, u: &[i32; T], v: &[i32; R]){}\n        }\n\n        fn main() {\n            let x = Test;\n            let u = &[0];\n            let v = &[0, 0];\n\n            x.<error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">method1::<2>(u, v)</error>;\n            x.<error descr=\"Wrong number of const arguments: expected 2, found 3 [E0107]\">method1::<1, 2, 3>(u, v)</error>;\n            x.method1::<>(u, v);\n            x.method1(u, v);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong number of type arguments function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, R>(u: &[T], v: &[R]){}\n\n        fn main() {\n            let u = &[0];\n            let v = &[0];\n\n            <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">foo::<i32></error>(u, v);\n            <error descr=\"Wrong number of type arguments: expected 2, found 3 [E0107]\">foo::<i32, i32, i32></error>(u, v);\n            foo::<>(u, v);\n            foo(u, v);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong number of const arguments function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        fn foo<const T: usize, const R: usize>(u: &[i32; T], v: &[i32; R]){}\n\n        fn main() {\n            let u = &[0];\n            let v = &[0, 0];\n\n            <error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">foo::<1></error>(u, v);\n            <error descr=\"Wrong number of const arguments: expected 2, found 3 [E0107]\">foo::<1, 2, 3></error>(u, v);\n            foo::<>(u, v);\n            foo(u, v);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix no type arguments struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo0;\n        impl <error>Foo0/*caret*/<u8></error> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo0;\n        impl Foo0 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix no type arguments method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test;\n\n        impl Test {\n            fn method(&self) {}\n        }\n\n        fn main() {\n            let x = Test;\n            x.<error descr=\"Wrong number of type arguments: expected 0, found 1 [E0107]\">/*caret*/method::<i32>()</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test;\n\n        impl Test {\n            fn method(&self) {}\n        }\n\n        fn main() {\n            let x = Test;\n            x.method();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix no type function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            <error descr=\"Wrong number of type arguments: expected 0, found 1 [E0107]\">foo/*caret*/::<i32></error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type arguments missing in call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<V, T>(){}\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't explode for non-paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            (foo)();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix struct with multiple type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, U> { t: T, u: U }\n        struct Err {\n            err1: <error descr=\"Wrong number of type arguments: expected 2, found 4 [E0107]\">Foo<u32, i32, u32, u32/*caret*/></error>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, U> { t: T, u: U }\n        struct Err {\n            err1: Foo<u32, i32>,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix struct with multiple const arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<const N: i32, const M: i32>(i32);\n        struct Err {\n            err1: <error descr=\"Wrong number of const arguments: expected 2, found 4 [E0107]\">Foo<1, 2, 3, 4/*caret*/></error>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<const N: i32, const M: i32>(i32);\n        struct Err {\n            err1: Foo<1, 2>,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix struct with default type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, U = i32> { t: T, u: U }\n        struct Err {\n            err1: <error descr=\"Wrong number of type arguments: expected at most 2, found 4 [E0107]\">Foo<u32, i32, u32, u32/*caret*/></error>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, U = i32> { t: T, u: U }\n        struct Err {\n            err1: Foo<u32, i32>,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call expr with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B = i32>(A, B);\n        fn main() {\n            S(1, 2);\n            S::<>(1, 2);\n            S::<i32>(1, 2);\n            S::<i32, i32>(1, 2);\n            <error descr=\"Wrong number of type arguments: expected at most 2, found 3 [E0107]\">S::<i32, i32, i32></error>(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo<A, B = i32>(&self, a: A, b: B) {} }\n        fn main() {\n            S.foo(1, 2);\n            S.foo::<>(1, 2);\n            S.foo::<i32>(1, 2);\n            S.foo::<i32, i32>(1, 2);\n            S.<error descr=\"Wrong number of type arguments: expected at most 2, found 3 [E0107]\">foo::<i32, i32, i32>(1, 2)</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix struct with default const arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<const N: i32, const M: i32 = 1>(i32);\n        struct Err {\n            err1: <error descr=\"Wrong number of const arguments: expected at most 2, found 4 [E0107]\">Foo<0, 1, 2, 3/*caret*/></error>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<const N: i32, const M: i32 = 1>(i32);\n        struct Err {\n            err1: Foo<0, 1>,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<A> {}\n        fn foo() {\n            let x: &dyn <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">Trait<></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<A> {}\n        fn foo(_: impl <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">Trait<></error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments missing arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { t: T }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">S/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { t: T }\n\n        fn main() {\n            let x: S<T>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments empty arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { t: T }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">S</*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { t: T }\n\n        fn main() {\n            let x: S<T>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments copy existing arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R> { t: T, r: R }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">S<u32/*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R> { t: T, r: R }\n\n        fn main() {\n            let x: S<u32, R>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments copy existing lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T> { t: &'a T }\n\n        fn foo<'a>(x: &'a u32) {\n            let x: <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">S<'a/*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T> { t: &'a T }\n\n        fn foo<'a>(x: &'a u32) {\n            let x: S<'a, T>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T, R> { t: &'a T, r: R }\n\n        fn foo<'a>(x: &'a u32) {\n            let x: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">S<'a, u32/*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T, R> { t: &'a T, r: R }\n\n        fn foo<'a>(x: &'a u32) {\n            let x: S<'a, u32, R>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep associated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait S<A, B> {\n            type Item;\n        }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">S<u32, Item=u32/*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait S<A, B> {\n            type Item;\n        }\n\n        fn main() {\n            let x: S<u32, B, Item=u32>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep const generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        trait S<A, const N: usize, B> {\n        }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of generic arguments: expected 3, found 2 [E0107]\">S<u32, 0/*caret*/></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        trait S<A, const N: usize, B> {\n        }\n\n        fn main() {\n            let x: S<u32, 0, B>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments ignore type parameters with a default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B=u32, C=u32>(A, B, C);\n\n        fn main() {\n            let x: S<u32, u32>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments ignore const parameters with a default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing const arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const A: i32, const B: i32 = 1, const C: i32 = 2>(i32);\n\n        fn main() {\n            let x: S<0, 1>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep comments and whitespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<'a, A, B> {\n            type Item;\n            fn foo(&self) -> (&'a u32, A, B);\n        }\n        fn foo<'a>(_: &'a u32) {\n            let x: &<error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">Trait< /*'a*/ 'a    /*'a*/, /*A*/   u32 /*A*/,   /*Item*/ Item = u32 /*Item*/  >/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<'a, A, B> {\n            type Item;\n            fn foo(&self) -> (&'a u32, A, B);\n        }\n        fn foo<'a>(_: &'a u32) {\n            let x: &Trait< /*'a*/ 'a    /*'a*/, /*A*/   u32 /*A*/, B, /*Item*/ Item = u32 /*Item*/  >;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R>(T, R);\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">S<u32,>/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R>(T, R);\n        fn main() {\n            let x: S<u32, R, >;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments to function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<S, T>() -> (S, T) { unreachable!() }\n\n        fn main() {\n            <error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">foo::<u32/*caret*/></error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<S, T>() -> (S, T) { unreachable!() }\n\n        fn main() {\n            foo::<u32, T>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments to method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo<S, T>(&self) -> (S, T) {\n                unreachable!()\n            }\n        }\n\n        fn foo(s: S) {\n            s.<error descr=\"Wrong number of type arguments: expected 2, found 1 [E0107]\">foo::<u32>()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo<S, T>(&self) -> (S, T) {\n                unreachable!()\n            }\n        }\n\n        fn foo(s: S) {\n            s.foo::<u32, T>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add arguments keep path format",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing type arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n        }\n\n        fn main() {\n            let x: <error descr=\"Wrong number of type arguments: expected 1, found 0 [E0107]\">foo::   S/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n        }\n\n        fn main() {\n            let x: foo::   S<T>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove type arguments with lifetime 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B<'a, T>(&'a T);\n\n        struct C<'a> {\n            a: <error descr=\"Wrong number of type arguments: expected 1, found 2 [E0107]\">B<'a, u32, i32>/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B<'a, T>(&'a T);\n\n        struct C<'a> {\n            a: B<'a, u32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove type arguments with lifetime 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B<'a>(&'a u32);\n\n        struct C<'a> {\n            a: <error descr=\"Wrong number of type arguments: expected 0, found 1 [E0107]\">B<'a, i32>/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B<'a>(&'a u32);\n\n        struct C<'a> {\n            a: B<'a>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove type arguments with const argument 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct B<T, const N: i32>(T);\n\n        struct C {\n            a: <error descr=\"Wrong number of generic arguments: expected 2, found 3 [E0107]\">B<u32, 1, i32>/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct B<T, const N: i32>(T);\n\n        struct C {\n            a: B<u32, 1>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove type arguments with const argument 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove redundant generic arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct B<const N: i32>;\n\n        struct C {\n            a: <error descr=\"Wrong number of generic arguments: expected 1, found 2 [E0107]\">B<1, i32>/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct B<const N: i32>;\n\n        struct C {\n            a: B<1>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path exprs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo1() {}\n        fn foo2<const T: i32>() {}\n        fn foo3<const T: i32, const U: i32>() {}\n\n        fn main() {\n            <error descr=\"Wrong number of const arguments: expected 0, found 1 [E0107]\">foo1::<1></error>;\n            foo2::<1>;\n            <error descr=\"Wrong number of const arguments: expected 2, found 1 [E0107]\">foo3::<1></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

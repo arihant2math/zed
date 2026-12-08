@@ -1,0 +1,639 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsExtractEnumVariantTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsExtractEnumVariantTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not available on empty variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available on variant with discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1 = 1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1(i32, bool, String),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1(pub i32, pub bool, pub String);\n\n        enum A {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1 { a: i32, b: bool, c: String },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1 {\n            pub a: i32,\n            pub b: bool,\n            pub c: String\n        }\n\n        enum A {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A<T> {\n            /*caret*/V1(T),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1<T>(pub T);\n\n        enum A<T> {\n            V1(V1<T>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        enum A<T: Trait> {\n            /*caret*/V1(T),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        struct /*caret*/V1<T: Trait>(pub T);\n\n        enum A<T: Trait> {\n            V1(V1<T>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        enum A<T> where T: Trait {\n            /*caret*/V1(T),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        struct /*caret*/V1<T>(pub T) where T: Trait;\n\n        enum A<T> where T: Trait {\n            V1(V1<T>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        enum A<T> where T: Trait {\n            /*caret*/V1 { a: T },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        struct /*caret*/V1<T> where T: Trait {\n            pub a: T\n        }\n\n        enum A<T> where T: Trait {\n            V1(V1<T>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select only used parameters in where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait Trait2<S> {\n            type Item;\n            fn foo() -> S;\n        }\n\n        enum A<'a, 'b, 'c, T, S, R, U> where T: Trait + Trait2<S, Item=U>, R: Trait, 'a: 'b + 'c, 'b: 'c {\n            /*caret*/V1 { a: &'a T, b: &'b T },\n            V2((&'b R, &'c T, S))\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait Trait2<S> {\n            type Item;\n            fn foo() -> S;\n        }\n\n        struct /*caret*/V1<'a, 'b, T, S, U> where 'a: 'b, T: Trait + Trait2<S, Item=U> {\n            pub a: &'a T,\n            pub b: &'b T\n        }\n\n        enum A<'a, 'b, 'c, T, S, R, U> where T: Trait + Trait2<S, Item=U>, R: Trait, 'a: 'b + 'c, 'b: 'c {\n            V1(V1<'a, 'b, T, S, U>),\n            V2((&'b R, &'c T, S))\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A<'a: 'b, 'b: 'a> {\n            /*caret*/V1 { a: &'a u32, b: &'b u32 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1<'a: 'b, 'b: 'a> {\n            pub a: &'a u32,\n            pub b: &'b u32\n        }\n\n        enum A<'a: 'b, 'b: 'a> {\n            V1(V1<'a, 'b>)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter bounded by lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Sync {}\n\n        enum S<'a, T: 'a> where &'a T: Sync {\n            /*caret*/V1(T),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Sync {}\n\n        struct /*caret*/V1<'a, T: 'a>(pub T) where &'a T: Sync;\n\n        enum S<'a, T: 'a> where &'a T: Sync {\n            V1(V1<'a, T>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test transitive lifetime bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Sync {}\n\n        enum S<'a: 'b, 'b, T: 'a> where &'b T: Sync {\n            /*caret*/V1(&'a T),\n            V2(&'b u32)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Sync {}\n\n        struct /*caret*/V1<'a: 'b, 'b, T: 'a>(pub &'a T) where &'b T: Sync;\n\n        enum S<'a: 'b, 'b, T: 'a> where &'b T: Sync {\n            V1(V1<'a, 'b, T>),\n            V2(&'b u32)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        enum A<const T: usize> {\n            /*caret*/V1 { a: [u32; T] },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        struct /*caret*/V1<const T: usize> {\n            pub a: [u32; T]\n        }\n\n        enum A<const T: usize> {\n            V1(V1<{ T }>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A<'a> {\n            /*caret*/V1(&'a u32),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1<'a>(pub &'a u32);\n\n        enum A<'a> {\n            V1(V1<'a>),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip unused generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<X> { a: X }\n\n        enum A<'a, T1, T2, T3, T4> {\n            /*caret*/V1(T1, &'a T2, S<S<T4>>),\n            V2(T3)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<X> { a: X }\n\n        struct /*caret*/V1<'a, T1, T2, T4>(pub T1, pub &'a T2, pub S<S<T4>>);\n\n        enum A<'a, T1, T2, T3, T4> {\n            V1(V1<'a, T1, T2, T4>),\n            V2(T3)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip unused lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<X> { a: X }\n\n        enum A<'a, 'b> {\n            /*caret*/V1(S<S<&'a u32>>),\n            V2('b u32)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<X> { a: X }\n\n        struct /*caret*/V1<'a>(pub S<S<&'a u32>>);\n\n        enum A<'a, 'b> {\n            V1(V1<'a>),\n            V2('b u32)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage tuple in pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1(u32, bool, i32)\n        }\n\n        enum Option<T> { Some(T), None }\n\n        fn foo(mut a: A, mut b: Option<A>) {\n            match a {\n                A::V1(ref mut x, ref y, ..) => {},\n            }\n\n            if let Option::Some(A::V1(ref mut x, ref y, z)) = b {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1(pub u32, pub bool, pub i32);\n\n        enum A {\n            V1(V1)\n        }\n\n        enum Option<T> { Some(T), None }\n\n        fn foo(mut a: A, mut b: Option<A>) {\n            match a {\n                A::V1(V1(ref mut x, ref y, ..)) => {},\n            }\n\n            if let Option::Some(A::V1(V1(ref mut x, ref y, z))) = b {\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage struct in pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1 { x: u32, y: bool, z: i32 }\n        }\n\n        enum Option<T> { Some(T), None }\n\n        fn foo(mut a: A, mut b: Option<A>) {\n            match a {\n                A::V1 { ref mut x, y: ref u, .. } => {}\n            }\n\n            if let Option::Some(A::V1 { ref mut x, ref y, z }) = b {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1 {\n            pub x: u32,\n            pub y: bool,\n            pub z: i32\n        }\n\n        enum A {\n            V1(V1)\n        }\n\n        enum Option<T> { Some(T), None }\n\n        fn foo(mut a: A, mut b: Option<A>) {\n            match a {\n                A::V1(V1 { ref mut x, y: ref u, .. }) => {}\n            }\n\n            if let Option::Some(A::V1(V1 { ref mut x, ref y, z })) = b {\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/V1 { x: i32, y: u32, z: u32 },\n            V2\n        }\n\n        fn foo() {\n            let z = 5;\n            let v = E::V1 { x: 42, y: 50, z };\n            let v = E::V1 { x: 42, y: 50 /* comment */, z: 3 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1 {\n            pub x: i32,\n            pub y: u32,\n            pub z: u32\n        }\n\n        enum E {\n            V1(V1),\n            V2\n        }\n\n        fn foo() {\n            let z = 5;\n            let v = E::V1(V1 { x: 42, y: 50, z });\n            let v = E::V1(V1 { x: 42, y: 50 /* comment */, z: 3 });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            /*caret*/V1(i32, String),\n            V2\n        }\n\n        fn foo() {\n            let v = E::V1(1, String::new());\n            let v = E::V1(1, /*comment*/ String::new());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1(pub i32, pub String);\n\n        enum E {\n            V1(V1),\n            V2\n        }\n\n        fn foo() {\n            let v = E::V1(V1(1, String::new()));\n            let v = E::V1(V1(1, /*comment*/ String::new()));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generated struct has same visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum A {\n            /*caret*/V1 { a: i32, b: bool, c: String },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct /*caret*/V1 {\n            pub a: i32,\n            pub b: bool,\n            pub c: String\n        }\n\n        pub enum A {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to all struct's fields with default vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1 { /* comment */a: i32, /* comment */b: i32, pub c: i32, pub(crate) d: i32 },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1 {\n            /* comment */pub a: i32,\n            /* comment */pub b: i32,\n            pub c: i32,\n            pub(crate) d: i32\n        }\n\n        enum A {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to all tuple's fields with default vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum A {\n            /*caret*/V1(/* comment */i32, /* comment */i32, pub i32, pub(crate) i32),\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct /*caret*/V1(/* comment */pub i32, /* comment */pub i32, pub i32, pub(crate) i32);\n\n        enum A {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import generated struct if needed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::E;\n\n        mod a {\n            pub enum E {\n                /*caret*/V1 { x: i32, y: i32 },\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1 { x: 0, y: 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{E, V1};\n\n        mod a {\n            pub struct /*caret*/V1 {\n                pub x: i32,\n                pub y: i32\n            }\n\n            pub enum E {\n                V1(V1),\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1(V1 { x: 0, y: 1 });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import generated tuple if needed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::E;\n\n        mod a {\n            pub enum E {\n                /*caret*/V1(i32, i32),\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{E, V1};\n\n        mod a {\n            pub struct /*caret*/V1(pub i32, pub i32);\n\n            pub enum E {\n                V1(V1),\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1(V1(0, 1));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import generated struct if its name already in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use a::E;\n\n        struct V1;\n\n        mod a {\n            pub enum E {\n                /*caret*/V1 { x: i32, y: i32 },\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1 { x: 0, y: 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::E;\n\n        struct V1;\n\n        mod a {\n            pub struct /*caret*/V1 {\n                pub x: i32,\n                pub y: i32\n            }\n\n            pub enum E {\n                V1(V1),\n                V2\n            }\n        }\n\n        fn main() {\n            let _ = E::V1(V1 { x: 0, y: 1 });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep supported attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        pub enum E {\n            /*caret*/V1 { x: i32, y: i32 },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        pub struct /*caret*/V1 {\n            pub x: i32,\n            pub y: i32\n        }\n\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        pub enum E {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore unsupported attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        pub enum E {\n            /*caret*/V1 { x: i32, y: i32 },\n            V2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct /*caret*/V1 {\n            pub x: i32,\n            pub y: i32\n        }\n\n        #[attr]\n        pub enum E {\n            V1(V1),\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference to tuple constructor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub enum Foo { Bar/*caret*/(i32, u32) }\n        }\n\n        fn main() {\n            let ctr = foo::Foo::Bar;\n            let ctr2 = ctr;\n            let f = ctr2(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Bar;\n\n        mod foo {\n            pub struct Bar(pub i32, pub u32);\n\n            pub enum Foo { Bar(Bar) }\n        }\n\n        fn main() {\n            let ctr = |p0, p1| foo::Foo::Bar(Bar(p0, p1));\n            let ctr2 = ctr;\n            let f = ctr2(0, 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple constructor in a function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { Bar/*caret*/(i32) }\n        fn id<T>(x: T) -> T { x }\n\n        fn main() {\n            id(Foo::Bar)(42);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar(pub i32);\n\n        enum Foo { Bar(Bar) }\n        fn id<T>(x: T) -> T { x }\n\n        fn main() {\n            id(|p0| Foo::Bar(Bar(p0)))(42);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractEnumVariantTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doAvailableTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        checkEditorAction(before, after, \"Rust.RsExtractEnumVariant\")\n    }",
+  "private fun doUnavailableTest(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent()).withCaret()\n        myFixture.launchAnAction(\"Rust.RsExtractEnumVariant\", shouldBeEnabled = false)\n    }"
+ ]
+}

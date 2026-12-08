@@ -1,0 +1,53 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsUndoAfterTypingInMacroTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsUndoAfterTypingInMacroTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test typing in a macro can be undone with single undo action invocation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "c in \"bar\""
+      },
+      {
+       "kind": "code",
+       "text": "{\n            myFixture.type(c)\n            PsiDocumentManager.getInstance(project).commitAllDocuments()\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "myFixture.testAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "undo"
+      }
+     ]
+    },
+    {
+     "callee": "myFixture.checkResult",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceCaretMarker(code)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test typing in a macro can be undone with single undo action invocation`() {\n        val code = \"\"\"\n            macro_rules! foo {\n                ($ i:item) => {$ i};\n            }\n            foo! {\n                fn foo() {\n                    /*caret*/\n                }\n            }\n        \"\"\".trimIndent()\n        InlineFile(code).withCaret()\n\n        for (c in \"bar\") {\n            myFixture.type(c)\n            PsiDocumentManager.getInstance(project).commitAllDocuments()\n        }\n\n        val undo = ActionManager.getInstance().getAction(\"\\$Undo\")\n            ?: error(\"Cannot find `undo` action\")\n        myFixture.testAction(undo)\n        myFixture.checkResult(replaceCaretMarker(code))\n    }"
+  }
+ ],
+ "helpers": []
+}

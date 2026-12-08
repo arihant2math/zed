@@ -1,0 +1,586 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsAttributeTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsAttributeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //^\n        #![inner]\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Inner"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        extern crate foo;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        use foo;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        mod m {\n        //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod separate file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        mod m;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest2",
+     "type_args": [
+      "RsForeignModItem"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        extern {\n        //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        trait T {\n        //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        struct S { }\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            #[outer]\n            s: u16,\n          //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        union U {\n        //^\n            u1: u16,\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U {\n            #[outer]\n            u1: u16,\n          //^\n            u2: i16,\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        enum E { }\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            #[outer]\n            EV,\n          //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { }\n        #[outer]\n        impl S {\n        //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { }\n        trait T { }\n        #[outer]\n        impl T for S {\n        //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        fn foo() {\n         //^\n            #![inner]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Both"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<#[outer] T>( a: u16) {\n                      //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn lifetime parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<#[outer] 'a>( a: u16) {\n                      //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        type T = u16;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        const C: u16 = 1;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        static S: u16 = 1;\n        //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[outer]\n        macro_rules! makro {\n        //^\n            () => { };\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! makro {\n            () => { };\n        }\n\n        #[outer]\n        makro!();\n           //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest2",
+     "type_args": [
+      "RsStmt"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #[outer]\n            let a = 1u16;\n            //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn call expr as statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest2",
+     "type_args": [
+      "RsStmt"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn a() {\n        }\n        fn main() {\n            #[outer]\n            a();\n          //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal expr as statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest2",
+     "type_args": [
+      "RsStmt"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #[outer]\n            \"Hello Rust!\";\n            //^\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Outer"
+      }
+     ],
+     "defined_in": "RsAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(element: RsElement, type: AttributeType) {\n        val isInner = element is RsInnerAttributeOwner\n        val hasInner = element is RsDocAndAttributeOwner && element.queryAttributes.hasAttribute(\"inner\")\n        val isOuter = element is RsOuterAttributeOwner\n        val hasOuter = element is RsDocAndAttributeOwner && element.queryAttributes.hasAttribute(\"outer\")\n        check(isInner == hasInner)\n        check(isOuter == hasOuter)\n\n        when (type) {\n            None -> check(!isInner && !isOuter)\n            Both -> check(isInner && isOuter)\n            Inner -> check(isInner && !isOuter)\n            Outer -> check(!isInner && isOuter)\n        }\n\n        check(element !is RsOuterAttributeOwner || element.outerAttrList.all { it.owner == element })\n        check(element !is RsInnerAttributeOwner || element.innerAttrList.all { it.owner == element })\n    }",
+  "private fun doTest(@Language(\"Rust\") code: String, type: AttributeType) {\n        InlineFile(code)\n        val element = findElementInEditor<RsElement>()\n\n        doTest(element, type)\n    }",
+  "private inline fun <reified T : RsElement> doTest2(@Language(\"Rust\") code: String, type: AttributeType) {\n        InlineFile(code)\n        val element = findElementInEditor<T>()\n\n        doTest(element, type)\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsAttributeTest.AttributeType",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ReplaceBoxSyntaxFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ReplaceBoxSyntaxFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test replace box syntax",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace `box` with `Box::new`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let x = <error descr=\"`box` expression syntax has been removed\">/*caret*/box</error> S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let x = /*caret*/Box::new(S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

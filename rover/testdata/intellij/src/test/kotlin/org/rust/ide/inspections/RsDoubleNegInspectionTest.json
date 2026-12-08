@@ -1,0 +1,119 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsDoubleNegInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsDoubleNegInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDoubleNegInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 12;\n            let b = <warning descr=\"--x could be misinterpreted as a pre-decrement, but effectively is a no-op\">--a</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = 10;\n            while <warning descr=\"--x could be misinterpreted as a pre-decrement, but effectively is a no-op\">- - i</warning> > 0 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 7;\n            println!(\"{}\",  <warning descr=\"--x could be misinterpreted as a pre-decrement, but effectively is a no-op\">--(2*a + 1)</warning>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefix decrement operator top expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `-= 1`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            <warning descr=\"--x could be misinterpreted as a pre-decrement, but effectively is a no-op\">--/*caret*/a</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a -= 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefix decrement operator nested expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `+= 1`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            <warning descr=\"--x could be misinterpreted as a pre-decrement, but effectively is a no-op\">--/*caret*/a</warning> < 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

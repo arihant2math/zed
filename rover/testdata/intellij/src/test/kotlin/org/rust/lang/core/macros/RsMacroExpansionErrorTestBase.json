@@ -1,0 +1,19 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroExpansionErrorTestBase.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroExpansionErrorTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected inline fun <reified T : GetMacroExpansionError> checkError(\n        @Language(\"Rust\") code: String\n    ) {\n        checkError(code, T::class.java)\n    }",
+  "protected fun checkError(code: String, errorClass: Class<*>) {\n        InlineFile(code)\n        doCheck(errorClass)\n    }",
+  "protected inline fun <reified T : GetMacroExpansionError> checkErrorByTree(\n        @Language(\"Rust\") code: String\n    ) {\n        checkError(code, T::class.java)\n    }",
+  "protected fun checkErrorByTree(code: String, errorClass: Class<*>) {\n        fileTreeFromText(code).createAndOpenFileWithCaretMarker()\n        doCheck(errorClass)\n    }",
+  "private fun doCheck(errorClass: Class<*>) {\n        val markers = findElementsWithDataAndOffsetInEditor<RsPossibleMacroCall>()\n        val (macro, expectedErrorMessage) = if (markers.isEmpty()) {\n            myFixture.file\n                .descendantsOfType<RsPossibleMacroCall>()\n                .single { it.isMacroCall } to null\n        } else {\n            val (macro, message, _) = markers.single()\n            check(macro.isMacroCall)\n            macro to message\n        }\n\n        val err = when (val result = macro.expansionResult) {\n            is RsResult.Err -> result.err\n            is RsResult.Ok -> error(\"Expected a macro expansion error, got a successfully expanded macro\")\n        }\n\n        check(errorClass.isInstance(err)) { \"Expected error $errorClass, got $err\" }\n\n        if (expectedErrorMessage != null) {\n            assertEquals(expectedErrorMessage, err.toUserViewableMessage())\n        }\n    }"
+ ]
+}

@@ -1,0 +1,1480 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsPackageLibraryResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsPackageLibraryResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test library as crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n\n        fn main() {\n            test_package::hello();\n        }         //^ lib.rs\n\n    //- lib.rs\n        pub fn hello() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package as other_name;\n\n        fn main() {\n            other_name::hello();\n        }                //^ lib.rs\n\n    //- lib.rs\n        pub fn hello() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ lib.rs\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro rules with underscore alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as _;\n\n        gen_mod!(foo);\n\n        fn main() {\n            foo::func();\n        }      //^ main.rs\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen_mod {\n            ($ name : ident) => {\n                mod $ name {\n                    pub fn func() {}\n                         //X\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicated macro_export macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    stubOnlyResolve(\"\"\"\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ unresolved\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test duplicated macro_export macro`() = expect<IllegalStateException> {\n    stubOnlyResolve(\"\"\"\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ unresolved\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test macro rules missing macro_export",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ unresolved\n    //- lib.rs\n        // Missing #[macro_export] here\n        macro_rules! foo_bar { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro rules missing macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        // Missing #[macro_use] here\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ unresolved\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro rules in mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ lib.rs\n    //- lib.rs\n        mod foo {\n            #[macro_export]\n            macro_rules! foo_bar { () => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro rules in mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo_bar!();\n        }  //^ foo.rs\n    //- lib.rs\n        mod foo;\n    //- foo.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro reexport in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n\n        pub use dep_lib_target::foo;\n                               //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test new macro reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        pub use dep_lib_target::foo;\n\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo!();\n            //^ dep-lib/lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test new macro reexport with crate alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib;\n\n        pub use dep_lib::foo;\n\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo!();\n            //^ dep-lib/lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test new macro reexport from inner module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        pub use dep_lib_target::foo;\n\n    //- dep-lib/lib.rs\n        mod macros;\n\n    //- dep-lib/macros.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        fn main() {\n            foo!();\n            //^ dep-lib/macros.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro inside import 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::foo;\n                        //^ lib.rs\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro inside import 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::foo;\n                        //^ lib.rs\n    //- lib.rs\n        mod inner {\n            #[macro_export]\n            macro_rules! foo { () => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro inside import 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            use test_package::foo;\n                            //^ lib.rs\n        }\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro inside import 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner1 {\n            use test_package::foo;\n                            //^ lib.rs\n        }\n    //- lib.rs\n        mod inner2 {\n            #[macro_export]\n            macro_rules! foo { () => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target;\n        use dep_lib_target::foo;\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by use item wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target;\n        use dep_lib_target::*;\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by use item without extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target::foo;\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by use item wildcard without extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target::*;\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by complex use item without extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use {{dep_lib_target::{{foo}}}};\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by complex use item wildcard without extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use {{dep_lib_target::{{*}}}};\n        fn bar() {\n            foo!();\n        } //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod test_package {}\n        ::test_package::foo!();\n                      //^ lib.rs\n        fn main() {}\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {} }\n                   //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 3642 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target::foobar::*;\n        fn bar() {\n            foo!();\n        } //^ unresolved\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 3642 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target::*;\n        fn bar() {\n            foo!();\n        } //^ unresolved\n    //- dep-lib/lib.rs\n        pub use self::*;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local definition wins over imported by use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target::foo;\n        macro_rules! foo {\n            () => {};\n        }\n        fn bar() {\n            foo!();\n        } //^ lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import wins extern crate import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n        use test_package::foo;\n        fn main() {\n            foo!();\n        } //^ lib.rs\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {}; }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {}; }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import wins macro from prelude",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::assert_eq;\n        fn main() {\n            assert_eq!();\n        } //^ lib.rs\n    //- lib.rs\n        #[macro_export]\n        macro_rules! assert_eq { () => {}; }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro from import inside function wins over macro from crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => { /* 1 */ } }\n                    //X\n    //- main.rs\n        mod inner {\n            #[macro_export]\n            macro_rules! foo { () => { /* 2 */ } }\n        }\n        fn main() {\n            use test_package::foo;\n            foo!();\n        }  //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by non-root use item with aliased extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target as aliased;\n        mod bar {\n            use aliased::foo;\n            fn bar() {\n                foo!();\n            } //^ dep-lib/lib.rs\n        }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by qualified path without extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        dep_lib_target::foo!();\n                      //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by qualified path without extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn bar() {\n            dep_lib_target::foo!();\n        }                 //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by multi-segment path without extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target;\n        mod inner {\n            crate::dep_lib_target::foo!();\n                                 //^ dep-lib/lib.rs\n        }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by multi-segment path without extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        use dep_lib_target;\n        mod inner {\n            fn bar() {\n                crate::dep_lib_target::foo!();\n                                     //^ dep-lib/lib.rs\n            }\n        }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import macro by qualified path with aliased extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_lib_target as aliased;\n        fn bar() {\n            aliased::foo!();\n        }          //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro reexported as macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn bar() {\n            dep_lib_target::foo!();\n        }                 //^ dep-lib/lib.rs\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo_ { () => {}; }\n        pub use foo_ as foo;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (same mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod inner {\n            foo!();\n            //^ lib.rs\n            pub macro foo() {}\n        }           //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (different mod same crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        inner::foo!();\n             //^ lib.rs\n        mod inner {\n            pub macro foo() {}\n        }           //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (different crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        test_package::foo!();\n                    //^ lib.rs\n    //- lib.rs\n        pub macro foo() {}\n                //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::foo;\n        fn main() {\n            foo!();\n        } //^ lib.rs\n    //- lib.rs\n        pub macro foo() {}\n                //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (import by macro_use)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n        fn main() {\n            foo!();\n        } //^ lib.rs\n    //- lib.rs\n        mod foo {}\n        pub macro foo() {}\n                //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (unresolved in textual scope)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub macro foo() {}\n        mod inner {\n            foo!();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (unresolved when absolute path)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub macro foo() {}\n        fn main() {\n            ::foo!();\n        }   //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 (resolved when absolute path in 2015 edition)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub macro foo() {}\n                //x\n        fn main() {\n            ::foo!();\n        }   //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import from crate root without 'pub' vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo {\n            pub mod bar {\n                pub struct S;\n            }\n        }\n        use foo::bar;\n\n        mod baz;\n    //- baz.rs\n        use crate::bar::S;\n                      //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test transitive dependency on the same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib-new/lib.rs\n        pub struct Foo;\n    //- dep-lib/lib.rs\n        extern crate dep_lib_target;\n\n        pub use dep_lib_target::Foo;\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::Foo;\n                            //^ dep-lib-new/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve reference without extern crate item 1 (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        use dep_lib_target::Foo;\n                //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve reference without extern crate item 2 (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve reference without extern crate item 1 (edition 2015)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        use dep_lib_target::Foo;\n                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve reference without extern crate item 2 (edition 2015)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve module instead of crate (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod dep_lib_target {\n            pub struct Foo;\n        }\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve module instead of crate (edition 2015)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod dep_lib_target {\n            pub struct Foo;\n        }\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve module instead of crate in nested mod (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod bar {\n            mod dep_lib_target {\n                pub struct Foo;\n            }\n            fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                       //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve module instead of crate in use item in nested mod (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod bar {\n            mod dep_lib_target {\n                pub struct Foo;\n            }\n            use dep_lib_target::Foo;\n                               //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve crate instead of module in absolute use item (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod dep_lib_target {\n            pub struct Foo;\n        }\n        use ::dep_lib_target::Foo;\n                            //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate item (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate item alias 1 (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib;\n\n        fn foo() -> dep_lib::Foo { unimplemented!() }\n                            //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate item alias 2 (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib;\n\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate item alias with same name (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib_target;\n\n        fn foo() -> dep_lib_target::Foo { unimplemented!() }\n                                   //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path using aliased extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n    //- main.rs\n        extern crate test_package as foo;\n\n        fn main() {\n            ::foo::func();\n        }        //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path using aliased extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate self as foo;\n\n        fn main() {\n            ::foo::func();\n        }        //^ lib.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved absolute path self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n        fn main() {\n            ::self::func();\n        }         //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate in super chain (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        mod foo {\n            extern crate dep_lib_target;\n            use self::dep_lib_target::Foo;\n                                     //^ dep-lib/lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib;\n\n        mod foo {\n            use dep_lib::Foo;\n                       //^ dep-lib/lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate alias shadows implicit extern crate names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- dep-lib-2/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib_target_2;\n\n        mod foo {\n            use dep_lib_target_2::Foo;\n                                 //^ dep-lib/lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local item shadows extern crate alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        extern crate dep_lib_target as dep_lib;\n\n        mod bar {\n            mod dep_lib {\n                pub struct Foo;\n            }\n            use dep_lib::Foo;\n                       //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguity of extern crate alias and other item with the same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n            pub struct Foo;\n        //- lib.rs\n            extern crate dep_lib_target as dep_lib;\n\n            mod dep_lib {\n                pub struct Foo;\n            }\n            use dep_lib::Foo;\n                       //^ unresolved\n        "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguity of extern crate alias and prelude item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        stubOnlyResolve(\"\"\"\n        //- dep-lib/lib.rs\n            pub struct Ok;\n        //- lib.rs\n            extern crate dep_lib_target as Result;\n\n            mod foo {\n                use Result::Ok;\n                           //^ unresolved\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibAndDependencyRustProjectDescriptor::class)\n    fun `test ambiguity of extern crate alias and prelude item`() = expect<IllegalStateException> {\n        stubOnlyResolve(\"\"\"\n        //- dep-lib/lib.rs\n            pub struct Ok;\n        //- lib.rs\n            extern crate dep_lib_target as Result;\n\n            mod foo {\n                use Result::Ok;\n                           //^ unresolved\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test extra use of crate name 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        use dep_lib_target;\n        use dep_lib_target::Foo;\n                          //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'extra use of crate name 1' with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        use dep_lib_target as dep;\n        use dep::Foo;\n                 //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extra use of crate name 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n    //- lib.rs\n        use dep_lib_target::{self};\n        use dep_lib_target::Foo;\n                          //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import the same name as a crate name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub struct Foo;\n        pub fn dep_lib_target(){}\n    //- lib.rs\n        use dep_lib_target::dep_lib_target;\n        use dep_lib_target::Foo;\n                           //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import the same name as a crate name 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        mod dep_lib_target;\n        pub fn dep_lib_target() {}\n    //- dep-lib/dep_lib_target.rs\n    //- lib.rs\n        use dep_lib_target::dep_lib_target;\n          //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test star import of item with the same name as extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        mod dep_lib_target {}\n        pub mod foo {}\n    //- lib.rs\n        use dep_lib_target::*;\n        use dep_lib_target::foo;\n                          //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        pub struct Foo;\n    //- dep-lib/lib.rs\n        pub extern crate trans_lib;\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(foo: dep_lib_target::trans_lib::Foo) {}\n                                              //^ trans-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex circular dependent star imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct S1;\n        pub struct S2;\n        impl S2 { pub fn foo(&self) {} }\n    //- lib.rs\n        pub mod foo;\n        pub mod prelude {\n            pub use crate::foo::{S1, S2};\n            pub use crate::bar::*; // `bar` may exists or may not\n        }\n\n        pub use self::prelude::*;\n    //- main.rs\n        use test_package::{S1, S2};\n\n        fn create(_: S1, s2: S2) {\n            s2.foo();\n        }      //^ foo.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test re-exported crate via use item without 'extern crate' 2018 edition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        pub struct Foo;\n    //- dep-lib/lib.rs\n        pub use trans_lib;\n    //- lib.rs\n        use dep_lib_target::trans_lib::Foo;\n\n        type T = Foo;\n               //^ trans-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate double renaming",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        pub fn func() {}\n    //- lib.rs\n        extern crate dep_lib_target as foo1;\n        extern crate foo1 as foo2;\n\n        fn main() {\n            foo2::func();\n                 //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usual import override glob-import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod header {\n            pub struct HeaderMap;\n        }\n    //- main.rs\n        use http::HeaderMap;\n                //^ main.rs\n        pub mod header {\n            pub use test_package::header::*;\n            pub use map::HeaderMap;\n            mod map {\n                pub struct HeaderMap;\n            }            //x\n        }\n        pub mod http {\n            pub use crate::header::HeaderMap;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from macro call through macro_use with rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n\n        //- lib.rs\n            use dep_proc_macro::{self};\n                               //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

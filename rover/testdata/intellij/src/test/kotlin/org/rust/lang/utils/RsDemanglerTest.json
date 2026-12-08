@@ -1,0 +1,786 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/RsDemanglerTest.kt",
+ "package": "org.rust.lang.utils",
+ "class": "RsDemanglerTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test demangle",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4testE"
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4test"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4test1a2bcE"
+      },
+      {
+       "kind": "string",
+       "value": "test::a::bc"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle dollars",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4$RP$E"
+      },
+      {
+       "kind": "string",
+       "value": ")"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN8$RF$testE"
+      },
+      {
+       "kind": "string",
+       "value": "&test"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN8$BP$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": "*test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN9$u20$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": " test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN35Bar$LT$$u5b$u32$u3b$$u20$4$u5d$$GT$E"
+      },
+      {
+       "kind": "string",
+       "value": "Bar<[u32; 4]>"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle many dollars",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN13test$u20$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": "test test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN12test$BP$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": "test*test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle osx",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN13test$u20$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": "test test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN12test$BP$test4foobE"
+      },
+      {
+       "kind": "string",
+       "value": "test*test::foob"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle windows",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "__ZN5alloc9allocator6Layout9for_value17h02a996811f781011E"
+      },
+      {
+       "kind": "string",
+       "value": "alloc::allocator::Layout::for_value::h02a996811f781011"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "__ZN38_$LT$core..option..Option$LT$T$GT$$GT$6unwrap18_MSG_FILE_LINE_COL17haf7cb8d5824ee659E"
+      },
+      {
+       "kind": "string",
+       "value": "<core::option::Option<T>>::unwrap::_MSG_FILE_LINE_COL::haf7cb8d5824ee659"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "__ZN4core5slice89_$LT$impl$u20$core..iter..traits..IntoIterator$u20$for$u20$$RF$$u27$a$u20$$u5b$T$u5d$$GT$9into_iter17h450e234d27262170E"
+      },
+      {
+       "kind": "string",
+       "value": "core::slice::<impl core::iter::traits::IntoIterator for &'a [T]>::into_iter::h450e234d27262170"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle elements beginning with underscore",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN13_$LT$test$GT$E"
+      },
+      {
+       "kind": "string",
+       "value": "<test>"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN28_$u7b$$u7b$closure$u7d$$u7d$E"
+      },
+      {
+       "kind": "string",
+       "value": "{{closure}}"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN15__STATIC_FMTSTRE"
+      },
+      {
+       "kind": "string",
+       "value": "__STATIC_FMTSTR"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle trait impls",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN71_$LT$Test$u20$$u2b$$u20$$u27$static$u20$as$u20$foo..Bar$LT$Test$GT$$GT$3barE"
+      },
+      {
+       "kind": "string",
+       "value": "<Test + 'static as foo::Bar<Test>>::bar"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle without hash",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo17h05af221e174051e9E"
+      },
+      {
+       "kind": "string",
+       "value": "foo::h05af221e174051e9"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo17h05af221e174051e9E"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle without hash edgecases",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3fooE"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo3barE"
+      },
+      {
+       "kind": "string",
+       "value": "foo::bar"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo20h05af221e174051e9abcE"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo5h05afE"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN17h05af221e174051e93fooE"
+      },
+      {
+       "kind": "string",
+       "value": "h05af221e174051e9::foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo16ffaf221e174051e9E"
+      },
+      {
+       "kind": "string",
+       "value": "foo::ffaf221e174051e9"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3foo17hg5af221e174051e9E"
+      },
+      {
+       "kind": "string",
+       "value": "foo::hg5af221e174051e9"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle thinlto",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3fooE.llvm.9D1C9369"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3fooE.llvm.9D1C9369@@16"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN9backtrace3foo17hbb467fcdaea5d79bE.llvm.A5310EB9"
+      },
+      {
+       "kind": "string",
+       "value": "backtrace::foo"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle llvm ir branch labels",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4core5slice77_$LT$impl$u20$core..ops..index..IndexMut$LT$I$GT$$u20$for$u20$$u5b$T$u5d$$GT$9index_mut17haf9727c2edfbc47bE.exit.i.i"
+      },
+      {
+       "kind": "string",
+       "value": "core::slice::<impl core::ops::index::IndexMut<I> for [T]>::index_mut::haf9727c2edfbc47b.exit.i.i"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN4core5slice77_$LT$impl$u20$core..ops..index..IndexMut$LT$I$GT$$u20$for$u20$$u5b$T$u5d$$GT$9index_mut17haf9727c2edfbc47bE.exit.i.i"
+      },
+      {
+       "kind": "string",
+       "value": "core::slice::<impl core::ops::index::IndexMut<I> for [T]>::index_mut.exit.i.i"
+      },
+      {
+       "kind": "named",
+       "name": "skipHash",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test demangle ignores suffix that doesn't look like a symbol",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN3fooE.llvm moocow"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't panic",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test don't panic`() {\n        demangle(\"_ZN2222222222222222222222EE\").toString()\n        demangle(\"_ZN5*70527e27.ll34csaғE\").toString()\n        demangle(\"_ZN5*70527a54.ll34_\\$b.1E\").toString()\n        demangle(\"\"\"\n            _ZN5~saäb4e\n            2734cOsbE\n            5usage20h)3\\0\\0\\0\\0\\0\\0\\07e2734cOsbE\n        \"\"\").toString()\n    }"
+  },
+  {
+   "name": "test invalid no chop",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZNfooE"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test handle assoc types",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN151_$LT$alloc..boxed..Box$LT$alloc..boxed..FnBox$LT$A$C$$u20$Output$u3d$R$GT$$u20$$u2b$$u20$$u27$a$GT$$u20$as$u20$core..ops..function..FnOnce$LT$A$GT$$GT$9call_once17h69e8f44b3723e1caE"
+      },
+      {
+       "kind": "string",
+       "value": "<alloc::boxed::Box<alloc::boxed::FnBox<A, Output=R> + 'a> as core::ops::function::FnOnce<A>>::call_once::h69e8f44b3723e1ca"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test handle bang",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "_ZN88_$LT$core..result..Result$LT$$u21$$C$$u20$E$GT$$u20$as$u20$std..process..Termination$GT$6report17hfc41d0da4a40b3e8E"
+      },
+      {
+       "kind": "string",
+       "value": "<core::result::Result<!, E> as std::process::Termination>::report::hfc41d0da4a40b3e8"
+      }
+     ],
+     "defined_in": "RsDemanglerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun check(symbol: String, expected: String, skipHash: Boolean = false) {\n        val actual = demangle(symbol)\n        check(actual.isValid) { \"error demangling\" }\n        assertEquals(expected, actual.format(skipHash))\n    }",
+  "private fun checkError(symbol: String) {\n        val result = demangle(symbol)\n        check(!result.isValid) { \"succeeded in demangling\" }\n        assertEquals(symbol, result.format())\n    }"
+ ]
+}

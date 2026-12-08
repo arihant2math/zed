@@ -1,0 +1,321 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/producers/RunConfigurationProducerTest.kt",
+ "package": "org.rust.cargo.runconfig.producers",
+ "class": "RunConfigurationProducerTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationProducerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test main fn is more specific than test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                #[test]\n                fn main() { /*caret*/ }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main fn is more specific than test fn`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                #[test]\n                fn main() { /*caret*/ }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test main fn is more specific than bench fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                #[bench]\n                fn main() { /*caret*/ }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main fn is more specific than bench fn`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                #[bench]\n                fn main() { /*caret*/ }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test main fn is more specific than test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() { /*caret*/ }\n                fn foo() {}\n                #[test]\n                fn test_foo() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main fn is more specific than test mod`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() { /*caret*/ }\n                fn foo() {}\n                #[test]\n                fn test_foo() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test main fn is more specific than bench mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() { /*caret*/ }\n                fn foo() {}\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main fn is more specific than bench mod`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() { /*caret*/ }\n                fn foo() {}\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test fn is more specific than main mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() {}\n                #[test]\n                fn test_foo() { /*caret*/ }\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test fn is more specific than main mod`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() {}\n                #[test]\n                fn test_foo() { /*caret*/ }\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test bench fn is more specific than main or test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() {}\n                #[test]\n                fn test_foo() {}\n                #[bench]\n                fn bench_foo() { /*caret*/ }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench fn is more specific than main or test mod`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() {}\n                #[test]\n                fn test_foo() {}\n                #[bench]\n                fn bench_foo() { /*caret*/ }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test mod is more specific than bench mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/foo.rs\", \"\"\"\n                fn foo() { /*caret*/ }\n                #[test]\n                fn test_foo() {}\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test mod is more specific than bench mod`() {\n        testProject {\n            lib(\"foo\", \"src/foo.rs\", \"\"\"\n                fn foo() { /*caret*/ }\n                #[test]\n                fn test_foo() {}\n                #[bench]\n                fn bench_foo() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test main mod is more specific than test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() { /*caret*/ }\n                #[test]\n                fn test_foo() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main mod is more specific than test mod`() {\n        testProject {\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                fn main() {}\n                fn foo() { /*caret*/ }\n                #[test]\n                fn test_foo() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test mod decl is more specific than main mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            file(\"src/tests.rs\", \"\"\"\n                #[test]\n                fn test() {}\n            \"\"\")\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                mod tests/*caret*/;\n                fn main() {}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test mod decl is more specific than main mod`() {\n        testProject {\n            file(\"src/tests.rs\", \"\"\"\n                #[test]\n                fn test() {}\n            \"\"\")\n            bin(\"foo\", \"src/main.rs\", \"\"\"\n                mod tests/*caret*/;\n                fn main() {}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test hyphen in name works",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            example(\"hello-world\", \"example/hello.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test hyphen in name works`() {\n        testProject {\n            example(\"hello-world\", \"example/hello.rs\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test producer doesn't works for directories inside non-tests source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"src/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer doesn't works for directories inside non-tests source root`() {\n        testProject {\n            test(\"foo\", \"src/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"src/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  },
+  {
+   "name": "test bench producer doesn't works for directories inside non-benches source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"src/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer doesn't works for directories inside non-benches source root`() {\n        testProject {\n            test(\"foo\", \"src/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"src/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  }
+ ],
+ "helpers": []
+}

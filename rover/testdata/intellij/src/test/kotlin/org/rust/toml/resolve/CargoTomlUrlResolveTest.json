@@ -1,0 +1,160 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlUrlResolveTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlUrlResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no reference if literal is not absolute URL",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        documentation = \"<caret>github.com/foo/bar\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference http",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        homepage = \"<caret>http://github.com/foo/bar\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "http://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference in homepage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        homepage = \"<caret>https://github.com/foo/bar\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference in repository",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        repository = \"<caret>https://github.com/foo/bar\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference in documentation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        homepage = \"<caret>https://github.com/foo/bar\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference in dependency git URL",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { git = \"<caret>https://github.com/foo/bar\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference in specific dependency git URL",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReference",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        git = \"<caret>https://github.com/foo/bar\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "CargoTomlUrlResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkUrlReference(@Language(\"TOML\") code: String, url: String) {\n        InlineFile(code, \"Cargo.toml\")\n        val reference = myFixture.getReferenceAtCaretPosition()\n        assertInstanceOf(reference, WebReference::class.java)\n        assertEquals(url, (reference as WebReference).url)\n    }",
+  "private fun checkNoUrlReference(@Language(\"TOML\") code: String) {\n        InlineFile(code, \"Cargo.toml\")\n        assertNull(myFixture.getReferenceAtCaretPosition())\n    }"
+ ]
+}

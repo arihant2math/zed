@@ -1,0 +1,625 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/stubs/RsStubTest.kt",
+ "package": "org.rust.lang.core.stubs",
+ "class": "RsStubTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test literal is not stubbed inside statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is not stubbed inside statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 2 + 2; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal is not stubbed inside function tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 { 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            RET_TYPE:RsPlaceholderStub\n              PATH_TYPE:RsPathTypeStub\n                PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is not stubbed inside function tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 { 2 + 2 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            RET_TYPE:RsPlaceholderStub\n              PATH_TYPE:RsPathTypeStub\n                PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime is stubbed inside function signature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(x: &'a str) -> i32 { 32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            TYPE_PARAMETER_LIST:RsPlaceholderStub\n              LIFETIME_PARAMETER:RsLifetimeParameterStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n              VALUE_PARAMETER:RsValueParameterStub\n                REF_LIKE_TYPE:RsRefLikeTypeStub\n                  LIFETIME:RsLifetimeStub\n                  PATH_TYPE:RsPathTypeStub\n                    PATH:RsPathStub\n            RET_TYPE:RsPlaceholderStub\n              PATH_TYPE:RsPathTypeStub\n                PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal is not stubbed inside closure tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            || -> i32 { 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is not stubbed inside closure tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            || -> i32 { 2 + 2 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal is stubbed inside const body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          CONSTANT:RsConstantStub\n            PATH_TYPE:RsPathTypeStub\n              PATH:RsPathStub\n            LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is stubbed inside const body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 2 + 2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          CONSTANT:RsConstantStub\n            PATH_TYPE:RsPathTypeStub\n              PATH:RsPathStub\n            BINARY_EXPR:RsPlaceholderStub\n              LIT_EXPR:RsLitExprStub\n              BINARY_OP:RsBinaryOpStub\n              LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statements are stubbed inside const body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = {\n            let a = 1;\n            ;\n            let b = a + 1;\n            b\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          CONSTANT:RsConstantStub\n            PATH_TYPE:RsPathTypeStub\n              PATH:RsPathStub\n            BLOCK_EXPR:RsBlockExprStub\n              BLOCK:RsPlaceholderStub\n                LET_DECL:RsLetDeclStub\n                  LIT_EXPR:RsLitExprStub\n                LET_DECL:RsLetDeclStub\n                  BINARY_EXPR:RsPlaceholderStub\n                    PATH_EXPR:RsPlaceholderStub\n                      PATH:RsPathStub\n                    BINARY_OP:RsBinaryOpStub\n                    LIT_EXPR:RsLitExprStub\n                EXPR_STMT:RsExprStmtStub\n                  PATH_EXPR:RsPlaceholderStub\n                    PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal is stubbed inside array type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [u8; 1];\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          TYPE_ALIAS:RsTypeAliasStub\n            ARRAY_TYPE:RsArrayTypeStub\n              PATH_TYPE:RsPathTypeStub\n                PATH:RsPathStub\n              LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is stubbed inside array type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [u8; 2 + 2];\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          TYPE_ALIAS:RsTypeAliasStub\n            ARRAY_TYPE:RsArrayTypeStub\n              PATH_TYPE:RsPathTypeStub\n                PATH:RsPathStub\n              BINARY_EXPR:RsPlaceholderStub\n                LIT_EXPR:RsLitExprStub\n                BINARY_OP:RsBinaryOpStub\n                LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function block is stubbed if contains item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function block is stubbed if contains union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            union Foo {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              STRUCT_ITEM:RsStructItemStub\n                BLOCK_FIELDS:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function block is stubbed if contains inner attrs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #![foo]\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              INNER_ATTR:RsInnerAttrStub\n                META_ITEM:RsMetaItemStub\n                  PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested block is stubbed if contains items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if true {\n                struct S;\n            } else {\n                foobar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              BLOCK:RsPlaceholderStub\n                STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intermediate block is not stubbed even if nested block contains items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = {\n                if true {\n                    struct S;\n                } else {\n                    foobar();\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              BLOCK:RsPlaceholderStub\n                STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statements with attributes are not stubbed if has no nested items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #[cfg(unix)]\n            let a = 1;\n            #[cfg(unix)]\n            let b = { 2 };\n            #[cfg(unix)]\n            {\n                let c = 3;\n            };\n            #[cfg(unix)]\n            { 4 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intermediate statement is stubbed if has attributes and nested block contains items 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #[cfg(unix)]\n            let a = {\n                if true {\n                    struct S;\n                } else {\n                    foobar();\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              LET_DECL:RsLetDeclStub\n                OUTER_ATTR:RsPlaceholderStub\n                  META_ITEM:RsMetaItemStub\n                    PATH:RsPathStub\n                    META_ITEM_ARGS:RsMetaItemArgsStub\n                      META_ITEM:RsMetaItemStub\n                        PATH:RsPathStub\n                BLOCK:RsPlaceholderStub\n                  STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intermediate statement is stubbed if has attributes and nested block contains items 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #[cfg(unix)]\n            {\n                if true {\n                    struct S;\n                } else {\n                    foobar();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              EXPR_STMT:RsExprStmtStub\n                OUTER_ATTR:RsPlaceholderStub\n                  META_ITEM:RsMetaItemStub\n                    PATH:RsPathStub\n                    META_ITEM_ARGS:RsMetaItemArgsStub\n                      META_ITEM:RsMetaItemStub\n                        PATH:RsPathStub\n                BLOCK:RsPlaceholderStub\n                  STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal is not stubbed inside nested block tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if true {\n                struct S;\n                0\n            } else {\n                0\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              BLOCK:RsPlaceholderStub\n                STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression is not stubbed inside nested block tail expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if true {\n                struct S;\n                1 + 2\n            } else if false {\n                3 + 4\n            } else {\n                struct T;\n                -5\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              BLOCK:RsPlaceholderStub\n                STRUCT_ITEM:RsStructItemStub\n              BLOCK:RsPlaceholderStub\n                STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call is not stubbed inside a code block without items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call is stubbed inside a stubbed code block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar!();\n            struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              MACRO_CALL:RsMacroCallStub\n                PATH:RsPathStub\n              STRUCT_ITEM:RsStructItemStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call is stubbed inside function local module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            mod bar {\n                include!(\"a.rs\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              MOD_ITEM:RsModItemStub\n                MACRO_CALL:RsMacroCallStub\n                  PATH:RsPathStub\n                  INCLUDE_MACRO_ARGUMENT:RsPlaceholderStub\n                    LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call is stubbed inside a file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        include!(\"foo.rs\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          MACRO_CALL:RsMacroCallStub\n            PATH:RsPathStub\n            INCLUDE_MACRO_ARGUMENT:RsPlaceholderStub\n              LIT_EXPR:RsLitExprStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incomplete paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::;\n        use foo::::bar;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          USE_ITEM:RsUseItemStub\n            USE_SPECK:RsUseSpeckStub\n              PATH:RsPathStub\n                PATH:RsPathStub\n          USE_ITEM:RsUseItemStub\n            USE_SPECK:RsUseSpeckStub\n              PATH:RsPathStub\n                PATH:RsPathStub\n                  PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local macro definition is stubbed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            macro_rules! foo {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              MACRO:RsMacroStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local macro definition is stubbed in a nested block, but the block is not stubbed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            {\n                macro_rules! foo {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        RsFileStub\n          FUNCTION:RsFunctionStub\n            VALUE_PARAMETER_LIST:RsPlaceholderStub\n            BLOCK:RsPlaceholderStub\n              MACRO:RsMacroStub\n    "
+      }
+     ],
+     "defined_in": "RsStubTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, expectedStubText: String) {\n        val fileName = \"main.rs\"\n        fileTreeFromText(\"//- $fileName\\n$code\").create()\n        val vFile = myFixture.findFileInTempDir(fileName)\n        val stubTree = StubTreeLoader.getInstance().readFromVFile(project, vFile) ?: error(\"Stub tree is null\")\n        val stubText = DebugUtil.stubTreeToString(stubTree.root)\n        assertEquals(expectedStubText.trimIndent() + \"\\n\", stubText)\n    }"
+ ]
+}

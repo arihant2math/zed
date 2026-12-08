@@ -1,0 +1,47 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RsConvertBlockToLoopFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RsConvertBlockToLoopFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to loop"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'b: {\n                /*error*//*caret*/continue 'b/*error**/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'b: loop {\n                continue 'b;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

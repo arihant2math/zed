@@ -1,0 +1,66 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsInspectionSuppressorTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsInspectionSuppressorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSelfConventionInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test without suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn is_foo(<warning>s<caret>elf</warning>) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            //noinspection RsSelfConvention\n            fn is_foo(self) { }\n            fn is_bar(<warning>s<caret>elf</warning>) { }\n        }\n\n        struct T;\n        //noinspection RsSelfConvention\n        impl T {\n            fn is_foo(self) { }\n            fn is_bar(self) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

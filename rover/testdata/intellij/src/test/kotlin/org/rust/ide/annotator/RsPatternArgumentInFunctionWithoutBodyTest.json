@@ -1,0 +1,90 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsPatternArgumentInFunctionWithoutBodyTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsPatternArgumentInFunctionWithoutBodyTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0642 compiler test -- E0642",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">(x, y)</error>: (i32, i32));\n            fn bar(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">(x, y)</error>: (i32, i32));\n            fn method(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">S { .. }</error>: S);\n\n            fn f(&ident: &S) {} // ok\n            fn g(&&ident: &&S) {} // ok\n            fn h(mut ident: S) {} // ok\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0642 compiler test -- issue-50571",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">[a, b]</error>: [i32; 2]);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0642 compiler test -- no-patterns-in-args-2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr {\n            fn f1(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">mut arg</error>: u8);\n            fn f2(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">&arg</error>: u8);\n            fn g1(arg: u8);\n            fn g2(_: u8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0642 macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { _ };\n        }\n\n        macro_rules! proxy_foo {\n            () => { foo!() };\n        }\n\n        macro_rules! bad {\n            () => { (a, b) };\n        }\n\n        macro_rules! proxy_bad {\n            () => { bad!() };\n        }\n\n        trait A {\n            fn foo(foo!(): (i32, i32)); // OK\n            fn proxy_foo(proxy_foo!(): (i32, i32)); // OK\n            fn bad(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">bad!()</error>: (i32, i32));\n            fn proxy_bad(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">proxy_bad!()</error>: (i32, i32));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

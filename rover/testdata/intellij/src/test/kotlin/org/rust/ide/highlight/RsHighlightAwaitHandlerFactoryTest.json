@@ -1,0 +1,145 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/highlight/RsHighlightAwaitHandlerFactoryTest.kt",
+ "package": "org.rust.ide.highlight",
+ "class": "RsHighlightAwaitHandlerFactoryTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test highlight await in async function when caret is on async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        struct Bar { bar: i32 }\n        /*caret*/async fn test(bar: Bar) {\n            foo().await;\n            bar.bar;\n            if true {\n                foo().await;\n            }\n            async {\n                foo().await;\n                foo().await;\n            };\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": 4
+      },
+      {
+       "kind": "literal",
+       "value": 7
+      }
+     ],
+     "defined_in": "RsHighlightAwaitHandlerFactoryTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight await in async function when caret is on await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        async fn test(bar: Bar) {\n            foo()./*caret*/await;\n            foo().await;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": 3
+      },
+      {
+       "kind": "literal",
+       "value": 4
+      }
+     ],
+     "defined_in": "RsHighlightAwaitHandlerFactoryTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight await in async block when caret is on async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        fn test() {\n            /*caret*/async {\n                foo().await;\n                foo().await;\n            };\n            async {\n                foo().await;\n                foo().await;\n            };\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": 4
+      },
+      {
+       "kind": "literal",
+       "value": 5
+      }
+     ],
+     "defined_in": "RsHighlightAwaitHandlerFactoryTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight await in async block when caret is on await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        fn test() {\n            async {\n                foo().await;\n                foo().await;\n            };\n            async {\n                foo().await/*caret*/;\n                foo().await;\n            };\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": 8
+      },
+      {
+       "kind": "literal",
+       "value": 9
+      }
+     ],
+     "defined_in": "RsHighlightAwaitHandlerFactoryTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight chained await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub as/*caret*/ync fn runner() {\n            GreatGrandparent()\n                .await\n                .parent()\n                .await\n                .child()\n                .await;\n        }\n\n        pub async fn GreatGrandparent() -> AsyncGrandparent {\n            AsyncGrandparent\n        }\n\n        struct AsyncGrandparent;\n        impl AsyncGrandparent {\n            pub async fn parent(self) -> AsyncParent {\n                AsyncParent\n            }\n        }\n\n        struct AsyncParent;\n        impl AsyncParent {\n            pub async fn child(self) -> AsyncChild {\n                AsyncChild\n            }\n        }\n\n        struct AsyncChild;\n        impl AsyncChild {\n            pub async fn foo(self) -> i32 { 0 }\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": 3
+      },
+      {
+       "kind": "literal",
+       "value": 5
+      },
+      {
+       "kind": "literal",
+       "value": 7
+      }
+     ],
+     "defined_in": "RsHighlightAwaitHandlerFactoryTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") check: String, vararg lines: Int) {\n        InlineFile(check)\n        HighlightUsagesHandler.invoke(myFixture.project, myFixture.editor, myFixture.file)\n        val highlighters = myFixture.editor.markupModel.allHighlighters\n        val file = myFixture.file\n        val actual = highlighters.map {\n            file.findElementAt(it.startOffset)!!.lineNumber to file.text.substring(it.startOffset, it.endOffset)\n        }\n        assertSameElements(actual, lines.map { it to \"await\" })\n    }"
+ ]
+}

@@ -1,0 +1,160 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/ShareInPlaygroundActionTest.kt",
+ "package": "org.rust.ide.actions",
+ "class": "ShareInPlaygroundActionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test share whole file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");\n        }\n    "
+      }
+     ],
+     "defined_in": "ShareInPlaygroundActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test share selected code",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      },
+      {
+       "kind": "string",
+       "value": "\n        <selection>fn main() {\n            println!(\"Hello!\");\n        }</selection>\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");\n        }\n    "
+      }
+     ],
+     "defined_in": "ShareInPlaygroundActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct edition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");\n        }\n    "
+      }
+     ],
+     "defined_in": "ShareInPlaygroundActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test failed request",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "notificationContent"
+      },
+      {
+       "kind": "call",
+       "callee": "RsBundle.message",
+       "args": [
+        {
+         "kind": "string",
+         "value": "action.Rust.ShareInPlayground.notification.error"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test failed request`() {\n        val notificationContent = launchAction(Edition.EDITION_2018, \"\"\"\n            fn main() {\n                println!(\"Hello!\");/*caret*/\n            }\n        \"\"\", TestDialog.OK) {\n            MockResponse().setResponseCode(404)\n        }\n        assertEquals(notificationContent, RsBundle.message(\"action.Rust.ShareInPlayground.notification.error\"))\n    }"
+  },
+  {
+   "name": "test do not perform network request without user confirmation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "launchAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                println!(\"Hello!\");/*caret*/\n            }\n        "
+      },
+      {
+       "kind": "symbol",
+       "name": "TestDialog.NO"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            error(\"Unexpected network request without user confirmation\")\n        }"
+      }
+     ],
+     "defined_in": "ShareInPlaygroundActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not perform network request without user confirmation`() {\n        launchAction(Edition.EDITION_2018, \"\"\"\n            fn main() {\n                println!(\"Hello!\");/*caret*/\n            }\n        \"\"\", TestDialog.NO) {\n            error(\"Unexpected network request without user confirmation\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        mockServerFixture.setUp()\n    }",
+  "override fun tearDown() {\n        mockServerFixture.tearDown()\n        super.tearDown()\n    }",
+  "private fun doTest(\n        edition: Edition,\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\") codeToShare: String\n    ) {\n        configure(code, edition)\n        val channel = rustupFixture.toolchain?.rustc()?.queryVersion()?.channel?.channel\n            ?: error(\"Can't get toolchain channel\")\n        doTest(project, mockServerFixture, codeToShare, edition, channel, ::actionLauncher)\n    }",
+  "private fun launchAction(\n        edition: Edition,\n        @Language(\"Rust\") code: String,\n        testDialog: TestDialog,\n        handler: ResponseHandler\n    ): String? {\n        configure(code, edition)\n        return launchAction(project, mockServerFixture, testDialog, ::actionLauncher, handler)\n    }",
+  "private fun configure(@Language(\"Rust\") code: String, edition: Edition) {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n                edition = \"${edition.presentation}\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", code)\n            }\n        }.create()\n\n        val file = testProject.psiFile(testProject.fileWithCaretOrSelection)\n        myFixture.configureFromExistingVirtualFile(file.virtualFile)\n    }",
+  "private fun actionLauncher() {\n        myFixture.launchAnAction(\"Rust.ShareInPlayground\")\n    }",
+  "fun doTest(\n            project: Project,\n            mockServerFixture: MockServerFixture,\n            @Language(\"Rust\") codeToShare: String,\n            expectedEdition: Edition,\n            expectedChannel: String,\n            actionLauncher: () -> Unit\n        ) {\n            var requestCode: String? = null\n            val notificationContent = launchAction(project, mockServerFixture, TestDialog.OK, actionLauncher) {\n                val gson = Gson()\n                requestCode = gson.fromJson(it.body.inputStream().reader(), ShareInPlaygroundAction.PlaygroundCode::class.java).code\n\n                val response = gson.toJson(mapOf(\n                    \"id\" to MOCK_GIST_ID,\n                    \"url\" to \"https://gist.github.com/$MOCK_GIST_ID\",\n                    \"code\" to requestCode\n                ))\n\n                MockResponse()\n                    .setBody(response)\n                    .addHeader(\"Content-Type\", \"application/json\")\n            }\n            check(notificationContent != null) { \"Notification is not shown\" }\n\n            assertEquals(codeToShare.trimIndent(), requestCode)\n\n            val url = HREF_REGEX.find(notificationContent)?.groups?.get(1)?.value\n                ?: error(\"Notification content doesn't contain hyperlink\")\n            assertEquals(\"https://play.rust-lang.org/?version=$expectedChannel&edition=${expectedEdition.presentation}&gist=$MOCK_GIST_ID\", url)\n        }",
+  "private fun launchAction(\n            project: Project,\n            mockServerFixture: MockServerFixture,\n            testDialog: TestDialog,\n            actionLauncher: () -> Unit,\n            handler: ResponseHandler\n        ): String? {\n            mockServerFixture.withHandler(handler)\n\n            var notificationContent: String? = null\n            project.messageBus.connect(mockServerFixture.testRootDisposable).subscribe(Notifications.TOPIC, object : Notifications {\n                override fun notify(notification: Notification) {\n                    notificationContent = notification.content\n                }\n            })\n\n            withTestDialog(testDialog) {\n                withMockPlaygroundHost(mockServerFixture.baseUrl) {\n                    actionLauncher()\n                }\n            }\n\n            return notificationContent\n        }"
+ ],
+ "properties": [
+  "private val mockServerFixture: MockServerFixture = MockServerFixture()",
+  "private const val MOCK_GIST_ID = \"1234567890\"",
+  "private val HREF_REGEX = \"\"\"href=\"(.*)\"\"\"\".toRegex()"
+ ]
+}

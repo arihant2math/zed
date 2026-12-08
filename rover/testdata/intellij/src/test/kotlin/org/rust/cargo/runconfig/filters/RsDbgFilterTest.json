@@ -1,0 +1,70 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsDbgFilterTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsDbgFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "HighlightFilterTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty dbg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "[src/main.rs:10]"
+      },
+      {
+       "kind": "string",
+       "value": "[[src/main.rs:10 -> main.rs]]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test empty dbg`() = checkHighlights(filter,\n        \"[src/main.rs:10]\",\n        \"[[src/main.rs:10 -> main.rs]]\"\n    )"
+  },
+  {
+   "name": "test dbg with argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "[src/main.rs:3] x = 10"
+      },
+      {
+       "kind": "string",
+       "value": "[[src/main.rs:3 -> main.rs]] x = 10"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test dbg with argument`() = checkHighlights(filter,\n        \"[src/main.rs:3] x = 10\",\n        \"[[src/main.rs:3 -> main.rs]] x = 10\"\n    )"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val filter: RsDbgFilter get() = RsDbgFilter(project, projectDir)"
+ ]
+}

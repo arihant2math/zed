@@ -1,0 +1,78 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/CargoProjectsServiceTest.kt",
+ "package": "org.rust.cargo.project.model",
+ "class": "CargoProjectsServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "LightPlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test serialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "service.loadState",
+     "args": [
+      {
+       "kind": "code",
+       "text": "elementFromXmlString(text)"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<state>\n  <cargoProject FILE=\"/foo\" />\n  <cargoProject FILE=\"/bar\" />\n</state>"
+      },
+      {
+       "kind": "code",
+       "text": "actual"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "Paths.get",
+         "args": [
+          {
+           "kind": "string",
+           "value": "/bar"
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "Paths.get",
+         "args": [
+          {
+           "kind": "string",
+           "value": "/foo"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "projects"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test serialization`() {\n        val service = CargoProjectsServiceImpl(project)\n        val text = \"\"\"\n            <state>\n              <cargoProject FILE=\"/foo\" />\n              <cargoProject FILE=\"/bar\" />\n            </state>\n        \"\"\"\n        service.loadState(elementFromXmlString(text))\n        val actual = service.state.toXmlString()\n        assertEquals(text.trimIndent(), actual)\n        val projects = service.allProjects.sortedBy { it.manifest }.map { it.manifest }\n        val expectedProjects = listOf(Paths.get(\"/bar\"), Paths.get(\"/foo\"))\n        assertEquals(expectedProjects, projects)\n    }"
+  }
+ ],
+ "helpers": []
+}

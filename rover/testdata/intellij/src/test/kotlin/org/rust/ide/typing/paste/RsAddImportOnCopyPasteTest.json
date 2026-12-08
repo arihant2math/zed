@@ -1,0 +1,374 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/paste/RsAddImportOnCopyPasteTest.kt",
+ "package": "org.rust.ide.typing.paste",
+ "class": "RsAddImportOnCopyPasteTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test type reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            <selection>fn fun(_: S) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            fn fun(_: S) {}\n        }\n\n        mod baz {\n            use crate::foo::S;\n\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n\n            impl S {\n                pub fn new() -> Self { S }\n            }\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            <selection>fn fun() {\n                let _ = S::new();\n            }</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n\n            impl S {\n                pub fn new() -> Self { S }\n            }\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            fn fun() {\n                let _ = S::new();\n            }\n        }\n\n        mod baz {\n            use crate::foo::S;\n\n            fn fun() {\n                let _ = S::new();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call import trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait {\n                fn foo(&self) {}\n            }\n\n            impl Trait for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait;\n\n            <selection>fn fun() {\n                ().foo();\n            }</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait {\n                fn foo(&self) {}\n            }\n\n            impl Trait for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n\n        mod baz {\n            use crate::foo::Trait;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import from multiple elements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S1;\n            pub struct S2;\n            pub struct S3;\n        }\n\n        mod bar {\n            use crate::foo::S1;\n            use crate::foo::S2;\n            use crate::foo::S3;\n\n            <selection>fn fun1(_: S1) {}\n            fn fun2(_: S2) {}\n            fn fun3(_: S3) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S1;\n            pub struct S2;\n            pub struct S3;\n        }\n\n        mod bar {\n            use crate::foo::S1;\n            use crate::foo::S2;\n            use crate::foo::S3;\n\n            fn fun1(_: S1) {}\n            fn fun2(_: S2) {}\n            fn fun3(_: S3) {}\n        }\n\n        mod baz {\n            use crate::foo::{S1, S2, S3};\n\n            fn fun1(_: S1) {}\n            fn fun2(_: S2) {}\n            fn fun3(_: S3) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import from other file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo;\n        mod bar;\n\n        //- foo.rs\n        pub struct S;\n\n        <selection>fn fun(_: S) {}</selection>\n\n        //- bar.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo;\n        mod bar;\n\n        //- foo.rs\n        pub struct S;\n\n        fn fun(_: S) {}\n\n        //- bar.rs\n        use crate::foo::S;\n\n        fn fun(_: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguous import 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo1 {\n            pub struct S;\n        }\n        mod foo2 {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo1::S;\n\n            <selection>fn fun(_: S) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo1 {\n            pub struct S;\n        }\n        mod foo2 {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo1::S;\n\n            fn fun(_: S) {}\n        }\n\n        mod baz {\n            use crate::foo1::S;\n\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguous import 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo1 {\n            pub struct S;\n        }\n        mod foo2 {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo2::S;\n\n            <selection>fn fun(_: S) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo1 {\n            pub struct S;\n        }\n        mod foo2 {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo2::S;\n\n            fn fun(_: S) {}\n        }\n\n        mod baz {\n            use crate::foo2::S;\n\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguous trait import 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait1 {\n                fn foo(&self) {}\n            }\n            impl Trait1 for () {\n                fn foo(&self) {}\n            }\n\n            pub trait Trait2 {\n                fn foo(&self) {}\n            }\n            impl Trait2 for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait1;\n\n            <selection>fn fun() {\n                ().foo();\n            }</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait1 {\n                fn foo(&self) {}\n            }\n            impl Trait1 for () {\n                fn foo(&self) {}\n            }\n\n            pub trait Trait2 {\n                fn foo(&self) {}\n            }\n            impl Trait2 for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait1;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n\n        mod baz {\n            use crate::foo::Trait1;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ambiguous trait import 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait1 {\n                fn foo(&self) {}\n            }\n            impl Trait1 for () {\n                fn foo(&self) {}\n            }\n\n            pub trait Trait2 {\n                fn foo(&self) {}\n            }\n            impl Trait2 for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait2;\n\n            <selection>fn fun() {\n                ().foo();\n            }</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub trait Trait1 {\n                fn foo(&self) {}\n            }\n            impl Trait1 for () {\n                fn foo(&self) {}\n            }\n\n            pub trait Trait2 {\n                fn foo(&self) {}\n            }\n            impl Trait2 for () {\n                fn foo(&self) {}\n            }\n        }\n\n        mod bar {\n            use crate::foo::Trait2;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n\n        mod baz {\n            use crate::foo::Trait2;\n\n            fn fun() {\n                ().foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualify private item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod a {\n            pub struct S;\n            pub fn foo1() -> S { S }\n        }\n\n        mod b {\n            struct S;\n            <selection>fn foo2() -> S { S }</selection>\n        }\n\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod a {\n            pub struct S;\n            pub fn foo1() -> S { S }\n        }\n\n        mod b {\n            struct S;\n            fn foo2() -> S { S }\n        }\n\n        fn foo2() -> crate::b::S { crate::b::S }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy paste same location",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            <selection>fn fun(_: S) {}</selection>\n            fn fun2() {}\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            fn fun(_: S) {}\n            fn fun2() {}\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub mod consts {\n                pub const CONST: u32 = 1;\n            }\n\n            fn bar(a: u32) -> u32 {\n                <selection>match a {\n                    consts::CONST => 1,\n                    _ => 2\n                }</selection>\n            }\n        }\n\n        mod baz {\n            fn bar(a: u32) -> u32 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub mod consts {\n                pub const CONST: u32 = 1;\n            }\n\n            fn bar(a: u32) -> u32 {\n                match a {\n                    consts::CONST => 1,\n                    _ => 2\n                }\n            }\n        }\n\n        mod baz {\n            use crate::foo::consts;\n\n            fn bar(a: u32) -> u32 {\n                match a {\n                    consts::CONST => 1,\n                    _ => 2\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub const CONST: u32 = 1;\n\n            fn bar(a: u32) -> u32 {\n                <selection>match a {\n                    CONST => 1,\n                    _ => 2\n                }</selection>\n            }\n        }\n\n        mod baz {\n            fn bar(a: u32) -> u32 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub const CONST: u32 = 1;\n\n            fn bar(a: u32) -> u32 {\n                match a {\n                    CONST => 1,\n                    _ => 2\n                }\n            }\n        }\n\n        mod baz {\n            use crate::foo::CONST;\n\n            fn bar(a: u32) -> u32 {\n                match a {\n                    CONST => 1,\n                    _ => 2\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test copy with whitespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;<selection>\n\n            fn fun(_: S) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n        }\n\n        mod bar {\n            use crate::foo::S;\n\n            fn fun(_: S) {}\n        }\n\n        mod baz {\n            use crate::foo::S;\n\n            fn fun(_: S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualify import if same name already exists in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n\n            <selection>fn fun(_: S) {}</selection>\n        }\n\n        mod bar {\n            struct S;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub struct S;\n\n            fn fun(_: S) {}\n        }\n\n        mod bar {\n            struct S;\n            fn fun(_: crate::foo::S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub mod bar {\n                pub struct S;\n            }\n\n            <selection>fn fun(_: bar::S) {}</selection>\n        }\n\n        mod baz {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            pub mod bar {\n                pub struct S;\n            }\n\n            fn fun(_: bar::S) {}\n        }\n\n        mod baz {\n            use crate::foo::bar;\n\n            fn fun(_: bar::S) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualify path with original re-export",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod option {\n            pub use inner::*;\n            mod inner {\n                pub struct Option {}\n            }\n        }\n\n        mod mod1 {\n            use crate::option::Option;\n            <selection>fn func(_: Option) {}</selection>\n        }\n        mod mod2 {\n            struct Option {}\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod option {\n            pub use inner::*;\n            mod inner {\n                pub struct Option {}\n            }\n        }\n\n        mod mod1 {\n            use crate::option::Option;\n            fn func(_: Option) {}\n        }\n        mod mod2 {\n            struct Option {}\n            fn func(_: crate::option::Option) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAddImportOnCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doCopyPasteTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = withImportOnPaste {\n        val testProject = fileTreeFromText(before).create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithSelection)\n        myFixture.performEditorAction(IdeActions.ACTION_COPY)\n\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        myFixture.performEditorAction(IdeActions.ACTION_PASTE)\n\n        fileTreeFromText(after).assertEquals(myFixture.findFileInTempDir(\".\"))\n    }",
+  "private fun withImportOnPaste(action: () -> Unit) {\n        val settings = RsCodeInsightSettings.getInstance()\n        val oldValue = settings.importOnPaste\n        settings.importOnPaste = true\n        try {\n            action()\n        } finally {\n            settings.importOnPaste = oldValue\n        }\n    }"
+ ]
+}

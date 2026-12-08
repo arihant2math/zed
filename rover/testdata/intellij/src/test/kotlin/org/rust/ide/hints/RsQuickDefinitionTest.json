@@ -1,0 +1,248 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/RsQuickDefinitionTest.kt",
+ "package": "org.rust.ide.hints",
+ "class": "RsQuickDefinitionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32\n        }\n\n        fn bar(foo: Foo/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            L,\n            R(i32)\n        }\n\n        fn bar(foo: Foo/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            L,\n            R(i32)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(&self);\n        }\n\n        fn bar<T: Foo/*caret*/>(foo: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = &'static str;\n\n        fn bar(foo: Foo/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = &'static str;\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: &'static [&str] = [\n            \"some test text\",\n            \"another test text\"\n        ];\n\n        fn main() {\n            FOO/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const FOO: &'static [&str] = [\n            \"some test text\",\n            \"another test text\"\n        ];\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n        }\n\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl Foo {\n            fn foo(&self) {\n            }\n        }\n\n        fn bar(foo: Foo) {\n            foo.foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn foo(&self) {\n            }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32\n        }\n\n        fn bar(foo: Foo) {\n            foo.bar/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            bar: i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"\n                Some text\n            \";\n            a/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            let a = \"\n                Some text\n            \";\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructuring let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = (\"\n                Some text\n            \", 123);\n            a/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            let (a, b) = (\"\n                Some text\n            \", 123);\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            L,\n            R(i32)\n        }\n\n        fn bar(foo: Foo) {\n            match foo {\n                L => {},\n                R(x) => {\n                    x/*caret*/;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n                R(x) => {\n                    x;\n                }\n    "
+      }
+     ],
+     "defined_in": "RsQuickDefinitionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, expectedRaw: String) {\n        InlineFile(code)\n        val actualText = performShowImplementationAction()\n        checkNotNull(actualText)\n        val expected = expectedRaw.lines()\n            .dropWhile { it.isBlank() }\n            .dropLastWhile { it.isBlank() }\n            .joinToString(\"\\n\")\n        assertEquals(expected, actualText)\n    }",
+  "private fun performShowImplementationAction(): String? {\n        var actualText: String? = null\n\n        val action = object : ShowImplementationsAction() {\n            override fun showImplementations(session: ImplementationViewSession, invokedFromEditor: Boolean, invokedByShortcut: Boolean) {\n                if (session.implementationElements.isEmpty()) return\n                actualText = session.implementationElements[0].text\n            }\n        }\n\n        action.performForContext((myFixture.editor as EditorEx).dataContext)\n        return actualText\n    }"
+ ]
+}

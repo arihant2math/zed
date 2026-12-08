@@ -1,0 +1,23 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/LineMarkerTestHelper.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "LineMarkerTestHelper",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun doTestByText(fileName: String, source: String) {\n        fixture.configureByText(fileName, source)\n        doTest()\n    }",
+  "fun doTestFromFile(file: VirtualFile) {\n        fixture.configureFromExistingVirtualFile(file)\n        doTest()\n    }",
+  "private fun doTest() {\n        fixture.project.macroExpansionManagerIfCreated?.updateInUnitTestMode()\n        fixture.doHighlighting()\n        val expected = markersFrom(fixture.editor.document.text)\n        val actual = markersFrom(fixture.editor, fixture.project)\n        BasePlatformTestCase.assertEquals(expected.joinToString(COMPARE_SEPARATOR), actual.joinToString(COMPARE_SEPARATOR))\n    }",
+  "private fun markersFrom(text: String): List<Pair<Int, String>> {\n        val commentPrefix = LanguageCommenters.INSTANCE.forLanguage(fixture.file.language).lineCommentPrefix ?: \"//\"\n        val marker = \"$commentPrefix - \"\n        return text.split('\\n')\n            .withIndex()\n            .filter { it.value.contains(marker) }\n            .flatMap { row ->\n                row.value\n                    .substring(row.value.indexOf(marker) + marker.length)\n                    .trim()\n                    .split(',')\n                    .map { Pair(row.index, it) }\n            }\n            .sortedWith(compareBy({ it.first }, { it.second }))\n    }",
+  "private fun markersFrom(editor: Editor, project: Project): List<Pair<Int, String>> =\n        DaemonCodeAnalyzerImpl.getLineMarkers(editor.document, project)\n            .map {\n                Pair(editor.document.getLineNumber(it.element?.textRange?.startOffset as Int),\n                    it.lineMarkerTooltip ?: \"null\")\n            }\n            .sortedWith(compareBy({ it.first }, { it.second }))"
+ ],
+ "properties": [
+  "private const val COMPARE_SEPARATOR = \" | \""
+ ],
+ "top_level": [
+  "fun LineMarkerInfo<PsiElement>.invokeNavigationHandler(element: PsiElement?) {\n    navigationHandler.navigate(MouseEvent(JLabel(), 0, 0, 0, 0, 0, 0, false), element)\n}",
+  "fun <T> LineMarkerInfo<PsiElement>.invokeNavigationHandler(element: PsiElement?, key: Key<T>): T? {\n    val event = object : MouseEvent(JLabel(), 0, 0, 0, 0, 0, 0, false), UserDataHolder {\n        private val dataHolder = UserDataHolderBase()\n        override fun <T> getUserData(key: Key<T>): T? = dataHolder.getUserData(key)\n        override fun <T> putUserData(key: Key<T>, value: T?) = dataHolder.putUserData(key, value)\n    }\n\n    navigationHandler.navigate(event, element)\n\n    return event.getUserData(key)\n}"
+ ]
+}

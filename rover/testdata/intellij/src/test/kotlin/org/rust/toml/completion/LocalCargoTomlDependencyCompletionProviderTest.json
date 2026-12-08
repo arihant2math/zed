@@ -1,0 +1,350 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/LocalCargoTomlDependencyCompletionProviderTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "LocalCargoTomlDependencyCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "LocalCargoTomlCompletionTestBase",
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test basic completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        fo<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        fo<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with hyphen-underscore disambiguation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo-<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo_bar = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo_bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete by subwords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        f-ba<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo_bar = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo_bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with complex dependency head",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(windows)'.dev-dependencies]\n        f<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(windows)'.dev-dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency header partial key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.f<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency header with existing version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.f<caret>]\n        version = \"1.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo<caret>]\n        version = \"1.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency header with existing keys",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.f<caret>]\n        default-features = false\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo<caret>]\n        default-features = false\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

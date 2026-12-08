@@ -1,0 +1,66 @@
+{
+ "file": "src/test/kotlin/org/rust/CheckTestmarkHit.kt",
+ "package": "org.rust",
+ "class": "CheckTestmarkHit",
+ "kind": "annotation class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "Target",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.FUNCTION"
+    },
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.CLASS"
+    }
+   ]
+  },
+  {
+   "name": "Retention",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationRetention.RUNTIME"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "CheckTestmarkNotHit",
+   "kind": "annotation class",
+   "base_classes": [],
+   "class_annotations": [
+    {
+     "name": "Target",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "AnnotationTarget.FUNCTION"
+      },
+      {
+       "kind": "symbol",
+       "name": "AnnotationTarget.CLASS"
+      }
+     ]
+    },
+    {
+     "name": "Retention",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "AnnotationRetention.RUNTIME"
+      }
+     ]
+    }
+   ],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

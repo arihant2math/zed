@@ -1,0 +1,366 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/wordSelection/RsBlocksAndBodiesSelectionHandlerTest.kt",
+ "package": "org.rust.ide.wordSelection",
+ "class": "RsBlocksAndBodiesSelectionHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSelectionHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn body basic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |<caret>    let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |<selection>    </selection>let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |<selection>    let x = 1;\n        |</selection>}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() <selection>{\n        |    let x = 1;\n        |}\n        |</selection>"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun body multiline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = 1;\n        |\n        |<caret>    let x = 1;\n        |    let x = 1;\n        |\n        |    let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = 1;\n        |\n        |<selection>    </selection>let x = 1;\n        |    let x = 1;\n        |\n        |    let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = 1;\n        |\n        |<selection>    let x = 1;\n        |</selection>    let x = 1;\n        |\n        |    let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = 1;\n        |\n        |<selection>    let x = 1;\n        |    let x = 1;\n        |</selection>\n        |    let x = 1;\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |<selection>    let x = 1;\n        |\n        |    let x = 1;\n        |    let x = 1;\n        |\n        |    let x = 1;\n        |</selection>}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun body line comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    // foo\n        |\n        |<caret>    // foo\n        |    // foo\n        |\n        |    // foo\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    // foo\n        |\n        |<selection>    </selection>// foo\n        |    // foo\n        |\n        |    // foo\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    // foo\n        |\n        |<selection>    // foo\n        |</selection>    // foo\n        |\n        |    // foo\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    // foo\n        |\n        |<selection>    // foo\n        |    // foo\n        |</selection>\n        |    // foo\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |<selection>    // foo\n        |\n        |    // foo\n        |    // foo\n        |\n        |    // foo\n        |</selection>}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fun block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let block = {\n        |        let x = 1;\n        |\n        |<caret>        let x = 1;\n        |        let x = 1;\n        |\n        |        let x = 1;\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let block = {\n        |        let x = 1;\n        |\n        |<selection>        </selection>let x = 1;\n        |        let x = 1;\n        |\n        |        let x = 1;\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let block = {\n        |        let x = 1;\n        |\n        |<selection>        let x = 1;\n        |</selection>        let x = 1;\n        |\n        |        let x = 1;\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let block = {\n        |        let x = 1;\n        |\n        |<selection>        let x = 1;\n        |        let x = 1;\n        |</selection>\n        |        let x = 1;\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let block = {\n        |<selection>        let x = 1;\n        |\n        |        let x = 1;\n        |        let x = 1;\n        |\n        |        let x = 1;\n        |</selection>    };\n        |}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |struct Point {\n        |    a : i32,\n        |\n        |<caret>    a : i32,\n        |    a : i32,\n        |\n        |    a : i32\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |struct Point {\n        |    a : i32,\n        |\n        |<selection>    </selection>a : i32,\n        |    a : i32,\n        |\n        |    a : i32\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |struct Point {\n        |    a : i32,\n        |\n        |<selection>    a : i32,\n        |</selection>    a : i32,\n        |\n        |    a : i32\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |struct Point {\n        |    a : i32,\n        |\n        |<selection>    a : i32,\n        |    a : i32,\n        |</selection>\n        |    a : i32\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |struct Point {\n        |<selection>    a : i32,\n        |\n        |    a : i32,\n        |    a : i32,\n        |\n        |    a : i32\n        |</selection>}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<caret>        a: 0,\n        |        a: 0,\n        |\n        |        a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<selection>        </selection>a: 0,\n        |        a: 0,\n        |\n        |        a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<selection>        a: 0,\n        |</selection>        a: 0,\n        |\n        |        a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<selection>        a: 0,\n        |        a: 0,\n        |</selection>\n        |        a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |<selection>        a: 0,\n        |\n        |        a: 0,\n        |        a: 0,\n        |\n        |        a: 0\n        |</selection>    };\n        |}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct body last field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a : i32,\n        |\n        |<caret>        a : i32\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a : i32,\n        |\n        |<selection>        </selection>a : i32\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a : i32,\n        |\n        |<selection>        a : i32\n        |</selection>    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |<selection>        a : i32,\n        |\n        |        a : i32\n        |</selection>    };\n        |}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal body last field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<caret>        a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<selection>        </selection>a: 0\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |        a: 0,\n        |\n        |<selection>        a: 0\n        |</selection>    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let x = Point {\n        |<selection>        a: 0,\n        |\n        |        a: 0\n        |</selection>    };\n        |}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |enum E {\n        |    A,\n        |\n        |<caret>    A,\n        |    A,\n        |\n        |    A\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |enum E {\n        |    A,\n        |\n        |<selection>    </selection>A,\n        |    A,\n        |\n        |    A\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |enum E {\n        |    A,\n        |\n        |<selection>    A,\n        |</selection>    A,\n        |\n        |    A\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |enum E {\n        |    A,\n        |\n        |<selection>    A,\n        |    A,\n        |</selection>\n        |    A\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |enum E {\n        |<selection>    A,\n        |\n        |    A,\n        |    A,\n        |\n        |    A\n        |</selection>}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |trait Trait<T> {\n        |    fn f();\n        |\n        |<caret>    fn f();\n        |    fn f();\n        |\n        |    fn f();\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |trait Trait<T> {\n        |    fn f();\n        |\n        |<selection>    </selection>fn f();\n        |    fn f();\n        |\n        |    fn f();\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |trait Trait<T> {\n        |    fn f();\n        |\n        |<selection>    fn f();\n        |</selection>    fn f();\n        |\n        |    fn f();\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |trait Trait<T> {\n        |    fn f();\n        |\n        |<selection>    fn f();\n        |    fn f();\n        |</selection>\n        |    fn f();\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |trait Trait<T> {\n        |<selection>    fn f();\n        |\n        |    fn f();\n        |    fn f();\n        |\n        |    fn f();\n        |</selection>}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithTrimmedMargins",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let a = match 1 {\n        |        1 => 1,\n        |\n        |<caret>        2 => 2,\n        |        3 => {\n        |             3\n        |        },\n        |\n        |        _ => 0,\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let a = match 1 {\n        |        1 => 1,\n        |\n        |<selection>        </selection>2 => 2,\n        |        3 => {\n        |             3\n        |        },\n        |\n        |        _ => 0,\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let a = match 1 {\n        |        1 => 1,\n        |\n        |<selection>        2 => 2,\n        |</selection>        3 => {\n        |             3\n        |        },\n        |\n        |        _ => 0,\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let a = match 1 {\n        |        1 => 1,\n        |\n        |<selection>        2 => 2,\n        |        3 => {\n        |             3\n        |        },\n        |</selection>\n        |        _ => 0,\n        |    };\n        |}\n        |"
+      },
+      {
+       "kind": "string",
+       "value": "\n        |fn foo() {\n        |    let a = match 1 {\n        |<selection>        1 => 1,\n        |\n        |        2 => 2,\n        |        3 => {\n        |             3\n        |        },\n        |\n        |        _ => 0,\n        |</selection>    };\n        |}\n        |"
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

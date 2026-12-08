@@ -1,0 +1,22 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsWithToolchainAnnotationTestBase.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsWithToolchainAnnotationTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture = createAnnotationFixture()\n        annotationFixture.setUp()\n    }",
+  "override fun tearDown() {\n        annotationFixture.tearDown()\n        super.tearDown()\n    }",
+  "protected abstract fun createAnnotationFixture(): RsAnnotationTestFixture<C>",
+  "protected open fun check(\n        context: C? = null,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n        builder: FileTreeBuilder.() -> Unit\n    ) {\n        val file = configureProject(fileTree(builder), context)\n        annotationFixture.checkByFile(file, context, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)\n    }",
+  "protected open fun configureProject(fileTree: FileTree, context: C?): VirtualFile {\n        val testProject = fileTree.create()\n        return testProject.file(testProject.fileWithCaret)\n    }"
+ ],
+ "properties": [
+  "protected lateinit var annotationFixture: RsAnnotationTestFixture<C>"
+ ]
+}

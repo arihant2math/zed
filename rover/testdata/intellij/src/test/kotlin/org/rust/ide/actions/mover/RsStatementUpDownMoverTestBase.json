@@ -1,0 +1,18 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/mover/RsStatementUpDownMoverTestBase.kt",
+ "package": "org.rust.ide.actions.mover",
+ "class": "RsStatementUpDownMoverTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun moveDown(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String = before,\n    ) = doTest(before, after, IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION)",
+  "fun moveUp(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String = before,\n    ) = doTest(before, after, IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION)",
+  "fun moveDownAndBackUp(\n        @Language(\"Rust\") down: String,\n        @Language(\"Rust\") up: String = down,\n    ) {\n        moveDown(down, up)\n        moveUp(up, down)\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String = before,\n        actionId: String,\n    ) {\n        checkEditorAction(before.trimIndent() + \"\\n\", after.trimIndent() + \"\\n\", actionId, false)\n    }"
+ ]
+}

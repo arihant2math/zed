@@ -1,0 +1,1401 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsPatternMatchingTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsPatternMatchingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test if let pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), R(bool) }\n        fn main() {\n            let _ = if let E::L(x) = E::R(false) { x } else { x };\n                                                 //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let with or pattern 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        fn foo(e: E) {\n            if let E::L(x) | E::M(x) | E::R(x) = e {\n                x;\n              //^ i32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let with or pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        enum Option { Ok(E), None }\n        fn foo(e: Option<E>) {\n            if let Option::Ok(E::L(x) | E::M(x) | E::R(x)) = e {\n                x;\n              //^ i32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), R(bool) }\n        fn main() {\n            let e = E::L(92);\n            while let E::R(x) = e {\n                x\n            } //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let with or pattern 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        fn foo(e: E) {\n            while let E::L(x) | E::M(x) | E::R(x)  = e {\n                x;\n              //^ i32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let with or pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        enum Option { Ok, None }\n        fn foo(e: Option) {\n            while let Option::Ok(E::L(x) | E::M(x) | E::R(x)) = e {\n                x;\n              //^ i32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let type ascription",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n\n        fn main() {\n            let (x, _): (S, T) = unimplemented!();\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let init expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n\n        fn main() {\n            let (_, x) = (S, T);\n            x;\n          //^ T\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining front single in tuple pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n\n        fn main() {\n            let (.., t, u) = (S, T, U);\n            u;\n          //^ U\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining front multiple in tuple pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n\n        fn main() {\n            let (.., u) = (S, T, U);\n            u;\n          //^ U\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining back single in tuple pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n\n        fn main() {\n            let (s, t, ..) = (S, T, U);\n            t;\n          //^ T\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining middle multiple in tuple pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct V;\n\n        fn main() {\n            let (s, .., v) = (S, T, U, V);\n            v;\n          //^ V\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let multiple rest pat in tuple pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct V;\n        struct W;\n\n        fn main() {\n            // Note, multiple `..` patterns are not allowed in correct Rust code\n            let (s, .., u, .., w) = (S, T, U, V, W);\n            (s, u, w);\n          //^ (S, <unknown>, W)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining front single in tuple struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct X(S, T, U);\n\n        fn main() {\n            let X(.., t, u) = X(S, T, U);\n            u;\n          //^ U\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining front multiple in tuple struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct X(S, T, U);\n\n        fn main() {\n            let X(.., u) = X(S, T, U);\n            u;\n          //^ U\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining back single in tuple struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct X(S, T, U);\n\n        fn main() {\n            let X(s, t, ..) = X(S, T, U);\n            t;\n          //^ T\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let remaining middle multiple in tuple struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct V;\n        struct X(S, T, U, V);\n\n        fn main() {\n            let X(s, .., v) = X(S, T, U, V);\n            v;\n          //^ V\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let multiple rest pat in tuple struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        struct U;\n        struct V;\n        struct W;\n        struct X(S, T, U, V, W);\n\n        fn main() {\n            // Note, multiple `..` patterns are not allowed in correct Rust code\n            let X(s, .., u, .., w) = X(S, T, U, V, W);\n            (s, u, w);\n          //^ (S, <unknown>, W)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [x, xs @ ..] = [S, S, S];\n            (x, xs);\n          //^ (S, [S; 2])\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let slice rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         struct S;\n        fn main() {\n            let slice: &[S] = &[S, S, S];\n            let [x, xs @ ..] = slice;\n            (x, xs);\n          //^ (&S, &[S])\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array ref rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [ref x, ref xs @ ..] = [S, S, S];\n            (x, xs);\n          //^ (&S, &[S; 2])\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let slice ref rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let slice: &[S] = &[S, S, S];\n            let [ref x, ref xs @ ..] = slice;\n            (x, xs);\n          //^ (&S, &[S])\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array rest pat without binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [x, ..] = [S, S, S];\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array rest pat in front",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [xs @ .., x] = [S, S, S];\n            (xs, x);\n          //^ ([S; 2], S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array rest pat in middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [x1, xs @ .., x2] = [S, S, S];\n            (x1, xs, x2);\n          //^ (S, [S; 1], S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array too few elements for rest pat",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PatternMatchingTestMarks.NegativeRestSize::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [x1, x2, x3, x4, xs @ ..] = [S, S, S];\n            (x1, x2, x3, x4, xs);\n          //^ (S, S, S, S, [S; <unknown>])\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let array multiple rest pats",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PatternMatchingTestMarks.MultipleRestPats::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let [x1, xs1 @ .., x2, xs2 @ .., x3] = [S, S, S, S, S];\n            (x1, xs1, x2, xs2, x3);\n          //^ (S, [S; <unknown>], S, [S; <unknown>], S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let or pattern 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        fn foo(e: E) {\n            let E::L(x) | E::M(x) | E::R(x) = e;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let or pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { L(i32), M(i32), R(i32) }\n        enum Option { Ok(E) }\n        fn foo(e: Option) {\n            let Option::Ok(E::L(x) | E::M(x) | E::R(x)) = e;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T {\n            s: S\n        }\n\n        fn main() {\n            let T { s: x } = T { s: S };\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct pattern 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T(S);\n\n        fn main() {\n            let T(x) = T(S);\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        struct T(S1, S2);\n\n        fn main() {\n            let T { 1: x, 0: y } = T { 0: S1, 1: S2 };\n            (x, y);\n          //^ (S2, S1)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested struct ref pattern 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T {\n            s: S\n        }\n\n        fn main() {\n            let T { s: ref x } = T { s: S };\n            x;\n          //^ &S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested struct ref pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T {\n            s: S\n        }\n\n        fn main() {\n            let T { ref s } = T { s: S };\n            s;\n          //^ &S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test braced enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { S { foo: i32 }}\n\n        fn main() {\n            let x: E = unimplemented!();\n            match x { E::S { foo } => foo };\n        }                           //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn argument pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n\n        fn main((x, _): (S, T)) {\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = |x: ()| {\n                x\n              //^ ()\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec;\n\n        fn bar(vr: &Vec) {\n            let &v = vr;\n            v;\n          //^ Vec\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec;\n\n        fn bar(vr: Vec) {\n            let ref v = vr;\n            v;\n          //^ &Vec\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref pattern 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec;\n\n        fn bar(vr: Vec) {\n            let ref v = &vr;\n            v;\n          //^ &&Vec\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut ref pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec;\n\n        fn bar(vr: &mut Vec) {\n            let &v = vr;\n            v;\n          //^ Vec\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut ref pattern 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec;\n\n        fn bar(vr: Vec) {\n            let ref mut v = vr;\n            v;\n          //^ &mut Vec\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple out of bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_, _, x) = (1, 2);\n            x\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    fn main() {\n        let x: (i32, String) = unimplemented!();\n        match x { (x, \"foo\") => x };\n    }                         //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic tuple struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        fn main() {\n            let s = S(123);\n            if let S(x) = s { x }\n                            //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { s: T }\n        fn main() {\n            let s = S { s: 123 };\n            match s { S { s: x } => x };\n                                  //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum tuple struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T1, T2> { L(T1), R { r: T2 } }\n        fn foo(e: E<i32, bool>) {\n            match e {\n                E::L(x) => x,\n                         //^ i32\n                E::R { r: x } => x\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T1, T2> { L(T1), R { r: T2 } }\n        fn foo(e: E<i32, bool>) {\n            match e {\n                E::L(x) => x,\n                E::R { r: x } => x\n                               //^ bool\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box pattern (pat box)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(box_patterns)]\n        fn main() {\n            let a = Box::new(0);\n            match a {\n                box b => { b; }\n            }            //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box pattern (pat field)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(box_patterns)]\n        struct S { x: Box<i32> }\n        fn main() {\n            let a = S { x: Box::new(0) };\n            let S { box x } = a;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = &(1, 2);\n            (a, b);\n        } //^ (&i32, &i32)\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = &mut (1, 2);\n            (a, b);\n        } //^ (&mut i32, &mut i32)\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a,) = &&(1,);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a,) = &mut&(1,);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a,) = &&mut(1,);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a,) = &mut&mut(1,);\n            a;\n        } //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple 7",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (_, &a) = &(1, &2);\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics tuple ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (ref a,) = &(1,);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let E::A(a) = &E::A(1);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics enum ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let E::A(ref a) = &E::A(1);\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics enum mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let E::A(mut a) = &E::A(1);\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics enum ref mut incorrect",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let E::A(ref mut a) = &E::A(1);\n            a;\n        } //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics enum ref mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32) }\n        fn main() {\n            let E::A(ref mut a) = &mut E::A(1);\n            a;\n        } //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct short",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { a } = &S{ a: 1 };\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct long",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { a: a } = &S{ a: 1 };\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct ref short",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { ref a } = &S{ a: 1 };\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct ref long",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { a: ref a } = &S{ a: 1 };\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct mut short",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { mut a } = &S { a: 1 };\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct mut long",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { a: mut a } = &S { a: 1 };\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct ref mut short",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { ref mut a } = &S { a: 1 };\n            a;\n        } //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics struct ref mut long",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let S { a: ref mut a } = &S { a: 1 };\n            a;\n        } //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics slice 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let [a, b] = &[1, 2];\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics slice 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let [ref a, b] = &[1, 2];\n            a;\n        } //^ &i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics box",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(box_patterns)]\n        fn main() {\n            let a = &Box::new(0);\n            match a {\n                box b => { b; }\n            }            //^ &i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ref a = &0;\n            a;\n        } //^ &&i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = unknown;\n            match x {\n                Some(n) => {\n                    n;\n                  //^ <unknown>\n                }\n                _ => {}\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern struct normalization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound { type Item; }\n        struct S<T: Bound> { f: T::Item }\n        struct Inner;\n        impl Bound for Inner { type Item = X; }\n        struct X;\n\n        fn foo(a: S<Inner>) {\n            let S { f: b } = a;\n            b;\n        } //^ X\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern tuple struct normalization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound { type Item; }\n        struct S<T: Bound>(T::Item);\n        struct Inner;\n        impl Bound for Inner { type Item = X; }\n        struct X;\n\n        fn foo(a: S<Inner>) {\n            let S(b) = a;\n            b;\n        } //^ X\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

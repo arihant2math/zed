@@ -1,0 +1,65 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsTryMacroInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsTryMacroInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTryMacroInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change try! to ?"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<(), ()> {\n            <weak_warning descr=\"try! macro can be replaced with ? operator\">try/*caret*/!(Err(()));</weak_warning>\n            Ok(())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<(), ()> {\n            Err(())?;\n            Ok(())\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

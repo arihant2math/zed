@@ -1,0 +1,147 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsStructNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsStructNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsStructNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct StructOk {}\n        struct <warning descr=\"Type `struct_foo` should have a camel case name such as `StructFoo`\">struct_foo</warning> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test structs suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types)]\n        struct struct_foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test structs fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `StructFoo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct <warning descr=\"Type `Struct_foo` should have a camel case name such as `StructFoo`\">Stru<caret>ct_foo</warning> {}\n        fn struct_use() {\n            let a = Struct_foo {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct StructFoo {}\n        fn struct_use() {\n            let a = StructFoo {};\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with raw identifier",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `FooBar`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct <warning descr=\"Type `foo_bar` should have a camel case name such as `FooBar`\">r#foo_bar/*caret*/</warning>;\n        fn main() {\n            let a = foo_bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FooBar;\n        fn main() {\n            let a = FooBar;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       struct 结构体;\n       struct 結構;\n       struct 구조체;\n       struct 構造体;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

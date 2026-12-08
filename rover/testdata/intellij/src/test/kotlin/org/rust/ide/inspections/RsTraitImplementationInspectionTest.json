@@ -1,0 +1,246 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsTraitImplementationInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsTraitImplementationInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTraitImplementationInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test self in trait not in impl E0186",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn ok_foo(&self, x: u32);\n            fn ok_bar(&mut self);\n            fn ok_baz(self);\n            fn foo(&self, x: u32);\n            fn bar(&mut self);\n            fn baz(self, o: bool);\n        }\n        struct S;\n        impl T for S {\n            fn ok_foo(&self, x: u32) {}\n            fn ok_bar(&mut self) {}\n            fn ok_baz(self) {}\n            fn foo<error descr=\"Method `foo` has a `&self` declaration in the trait, but not in the impl [E0186]\">(x: u32)</error> {}\n            fn bar<error descr=\"Method `bar` has a `&mut self` declaration in the trait, but not in the impl [E0186]\">()</error> {}\n            fn baz<error descr=\"Method `baz` has a `self` declaration in the trait, but not in the impl [E0186]\">(o: bool)</error> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self in impl not in trait E0185",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn ok_foo(&self, x: u32);\n            fn ok_bar(&mut self);\n            fn ok_baz(self);\n            fn foo(x: u32);\n            fn bar();\n            fn baz(o: bool);\n        }\n        struct S;\n        impl T for S {\n            fn ok_foo(&self, x: u32) {}\n            fn ok_bar(&mut self) {}\n            fn ok_baz(self) {}\n            fn foo(<error descr=\"Method `foo` has a `&self` declaration in the impl, but not in the trait [E0185]\">&self</error>, x: u32) {}\n            fn bar(<error descr=\"Method `bar` has a `&mut self` declaration in the impl, but not in the trait [E0185]\">&mut self</error>) {}\n            fn baz(<error descr=\"Method `baz` has a `self` declaration in the impl, but not in the trait [E0185]\">self</error>, o: bool) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect params number in trait impl E0050",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn ok_foo();\n            fn ok_bar(a: u32, b: f64);\n            fn foo();\n            fn bar(a: u32);\n            fn baz(a: u32, b: bool, c: f64);\n            fn boo(&self, o: isize);\n        }\n        struct S;\n        impl T for S {\n            fn ok_foo() {}\n            fn ok_bar(a: u32, b: f64) {}\n            fn foo<error descr=\"Method `foo` has 1 parameter but the declaration in trait `T` has 0 [E0050]\">(a: u32)</error> {}\n            fn bar<error descr=\"Method `bar` has 2 parameters but the declaration in trait `T` has 1 [E0050]\">(a: u32, b: bool)</error> {}\n            fn baz<error descr=\"Method `baz` has 0 parameters but the declaration in trait `T` has 3 [E0050]\">()</error> {}\n            fn boo<error descr=\"Method `boo` has 2 parameters but the declaration in trait `T` has 1 [E0050]\">(&self, o: isize, x: f16)</error> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect params number in trait impl E0050 with cfg attributes",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn foo(#[cfg(intellij_rust)] a: i32);\n            fn bar(#[cfg(not(intellij_rust))] a: i32);\n            fn baz(#[cfg(intellij_rust)] a: i32, #[cfg(not(intellij_rust))] a: u32);\n            fn quux(#[cfg(not(intellij_rust))] a: i32, #[cfg(intellij_rust)] a: u32);\n        }\n        struct S1;\n        impl T for S1 {\n            fn foo(a: i32) {}\n            fn bar() {}\n            fn baz(a: i32);\n            fn quux(a: u32);\n        }\n        struct S2;\n        impl T for S2 {\n            fn foo(#[cfg(intellij_rust)] a: i32) {}\n            fn bar(#[cfg(not(intellij_rust))] a: i32) {}\n            fn baz(#[cfg(intellij_rust)] a: i32, #[cfg(not(intellij_rust))] a: i32) {}\n            fn quux(#[cfg(not(intellij_rust))] a: i32, #[cfg(intellij_rust)] a: u32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absent method in trait impl E0046",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait TError {\n            fn bar();\n            fn baz();\n            fn boo();\n        }\n        <error descr=\"Not all trait items implemented, missing: `bar`, `boo` [E0046]\">impl TError for ()</error> {\n            fn baz() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absent method in negative trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait TError {\n            fn bar();\n            fn baz();\n            fn boo();\n        }\n        impl !TError for (){}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown member in trait impl E0407, E0437, E0438",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn method_existing();\n            type TypeExisting;\n            const CONST_EXISTING: i32;\n        }\n        impl T for () {\n            fn method_existing() {}\n            type TypeExisting = i32;\n            const CONST_EXISTING: i32 = 0;\n            fn /*error descr=\"Method `method_unknown` is not a member of trait `T` [E0407]\"*/method_unknown/*error**/() {}\n            type /*error descr=\"Type `TypeUnknown` is not a member of trait `T` [E0437]\"*/TypeUnknown/*error**/ = i32;\n            const /*error descr=\"Const `CONST_UNKNOWN` is not a member of trait `T` [E0438]\"*/CONST_UNKNOWN/*error**/: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mismatch member in trait impl E0323, E0324, E0325",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn method1();\n            fn method2();\n            fn method3();\n\n            type Type1;\n            type Type2;\n            type Type3;\n\n            const CONST1: i32;\n            const CONST2: i32;\n            const CONST3: i32;\n        }\n        /*error descr=\"Not all trait items implemented, missing: `method2`, `method3`, `Type1`, `Type3`, `CONST1`, `CONST2` [E0046]\"*/impl T for ()/*error**/ {\n            fn method1() {}\n            fn /*error descr=\"item `Type1` is an associated method, which doesn't match its trait `T` [E0324]\"*/Type1/*error**/() {}\n            fn /*error descr=\"item `CONST1` is an associated method, which doesn't match its trait `T` [E0324]\"*/CONST1/*error**/() {}\n\n            type Type2 = i32;\n            type /*error descr=\"item `method2` is an associated type, which doesn't match its trait `T` [E0325]\"*/method2/*error**/ = i32;\n            type /*error descr=\"item `CONST2` is an associated type, which doesn't match its trait `T` [E0325]\"*/CONST2/*error**/ = i32;\n\n            const CONST3: i32 = 0;\n            const /*error descr=\"item `method3` is an associated const, which doesn't match its trait `T` [E0323]\"*/method3/*error**/: i32 = 0;\n            const /*error descr=\"item `Type3` is an associated const, which doesn't match its trait `T` [E0323]\"*/Type3/*error**/: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore expanded methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        trait T {\n            fn foo1(&self);\n            fn foo2();\n            fn foo3(a: i32);\n        }\n        impl T for () {\n            as_is! { fn foo1() {} }       // self in trait not in impl E0186\n            as_is! { fn foo2(&self) {} }  // self in impl not in trait E0185\n            as_is! { fn foo3() {} }       // incorrect params number in trait impl E0050\n            as_is! { fn bar() {} }        // unknown method E0407\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different type items have same name E0046",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type C;\n            const C: i32;\n        }\n        <error descr=\"Not all trait items implemented, missing: `C` [E0046]\">impl A for ()</error> {\n            type C = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const and type with same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            const FOO: i32;\n            type FOO;\n        }\n        impl T for () {\n            const FOO: i32 = 0;\n            type FOO = i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore cfg-disabled item without a default",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            #[cfg(intellij_rust)]\n            fn foo() {}\n            #[cfg(not(intellij_rust))]\n            fn foo();\n        }\n        impl A for () {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

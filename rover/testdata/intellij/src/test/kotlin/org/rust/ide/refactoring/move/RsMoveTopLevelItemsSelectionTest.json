@@ -1,0 +1,372 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveTopLevelItemsSelectionTest.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveTopLevelItemsSelectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMoveTopLevelItemsTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test cursor before item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /*caret*/fn foo() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cursor inside item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo/*caret*/() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cursor after item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo() {}/*caret*/\n        fn bar() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn bar() {}\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected start of item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        <selection>f</selection>n foo() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected middle of item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn <selection>f</selection>oo() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected end of item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo() {<selection>}</selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n        <selection>fn foo2() {}\n        fn foo3() {}</selection>\n        fn foo4() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n\n        fn foo4() {}\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items at end of file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n        <selection>fn foo2() {}\n        fn foo3() {}</selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items partially",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n        fn foo2<selection>() {}\n        fn foo3()</selection> {}\n        fn foo4() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n\n        fn foo4() {}\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items with surrounding whitespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        <selection>\n        fn foo1() {}\n        fn foo2() {}\n        </selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        fn foo1() {}\n\n        fn foo2() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items with file attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        <selection>#![attr]\n        fn foo1() {}\n        fn foo2() {}</selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #![attr]\n    //- main.rs\n        fn foo1() {}\n\n        fn foo2() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items inside inline mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            <selection>fn foo1() {}\n            fn foo2() {}</selection>\n        }\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {}\n    //- main.rs\n        fn foo1() {}\n\n        fn foo2() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected two items inside inline mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1() {}\n            <selection>fn foo2() {}\n            fn foo3() {}</selection>\n            fn foo4() {}\n        }\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod mod1 {\n            fn foo1() {}\n\n            fn foo4() {}\n        }\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected three items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n        <selection>fn foo2() {}\n        fn foo3() {}\n        fn foo4() {}</selection>\n        fn foo5() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n\n        fn foo5() {}\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n\n        fn foo4() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected three items partially",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n        fn foo2<selection>() {}\n        fn foo3() {}\n        fn foo4()</selection> {}\n        fn foo5() {}\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn foo1() {}\n\n        fn foo5() {}\n    //- main.rs\n        fn foo2() {}\n\n        fn foo3() {}\n\n        fn foo4() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected empty inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        <selection>mod foo {}</selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selected non-empty inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        <selection>mod foo { fn func() {} }</selection>\n    //- main.rs\n        /*target*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- main.rs\n        mod foo { fn func() {} }\n    "
+      }
+     ],
+     "defined_in": "RsMoveTopLevelItemsTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,222 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/borrowck/RsBorrowCheckerFixesTest.kt",
+ "package": "org.rust.ide.inspections.borrowck",
+ "class": "RsBorrowCheckerFixesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBorrowCheckerInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test derive copy on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x = S;\n            let y = x;\n            <error descr=\"Use of moved value\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone, Copy)]\n        struct S;\n\n        fn main() {\n            let x = S;\n            let y = x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive copy on struct with attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(PartialOrd, /* come comment */ PartialEq)]\n        struct S;\n\n        fn main() {\n            let x = S;\n            let y = x;\n            <error descr=\"Use of moved value\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(PartialOrd, /* come comment */ PartialEq, Clone, Copy)]\n        struct S;\n\n        fn main() {\n            let x = S;\n            let y = x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive copy on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { One }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            <error descr=\"Use of moved value\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone, Copy)]\n        enum E { One }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive copy is unavailable on non-copyable enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { One, Two(S) }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            <error descr=\"Use of moved value\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive copy is unavailable on non-copyable struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S { data: T }\n\n        fn main() {\n            let x = S { data: T };\n            x.data;\n            <error descr=\"Use of moved value\">x.data</error><caret>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive copy on struct with impl clone",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive Copy trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl Clone for S { fn clone(&self) -> S { unimplemented!() } }\n\n        fn main() {\n            let x = S;\n            let y = x;\n            <error descr=\"Use of moved value\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy)]\n        struct S;\n        impl Clone for S { fn clone(&self) -> S { unimplemented!() } }\n\n        fn main() {\n            let x = S;\n            let y = x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

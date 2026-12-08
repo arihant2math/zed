@@ -1,0 +1,834 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/producers/TestRunConfigurationProducerTest.kt",
+ "package": "org.rust.cargo.runconfig.producers",
+ "class": "TestRunConfigurationProducerTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationProducerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test test producer works for annotated functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for annotated functions`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test test producer uses complete function path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n            mod foo_mod {\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer uses complete function path`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n            mod foo_mod {\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test test producer disabled for non annotated functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"fn test_foo() { /*caret*/assert!(true); }\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer disabled for non annotated functions`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"fn test_foo() { /*caret*/assert!(true); }\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test producer remembers context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() {\n                    assert_eq!(2 + 2, 4);\n                }\n\n                #[test]\n                fn test_bar() {\n                    assert_eq!(2 * 2, 4);\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "doTestRemembersContext",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoTestRunConfigurationProducer",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "ctx1"
+      },
+      {
+       "kind": "code",
+       "text": "ctx2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer remembers context`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() {\n                    assert_eq!(2 + 2, 4);\n                }\n\n                #[test]\n                fn test_bar() {\n                    assert_eq!(2 * 2, 4);\n                }\n            \"\"\").open()\n        }\n\n        val ctx1 = myFixture.findElementByText(\"+\", PsiElement::class.java)\n        val ctx2 = myFixture.findElementByText(\"*\", PsiElement::class.java)\n        doTestRemembersContext(CargoTestRunConfigurationProducer(), ctx1, ctx2)\n    }"
+  },
+  {
+   "name": "test test producer remembers context in test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                mod tests {\n                    fn foo() {\n                        let x = 2 + 2;\n                    }\n\n                    #[test]\n                    fn test_bar() {\n                        let x = 2 * 2;\n                    }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "doTestRemembersContext",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoTestRunConfigurationProducer",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "ctx1"
+      },
+      {
+       "kind": "code",
+       "text": "ctx2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer remembers context in test mod`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                mod tests {\n                    fn foo() {\n                        let x = 2 + 2;\n                    }\n\n                    #[test]\n                    fn test_bar() {\n                        let x = 2 * 2;\n                    }\n                }\n            \"\"\").open()\n        }\n\n        val ctx1 = myFixture.findElementByText(\"+\", PsiElement::class.java)\n        val ctx2 = myFixture.findElementByText(\"*\", PsiElement::class.java)\n        doTestRemembersContext(CargoTestRunConfigurationProducer(), ctx1, ctx2)\n    }"
+  },
+  {
+   "name": "test test producer works for modules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    #[test] fn bar() {}\n\n                    #[test] fn baz() {}\n\n                    fn quux() {/*caret*/}\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for modules`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    #[test] fn bar() {}\n\n                    #[test] fn baz() {}\n\n                    fn quux() {/*caret*/}\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test test producer works for module declarations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            file(\"src/tests.rs\", \"\"\"\n                #[test]\n                fn test() {}\n            \"\"\")\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod tests/*caret*/;\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsModDeclItem"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for module declarations`() {\n        testProject {\n            file(\"src/tests.rs\", \"\"\"\n                #[test]\n                fn test() {}\n            \"\"\")\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod tests/*caret*/;\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsModDeclItem>()\n    }"
+  },
+  {
+   "name": "test test producer works for nested modules 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[test] fn bar() {}\n\n                        #[test] fn baz() {}\n\n                        fn quux() { /*caret*/ }\n                    }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for nested modules 1`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[test] fn bar() {}\n\n                        #[test] fn baz() {}\n\n                        fn quux() { /*caret*/ }\n                    }\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test test producer works for nested modules 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[test] fn bar() {}\n\n                        #[test] fn baz() {}\n                    }\n                    fn quux() { /*caret*/ }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for nested modules 2`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[test] fn bar() {}\n\n                        #[test] fn baz() {}\n                    }\n                    fn quux() { /*caret*/ }\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test test producer works for files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnElement",
+     "type_args": [
+      "RsFile"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for files`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\").open()\n        }\n        checkOnElement<RsFile>()\n    }"
+  },
+  {
+   "name": "test test producer works for root module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test] fn bar() {}\n\n                #[test] fn baz() {}\n\n                fn quux() {/*caret*/}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for root module`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test] fn bar() {}\n\n                #[test] fn baz() {}\n\n                fn quux() {/*caret*/}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test meaningful test configuration name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"mod bar;\")\n            file(\"src/bar/mod.rs\", \"\"\"\n                mod tests {\n                    fn quux() /*caret*/{}\n\n                    #[test] fn baz() {}\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test meaningful test configuration name`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"mod bar;\")\n            file(\"src/bar/mod.rs\", \"\"\"\n                mod tests {\n                    fn quux() /*caret*/{}\n\n                    #[test] fn baz() {}\n                }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test take into account path attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                #[path = \"foo.rs\"]\n                mod test;\n            \"\"\")\n            file(\"src/foo.rs\", \"\"\"\n                #[test]\n                fn foo() {/*caret*/}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test take into account path attribute`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                #[path = \"foo.rs\"]\n                mod test;\n            \"\"\")\n            file(\"src/foo.rs\", \"\"\"\n                #[test]\n                fn foo() {/*caret*/}\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test test producer adds bin name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/bin/foo.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer adds bin name`() {\n        testProject {\n            bin(\"foo\", \"src/bin/foo.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test test configuration uses default environment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "modifyTemplateConfiguration",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test configuration uses default environment`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[test]\n                fn test_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n\n        modifyTemplateConfiguration {\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }\n\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test test producer works for multiple files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/bar.rs\", \"\"\"\n                #[test] fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/baz.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "file1"
+      },
+      {
+       "kind": "code",
+       "text": "file2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for multiple files`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/bar.rs\", \"\"\"\n                #[test] fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/foo.rs\")\n        val file1 = myFixture.file\n        openFileInEditor(\"tests/baz.rs\")\n        val file2 = myFixture.file\n        checkOnFiles(file1, file2)\n    }"
+  },
+  {
+   "name": "test test producer ignores selected files that contain no tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/bar.rs\", \"\"\"\n                fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/bar.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "file1"
+      },
+      {
+       "kind": "code",
+       "text": "file2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer ignores selected files that contain no tests`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/bar.rs\", \"\"\"\n                fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/foo.rs\")\n        val file1 = myFixture.file\n        openFileInEditor(\"tests/bar.rs\")\n        val file2 = myFixture.file\n        checkOnFiles(file1, file2)\n    }"
+  },
+  {
+   "name": "test test producer works for tests source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "sourceRoot"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for tests source root`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/foo.rs\")\n        val sourceRoot = myFixture.file.containingDirectory\n        checkOnFiles(sourceRoot)\n    }"
+  },
+  {
+   "name": "test test producer works for directories inside tests source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/dir/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/dir/bar.rs\", \"\"\"\n                fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/dir/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/dir/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for directories inside tests source root`() {\n        testProject {\n            test(\"foo\", \"tests/dir/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n\n            test(\"bar\", \"tests/dir/bar.rs\", \"\"\"\n                fn test_bar() {}\n            \"\"\")\n\n            test(\"baz\", \"tests/dir/baz.rs\", \"\"\"\n                #[test] fn test_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/dir/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  },
+  {
+   "name": "test test producer doesn't works for directories without tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                fn foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer doesn't works for directories without tests`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                fn foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  },
+  {
+   "name": "test test producer works for project root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "packageRoot"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test producer works for project root`() {\n        testProject {\n            test(\"foo\", \"tests/foo.rs\", \"\"\"\n                #[test] fn test_foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"tests/foo.rs\")\n        val packageRoot = myFixture.file\n            .containingDirectory\n            .findCargoProject()\n            ?.rootDir\n            ?.toPsiDirectory(project)!!\n        checkOnFiles(packageRoot)\n    }"
+  },
+  {
+   "name": "test ignored test is run with ignored option",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"#[ignore] #[test] fn test_foo() { /*caret*/assert!(true); }\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test ignored test is run with ignored option`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"#[ignore] #[test] fn test_foo() { /*caret*/assert!(true); }\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test use raw identifier for module named with keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"mod r#struct;\"\"\")\n            file(\"src/struct.rs\", \"#[test] fn test_foo() { /*caret*/assert!(true); }\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use raw identifier for module named with keyword`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"mod r#struct;\"\"\")\n            file(\"src/struct.rs\", \"#[test] fn test_foo() { /*caret*/assert!(true); }\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                /// Documentation\n                /// ```/*caret*/\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n            \"\"\".trimIndent()).open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsDocCodeFence"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doctest`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                /// Documentation\n                /// ```/*caret*/\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n            \"\"\".trimIndent()).open()\n        }\n        checkOnTopLevel<RsDocCodeFence>()\n    }"
+  },
+  {
+   "name": "test ignored doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                /// Documentation\n                /// ```ignore/*caret*/\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n            \"\"\".trimIndent()).open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsDocCodeFence"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test ignored doctest`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                /// Documentation\n                /// ```ignore/*caret*/\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n            \"\"\".trimIndent()).open()\n        }\n        checkOnTopLevel<RsDocCodeFence>()\n    }"
+  },
+  {
+   "name": "test module top-level doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod bar {\n                    //! Documentation\n                    //! ```/*caret*/\n                    //! let a = 5;\n                    //! ```\n                }\n            \"\"\".trimIndent()).open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsDocCodeFence"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test module top-level doctest`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod bar {\n                    //! Documentation\n                    //! ```/*caret*/\n                    //! let a = 5;\n                    //! ```\n                }\n            \"\"\".trimIndent()).open()\n        }\n        checkOnTopLevel<RsDocCodeFence>()\n    }"
+  },
+  {
+   "name": "test library top-level doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                //! Documentation\n                //! ```/*caret*/\n                //! let a = 5;\n                //! ```\n            \"\"\".trimIndent()).open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsDocCodeFence"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test library top-level doctest`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                //! Documentation\n                //! ```/*caret*/\n                //! let a = 5;\n                //! ```\n            \"\"\".trimIndent()).open()\n        }\n        checkOnTopLevel<RsDocCodeFence>()\n    }"
+  }
+ ],
+ "helpers": []
+}

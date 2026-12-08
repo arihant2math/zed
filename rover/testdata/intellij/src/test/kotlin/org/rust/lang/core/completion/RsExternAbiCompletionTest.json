@@ -1,0 +1,142 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsExternAbiCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsExternAbiCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MockRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.54.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test stable abi",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"cde/*caret*/\" fn extern_fn() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"cdecl/*caret*/\" fn extern_fn() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete experimental abi on stable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"x86/*caret*/\" fn extern_fn() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete abi in string literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"fastca/*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test experimental abi",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C-unw/*caret*/\" fn extern_fn() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(c_unwind)]\n\n        extern \"C-unwind/*caret*/\" fn extern_fn() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not add existing feature attribute",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(abi_x86_interrupt)]\n\n        extern \"x86/*caret*/\" fn extern_fn() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(abi_x86_interrupt)]\n\n        extern \"x86-interrupt/*caret*/\" fn extern_fn() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

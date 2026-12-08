@@ -1,0 +1,513 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/fixes/AddMutableFixTest.kt",
+ "package": "org.rust.ide.inspections.fixes",
+ "class": "AddMutableFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMultipleInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBorrowCheckerInspection::class"
+  },
+  {
+   "kind": "symbol",
+   "name": "RsAssignToImmutableInspection::class"
+  },
+  {
+   "kind": "symbol",
+   "name": "RsReassignImmutableInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix E0596 method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `self` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n        impl A {\n            fn foo(&mut self) {}\n            fn bar (&self) {\n                <error>self/*caret*/</error>.foo();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n        impl A {\n            fn foo(&mut self) {}\n            fn bar (&mut self) {\n                self.foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0596 field method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `self` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n        impl A {\n            fn foo(&mut self) {}\n        }\n        struct V { a: A }\n        impl V {\n            fn foo(&self) {\n                <error>self.a/*caret*/</error>.foo()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n        impl A {\n            fn foo(&mut self) {}\n        }\n        struct V { a: A }\n        impl V {\n            fn foo(&mut self) {\n                self.a.foo()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0596 let at method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&mut self) {}\n        }\n        fn main() {\n            let test = S;\n            <error>te/*caret*/st</error>.test();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&mut self) {}\n        }\n        fn main() {\n            let mut test = S;\n            test.test();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0596 let at arg method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&self, test: &mut S) {}\n        }\n        fn main() {\n            let s = S;\n            let test = S;\n            s.test(&mut <error>test/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&self, test: &mut S) {}\n        }\n        fn main() {\n            let s = S;\n            let mut test = S;\n            s.test(&mut test);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0596 let at func call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(test: &mut S) {}\n        fn main() {\n            let test = S;\n            foo(&mut <error>test/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(test: &mut S) {}\n        fn main() {\n            let mut test = S;\n            foo(&mut test);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0384 fix let at reassign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = 10;\n            <error>test/*caret*/ = 5</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut test = 10;\n            test = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0384 let pattern at reassign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (test, test2) = (10, 20);\n            <error>test/*caret*/ = 5</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (mut test, test2) = (10, 20);\n            test = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0384 let pattern at reassign 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test2` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (test, test2) = (10, 20);\n            <error>test2/*caret*/ = 5</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (test, mut test2) = (10, 20);\n            test2 = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0384 function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(test: i32) {\n            <error>test/*caret*/ = 32</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(mut test: i32) {\n            test = 32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0384 tuple function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `test` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test((test, test2): (i32, i32)) {\n            <error>test/*caret*/ = 32</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test((mut test, test2): (i32, i32)) {\n            test = 32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `foo` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let foo = Foo { a: 1 };\n            <error>foo.a/*caret*/ = 2</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            foo.a = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to borrowed field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let bar = &foo;\n            <error>bar.a/*caret*/ = 2</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to array element",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `arr` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let arr = [0; 3];\n            <error>arr[0]/*caret*/ = 1</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut arr = [0; 3];\n            arr[0] = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to borrowed array element",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `arr2` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let arr = [0; 3];\n            let arr2 = &arr;\n            <error>arr2[0]/*caret*/ = 1</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to immutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `s` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn foo(s: &S) {\n            <error>s.a/*caret*/ = 42</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn foo(s: &mut S) {\n            s.a = 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to immutable reference with ref keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `s` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn foo(ref s: &S) {\n            <error>s.a/*caret*/ = 42</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add mutable fix to parameter with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `obj` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n\n        impl A {\n            fn foo(&mut self) {  }\n\n            fn bar<'a>(&self, obj: &'a A) {\n                <error>obj/*caret*/</error>.foo()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n\n        impl A {\n            fn foo(&mut self) {  }\n\n            fn bar<'a>(&self, obj: &'a mut A) {\n                obj.foo()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0594 assign to field of immutable binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `self` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            x: i32\n        }\n\n        impl A {\n            fn foo(self) {\n                <error>self.x/*caret*/ = 4</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            x: i32\n        }\n\n        impl A {\n            fn foo(mut self) {\n                self.x = 4;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix E0596 borrow self as mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `self` mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n\n        impl A {\n            fn foo(self) {\n                <error descr=\"Cannot borrow immutable local variable `self` as mutable\">self/*caret*/</error>.bar();\n            }\n\n            fn bar(&mut self){}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n\n        impl A {\n            fn foo(mut self) {\n                self.bar();\n            }\n\n            fn bar(&mut self){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,55 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/TestAllStdlibFilesAreIndexed.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "TestAllStdlibFilesAreIndexed",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test all stdlib files are indexed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "if",
+     "args": [
+      {
+       "kind": "code",
+       "text": "notIndexedFiles.isNotEmpty()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val filePaths = notIndexedFiles.joinToString(separator = \"\\n\") { \"  ${it.path}\" }\n            error(\n                \"The following files are not indexed but are included to the module tree.\\n\" +\n                    \"If the files are parts of stdlib, they must be added to `additionalRoots()`.\\n\" +\n                    \"Files:\\n\" +\n                    filePaths\n            )\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test all stdlib files are indexed`() {\n        InlineFile(\"\")\n        val crateIds = project.crateGraph.topSortedCrates.mapNotNull { it.id }\n        val defMaps = project.defMapService.getOrUpdateIfNeeded(crateIds).values.filterNotNull()\n        val usedFiles = defMaps\n            .flatMap { it.fileInfos.keys }\n            .mapNotNull { PersistentFS.getInstance().findFileById(it) }\n        val notIndexedFiles = usedFiles.filter { !shouldIndexFile(project, it) }\n\n        if (notIndexedFiles.isNotEmpty()) {\n            val filePaths = notIndexedFiles.joinToString(separator = \"\\n\") { \"  ${it.path}\" }\n            error(\n                \"The following files are not indexed but are included to the module tree.\\n\" +\n                    \"If the files are parts of stdlib, they must be added to `additionalRoots()`.\\n\" +\n                    \"Files:\\n\" +\n                    filePaths\n            )\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

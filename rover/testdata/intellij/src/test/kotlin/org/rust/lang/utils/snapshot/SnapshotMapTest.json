@@ -1,0 +1,128 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/snapshot/SnapshotMapTest.kt",
+ "package": "org.rust.lang.utils.snapshot",
+ "class": "SnapshotMapTest",
+ "kind": "class",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple insert",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "map[Key] == Value.Value1"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple insert`() {\n        val map = SnapshotMap<Key, Value>()\n        map[Key] = Value.Value1\n        check(map[Key] == Value.Value1)\n    }"
+  },
+  {
+   "name": "test snapshot-rollback insert",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "map[Key] == Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "map[Key] == null"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback insert`() {\n        val map = SnapshotMap<Key, Value>()\n        val snapshot = map.startSnapshot()\n        map[Key] = Value.Value1\n        check(map[Key] == Value.Value1)\n        snapshot.rollback()\n        check(map[Key] == null)\n    }"
+  },
+  {
+   "name": "test snapshot-rollback overwrite",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "map[Key] == Value.Value2"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "map[Key] == Value.Value1"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback overwrite`() {\n        val map = SnapshotMap<Key, Value>()\n        map[Key] = Value.Value1\n        val snapshot = map.startSnapshot()\n        map[Key] = Value.Value2\n        check(map[Key] == Value.Value2)\n        snapshot.rollback()\n        check(map[Key] == Value.Value1)\n    }"
+  }
+ ],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "SnapshotMapTest.Key",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotMapTest.Value",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotMapTest.Value.Value1",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotMapTest.Value.Value2",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

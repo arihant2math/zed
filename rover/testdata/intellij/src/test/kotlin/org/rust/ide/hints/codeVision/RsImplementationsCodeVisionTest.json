@@ -1,0 +1,205 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/codeVision/RsImplementationsCodeVisionTest.kt",
+ "package": "org.rust.ide.hints.codeVision",
+ "class": "RsImplementationsCodeVisionTest",
+ "kind": "class",
+ "base_classes": [
+  "CodeVisionTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no implementations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo();\n            fn bar() {}\n\n            const FOO: u32 = 0;\n            type BAR;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait single implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {}\n        impl Trait for () {}\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait multiple implementations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [2 usages   2 implementations] #>\n        trait Trait {}\n        impl Trait for () {}\n        impl Trait for u32 {}\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function single implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 implementation] #>\n            fn foo();\n        }\n        impl Trait for () {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function multiple implementations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [2 usages   2 implementations] #>\n        trait Trait {\n        <# block [2 implementations] #>\n            fn foo();\n        }\n        impl Trait for () {\n            fn foo() {}\n        }\n        impl Trait for u32 {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function single override",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 override] #>\n            fn foo() {}\n        }\n        impl Trait for () {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function multiple overrides",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [2 usages   2 implementations] #>\n        trait Trait {\n        <# block [2 overrides] #>\n            fn foo() {}\n        }\n        impl Trait for () {\n            fn foo() {}\n        }\n        impl Trait for u32 {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 implementation] #>\n            const FOO: u32;\n        }\n        impl Trait for () {\n            const FOO: u32 = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function override",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 override] #>\n            const FOO: u32 = 0;\n        }\n        impl Trait for () {\n            const FOO: u32 = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 implementation] #>\n            type TYPE;\n        }\n        impl Trait for () {\n            type TYPE = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias override",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <# block [1 usage   1 implementation] #>\n        trait Trait {\n        <# block [1 override] #>\n            type TYPE = ();\n        }\n        impl Trait for () {\n            type TYPE = u32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplementationsCodeVisionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") text: String) {\n        testProviders(text.trimIndent(), \"main.rs\", RsImplementationsCodeVisionProvider.ID)\n    }"
+ ],
+ "properties": [
+  "override val onlyCodeVisionHintsAllowed: Boolean = false"
+ ]
+}

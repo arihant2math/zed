@@ -1,0 +1,21 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/LocalCargoTomlCompletionTestBase.kt",
+ "package": "org.rust.toml.completion",
+ "class": "LocalCargoTomlCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doSingleCompletion(\n        @Language(\"TOML\") code: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                completionFixture.doSingleCompletion(code, after)\n            }\n        }\n    }",
+  "@Suppress(\"SameParameterValue\")\n    protected fun checkNoCompletion(\n        @Language(\"TOML\") code: String,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                completionFixture.checkNoCompletion(code)\n            }\n        }\n    }",
+  "@Suppress(\"SameParameterValue\")\n    protected fun checkNotContainsCompletion(\n        variant: String,\n        @Language(\"TOML\") code: String,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                completionFixture.checkNotContainsCompletion(code, setOf(variant))\n            }\n        }\n    }",
+  "@Suppress(\"SameParameterValue\")\n    protected fun doFirstCompletion(\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                completionFixture.doFirstCompletion(before, after)\n            }\n        }\n    }",
+  "protected fun checkCompletion(\n        lookupString: String,\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, CargoRegistryCrate>,\n        completionChar: Char = '\\n'\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                completionFixture.checkCompletion(lookupString, before, after, completionChar)\n            }\n        }\n    }",
+  "@Suppress(\"SameParameterValue\")\n    protected fun completeBasic(\n        @Language(\"TOML\") code: String,\n        expected: List<String>,\n        vararg crates: Pair<String, CargoRegistryCrate>\n    ) {\n        runWithEnabledFeatures(RsExperiments.CRATES_LOCAL_INDEX) {\n            withMockedCrates(crates.toMap()) {\n                myFixture.configureByText(\"Cargo.toml\", code)\n                val actual = myFixture.completeBasic().map { it.lookupString }\n                assertEquals(expected, actual)\n            }\n        }\n    }"
+ ]
+}

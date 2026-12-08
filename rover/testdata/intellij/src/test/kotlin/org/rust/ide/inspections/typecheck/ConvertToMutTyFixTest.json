@@ -1,0 +1,30 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToMutTyFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToMutTyFixTest",
+ "kind": "class",
+ "base_classes": [
+  "ConvertToTyUsingTraitMethodFixTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "literal",
+   "value": true
+  },
+  {
+   "kind": "string",
+   "value": "AsMut"
+  },
+  {
+   "kind": "string",
+   "value": "as_mut"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

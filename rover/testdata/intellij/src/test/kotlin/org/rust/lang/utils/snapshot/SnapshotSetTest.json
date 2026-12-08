@@ -1,0 +1,233 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/snapshot/SnapshotSetTest.kt",
+ "package": "org.rust.lang.utils.snapshot",
+ "class": "SnapshotSetTest",
+ "kind": "class",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple add",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value2"
+      }
+     ]
+    },
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.size == 2"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.contains(Value.Value1)"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.contains(Value.Value2)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple add`() {\n        val set = SnapshotSet<Value>()\n        set.add(Value.Value1)\n        set.add(Value.Value2)\n        set.add(Value.Value1)\n        check(set.size == 2)\n        check(set.contains(Value.Value1))\n        check(set.contains(Value.Value2))\n    }"
+  },
+  {
+   "name": "test snapshot-rollback add 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.isEmpty()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback add 1`() {\n        val set = SnapshotSet<Value>()\n        val snapshot = set.startSnapshot()\n        set.add(Value.Value1)\n        snapshot.rollback()\n        check(set.isEmpty())\n    }"
+  },
+  {
+   "name": "test snapshot-rollback add 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value2"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.toSet() == setOf(Value.Value1, Value.Value2)"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.toSet() == setOf(Value.Value1)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback add 2`() {\n        val set = SnapshotSet<Value>()\n        set.add(Value.Value1)\n        val snapshot = set.startSnapshot()\n        set.add(Value.Value2)\n        check(set.toSet() == setOf(Value.Value1, Value.Value2))\n        snapshot.rollback()\n        check(set.toSet() == setOf(Value.Value1))\n    }"
+  },
+  {
+   "name": "test snapshot-rollback add 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "set.add",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Value.Value1"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.toSet() == setOf(Value.Value1)"
+      }
+     ]
+    },
+    {
+     "callee": "snapshot.rollback",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "set.toSet() == setOf(Value.Value1)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test snapshot-rollback add 3`() {\n        val set = SnapshotSet<Value>()\n        set.add(Value.Value1)\n        val snapshot = set.startSnapshot()\n        set.add(Value.Value1)\n        check(set.toSet() == setOf(Value.Value1))\n        snapshot.rollback()\n        check(set.toSet() == setOf(Value.Value1))\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun <E> SnapshotSet<E>.toSet(): Set<E> =\n        iterator().asSequence().toSet()"
+ ],
+ "other_classes": [
+  {
+   "class": "SnapshotSetTest.Value",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotSetTest.Value.Value1",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SnapshotSetTest.Value.Value2",
+   "kind": "object",
+   "base_classes": [
+    "Value"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

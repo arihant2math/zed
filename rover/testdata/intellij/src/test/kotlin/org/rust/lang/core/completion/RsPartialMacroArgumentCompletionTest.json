@@ -1,0 +1,339 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsPartialMacroArgumentCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsPartialMacroArgumentCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr, foo) => (1);\n            ($ e:expr, bar) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr, foo) => (1);\n            (foo $ t:ty) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        }
+       ]
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i32"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr (macro 2)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro my_macro($ e:expr, foo) {\n            1\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr, foo) => (1);\n            ($ e:expr, bar) => (1);\n        }\n\n        struct S { ii: i32 }\n\n        fn main() {\n            let iii = 1;\n            let s = S { ii: 42 };\n            my_macro!(foo.bar(a * s./*caret*/) + baz);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "ii"
+        }
+       ]
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        },
+        {
+         "kind": "string",
+         "value": "i32"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr repeated",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ e:expr),+ =>) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(a, b, i/*caret*/, d);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            (bar $ e:expr) => (1);\n            ($ t:ty, foo) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "i32"
+        }
+       ]
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr and ty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ i:ident $ e:expr, foo) => (1);\n            ($ i:ident $ t:ty, bar) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(foo i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        },
+        {
+         "kind": "string",
+         "value": "i32"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for out-of-scope items 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr, foo) => (1);\n            ($ e:expr, bar) => (1);\n        }\n\n        fn main() {\n            my_macro!(Hash/*caret*/);\n        }\n\n        pub mod collections {\n            pub struct HashMap;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": []
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "HashMap"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for out-of-scope items 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr, foo) => (1);\n            ($ e:expr, bar) => (1);\n        }\n\n        fn main() {\n            my_macro!(/*caret*/);\n        }\n\n        pub mod collections {\n            pub struct HashMap;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": []
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "HashMap"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different fragment offsets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            (foo * $ e:ty, b) => (1);\n            ($ e:expr, a) => (1);\n        }\n\n        fn main() {\n            let iii = 1;\n            my_macro!(foo * i/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "iii"
+        },
+        {
+         "kind": "string",
+         "value": "i32"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsPartialMacroArgumentCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, contains: Set<String>, notContains: Set<String> = emptySet()) {\n        RsPartialMacroArgumentCompletionProvider.Testmarks.Touched.checkHit {\n            RsFullMacroArgumentCompletionProvider.Testmarks.Touched.checkNotHit {\n                if (contains.isNotEmpty()) {\n                    checkContainsCompletion(contains.toList(), code)\n                }\n                if (notContains.isNotEmpty()) {\n                    checkNotContainsCompletion(notContains, code)\n                }\n            }\n        }\n    }"
+ ]
+}

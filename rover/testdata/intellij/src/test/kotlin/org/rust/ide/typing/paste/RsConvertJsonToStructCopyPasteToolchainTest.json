@@ -1,0 +1,91 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/paste/RsConvertJsonToStructCopyPasteToolchainTest.kt",
+ "package": "org.rust.ide.typing.paste",
+ "class": "RsConvertJsonToStructCopyPasteToolchainTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add derive if serde is in dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- src/lib.rs\n        use serde::{Serialize, Deserialize};\n        /*caret*/\n        //- Cargo.toml\n        [package]\n        name = \"hello\"\n        version = \"0.1.0\"\n        authors = []\n        edition = \"2018\"\n\n        [dependencies]\n        serde = \"1.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use serde::{Serialize, Deserialize};\n\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub a: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": 1}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteToolchainTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add derive to all structs if serde is in dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- src/lib.rs\n        use serde::{Serialize, Deserialize};\n        /*caret*/\n        //- Cargo.toml\n        [package]\n        name = \"hello\"\n        version = \"0.1.0\"\n        authors = []\n        edition = \"2018\"\n\n        [dependencies]\n        serde = \"1.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use serde::{Serialize, Deserialize};\n\n        #[derive(Serialize, Deserialize)]\n        struct C {\n            pub x: i64,\n        }\n\n        #[derive(Serialize, Deserialize)]\n        struct A {\n            pub b: bool,\n        }\n\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub a: A,\n            pub c: C,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"b\": true}, \"c\": {\"x\": 1}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteToolchainTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import serde",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- src/lib.rs\n        /*caret*/\n        //- Cargo.toml\n        [package]\n        name = \"hello\"\n        version = \"0.1.0\"\n        authors = []\n        edition = \"2018\"\n\n        [dependencies]\n        serde = \"1.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use serde::{Deserialize, Serialize};\n\n        #[derive(Serialize, Deserialize)]\n        struct A {\n            pub b: bool,\n        }\n\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub a: A,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"b\": true}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteToolchainTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doCopyPasteTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        @Language(\"JSON\") toPaste: String\n    ) {\n        val testProject = fileTreeFromText(before).create()\n        CopyPasteManager.getInstance().setContents(StringSelection(toPaste))\n        val file = testProject.file(testProject.fileWithCaret)\n\n        myFixture.configureFromExistingVirtualFile(file)\n        myFixture.performEditorAction(IdeActions.ACTION_PASTE)\n\n        assertEquals(after.trimIndent(), file.document!!.text)\n    }"
+ ]
+}

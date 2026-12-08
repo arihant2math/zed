@@ -1,0 +1,73 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsLiteralAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsLiteralAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsLiteralAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test char literal length",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ch1 = <error descr=\"empty char literal\">''</error>;\n            let ch2 = <error descr=\"too many characters in char literal\">'abrakadabra'</error>;\n            let ch3 = <error descr=\"too many characters in byte literal\">b'abrakadabra'</error>;\n            let ch4 = 'a';\n            let ch5 = b'a';\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal suffixes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let lit1 = <error descr=\"string literal with a suffix is invalid\">\"test\"u8</error>;\n            let lit2 = <error descr=\"char literal with a suffix is invalid\">'c'u8</error>;\n            let lit3 = <error descr=\"invalid suffix 'u8' for float literal; the suffix must be one of: 'f32', 'f64'\">1.2u8</error>;\n            let lit4 = <error descr=\"invalid suffix 'f34' for float literal; the suffix must be one of: 'f32', 'f64'\">1f34</error>;\n            let lit4 = <error descr=\"invalid suffix 'u96' for integer literal; the suffix must be one of: 'u8', 'i8', 'u16', 'i16', 'u32', 'i32', 'u64', 'i64', 'u128', 'i128', 'isize', 'usize'\">1u96</error>;\n            let lit5 = 1e30f64;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal unclosed quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ch1 = <error descr=\"unclosed char literal\">'1</error>;\n            let ch2 = <error descr=\"unclosed byte literal\">b'1</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

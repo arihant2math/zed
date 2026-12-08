@@ -1,0 +1,1033 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsUseResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsUseResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test view path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::bar::hello;\n        }                 //^\n\n        pub mod bar {\n            pub fn hello() { }\n                   //X\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { }\n          //X\n\n        mod inner {\n            use crate::foo;\n\n            fn inner() {\n                foo();\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test child from parent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::foo::bar::baz;\n\n            pub mod bar {\n                pub fn baz() {}\n                     //X\n            }\n\n            fn main() {\n                baz();\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n          //X\n\n        mod inner {\n            use crate::foo as bar;\n\n            fn main() {\n                bar();\n               //^ 3\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deep redirection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn a() {}\n                 //X\n            pub use crate::bar::b as c;\n            pub use crate::bar::d as e;\n        }\n\n        mod bar {\n            pub use crate::foo::a as b;\n            pub use crate::foo::c as d;\n        }\n\n        fn main() {\n            foo::e();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test relative child",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            use self::b::foo;\n                        //^\n\n            mod b {\n                pub fn foo() {}\n                      //X\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test view path glob ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::bar::{hello as h};\n        }                  //^\n\n        pub mod bar {\n            pub fn hello() { }\n                  //X\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test view path glob self",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.SelfInGroup::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::bar::{self};\n        }                  //^\n\n        pub mod bar { }\n               //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test view path glob self fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {}\n\n        mod foo {\n            use f::{self};\n                   //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn hello() {}\n                   //X\n        }\n\n        mod bar {\n            use crate::foo::{hello};\n\n            fn main() {\n                hello();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn hello() {}\n                   //X\n        }\n\n        mod bar {\n            use crate::foo::{self};\n\n            fn main() {\n                foo::hello();\n                    //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn hello() {}\n                   //X\n        }\n\n        mod bar {\n            use crate::foo::{hello as spam};\n\n            fn main() {\n                spam();\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob redirection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn a() {}\n                 //X\n            pub use crate::bar::{b as c, d as e};\n        }\n\n        mod bar {\n            pub use crate::foo::{a as b, c as d};\n        }\n\n        use crate::foo::e;\n\n        fn main() {\n            e();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::bar::E::{X};\n        }                     //^\n\n        mod bar {\n            pub enum E {\n                X\n              //X\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test super part",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // resolve to the whole file\n        //X\n\n        fn foo() {}\n\n        mod inner {\n            use super::foo;\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub fn foo() {}\n                 //X\n            pub fn bar() {}\n        }\n\n        mod b {\n            use crate::a::*;\n\n            fn main() {\n                foo();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test root wildcard 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n          //X\n        mod inner {\n            use ::*;\n            fn main() { foo(); }\n        }              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test root wildcard 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n          //X\n        mod inner {\n            use ::*;\n            fn main() { foo(); }\n        }              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard without any path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            use *;\n            fn foo() {}\n             //X\n            fn main() { foo(); }\n        }              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test super wildcard with private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n          //X\n\n        #[cfg(test)]\n        mod tests {\n            use super::*;\n\n            fn test_foo() {\n                foo();\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self wildcard private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::*;\n        use self::bar::foo;\n                       //^\n        mod m {\n            pub mod bar { pub fn foo() {} }\n        }                       //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two wildcards",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub fn foo() {}\n        }\n\n        mod b {\n            pub fn bar() {}\n                  //X\n        }\n\n        mod c {\n            use crate::a::*;\n            use crate::b::*;\n\n            fn main() {\n                bar()\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested wildcards",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub fn foo(){}\n                  //X\n        }\n\n        mod b {\n            pub use crate::a::*;\n        }\n\n        mod c {\n            use crate::b::*;\n\n            fn main() {\n                foo()\n               //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test only braces",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Spam;\n              //X\n\n        mod foo {\n            use {Spam};\n\n            fn main() {\n                let _: Spam = unimplemented!();\n                      //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }        //X\n\n        use {{foo::{{bar}}}};\n\n        fn main() {\n            bar();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test colon braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Spam;\n              //X\n\n        mod foo {\n            use ::{Spam};\n\n            fn main() {\n                let _: Spam = unimplemented!();\n                      //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard priority",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct S;\n        }\n\n        mod b {\n            pub struct S;\n                     //X\n        }\n\n        mod c {\n            pub struct S;\n        }\n\n        use a::*;\n        use b::S;\n        use c::*;\n\n        fn main() {\n            let _ = S;\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use self cycle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         //X\n         use self;\n            //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import from self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n         use self::{foo as bar};\n         fn foo() {}\n           //X\n         fn main() { bar() }\n                    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested groups",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a { pub mod b { pub mod c { pub fn foo() {} } } }\n                                              //X\n        use a::{b::{c::foo}};\n        fn main() { foo() }\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { }\n\n        mod inner {\n            fn inner() {\n                foo();\n               //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cycle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // This is a loop: it simultaneously defines and imports `foo`.\n        use foo;\n        use bar::baz;\n\n        fn main() {\n            foo();\n           //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob cycle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub use bar::{b as a};\n        }\n\n        mod bar {\n            pub use foo::{a as b};\n\n            fn main() {\n                b();\n              //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty glob list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn f() {}\n        }\n\n        mod inner {\n            use foo::{};\n\n            fn main() {\n                foo::f();\n               //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard cycle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use inner::*;\n\n        mod inner {\n            use super::*;\n\n            fn main() {\n                foo()\n               //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test circular mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use baz::bar;\n               //^ unresolved\n\n        // This \"self declaration\" should not resolve\n        // but it once caused a stack overflow in the resolve.\n        mod circular_mod;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test quadratic behavior",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::a::*;\n        use self::b::*;\n        use self::c::*;\n        use self::d::*;\n\n        const X1: i32 = 0;\n        mod a {\n            pub const X2: i32 = ::X1;\n        }\n        mod b {\n            pub const X3: i32 = ::X1;\n        }\n        mod c {\n            pub const X4: i32 = ::X1;\n        }\n        mod d {\n            pub const X5: i32 = ::X1;\n                    //X\n        }\n\n        const Z: i32 = X5;\n                     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private glob import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod utils {\n            pub enum MyError { SomeError }\n        }                       //X\n        use utils::*;\n\n        mod bar {\n            use super::*;\n            fn bar() -> MyError { MyError::SomeError }\n        }                                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod utils {\n            pub enum MyError { SomeError }\n        }                       //X\n        use utils::MyError;\n\n        mod bar {\n            use super::MyError;\n            fn bar() -> MyError { MyError::SomeError }\n        }                                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private reexport with crate keyword 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Foo;\n        }            //X\n        use a::Foo;\n        mod b {\n            use crate::Foo;\n\n            type T = Foo;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private reexport with crate keyword 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod root {\n            mod a {\n                pub struct Foo;\n            }            //X\n            use self::a::Foo;\n            mod b {\n                use crate::root::Foo;\n\n                type T = Foo;\n            }          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private reexport with crate keyword 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod uses {\n            pub use crate::foo::*;\n            pub use crate::bar::*;\n        }\n        mod foo {\n            use crate::quux1::Foo;\n        }\n        mod bar {\n            pub use crate::quux2::Foo;\n        }\n        mod quux1 {\n            pub struct Foo;\n        }\n        mod quux2 {\n            pub struct Foo;\n        }            //X\n\n        use uses::Foo;\n        type T = Foo;\n               //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't import methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub enum E {}\n\n            impl E {\n                pub fn foo() {}\n            }\n        }\n\n        use self::m::E::foo;\n                        //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard in braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub enum A { X }\n        }              //X\n\n        use m::A::{self, *};\n\n        fn main() {\n            let a: A = X;\n        }            //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not resolve use item inner path to value items 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub fn bar() {}\n                  //X\n        }\n        pub fn foo() {}\n\n        use self::foo::{bar};\n                       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not resolve use item inner path to value items 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub fn bar() {}\n                  //X\n        }\n        pub const foo: i32 = 123;\n\n        use self::foo::{bar};\n\n        fn main() {\n            bar();\n        }  //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cyclic dependent imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub use crate::b::*;\n\n            pub mod c {\n                pub struct Foo;\n            }            //X\n\n            type T = self::Foo;\n        }                //^\n\n        mod b {\n            pub use crate::a::*;\n            pub use self::c::*;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test underscore import doesn't bring a name into scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub trait Foo {}\n        }\n        use foo::Foo as _;\n        fn bar(a: &Foo) {}\n                  //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unified paths 2018 edition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }\n\n        mod baz {\n            mod foo {\n                pub fn bar() {}\n            }         //X\n            use foo::bar;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue #3989 1",
+   "annotations": [
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub use crate::{bar::*, baz::*};\n        mod bar {}\n        mod baz { pub struct S; }\n                           //X\n        mod quux {\n            use crate::S;\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue #3989 2",
+   "annotations": [
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub use foo::{bar::*, baz::*};\n        mod foo {\n            mod bar {}\n            mod baz { pub struct S; }\n        }                      //X\n        mod quux {\n            use crate::S;\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use incomplete path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::;\n        mod foo {\n            pub fn func() {}\n        }\n\n        fn func() {}\n         //X\n        fn main() {\n            // here we just check that incomplete path doesn't cause exceptions\n            func();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex cyclic chain with glob imports and aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub use crate::b::*;\n            pub use foo as foo1;\n            pub use foo2 as foo3;\n            pub use foo4::*;\n        }\n        mod b {\n            pub use crate::a::*;\n            pub use foo1 as foo2;\n            pub use foo3 as foo4;\n            pub mod foo {\n                pub struct S;\n            }            //X\n            type T = S;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usual import overrides glob import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkByCode(\"\"\"\n        mod foo1 {\n            pub mod bar {\n                pub fn func() {}\n            }\n        }\n\n        mod inner {\n            pub mod foo2 {\n                pub mod bar {\n                    pub fn func() {}\n                          //X\n                }\n            }\n        }\n\n        use foo1::*;    // adds `bar`\n        use bar::func;  // uses `foo1::bar` to resolve func\n\n        use inner::*;\n        use foo2::bar;  // unresolved when we resolve `bar::func` (because we haven't processed `use inner::*;` yet)\n\n        fn main() {\n            func();\n           //^\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test usual import overrides glob import`() = expect<IllegalStateException> {\n    checkByCode(\"\"\"\n        mod foo1 {\n            pub mod bar {\n                pub fn func() {}\n            }\n        }\n\n        mod inner {\n            pub mod foo2 {\n                pub mod bar {\n                    pub fn func() {}\n                          //X\n                }\n            }\n        }\n\n        use foo1::*;    // adds `bar`\n        use bar::func;  // uses `foo1::bar` to resolve func\n\n        use inner::*;\n        use foo2::bar;  // unresolved when we resolve `bar::func` (because we haven't processed `use inner::*;` yet)\n\n        fn main() {\n            func();\n           //^\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test complex glob imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod inner1 {\n            pub mod foo {\n                pub fn func() {}\n            }        //X\n\n            mod inner2 {\n                pub mod foo {}\n                pub mod bar {}  // this mod is important\n            }\n            macro_rules! as_is { ($($ t:tt)*) => { $($ t)* } }\n            as_is! {  // import from `inner2` should be resolved after import from `inner1`\n                pub use inner2::*;\n            }\n        }\n        pub use inner1::*;\n        fn main() {\n            foo::func();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import adds same name as existing 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::foo;\n        mod foo {\n            pub fn foo() {}\n        }        //X\n        mod inner {\n            use crate::foo;\n            fn main() {\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import adds same name as existing 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::foo;\n        mod foo {\n            pub use inner::*;\n            pub mod inner {\n                pub fn foo() {}\n            }        //X\n        }\n        mod test {\n            use crate::foo;\n            fn main() {\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two usual imports with same name in different namespaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod foo {}\n            fn foo() {}\n        }\n        mod b {\n            pub fn foo() {}\n                  //X\n        }\n        use a::foo;  // type only\n        use b::foo;  // value\n        fn main() {\n            foo();\n           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,299 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/navigation/goto/RsGotoImplementationsTest.kt",
+ "package": "org.rust.ide.navigation.goto",
+ "class": "RsGotoImplementationsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T/*caret*/{\n            fn test(&self);\n        }\n        /// docs\n        impl T for (){\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T{\n            fn test(&self);\n        }\n        /// docs\n        impl T for /*caret*/(){\n            fn test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test member",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T{\n            fn test/*caret*/(&self);\n        }\n        impl T for (){\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T{\n            fn test(&self);\n        }\n        impl T for (){\n            fn /*caret*/test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not implemented",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T{\n            fn test/*caret*/(&self) {}\n        }\n        impl T for (){\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T{\n            fn test/*caret*/(&self) {}\n        }\n        impl T for (){\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple targets for method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMultipleTargetsTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar<T>(T);\n        struct Baz<T> { x: T }\n        trait Trait {\n            fn bar/*caret*/();\n        }\n\n        impl Trait for Foo {\n            fn bar() { todo!() }\n        }\n        impl<T> Trait for Bar<T> {\n            fn bar() { todo!() }\n        }\n        impl<T> Trait for Baz<T> where T : Clone {\n            fn bar() { todo!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Foo test_package"
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Bar<T> test_package"
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Baz<T> where T: Clone test_package"
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple targets for trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMultipleTargetsTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar<T>(T);\n        struct Baz<T> { x: T }\n        trait Trait/*caret*/ {\n            fn bar();\n        }\n\n        impl Trait for Foo {\n            fn bar() { todo!() }\n        }\n        impl<T> Trait for Bar<T> {\n            fn bar() { todo!() }\n        }\n        impl<T> Trait for Baz<T> where T : Clone {\n            fn bar() { todo!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Foo test_package"
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Bar<T> test_package"
+      },
+      {
+       "kind": "string",
+       "value": "Trait for Baz<T> where T: Clone test_package"
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait T/*caret*/{\n            fn test(&self);\n        }\n        /// docs\n        impl T for (){\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait T{\n            fn test(&self);\n        }\n        /// docs\n        impl T for /*caret*/(){\n            fn test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        trait T/*caret*/{\n            fn test(&self);\n        }\n        /// docs\n        #[attr_as_is]\n        impl T for (){\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        trait T{\n            fn test(&self);\n        }\n        /// docs\n        #[attr_as_is]\n        impl T for /*caret*/(){\n            fn test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test member when trait is under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait T{\n            fn test/*caret*/(&self);\n        }\n        impl T for (){\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait T{\n            fn test(&self);\n        }\n        impl T for (){\n            fn /*caret*/test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleTargetTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        trait T {\n            fn test(&self);\n        }\n        #[attr_as_is]\n        struct Foo/*caret*/;\n        /// docs\n        impl T for Foo {\n            fn test(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        trait T {\n            fn test(&self);\n        }\n        #[attr_as_is]\n        struct Foo;\n        /// docs\n        impl T for /*caret*/Foo {\n            fn test(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoImplementationsTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doSingleTargetTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkEditorAction(before, after, IdeActions.ACTION_GOTO_IMPLEMENTATION)",
+  "private fun doMultipleTargetsTest(@Language(\"Rust\") before: String, vararg expected: String) {\n        InlineFile(before).withCaret()\n        val actual = doGoToImplementation()\n        assertEquals(expected.toList(), actual)\n    }",
+  "private fun doGoToImplementation(): List<String> {\n        val data = CodeInsightTestUtil.gotoImplementation(myFixture.editor, myFixture.file)\n\n        val future = ApplicationManager.getApplication().executeOnPooledThread(Callable {\n            @Suppress(\"UnstableApiUsage\")\n            runReadAction {\n                data.targets\n                    .map { GotoTargetHandler.computePresentation(it, data.hasDifferentNames()) }\n                    // Copied from `com.intellij.codeInsight.navigation.GotoTargetHandler.GotoData.getComparingObject`\n                    .map { listOfNotNull(it.presentableText, it.containerText, it.locationText).joinToString(\" \") }\n            }\n        })\n        return ProgressIndicatorUtils.awaitWithCheckCanceled(future)\n    }"
+ ]
+}

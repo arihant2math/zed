@@ -1,0 +1,685 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsImplTraitMemberCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsImplTraitMemberCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n        }\n\n        impl Foo for () {\n            const FOO: u32 = 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant type substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n\n        trait Foo<T> {\n            const FOO: S<T>;\n        }\n\n        impl<X> Foo<X> for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R>(R);\n\n        trait Foo<T> {\n            const FOO: S<T>;\n        }\n\n        impl<X> Foo<X> for () {\n            const FOO: S<X> = S(())/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type FOO;\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type FOO;\n        }\n\n        impl Foo for () {\n            type FOO = ()/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self, a: u32, b: u32) -> u32;\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self, a: u32, b: u32) -> u32;\n        }\n\n        impl Foo for () {\n            fn foo(&self, a: u32, b: u32) -> u32 {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "const FOO: u32 = 0;"
+        },
+        {
+         "kind": "string",
+         "value": "const BAR: u32 = 0;"
+        },
+        {
+         "kind": "string",
+         "value": "const BAZ: u32 = 0;"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n            const BAR: u32;\n            const BAZ: u32;\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "type FOO = ();"
+        },
+        {
+         "kind": "string",
+         "value": "type BAR = ();"
+        },
+        {
+         "kind": "string",
+         "value": "type BAZ = ();"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type FOO;\n            type BAR;\n            type BAZ;\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionPrefixes",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn foo"
+        },
+        {
+         "kind": "string",
+         "value": "fn bar"
+        },
+        {
+         "kind": "string",
+         "value": "fn baz"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo();\n            fn bar();\n            fn baz();\n        }\n\n        impl Foo for () {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore existing constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const FOO"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n            const BAR: u32;\n            const BAZ: u32;\n        }\n\n        impl Foo for () {\n            const FOO: u32 = 0;\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore existing types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "type FOO"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type FOO;\n            type BAR;\n            type BAZ;\n        }\n\n        impl Foo for () {\n            type FOO = ();\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore existing functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo();\n            fn bar();\n            fn baz();\n        }\n\n        impl Foo for () {\n            fn foo() {}\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test offer item with different type but same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionPrefixes",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn FOO"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type FOO: u32;\n            fn FOO();\n        }\n\n        impl Foo for () {\n            type FOO = ();\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import constant type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n\n            pub trait Foo {\n                const FOO: S;\n            }\n        }\n\n        impl foo::Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::S;\n\n        mod foo {\n            pub struct S;\n\n            pub trait Foo {\n                const FOO: S;\n            }\n        }\n\n        impl foo::Foo for () {\n            const FOO: S = S/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import constant type with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub type ALIAS = u32;\n\n            pub trait Foo {\n                const FOO: ALIAS;\n            }\n        }\n\n        impl foo::Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::ALIAS;\n\n        mod foo {\n            pub type ALIAS = u32;\n\n            pub trait Foo {\n                const FOO: ALIAS;\n            }\n        }\n\n        impl foo::Foo for () {\n            const FOO: ALIAS = 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import function types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T;\n\n            pub trait Foo {\n                fn foo(s: S) -> T;\n            }\n        }\n\n        impl foo::Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::{S, T};\n\n        mod foo {\n            pub struct S;\n            pub struct T;\n\n            pub trait Foo {\n                fn foo(s: S) -> T;\n            }\n        }\n\n        impl foo::Foo for () {\n            fn foo(s: S) -> T {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import function types with aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub type ALIAS1 = u32;\n            pub type ALIAS2 = usize;\n\n            pub trait Foo {\n                fn foo(s: ALIAS1) -> ALIAS2;\n            }\n        }\n\n        impl foo::Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::{ALIAS1, ALIAS2};\n\n        mod foo {\n            pub type ALIAS1 = u32;\n            pub type ALIAS2 = usize;\n\n            pub trait Foo {\n                fn foo(s: ALIAS1) -> ALIAS2;\n            }\n        }\n\n        impl foo::Foo for () {\n            fn foo(s: ALIAS1) -> ALIAS2 {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test auto import only completed function types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T;\n\n            pub trait Foo {\n                fn foo1();\n                fn foo2(s: S);\n            }\n        }\n\n        impl foo::Foo for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct T;\n\n            pub trait Foo {\n                fn foo1();\n                fn foo2(s: S);\n            }\n        }\n\n        impl foo::Foo for () {\n            fn foo1() {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete full function signature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {\n            fn foo<T>() -> T where T: T1;\n        }\n\n        impl T2 for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {\n            fn foo<T>() -> T where T: T1;\n        }\n\n        impl T2 for () {\n            fn foo<T>() -> T where T: T1 {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic types in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            fn foo() -> T;\n        }\n\n        impl T2<u32> for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            fn foo() -> T;\n        }\n\n        impl T2<u32> for () {\n            fn foo() -> u32 {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic types with alias in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            fn foo() -> T;\n        }\n\n        type Alias = u32;\n\n        impl T2<Alias> for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            fn foo() -> T;\n        }\n\n        type Alias = u32;\n\n        impl T2<Alias> for () {\n            fn foo() -> Alias {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test substitute generic types with alias in constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            const FOO: T;\n        }\n\n        type Alias = u32;\n\n        impl T2<Alias> for () {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T2<T> {\n            const FOO: T;\n        }\n\n        type Alias = u32;\n\n        impl T2<Alias> for () {\n            const FOO: Alias = 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete after fn keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for () {\n            fn /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for () {\n            fn foo(&self) {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in function name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for () {\n            fn fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for () {\n            fn foo(&self) {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete after const keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            const FOO: u32;\n        }\n\n        impl Trait for () {\n            const /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            const FOO: u32;\n        }\n\n        impl Trait for () {\n            const FOO: u32 = 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in constant name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            const FOO: u32;\n        }\n\n        impl Trait for () {\n            const FO/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            const FOO: u32;\n        }\n\n        impl Trait for () {\n            const FOO: u32 = 0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete after type keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        impl Trait for () {\n            type /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        impl Trait for () {\n            type FOO = ()/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in type name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        impl Trait for () {\n            type FO/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type FOO;\n        }\n\n        impl Trait for () {\n            type FOO = ()/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter items after keyword 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n            type BAR;\n        }\n\n        impl Trait for () {\n            fn BA/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter items after keyword 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n            type BAR;\n        }\n\n        impl Trait for () {\n            fn ty/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            trait Trait {\n                fn foo(&self);\n            }\n\n            impl Trait for () {\n                fn fo/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            trait Trait {\n                fn foo(&self);\n            }\n\n            impl Trait for () {\n                fn foo(&self) {\n                    todo!()/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            struct S {\n                attribute1: u32,\n                attribute2: u32,\n                attribute3: u32,\n            }\n\n            trait Trait {\n                const FOO: S;\n            }\n\n            impl Trait for () {\n                const FO/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            struct S {\n                attribute1: u32,\n                attribute2: u32,\n                attribute3: u32,\n            }\n\n            trait Trait {\n                const FOO: S;\n            }\n\n            impl Trait for () {\n                const FOO: S = S {\n                    attribute1: 0,\n                    attribute2: 0,\n                    attribute3: 0,\n                }/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,152 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/stubs/index/RsCfgNotTestIndexTest.kt",
+ "package": "org.rust.lang.core.stubs.index",
+ "class": "RsCfgNotTestIndexTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple cfg test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n            //^ false\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple cfg not test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(test))]\n                //^ true\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg test in complex condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(and(windows, test))]\n                         //^ false\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg not test in complex condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(and(windows, test)))]\n                             //^ true\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple cfg_attr test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(test, foo(bar))]\n                 //^ false\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple cfg_attr not test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(not(test), foo(bar))]\n                     //^ true\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg in cfg_attr test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg(test))]\n                              //^ false\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg in cfg_attr not test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, cfg(not(test)))]\n                                  //^ true\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgNotTestIndexTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (item, data) = findElementAndDataInEditor<RsMetaItem>()\n        assertEquals(data.toBoolean(), RsCfgNotTestIndex.isCfgNotTest(item))\n    }"
+ ]
+}

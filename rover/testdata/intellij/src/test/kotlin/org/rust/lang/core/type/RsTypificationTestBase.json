@@ -1,0 +1,22 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsTypificationTestBase.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsTypificationTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun testExpr(@Language(\"Rust\") code: String, description: String = \"\", allowErrors: Boolean = false) {\n        InlineFile(code)\n        check(description)\n        if (!allowErrors) checkNoInferenceErrors()\n        checkAllExpressionsTypified()\n    }",
+  "protected fun stubOnlyTypeInfer(@Language(\"Rust\") code: String, description: String = \"\", allowErrors: Boolean = false) {\n        val testProject = fileTreeFromText(code)\n            .createAndOpenFileWithCaretMarker()\n\n        checkAstNotLoaded { file ->\n            !file.path.endsWith(testProject.fileWithCaret)\n        }\n\n        check(description)\n        if (!allowErrors) checkNoInferenceErrors()\n        checkAllExpressionsTypified()\n    }",
+  "private fun check(description: String) {\n        val (expr, data) = findElementAndDataInEditor<RsExpr>()\n        val expectedTypes = data.split(\"|\").map(String::trim)\n\n        val type = expr.type.render(skipUnchangedDefaultGenericArguments = false, useAliasNames = false)\n        check(type in expectedTypes) {\n            \"Type mismatch. Expected one of $expectedTypes, found: $type. $description\"\n        }\n    }",
+  "private fun checkNoInferenceErrors() {\n        val errors = myFixture.file.descendantsOfType<RsInferenceContextOwner>().asSequence()\n            .flatMap { it.selfInferenceResult.diagnostics.asSequence() }\n            .map { it.element to it.prepare() }\n            .filter { it.second.severity == Severity.ERROR }\n            .toList()\n        if (errors.isNotEmpty()) {\n            error(\n                errors.joinToString(\"\\n\", \"Detected errors during type inference: \\n\") {\n                    \"\\tAt `${it.first.text}` (line ${it.first.lineNumber}) \" +\n                        \"${it.second.errorCode?.code} ${it.second.header} | ${it.second.description}\"\n                }\n            )\n        }\n    }",
+  "private fun checkAllExpressionsTypified() {\n        val notTypifiedExprs = myFixture.file.descendantsWithMacrosOfType<RsExpr>()\n            .filter { expr ->\n                expr.inference?.isExprTypeInferred(expr) == false\n            }.filter { expr ->\n                expr.expandedFrom?.let { it is RsMacroCall && it.macroName in BUILTIN_MACRO_NAMES } != true\n            }\n        if (notTypifiedExprs.isNotEmpty()) {\n            error(\n                notTypifiedExprs.joinToString(\n                    \"\\n\",\n                    \"Some expressions are not typified during type inference: \\n\",\n                    \"\\nNote: All `RsExpr`s must be typified during type inference\"\n                ) { \"\\tAt `${it.text}` (line ${it.lineNumber})\" }\n            )\n        }\n    }"
+ ],
+ "top_level": [
+  "private val BUILTIN_MACRO_NAMES: List<String> = listOf(\n    \"env\", \"option_env\", \"concat\", \"line\", \"column\", \"file\", \"stringify\", \"module_path\", \"cfg\"\n)"
+ ]
+}

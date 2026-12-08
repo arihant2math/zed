@@ -1,0 +1,14 @@
+{
+ "file": "src/test/kotlin/org/rust/utils.kt",
+ "package": "org.rust",
+ "class": null,
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "top_level": [
+  "inline fun <reified T : Annotation> TestCase.findAnnotationInstance(): T? =\n    javaClass.getMethod(name).getAnnotation(T::class.java) ?: javaClass.getAnnotation(T::class.java)",
+  "fun TestCase.collectTestmarksFromAnnotations(): TestmarkPred {\n    val testmarks = mutableListOf<TestmarkPred>()\n    findAnnotationInstance<CheckTestmarkHit>()?.testmarkClasses?.mapNotNullTo(testmarks) { it.objectInstance }\n    findAnnotationInstance<CheckTestmarkNotHit>()?.testmarkClasses?.mapNotNullTo(testmarks) { it.objectInstance?.not() }\n    return when (testmarks.size) {\n        0 -> EmptyTestmark\n        1 -> testmarks.single()\n        else -> error(\"Using multiple testmarks is not supported, but it should be easy! \" +\n            \"just make an implementation of `TestmarkPred` for a list of `TestmarkPred`s\")\n    }\n}",
+  "inline fun <reified X : Throwable> expect(f: () -> Unit) {\n    try {\n        f()\n    } catch (e: Throwable) {\n        if (e is X)\n            return\n        throw e\n    }\n    RsTestBase.fail(\"No ${X::class.java} was thrown during the test\")\n}"
+ ]
+}

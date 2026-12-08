@@ -1,0 +1,17 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/test/CargoTestRunnerTestBase.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.test",
+ "class": "CargoTestRunnerTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun executeAndGetTestRoot(configuration: RunConfiguration): SMTestProxy.SMRootTestProxy {\n        val result = execute(configuration)\n        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()\n        val executionConsole = result.descriptor?.executionConsole as? SMTRunnerConsoleView\n            ?: error(\"Failed to get test execution console\")\n        return executionConsole.resultsViewer.testsRootNode\n    }",
+  "protected fun SMTestProxy.SMRootTestProxy.findTestByName(testFullName: String): SMTestProxy {\n        val fullNameBuffer = mutableListOf<String>()\n\n        fun find(test: SMTestProxy): SMTestProxy? {\n            if (test !is TestProxyRoot) {\n                fullNameBuffer.add(test.name)\n            }\n            if (testFullName == fullNameBuffer.joinToString(\"::\")) return test\n            for (child in test.children) {\n                val result = find(child)\n                if (result != null) return result\n            }\n            if (test !is TestProxyRoot) {\n                fullNameBuffer.removeLast()\n            }\n            return null\n        }\n\n        return checkNotNull(find(this)) { \"Could not find the test\" }\n    }"
+ ]
+}

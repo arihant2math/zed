@@ -1,0 +1,169 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlPathCompletionTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlPathCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test workspace completion 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [workspace]\n            members = [ \"foo<caret>\" ]\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace completion 1`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [ \"fo<caret>\" ]\n            \"\"\")\n            dir(\"foo\") {}\n            rust(\"foo.rs\", \"\")\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [workspace]\n            members = [ \"foo<caret>\" ]\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test workspace completion 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [workspace]\n            default-members = [ \"foo<caret>\" ]\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace completion 2`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                default-members = [ \"fo<caret>\" ]\n            \"\"\")\n            dir(\"foo\") {}\n            rust(\"foo.rs\", \"\")\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [workspace]\n            default-members = [ \"foo<caret>\" ]\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [lib]\n            path = \"foo/lib.rs<caret>\"\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 1`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [lib]\n                path = \"foo/li<caret>\"\n            \"\"\")\n            dir(\"foo\") {\n                rust(\"lib.rs\", \"\")\n                file(\"lib.in\", \"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [lib]\n            path = \"foo/lib.rs<caret>\"\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [[bin]]\n            path = \"foo/bar<caret>\"\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 2`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [[bin]]\n                path = \"foo/ba<caret>\"\n            \"\"\")\n            dir(\"foo\") {\n                dir(\"bar\") {\n                    rust(\"lib.rs\", \"\")\n                }\n                file(\"bar.txt\", \"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [[bin]]\n            path = \"foo/bar<caret>\"\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test path 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [dependencies]\n            bar = { path = \"foo/bar<caret>\" }\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 3`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [dependencies]\n                bar = { path = \"foo/ba<caret>\" }\n            \"\"\")\n            dir(\"foo\") {\n                dir(\"bar\") {}\n                rust(\"bar.rs\", \"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [dependencies]\n            bar = { path = \"foo/bar<caret>\" }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test path 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [patch.crates-io.bar]\n            path = 'foo/bar<caret>'\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 4`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [patch.crates-io.bar]\n                path = 'foo/ba<caret>'\n            \"\"\"\n            )\n            dir(\"foo\") {\n                dir(\"bar\") {}\n                rust(\"bar.rs\", \"\")\n            }\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [patch.crates-io.bar]\n            path = 'foo/bar<caret>'\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test build path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree"
+      },
+      {
+       "kind": "string",
+       "value": "\n            [package]\n            build = '''build.rs<caret>'''\n        "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build path`() {\n        val fileTree = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                build = '''bui<caret>'''\n            \"\"\")\n            rust(\"build.rs\", \"\")\n            dir(\"build\") {}\n        }\n        doSingleCompletionByFileTree(fileTree, \"\"\"\n            [package]\n            build = '''build.rs<caret>'''\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

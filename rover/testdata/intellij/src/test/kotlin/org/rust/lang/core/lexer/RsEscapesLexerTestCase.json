@@ -1,0 +1,183 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/RsEscapesLexerTestCase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "RsEscapesLexerTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsLexingTestCaseBase",
+  "LexerTestCaseBase",
+  "LexerTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test short byte escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test long byte escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extended byte escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RsEscapesLexer.of",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "BYTE_STRING_LITERAL"
+        }
+       ]
+      }
+     ],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sample unicode escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable length unicode escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid short byte escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid long byte escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid unicode escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed quoted",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test underscore in unicode escapes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fuzzy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "lexer in lexers"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            repeat(10000) {\n                randomLiteral().tokenize(lexer).forEach { _ -> }\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test fuzzy`() {\n        val lexers = ESCAPABLE_LITERALS_TOKEN_SET.types.map { RsEscapesLexer.of(it) }\n        for (lexer in lexers) {\n            repeat(10000) {\n                randomLiteral().tokenize(lexer).forEach { _ -> }\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun getTestDataPath(): String = \"org/rust/lang/core/lexer/fixtures/escapes\"",
+  "override fun createLexer(): Lexer = RsEscapesLexer.of(STRING_LITERAL)",
+  "private fun randomLiteral(): String {\n        val random = Random()\n        val length = random.nextInt(10)\n        val chars = \"\"\"\\xu\"vnrt0'\"\"\"\n        val xs = CharArray(length) {\n            chars[random.nextInt(chars.length)]\n        }\n        return String(xs)\n    }"
+ ]
+}

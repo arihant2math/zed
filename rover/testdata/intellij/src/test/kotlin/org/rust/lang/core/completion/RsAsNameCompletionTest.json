@@ -1,0 +1,309 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsAsNameCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsAsNameCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete as after use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result a/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result as /*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as after use item without semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result a/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result as /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as after use item without letters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result /*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Result as /*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as inside use item group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result a/*caret*/};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result as /*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as inside use item group without letters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result /*caret*/};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result as /*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as inside unclosed use item group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Resut /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Resut as /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as inside use item group after second identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result as R, Some a/*caret*/};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result as R, Some as /*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete as inside nested use item group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{fmt::{Result /*caret*/ }};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{fmt::{Result as /*caret*/ }};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion after use item group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result}/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion inside item group without identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{a/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion inside item group without identifier 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Result as R, a/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion inside item group after wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{* a/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion after wildcard import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::* /*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion after unfinished path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "as"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

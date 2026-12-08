@@ -1,0 +1,571 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsDeprecationInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsDeprecationInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDeprecationInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test deprecated function without params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated()]\n        pub fn foo() {\n        }\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated\">foo</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated function with since param only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(since=\"0.0.1\")]\n        pub fn foo() {\n        }\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated since 0.0.1\">foo</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated function with note param only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(note=\"here could be your reason\")]\n        pub fn foo() {\n        }\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated: here could be your reason\">foo</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated function with since and note params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(since=\"0.0.1\", note=\"here could be your reason\")]\n        pub fn foo() {\n        }\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated since 0.0.1: here could be your reason\">foo</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test will be deprecated function with since and note params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(since=\"1.0.0\", note=\"here could be your reason\")]\n        pub fn foo() {\n        }\n\n        fn main() {\n            <weak_warning descr=\"`foo` will be deprecated from 1.0.0: here could be your reason\">foo</weak_warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        struct Foo;\n\n        fn main() {\n            let foo = <warning descr=\"`Foo` is deprecated\">Foo</warning>{};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated struct method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl Foo {\n            #[deprecated]\n            fn new() -> Foo {\n                Foo { }\n            }\n        }\n\n        fn main() {\n            let foo = Foo::<warning descr=\"`new` is deprecated\">new</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        trait Bar {}\n\n        struct Foo;\n\n        impl <warning descr=\"`Bar` is deprecated\">Bar</warning> for Foo {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bar {\n            #[deprecated]\n            fn foo(&self);\n        }\n\n        struct Foo;\n\n        impl Bar for Foo {\n            fn foo(&self) {\n                println(\"foo\")\n            }\n        }\n\n        fn main() {\n            let foo = Foo;\n            foo.<warning descr=\"`foo` is deprecated\">foo</warning>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        enum Numbers {\n            One,\n            Two,\n            Three\n        }\n\n        fn main() {\n            <warning descr=\"`Numbers` is deprecated\">Numbers</warning>::One;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated enum item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Numbers {\n            #[deprecated]\n            One,\n            Two,\n            Three\n        }\n\n        fn main() {\n            Numbers::<warning descr=\"`One` is deprecated\">One</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        type Name = String;\n\n        fn main() {\n            let name: <warning descr=\"`Name` is deprecated\">Name</warning> = \"test\".to_string();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        static SOME_INT: i32 = 5;\n\n        fn main() {\n            let a = <warning descr=\"`SOME_INT` is deprecated\">SOME_INT</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated inline module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        mod foo {\n            pub static SOME_INT: i32 = 5;\n        }\n\n        fn main() {\n            let a = <warning descr=\"`foo` is deprecated\">foo</warning>::SOME_INT;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated variable in struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            #[deprecated]\n            pub x: i32\n        }\n\n        fn main() {\n            let a = Foo { <warning descr=\"`x` is deprecated\">x</warning>: 123 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated non-inline module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            #[deprecated]\n            mod foo;\n\n            fn main() {\n                let a = /*caret*/<warning descr=\"`foo` is deprecated\">foo</warning>::SOME_INT;\n            }\n        //- foo.rs\n            pub static SOME_INT: i32 = 5;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow deprecated function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub fn foo() {\n        }\n\n        #[allow(deprecated)]\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow deprecated statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub fn foo() {\n        }\n\n        fn main() {\n            #[allow(deprecated)]\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow deprecated item in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(deprecated)]\n        mod foo {\n            #[deprecated]\n            static SOME_INT: i32 = 5;\n            static OTHER_INT: i32 = SOME_INT;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow deprecated inner attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(deprecated)]\n\n        #[deprecated]\n        fn foo() {\n            println!(\"TEST\")\n        }\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test AST is not loaded when deprecated item in another file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n\n        fn main() {/*caret*/\n            foo::<warning descr=\"`bar` is deprecated since 0.0.1: here could be your reason\">bar</warning>();\n        }\n    //- foo.rs\n        #[deprecated(since=\"0.0.1\", note=\"here could be your reason\")]\n        pub fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test AST is not loaded when to-be-deprecated item in another file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n\n        fn main() {/*caret*/\n            foo::<weak_warning descr=\"`bar` will be deprecated from 1.0.0: here could be your reason\">bar</weak_warning>();\n        }\n    //- foo.rs\n        #[deprecated(since=\"1.0.0\", note=\"here could be your reason\")]\n        pub fn bar() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for statement 1",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkFixByText(\"Suppress `deprecated` for statement\", \"\"\"\n            #[deprecated]\n            pub fn foo() {}\n\n            fn main() {\n                <warning descr=\"`foo` is deprecated\">foo/*caret*/</warning>();\n            }\n        \"\"\", \"\"\"\n            #[deprecated]\n            pub fn foo() {}\n\n            fn main() {\n                #[allow(deprecated)]\n                foo/*caret*/();\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@SkipTestWrapping // TODO remove after enabling quick-fixes in macros\n    fun `test suppression quick fix for statement 1`() = expect<AssertionError> {\n        checkFixByText(\"Suppress `deprecated` for statement\", \"\"\"\n            #[deprecated]\n            pub fn foo() {}\n\n            fn main() {\n                <warning descr=\"`foo` is deprecated\">foo/*caret*/</warning>();\n            }\n        \"\"\", \"\"\"\n            #[deprecated]\n            pub fn foo() {}\n\n            fn main() {\n                #[allow(deprecated)]\n                foo/*caret*/();\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test suppression quick fix for statement 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `deprecated` for statement"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        fn main() {\n            let foo = <warning descr=\"`Foo` is deprecated\">Foo/*caret*/</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        fn main() {\n            #[allow(deprecated)] let foo = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `deprecated` for field x"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        pub struct Bar {\n            x: <warning descr=\"`Foo` is deprecated\">/*caret*/Foo</warning>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        pub struct Bar {\n            #[allow(deprecated)]x: /*caret*/Foo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `deprecated` for struct Bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        pub struct Bar {\n            x: <warning descr=\"`Foo` is deprecated\">Foo/*caret*/</warning>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub struct Foo;\n\n        #[allow(deprecated)]\n        pub struct Bar {\n            x: Foo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `deprecated` for fn main"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub fn foo() {}\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated\">foo/*caret*/</warning>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub fn foo() {}\n\n        #[allow(deprecated)]\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `deprecated` for file main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        pub fn foo() {}\n\n        fn main() {\n            <warning descr=\"`foo` is deprecated\">foo/*caret*/</warning>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(deprecated)]\n\n        #[deprecated]\n        pub fn foo() {}\n\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no warning on Self inside deprecated trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated()]\n        trait T {\n            fn new() -> Self;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

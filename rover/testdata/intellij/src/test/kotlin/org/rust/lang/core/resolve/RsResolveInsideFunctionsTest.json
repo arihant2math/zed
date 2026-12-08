@@ -1,0 +1,635 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsResolveInsideFunctionsTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsResolveInsideFunctionsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test local item in current scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo();\n          //^\n            fn foo() {}\n        }    //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local item in parent scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {\n                foo();\n            } //^\n            fn foo() {}\n        }    //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import in current scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            use mod1::foo;\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import in parent scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            use mod1::foo;\n            if true {\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import to super module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n         //X\n        mod mod1 {\n            fn main() {\n                use super::foo;\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import with 'self' 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            use self::mod1::foo;\n            foo();\n        } //^\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import with 'self' 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            fn main() {\n                use self::mod1::foo;\n                foo();\n            } //^\n            mod mod1 {\n                pub fn foo() {}\n            }        //X\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            use mod1::foo as bar;\n            bar();\n        } //^\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local import with use group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            use mod1::{foo1, foo2};\n            foo1();\n        } //^\n        mod mod1 {\n            pub fn foo1() {}\n        }        //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local item vs top-level item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            foo();\n          //^\n            fn foo() {}\n        }    //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local item vs local glob import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        fn main() {\n            use mod1::*;\n            foo();\n          //^\n            fn foo() {}\n        }    //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local imports in current vs parent scopes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        mod mod2 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            use mod1::foo;\n            if true {\n                use mod2::foo;\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local imports in parent vs grandparent scopes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        mod mod2 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            use mod1::foo;\n            if true {\n                use mod2::foo;\n                if true {\n                    foo();\n                } //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test glob import in current scope vs named import in parent scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        mod mod2 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            use mod1::foo;\n            if true {\n                use mod2::*;\n                foo();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local parameter vs local import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub const foo: i32 = 0;\n        }           //X\n        fn func(foo: i32) {\n            use mod1::foo;\n            foo;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local variable vs local named import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        fn main() {\n            use mod1::foo;\n            let foo = || {};\n              //X\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local variable vs local glob import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        fn main() {\n            use mod1::*;\n            let foo = || {};\n              //X\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local enum 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum E { A, B }\n               //X\n            E::A;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local enum 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum E { A, B }\n                   //X\n            E::A;\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local named import from local enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkByCode(\"\"\"\n        fn main() {\n            enum E { A, B }\n                   //X\n            use E::A;\n            A;\n        } //^\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test local named import from local enum`() = expect<IllegalStateException> {\n    checkByCode(\"\"\"\n        fn main() {\n            enum E { A, B }\n                   //X\n            use E::A;\n            A;\n        } //^\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test local glob import from local enum 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum E { A, B }\n                   //X\n            use E::*;\n            A;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local glob import from local enum 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            enum E { A, B }\n                   //X\n            use E::*;\n            {\n                A;\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve of local mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            mod inner {\n              //X\n                pub fn foo() {}\n            }\n            inner::foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve inside local mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            mod inner {\n                macro foo() {}\n                    //X\n                foo!();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro_rules! foo { () => {} }\n                       //X\n            foo!();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local macro 2 in current scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo!();\n          //^\n            macro foo() {}\n        }       //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local macro 2 in parent scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {\n                foo!();\n            } //^\n            macro foo() {}\n        }       //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro from local import 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub macro foo() {}\n        }           //X\n        fn main() {\n            use mod1::foo;\n            foo!();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro from local import 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {}; }\n                   //X\n    //- main.rs\n        fn main() {\n            use test_package::foo;\n            foo!();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import expanded from local macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            macro_rules! gen {\n                () => { use mod1::foo; }\n            }\n            gen!();\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import expanded from local macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkByCode(\"\"\"\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            macro gen() {\n                use mod1::foo;\n            }\n            gen!();\n            foo();\n        } //^\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import expanded from local macro 2`() = expect<IllegalStateException> {\n    checkByCode(\"\"\"\n        mod mod1 {\n            pub fn foo() {}\n        }        //X\n        fn main() {\n            macro gen() {\n                use mod1::foo;\n            }\n            gen!();\n            foo();\n        } //^\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test macro expanded to import inside block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func() {}\n        }\n        macro_rules! gen {\n            () => {\n                { use inner::func; }\n            }\n        }\n        fn main() {\n            gen!();\n            func();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expanded to $crate import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen {\n            () => { use $ crate::foo; }\n        }\n        pub fn foo() {}\n             //X\n    //- main.rs\n        fn main() {\n            test_package::gen!();\n            foo();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expanded to $crate macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen {\n            ($ t:tt) => {\n                $ crate::as_is! {\n                    $ t\n                }\n            };\n        }\n\n        #[macro_export]\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n    //- main.rs\n        struct Foo;\n        impl Foo {\n            fn func(&self) {}\n        }    //X\n\n        fn main() {\n            use test_package::gen;\n            let foo = gen! { Foo };\n            foo.func();\n        }     //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expanded to $crate import inside block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! gen {\n            () => {\n                {\n                    use $ crate::Foo;\n                    Foo\n                }\n            };\n        }\n        pub struct Foo;\n        impl Foo {\n            pub fn func(&self) {}\n        }        //X\n    //- main.rs\n        fn main() {\n            let foo = test_package::gen!();\n            foo.func();\n        }     //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested macro expanded to $crate import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn foo() {}\n             //X\n        #[macro_export]\n        macro_rules! gen {\n            () => {\n                as_is! {\n                    use $ crate::foo;\n                }\n            }\n        }\n    //- main.rs\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*} }\n        fn main() {\n            test_package::gen!();\n            foo();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

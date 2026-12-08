@@ -1,0 +1,51 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/MirDataflowTestBase.kt",
+ "package": "org.rust.lang.core.mir.dataflow.impls",
+ "class": "MirDataflowTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "abstract fun createAnalysis(body: MirBody): Analysis<Domain>",
+  "abstract fun formatState(state: Domain): String",
+  "abstract fun formatStateDiff(oldState: Domain, newState: Domain): String?",
+  "fun doTest(\n        @Language(\"Rust\") code: String,\n        mir: String,\n    ) {\n        InlineFile(code)\n        val mirBody = MirBuilder.build(myFixture.file as RsFile)\n            .singleOrFilter { it.sourceElement.let { fn -> fn is RsFunction && fn.name == \"main\" }  }\n            .single()\n        val analysisResult = createAnalysis(mirBody)\n            .intoEngine(mirBody)\n            .iterateToFixPoint()\n        val builtMirStr = MirPrettyPrinter(\n            mir = mirBody,\n            commentSupplier = DataflowStateCommentSupplier(analysisResult)\n        ).print()\n        assertEquals(mir.trimIndent(), builtMirStr)\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "MirDataflowTestBase.DataflowStateCommentSupplier",
+   "kind": "inner class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun blockStartComment(block: MirBasicBlock): String {\n            val blockOnEntryState = results.blockStates[block]\n            val collector = StateDiffCollector(results.analysis, blockOnEntryState)\n            results.direction.visitResultsInBlock(block, results, collector)\n            stateDiff = collector.stateDiff\n            blockExitState = collector.prevState\n            return formatState(blockOnEntryState)\n        }",
+    "override fun blockEndComment(block: MirBasicBlock): String {\n            return formatState(blockExitState)\n        }",
+    "override fun statementComment(stmt: MirStatement): String? {\n            return stateDiff[stmt]\n        }",
+    "override fun terminatorComment(terminator: MirTerminator<*>): String? {\n            return stateDiff[terminator]\n        }"
+   ],
+   "properties": [
+    "private lateinit var stateDiff: Map<Any, String?>",
+    "private lateinit var blockExitState: Domain"
+   ]
+  },
+  {
+   "class": "MirDataflowTestBase.StateDiffCollector",
+   "kind": "inner class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun visitStatementAfterPrimaryEffect(state: Domain, statement: MirStatement, location: MirLocation) {\n            stateDiff[statement] = formatStateDiff(prevState, state)\n            prevState = analysis.copyState(state)\n        }",
+    "override fun visitTerminatorAfterPrimaryEffect(state: Domain, terminator: MirTerminator<MirBasicBlock>, location: MirLocation) {\n            stateDiff[terminator] = formatStateDiff(prevState, state)\n            prevState = analysis.copyState(state)\n        }"
+   ],
+   "properties": [
+    "val stateDiff: MutableMap<Any, String?> = mutableMapOf()"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,197 @@
+{
+ "file": "coverage/src/test/kotlin/org/rust/coverage/RsCoverageTest.kt",
+ "package": "org.rust.coverage",
+ "class": "RsCoverageTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test main",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {                     // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test main`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {                     // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {                      // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n\n                fn main() {                     // Hits: 1\n                    foo();                      // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function call`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {                      // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n\n                fn main() {                     // Hits: 1\n                    foo();                      // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test function call from lib",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                pub fn foo() {                  // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n\n            rust(\"main.rs\", \"\"\"\n                use hello::foo;\n\n                fn main() {                     // Hits: 1\n                    foo();                      // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function call from lib`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                pub fn foo() {                  // Hits: 1\n                    println!(\"Hello, world!\");  // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n\n            rust(\"main.rs\", \"\"\"\n                use hello::foo;\n\n                fn main() {                     // Hits: 1\n                    foo();                      // Hits: 1\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {                         // Hits: 1\n                    for i in 1..5 {                 // Hits: 5\n                        println!(\"Hello, world!\");  // Hits: 4\n                    }\n                }                                   // Hits: 1\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test for`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {                         // Hits: 1\n                    for i in 1..5 {                 // Hits: 5\n                        println!(\"Hello, world!\");  // Hits: 4\n                    }\n                }                                   // Hits: 1\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test for function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {                      // Hits: 4\n                    println!(\"Hello, world!\");  // Hits: 4\n                }                               // Hits: 4\n\n                fn main() {                     // Hits: 1\n                    for _ in 1..5 {             // Hits: 5\n                        foo();                  // Hits: 4\n                    }\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test for function call`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {                      // Hits: 4\n                    println!(\"Hello, world!\");  // Hits: 4\n                }                               // Hits: 4\n\n                fn main() {                     // Hits: 1\n                    for _ in 1..5 {             // Hits: 5\n                        foo();                  // Hits: 4\n                    }\n                }                               // Hits: 1\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "named",
+       "name": "runTests",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() {                      // Hits: 2\n                        println!(\"Hello, world!\");  // Hits: 2\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test1() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test2() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests`() {\n        if (SystemInfo.isWindows) return // https://github.com/mozilla/grcov/issues/462\n\n        doTest(runTests = true) {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() {                      // Hits: 2\n                        println!(\"Hello, world!\");  // Hits: 2\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test1() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test2() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n                \"\"\")\n            }\n        }\n    }"
+  },
+  {
+   "name": "test proc macro tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "named",
+       "name": "runTests",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [lib]\n                proc-macro = true\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() {                      // Hits: 2\n                        println!(\"Hello, world!\");  // Hits: 2\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test1() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test2() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test proc macro tests`() {\n        if (SystemInfo.isWindows) return // https://github.com/mozilla/grcov/issues/462\n\n        doTest(runTests = true) {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [lib]\n                proc-macro = true\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn foo() {                      // Hits: 2\n                        println!(\"Hello, world!\");  // Hits: 2\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test1() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n\n                    #[test]\n                    fn test2() {                    // Hits: 2\n                        foo();                      // Hits: 1\n                    }                               // Hits: 2\n                \"\"\")\n            }\n        }\n    }"
+  },
+  {
+   "name": "test panic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {          // Hits: 1\n                    let x = 1;       // Hits: 1\n                    let y = 2;       // Hits: 1\n                    panic!(\"fail\");  // Hits: 1\n                    let z = 3;\n                }\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsCoverageTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test panic`() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {          // Hits: 1\n                    let x = 1;       // Hits: 1\n                    let y = 2;       // Hits: 1\n                    panic!(\"fail\");  // Hits: 1\n                    let z = 3;\n                }\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun shouldRunTest(): Boolean {\n        if (!super.shouldRunTest()) return false\n        return System.getenv(\"CI\") == null\n    }",
+  "private fun doTest(runTests: Boolean = false, builder: FileTreeBuilder.() -> Unit) {\n        buildProject(builder)\n\n        val expected = hashMapOf<String, Set<Hits>>()\n        VfsUtil.iterateChildrenRecursively(cargoProjectDirectory, null) { fileOrDir ->\n            if (!fileOrDir.isRustFile) return@iterateChildrenRecursively true\n            val psiFile = fileOrDir.toPsiFile(project) ?: return@iterateChildrenRecursively true\n            expected[fileOrDir.path] = hitsFrom(psiFile.text)\n            true\n        }\n\n        val configuration = createConfiguration(if (runTests) \"test\" else \"run\")\n\n        executeWithCoverage(configuration)\n        runWithInvocationEventsDispatching(\"Failed to fetch coverage data\", retries = 10000) { coverageData != null }\n        val projectData = coverageData!!\n\n        val actual = hashMapOf<String, Set<Hits>>()\n        for (path in expected.keys) {\n            val data = projectData.getClassData(path)!!\n            actual[path] = hitsFrom(data)\n        }\n\n        assertEquals(expected, actual)\n    }",
+  "private fun executeWithCoverage(configuration: RunConfiguration): RunContentDescriptor {\n        val result = execute(configuration) { runnerSettings(CoverageRunnerData()) }\n        return result.descriptor ?: error(\"Failed to get `RunContentDescriptor` object\")\n    }",
+  "private fun hitsFrom(text: String): Set<Hits> =\n        text.split('\\n')\n            .withIndex()\n            .filter { it.value.contains(MARKER) }\n            .map {\n                val lineNumber = it.index + 1\n                val startIndex = it.value.indexOf(MARKER) + MARKER.length\n                val rawHits = it.value.substring(startIndex).trim()\n                val hits = Integer.parseInt(rawHits)\n                Hits(lineNumber, hits)\n            }.toSortedSet()",
+  "private fun hitsFrom(data: ClassData): Set<Hits> =\n        data.lines\n            .filterIsInstance<LineData>()\n            .map { Hits(it.lineNumber, it.hits) }\n            .toSortedSet()"
+ ],
+ "properties": [
+  "private val coverageData: ProjectData?\n        get() = CoverageDataManager.getInstance(project).currentSuitesBundle?.coverageData",
+  "private const val MARKER: String = \"// Hits:\""
+ ],
+ "other_classes": [
+  {
+   "class": "RsCoverageTest.Hits",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun compareTo(other: Hits): Int {\n            val result = lineNumber.compareTo(other.lineNumber)\n            if (result != 0) return result\n            return count.compareTo(other.count)\n        }"
+   ]
+  }
+ ]
+}

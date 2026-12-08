@@ -1,0 +1,269 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsRenderedDocumentationTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsRenderedDocumentationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test outer comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Adds one to the number given.\n        ///\n        /// # Examples\n        ///\n        /// Some text\n        ///\n        fn add_one(x: i32) -> i32 {\n            //^\n            x + 1\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <p>Adds one to the number given.</p><h2>Examples</h2><p>Some text</p>\n    "
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn add_one(x: i32) -> i32 {\n            //^\n            //! Inner comment\n            x + 1\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <p>Inner comment</p>\n    "
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test several comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Outer comment\n        fn add_one(x: i32) -> i32 {\n            //^\n            //! Inner comment\n            x + 1\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <p>Outer comment</p>\n        <p>Inner comment</p>\n    "
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code highlighting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// A cheap, reference-to-reference conversion.\n        ///\n        /// `AsRef` is very similar to, but different than, `Borrow`. See\n        /// [the book][book] for more.\n        ///\n        /// [book]: ../../book/borrow-and-asref.html\n        ///\n        /// **Note: this trait must not fail**. If the conversion can fail, use a dedicated method which\n        /// returns an `Option<T>` or a `Result<T, E>`.\n        ///\n        /// # Examples\n        ///\n        /// Both `String` and `&str` implement `AsRef<str>`:\n        ///\n        /// ```\n        /// fn is_hello<T: AsRef<str>>(s: T) {\n        ///    assert_eq!(\"hello\", s.as_ref());\n        /// }\n        ///\n        /// let s = \"hello\";\n        /// is_hello(s);\n        ///\n        /// let s = \"hello\".to_string();\n        /// is_hello(s);\n        /// ```\n        ///\n        /// # Generic Impls\n        ///\n        /// - `AsRef` auto-dereference if the inner type is a reference or a mutable\n        /// reference (eg: `foo.as_ref()` will work the same if `foo` has type `&mut Foo` or `&&mut Foo`)\n        ///\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        pub trait AsRef<T: ?Sized> {\n                  //^\n            /// Performs the conversion.\n            #[stable(feature = \"rust1\", since = \"1.0.0\")]\n            fn as_ref(&self) -> &T;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <p>A cheap, reference-to-reference conversion.</p><p><code>AsRef</code> is very similar to, but different than, <code>Borrow</code>. See\n        <a href=\"psi_element://../book/borrow-and-asref.html\">the book</a> for more.</p><p><strong>Note: this trait must not fail</strong>. If the conversion can fail, use a dedicated method which\n        returns an <code>Option&lt;T&gt;</code> or a <code>Result&lt;T, E&gt;</code>.</p><h2>Examples</h2><p>Both <code>String</code> and <code>&amp;str</code> implement <code>AsRef&lt;str&gt;</code>:</p><pre style=\"...\"><span style=\"...\">fn </span><span style=\"...\">is_hello&lt;T: AsRef&lt;str&gt;&gt;(s: T) {</span>\n           <span style=\"...\">assert_eq!(</span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">, s.as_ref());</span>\n        <span style=\"...\">}</span>\n\n        <span style=\"...\">let </span><span style=\"...\">s = </span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">;</span>\n        <span style=\"...\">is_hello(s);</span>\n\n        <span style=\"...\">let </span><span style=\"...\">s = </span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">.to_string();</span>\n        <span style=\"...\">is_hello(s);</span>\n        </pre>\n        <h2>Generic Impls</h2><ul><li><code>AsRef</code> auto-dereference if the inner type is a reference or a mutable\n        reference (eg: <code>foo.as_ref()</code> will work the same if <code>foo</code> has type <code>&amp;mut Foo</code> or <code>&amp;&amp;mut Foo</code>)</li></ul>\n    "
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rust identifier as inline link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [link](Result)\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://Result\">link</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rust path as inline link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [link](caret::io::Result)\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://caret::io::Result\">link</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rust identifier as reference link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [my link][ref]\n        ///\n        /// [ref]: MyType\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://MyType\">my link</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rust path as reference link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [my link][ref]\n        ///\n        /// [ref]: Long::Path::For::MyType\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://Long::Path::For::MyType\">my link</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implied shortcut reference link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        /// [foo]\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://foo\">foo</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implied shortcut reference link with backticks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [`Iterator`]\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://Iterator\"><code>Iterator</code></a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implied shortcut reference link, ignore non-valid rust identifier or path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "s in badVariants"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            doTest(\"\"\"\n                    /// [${s}]\n                    fn main() {}\n                       //^\n                \"\"\", \"\"\"<p>[${s}]</p>\"\"\"\n            )\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test implied shortcut reference link, ignore non-valid rust identifier or path`() {\n        val badVariants = listOf(\"some.web.site\", \"foo bar w spaces\", \"some/path\")\n        for (s in badVariants) {\n            doTest(\"\"\"\n                    /// [${s}]\n                    fn main() {}\n                       //^\n                \"\"\", \"\"\"<p>[${s}]</p>\"\"\"\n            )\n        }\n    }"
+  },
+  {
+   "name": "test implied shortcut reference link with reference, reference has higher priority",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        /// [foo]\n        ///\n        /// [foo]: Path::For::Smth\n        fn main() {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<p><a href=\"psi_element://Path::For::Smth\">foo</a></p>"
+      }
+     ],
+     "defined_in": "RsRenderedDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Html\") expected: String?) {\n        doTest(code, expected) { originalItem, _ ->\n            (originalItem as? RsDocAndAttributeOwner)\n                ?.docElements()\n                ?.filterIsInstance<RsDocComment>()\n                ?.mapNotNull { generateRenderedDoc(it) }\n                ?.joinToString(\"\\n\")\n                ?.hideSpecificStyles()\n        }\n    }"
+ ]
+}

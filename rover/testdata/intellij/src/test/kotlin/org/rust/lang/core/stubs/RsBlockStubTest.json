@@ -1,0 +1,121 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/stubs/RsBlockStubTest.kt",
+ "package": "org.rust.lang.core.stubs",
+ "class": "RsBlockStubTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        BLOCK:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsBlockStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not stubbed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            0;\n            let x = 1;\n            func();\n            impl Foo {}\n            // block expr\n            { 1 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        BLOCK:RsPlaceholderStub\n    "
+      }
+     ],
+     "defined_in": "RsBlockStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            use foo1::item1;\n            use foo2::item2 as item3;\n            use foo3::{item4, item5};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        BLOCK:RsPlaceholderStub\n          USE_ITEM:RsUseItemStub\n            USE_SPECK:RsUseSpeckStub\n              PATH:RsPathStub\n                PATH:RsPathStub\n          USE_ITEM:RsUseItemStub\n            USE_SPECK:RsUseSpeckStub\n              PATH:RsPathStub\n                PATH:RsPathStub\n              ALIAS:RsAliasStub\n          USE_ITEM:RsUseItemStub\n            USE_SPECK:RsUseSpeckStub\n              PATH:RsPathStub\n              USE_GROUP:RsPlaceholderStub\n                USE_SPECK:RsUseSpeckStub\n                  PATH:RsPathStub\n                USE_SPECK:RsUseSpeckStub\n                  PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsBlockStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            fn func(a: i32) -> i32 { 0 }\n            struct Struct1;\n            struct Struct2(i32);\n            struct Struct3 { a: i32 }\n            enum E {\n                E1,\n                E2(i32),\n                E3 { a: i32 },\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        BLOCK:RsPlaceholderStub\n          FUNCTION:RsFunctionStub\n          STRUCT_ITEM:RsStructItemStub\n          STRUCT_ITEM:RsStructItemStub\n          STRUCT_ITEM:RsStructItemStub\n          ENUM_ITEM:RsEnumItemStub\n            ENUM_BODY:RsPlaceholderStub\n              ENUM_VARIANT:RsEnumVariantStub\n              ENUM_VARIANT:RsEnumVariantStub\n              ENUM_VARIANT:RsEnumVariantStub\n    "
+      }
+     ],
+     "defined_in": "RsBlockStubTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            macro macro1() { 1 }\n            macro_rules! macro2 { () => { 1 }; }\n            macro1!(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        BLOCK:RsPlaceholderStub\n          MACRO_2:RsMacro2Stub\n          MACRO:RsMacroStub\n          MACRO_CALL:RsMacroCallStub\n            PATH:RsPathStub\n    "
+      }
+     ],
+     "defined_in": "RsBlockStubTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, expectedStubText: String) {\n        InlineFile(code)\n        val file = myFixture.file\n        val block = file.childOfType<RsFunction>()!!.block!!\n        val stub = block.buildStub()!!\n        val stubText = DebugUtil.stubTreeToString(stub)\n        assertEquals(expectedStubText.trimIndent() + \"\\n\", stubText)\n    }"
+ ]
+}

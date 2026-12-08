@@ -1,0 +1,745 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/borrowck/RsBorrowCheckerInspectionTest.kt",
+ "package": "org.rust.ide.inspections.borrowck",
+ "class": "RsBorrowCheckerInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBorrowCheckerInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test mutable used at ref mutable method call (self)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&mut self) {}\n        }\n        fn main() {\n            let mut test = S;\n            test.test();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at mutable method call (self)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(mut self) {}\n        }\n        fn main() {\n            let test = S;\n            test.test();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at mutable method call (args)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&self, test: &mut S) {}\n        }\n        fn main() {\n            let test = S;\n            let mut reassign = S;\n            test.test(&mut reassign);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at mutable call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn test(test: &mut S) {}\n        fn main() {\n            let mut s = S;\n            test(&mut s);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at mutable call (pattern)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn test((x,y): (&S, &mut S)) {\n            <error>x</error>.foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at mutable call (pattern)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn test((x,y): (&mut S, &mut S)) {\n            x.foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at mutable method definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&mut self) {\n                self.foo();\n            }\n            fn foo(&mut self) {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable type should not annotate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        trait Test {\n            fn test(self);\n        }\n        impl<'a> Test for &'a mut S {\n            fn test(self) {\n                self.foo();\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at mutable method definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&self) {\n                <error descr=\"Cannot borrow immutable local variable `self` as mutable\">self</error>.foo();\n            }\n            fn foo(&mut self) {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at reference mutable function definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn test(test: &S) {\n            <error>test</error>.foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at reference mutable function definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {}\n        }\n        fn test(test: &mut S) {\n            test.foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no highlight for mutable for loops",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let mut xs: Vec<Vec<usize>> = vec![vec![1, 2], vec![3, 4]];\n            for test in &mut xs {\n                test.push(0);\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at reassign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a;\n            if true {\n                a = 10;\n            } else {\n                a = 20;\n            }\n            a = 5;//FIXME(farodin91): this line should fail\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable used at reassign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x;\n            x = 3;\n            x = 5;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let some from mutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(optional: Option<&mut String>) {\n            if let Some(x) = optional {\n                *x = \"str\".to_string();\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple enum variant is treated as mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { FOO }\n        fn foo (f: &mut Foo) {}\n        fn bar () {\n            foo(&mut Foo::FOO);     // Must not be highlighted\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable reference to empty struct with and without braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let test1 = &mut S; // Must not be highlighted\n            let test2 = &mut S {}; // Must not be highlighted\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at ref mutable method call (self)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&mut self) {}\n        }\n        fn main() {\n            let test = S;\n            <error>test</error>.test();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at mutable method call (args)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn test(&self, test: &mut S) {}\n        }\n        fn main() {\n            let test = S;\n            let reassign = S;\n            test.test(&mut <error descr=\"Cannot borrow immutable local variable `reassign` as mutable\">reassign</error>);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable used at mutable call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn test(test: &mut S) {}\n        fn main() {\n            let s = S;\n            test(&mut <error>s</error>);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut on function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            let local = &mut foo;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &mut on method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {}\n        impl A {\n            fn foo(&mut self) {}\n        }\n\n        fn main() {\n            let local = &mut A::foo;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rvalue method call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = vec![1];\n            v.iter().any(|c| *c == 2);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rvalue if expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn f_mut(&mut self) { }\n        }\n        fn main() {\n          (if true { S } else { S }).f_mut();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = (0, 0);\n            let y = &mut x;\n            let _z = &mut y.0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple multiple deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = (0, 0);\n            let y = &mut & x;\n            let _z = &mut <error descr=\"Cannot borrow immutable local variable `y.0` as mutable\">y.0</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vector index",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() {\n            let mut a = vec![1];\n            let b = &mut a;\n            let c = &mut b[0];\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure borrow parameter of unknown type as mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            |x| &mut x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box mut reborrow",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = Box::new(123);\n            let b = &mut *a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

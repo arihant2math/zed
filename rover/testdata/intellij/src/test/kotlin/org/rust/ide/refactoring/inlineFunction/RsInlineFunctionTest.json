@@ -1,0 +1,1022 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/inlineFunction/RsInlineFunctionTest.kt",
+ "package": "org.rust.ide.refactoring.inlineFunction",
+ "class": "RsInlineFunctionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInlineTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test inline function without parameters and a return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            test();\n        }\n        fn /*caret*/test() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with parameter and no return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            foo(bar);\n        }\n        fn /*caret*/foo(bar: i32) {\n            println!(\"{}\", bar);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            println!(\"{}\", bar);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return value and no parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let baz = foo();\n        }\n        fn /*caret*/foo() -> i32 {\n            return 10i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let baz = 10i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return value and no parameters, with value assigned inside function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let baz = foo();\n        }\n        fn /*caret*/foo() -> i32 {\n            let bar = 10i32;\n            return bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let baz = 10i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return value and no parameters, with range operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 0..foo() {}\n        }\n        fn /*caret*/foo() -> i32 { 42 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 0..42 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return value and no parameters, with range operator and assignment in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 0..foo() {}\n        }\n        fn /*caret*/foo() -> i32 {\n            let bar = 10i32;\n            return bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            for i in 0..bar {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return value and no parameters, inside boolean expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if foo() > 5 {}\n        }\n        fn /*caret*/foo() -> i32 { 42 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if 42 > 5 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline input parameter with mutability",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut vec = vec![1, 2, 3];\n            foo(&mut vec);\n        }\n        fn /*caret*/foo(vec: &mut Vec<i32>) {\n            vec.push(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut vec = vec![1, 2, 3];\n            vec.push(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with 2 parameters and no return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let baz = 20i32;\n            foo(bar, baz);\n        }\n        fn /*caret*/foo(bar: i32, baz: i32) {\n            println!(\"{}, {}\", bar, baz);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let baz = 20i32;\n            println!(\"{}, {}\", bar, baz);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with tuple return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (bar_copy, baz_copy) = foo();\n            println!(\"{}\", bar_copy);\n            println!(\"{}\", baz_copy);\n        }\n        fn /*caret*/foo() -> (i32, i32) {\n            let bar = 10i32;\n            let baz = 20i32;\n            (bar, baz)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar_copy = 10i32;\n            let baz_copy = 20i32;\n            println!(\"{}\", bar_copy);\n            println!(\"{}\", baz_copy);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with expression return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> (i32, i32) {\n            let baz = 20i32;\n            foo(baz)\n        }\n        fn /*caret*/foo(baz: i32) -> (i32, i32) {\n            let qux = 10i32;\n            (baz, qux)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> (i32, i32) {\n            let baz = 20i32;\n            let qux = 10i32;\n            (baz, qux)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline public function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo();\n        }\n        pub fn /*caret*/foo() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                S::bar();\n            }\n\n            fn /*caret*/bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo() {\n                <S<T>>::bar();\n            }\n\n            fn /*caret*/bar() {\n                println!(\"Hello!\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo() {\n                println!(\"Hello!\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                self.bar();\n            }\n\n            fn /*caret*/bar(self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with ref self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                self.bar();\n            }\n\n            fn /*caret*/bar(&self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with ref mut self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {\n                self.bar();\n            }\n\n            fn /*caret*/bar(&mut self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&mut self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&mut self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with self parameter and another parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                self.bar(test);\n            }\n\n            fn /*caret*/bar(self, test: i32) {\n                println!(\"{}\", test);\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                println!(\"{}\", test);\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with struct self parameter and another parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n\n        impl S {\n            fn /*caret*/foo(&self, a: u32) {\n                println!(\"{} {} {}\", self.a, self.b, a);\n            }\n        }\n\n        fn main() {\n            let s = S { a: 0, b: 0 };\n            S::foo(&s, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n\n        impl S {}\n\n        fn main() {\n            let s = S { a: 0, b: 0 };\n            println!(\"{} {} {}\", s.a, s.b, 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method with public visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                S::bar();\n            }\n\n            pub fn /*caret*/bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                S::bar();\n            }\n        }\n\n        impl S {\n            fn /*caret*/bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n\n        impl S {}\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method in a trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {\n                let b = 1;\n                Self::bar(b);\n            }\n\n            fn /*caret*/bar(b: i32) {\n                println!(\"{}\", b);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {\n                let b = 1;\n                println!(\"{}\", b);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) {\n            bar(a, b, c, d)\n        }\n        fn /*caret*/bar<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) -> () {\n            a;\n            b;\n            c;\n            d;\n            println!(\"test\")\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) {\n            a;\n            b;\n            c;\n            d;\n            println!(\"test\")\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with generic parameters and return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> T {\n            bar()\n        }\n        fn /*caret*/bar<T: Default>() -> T {\n            T::default()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> T {\n            T::default()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with generic parameters and return generic option value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> Option<T> {\n            bar()\n        }\n        fn /*caret*/bar<T: Default>() -> Option<T> {\n            Some(T::default())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> Option<T> {\n            Some(T::default())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with generic parameters and where clauses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        trait Trait3 {}\n        fn foo<T, U>(t: T, u: U) where T: Trait1 + Trait2, U: Trait3 {\n            bar(t, u)\n        }\n        fn /*caret*/bar<T, U>(t: T, u: U) -> () where T: Trait1 + Trait2, U: Trait3 {\n            t;\n            u;\n            println!(\"test\")\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        trait Trait3 {}\n        fn foo<T, U>(t: T, u: U) where T: Trait1 + Trait2, U: Trait3 {\n            t;\n            u;\n            println!(\"test\")\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with bounded generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            bar(b);\n        }\n        fn /*caret*/bar<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with bounded generic parameters and where clauses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {}\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T: T1, U, F: Foo<T>, B>(b: B, u: U) where T: T2, B: Bar<F> + Baz<F> {\n            bar(b);\n            u;\n        }\n        fn /*caret*/bar<T: T1, F: Foo<T>, B>(b: B) where T: T2, B: Bar<F> + Baz<F> {\n            b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {}\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T: T1, U, F: Foo<T>, B>(b: B, u: U) where T: T2, B: Bar<F> + Baz<F> {\n            b;\n            u;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing primitive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let i = 1;\n            let f = 1.1;\n            let b = true;\n            let c = 'c';\n\n            bar(i, f, b, c);\n\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n        fn /*caret*/bar(i: i32, f: f64, b: bool, c: char) {\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let i = 1;\n            let f = 1.1;\n            let b = true;\n            let c = 'c';\n\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let s = \"str\";\n            bar(s);\n            println!(\"{}\", s);\n        }\n        fn /*caret*/bar(s: &str) {\n            println!(\"{}\", s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let s = \"str\";\n            println!(\"{}\", s);\n            println!(\"{}\", s);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing copy trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy, Clone, Debug)]\n        struct Copyable;\n\n        fn foo() {\n            let copy = Copyable;\n            bar(copy);\n            println!(\"{:?}\", copy);\n        }\n        fn /*caret*/bar(copy: Copyable) {\n            println!(\"{:?}\", copy);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy, Clone, Debug)]\n        struct Copyable;\n\n        fn foo() {\n            let copy = Copyable;\n            println!(\"{:?}\", copy);\n            println!(\"{:?}\", copy);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing by &",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(_a: &Vec<i32>) {}\n\n        fn main() {\n            let vec1 = vec![1, 2, 3];\n            let vec2 = vec![1, 2, 3];\n            let vec3 = vec![1, 2, 3];\n\n            bar(&vec1, vec2, &vec3);\n\n            println!(\"{}\", vec1.len());\n        }\n        fn /*caret*/bar(vec1: &Vec<i32>, vec2: Vec<i32>, vec3: &Vec<i32>) {\n            println!(\"{}\", vec1.len());\n            println!(\"{}\", vec2.len());\n            f(vec3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(_a: &Vec<i32>) {}\n\n        fn main() {\n            let vec1 = vec![1, 2, 3];\n            let vec2 = vec![1, 2, 3];\n            let vec3 = vec![1, 2, 3];\n\n            println!(\"{}\", vec1.len());\n            println!(\"{}\", vec2.len());\n            f(&vec3);\n\n            println!(\"{}\", vec1.len());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing by &mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut vec1 = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            bar(&mut vec1, &mut vec2);\n\n            println!(\"{}\", vec1.len());\n        }\n        fn /*caret*/bar(vec1: &mut Vec<i32>, vec2: &mut Vec<i32>) {\n            vec1.push(123);\n            vec2.push(123);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut vec1 = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            vec1.push(123);\n            vec2.push(123);\n\n            println!(\"{}\", vec1.len());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with passing by mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test(mut v: Vec<i32>) {}\n        fn test2(v: &mut Vec<i32>) {}\n\n        fn main() {\n            let mut vec1 = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            bar(vec1, &mut vec2);\n        }\n        fn /*caret*/bar(mut vec1: Vec<i32>, mut vec2: &mut Vec<i32>) {\n            test(vec1);\n            test2(&mut vec2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(mut v: Vec<i32>) {}\n        fn test2(v: &mut Vec<i32>) {}\n\n        fn main() {\n            let mut vec1 = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            let mut vec4 = &mut vec2;\n            test(vec1);\n            test2(&mut vec4);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a complex function as example",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn parse_test(call: Call) -> JsResult<JsValue> {\n            let (test, callback, file) = foo(call);\n\n            struct RenderTask(Arc<File>, usize);\n            impl Task for RenderTask {\n                type Output = String;\n                type Error = ();\n                type JsEvent = JsString;\n\n                fn perform(&self) -> Result<String, ()> {\n                    let mut renderer = renderer();\n                    let tree = renderer.render_one(&self.0, self.1);\n                    Ok(tree)\n                }\n\n                fn complete<'a, T: Scope<'a>>(self, scope: &'a mut T, result: Result<String, ()>) -> JsResult<JsString> {\n                    Ok(JsString::new(scope, &result.unwrap()).unwrap())\n                }\n            }\n\n            RenderTask(file, test).schedule(callback);\n            Ok(JsNull::new().upcast())\n        }\n        fn /*caret*/foo(call: _) -> (usize, _, _) {\n            let scope = call.scope;\n            let test = call.arguments.require(scope, 0)?.check::<JsInteger>()?.value() as usize;\n            let callback = call.arguments.require(scope, 1)?.check::<JsFunction>()?;\n            let file = FILE.lock().unwrap();\n            let file = get_file_or_return_null(file).clone();\n            (test, callback, file)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn parse_test(call: Call) -> JsResult<JsValue> {\n            let scope = call.scope;\n            let test = call.arguments.require(scope, 0)?.check::<JsInteger>()?.value() as usize;\n            let callback = call.arguments.require(scope, 1)?.check::<JsFunction>()?;\n            let file = FILE.lock().unwrap();\n            let file = get_file_or_return_null(file).clone();\n\n            struct RenderTask(Arc<File>, usize);\n            impl Task for RenderTask {\n                type Output = String;\n                type Error = ();\n                type JsEvent = JsString;\n\n                fn perform(&self) -> Result<String, ()> {\n                    let mut renderer = renderer();\n                    let tree = renderer.render_one(&self.0, self.1);\n                    Ok(tree)\n                }\n\n                fn complete<'a, T: Scope<'a>>(self, scope: &'a mut T, result: Result<String, ()>) -> JsResult<JsString> {\n                    Ok(JsString::new(scope, &result.unwrap()).unwrap())\n                }\n            }\n\n            RenderTask(file, test).schedule(callback);\n            Ok(JsNull::new().upcast())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named function parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = foo(bar());\n        }\n        fn /*caret*/foo(i: i32) -> i32 {\n            return i + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = bar();\n            let a = i + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named function parameters with inlined references",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 6;\n            let _a = foo(b);\n        }\n        fn /*caret*/foo(i: i32) -> i32 {\n            return i + bar(&i);\n        }\n\n        fn bar(i: &i32) -> &i32 {\n            return i;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let b = 6;\n            let _a = b + bar(&b);\n        }\n\n        fn bar(i: &i32) -> &i32 {\n            return i;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named reference and mutable function parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _a = foo(&bar(), &mut qux(), corge());\n        }\n\n        fn /*caret*/foo(i: &i32, j: &mut i32, mut k: i32) -> i32 {\n            return *i + *j + k + bar();\n        }\n\n        fn bar() -> i32 {\n            let baz = 5;\n            return baz;\n        }\n\n        fn qux() -> i32 {\n            let quux = 5;\n            return quux;\n        }\n\n        fn corge() -> i32 {\n            let grault = 5;\n            return grault;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = &bar();\n            let j = &mut qux();\n            let mut k = corge();\n            let _a = *i + *j + k + bar();\n        }\n\n        fn bar() -> i32 {\n            let baz = 5;\n            return baz;\n        }\n\n        fn qux() -> i32 {\n            let quux = 5;\n            return quux;\n        }\n\n        fn corge() -> i32 {\n            let grault = 5;\n            return grault;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named reference and function argument inlined into multiple places",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut foo = 1024;\n            let a = divide(bar(&mut foo), bar(&mut foo));\n        }\n\n        // Notice Parameters are supplied and consumed in a different order\n        fn /*caret*/divide(i: &i32, j: &i32) -> i32 {\n            return j / i;\n        }\n\n        fn bar(foo: &mut i32) -> &mut i32 {\n            let foo = foo / 2;\n            return foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut foo = 1024;\n            let i = bar(&mut foo);\n            let j = bar(&mut foo);\n            let a = j / i;\n        }\n\n        fn bar(foo: &mut i32) -> &mut i32 {\n            let foo = foo / 2;\n            return foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named parameters in a tuple deconstruction",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let c = foo((bar(), bar()));\n        }\n        fn /*caret*/foo((a, b): (i32, i32)) -> i32 {\n            return a + b + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();\n            let b = bar();\n            let c = a + b + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named tuple parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let c = foo((bar(), bar()));\n        }\n        fn /*caret*/foo(a: (i32, i32)) -> i32 {\n            return a.0 + a.1 + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = (bar(), bar());\n            let c = a.0 + a.1 + bar();\n        }\n\n        fn bar() -> i32 {\n            5\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named struct parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _c = foo(bar());\n        }\n        fn /*caret*/foo(a: S) -> i32 {\n            return a.a + a.b + bar().a + bar().b;\n        }\n\n        fn bar() -> S {\n            S{ a:5, b:5 }\n        }\n\n        struct S { a: i32, b: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();\n            let _c = a.a + a.b + bar().a + bar().b;\n        }\n\n        fn bar() -> S {\n            S{ a:5, b:5 }\n        }\n\n        struct S { a: i32, b: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with differently named struct deconstruction",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _c = foo(bar());\n        }\n        fn /*caret*/foo(S { a, b }: S) -> i32 {\n            return a + b + bar().a;\n        }\n\n        fn bar() -> S {\n            S{ a:5, b:5 }\n        }\n\n        struct S { a: i32, b: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let S { a, b } = bar();\n            let _c = a + b + bar().a;\n        }\n\n        fn bar() -> S {\n            S{ a:5, b:5 }\n        }\n\n        struct S { a: i32, b: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with unary reference expression that can't be removed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            foo(&a);\n        }\n\n        fn /*caret*/foo(x: &i32) {\n            println!(\"{}\", *x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            println!(\"{}\", a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function from different module with two single use statements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::test;\n        use foo::bar::test2;\n        fn main() {\n            test();\n            test2();\n        }\n        mod foo {\n            pub mod bar {\n                pub fn /*caret*/test() {\n                    println!(\"test\");\n                }\n                pub fn test2() {\n                    println!(\"test2\");\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::test2;\n        fn main() {\n            println!(\"test\");\n            test2();\n        }\n        mod foo {\n            pub mod bar {\n                pub fn test2() {\n                    println!(\"test2\");\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function from different module with group usage statements and different use orders inside",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::{test};\n        use foo::bar::{test, test2};\n        use foo::bar::{test2, test};\n        use foo::bar::{test2, test, test2};\n        use foo::{bar::{test}, bar::test2};\n        fn main() {\n            test();\n            test2();\n        }\n        mod foo {\n            pub mod bar {\n                pub fn /*caret*/test() {\n                    println!(\"test\");\n                }\n                pub fn test2() {\n                    println!(\"test2\");\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::test2;\n        use foo::bar::test2;\n        use foo::bar::{test2, test2};\n        use foo::bar::test2;\n        fn main() {\n            println!(\"test\");\n            test2();\n        }\n        mod foo {\n            pub mod bar {\n                pub fn test2() {\n                    println!(\"test2\");\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with never return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                let a = foo();\n                println!(a);\n            }\n            fn /*caret*/foo() -> i32 {\n                if (false) {\n                    panic!();\n                }\n                return 1;\n            }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                if (false) {\n                    panic!();\n                }\n                let a = 1;\n                println!(a);\n            }\n            "
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function with return not at end of body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectError",
+     "type_args": [
+      "RefactoringErrorHintException"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                let a = foo();\n                println!(a);\n            }\n            fn /*caret*/foo() -> i32 {\n                if (true) {\n                    return 1;\n                }\n                panic!();\n            }"
+      }
+     ],
+     "defined_in": "RsInlineTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

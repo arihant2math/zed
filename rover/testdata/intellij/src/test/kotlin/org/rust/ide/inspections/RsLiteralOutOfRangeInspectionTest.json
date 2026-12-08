@@ -1,0 +1,496 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsLiteralOutOfRangeInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsLiteralOutOfRangeInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsLiteralOutOfRangeInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test declaration max u8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u8 = /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good u8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u8 = 255;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good i8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i8 = -128;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration fix type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `x` to `u16`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u8 = /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*caret*//*error**/;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u16 = 256;\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration fix bigger type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `x` to `u64`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u8 = /*error descr=\"The literal `10000000000` does not fit into the type `u8`\"*/10_000_000_000/*caret*//*error**/;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "fn main() {\n    let x: u64 = 10_000_000_000;\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration max u16",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u16 = /*error descr=\"The literal `65536` does not fit into the type `u16`\"*/65_536/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good i16",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i16 = -32_768;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration max u32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u32 = /*error descr=\"The literal `4294967296` does not fit into the type `u32`\"*/4_294_967_296/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration max i32",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u32 = /*error descr=\"The literal `2147483648` does not fit into the type `i32`\"*/2_147_483_648/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good u32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u32 = 4_294_967_295;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good i32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32 = -2_147_483_648;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration max i64",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i64 = /*error descr=\"The literal `9223372036854775808` does not fit into the type `i64`\"*/9_223_372_036_854_775_808/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good i64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i64 = 9_223_372_036_854_775_807;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration max u64",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u64 = /*error descr=\"The literal `18446744073709551616` does not fit into the type `u64`\"*/18_446_744_073_709_551_616/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declaration good u64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u64 = 18_446_744_073_709_551_615;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple assignment to u8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: u8;\n            x = /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: u8\n        }\n        fn main() {\n            let f = Foo { x: /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `x` to `u16`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: u8\n        }\n        fn main() {\n            let f = Foo { x: /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*caret*//*error**/ };\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "struct Foo {\n    x: u16\n}\nfn main() {\n    let f = Foo { x: 256 };\n}"
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple fields struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: u8,\n            y: u8\n        }\n        fn main() {\n            let f = Foo { x: 255, y: /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple error struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: u16,\n            y: u8\n        }\n        fn main() {\n            let f = Foo {\n                x: /*error descr=\"The literal `100000000` does not fit into the type `u16`\"*/100_000_000/*error**/,\n                y: /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test indirect struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x: u8\n        }\n        fn main() {\n            let x = /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/;\n            let f = Foo { x };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(arg: u8) -> u8 {\n            arg\n        }\n\n        fn main() {\n            f(/*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call many arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(arg1: u16, arg2: u8) -> u8 {\n            arg\n        }\n\n        fn main() {\n            f(256, /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call indirect",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(arg: u8) -> u8 {\n            arg\n        }\n\n        fn main() {\n            let a = /*error descr=\"The literal `256` does not fit into the type `u8`\"*/256/*error**/;\n            f(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

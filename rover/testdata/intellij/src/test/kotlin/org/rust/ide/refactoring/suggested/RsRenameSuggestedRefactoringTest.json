@@ -1,0 +1,365 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/suggested/RsRenameSuggestedRefactoringTest.kt",
+ "package": "org.rust.ide.refactoring.suggested",
+ "class": "RsRenameSuggestedRefactoringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSuggestedRefactoringTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test rename local variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 0;\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let ax/*caret*/ = 0;\n            let b = ax;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "ax"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename local variable`() = doTestRename(\"\"\"\n        fn foo() {\n            let a/*caret*/ = 0;\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        fn foo() {\n            let ax/*caret*/ = 0;\n            let b = ax;\n        }\n    \"\"\", \"a\", \"ax\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename add number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 0;\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a5/*caret*/ = 0;\n            let b = a5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "a5"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"5\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename add number`() = doTestRename(\"\"\"\n        fn foo() {\n            let a/*caret*/ = 0;\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        fn foo() {\n            let a5/*caret*/ = 0;\n            let b = a5;\n        }\n    \"\"\", \"a\", \"a5\"\n    ) { myFixture.type(\"5\") }"
+  },
+  {
+   "name": "test delete and rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 0;\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x/*caret*/ = 0;\n            let b = x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "x"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"x\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test delete and rename`() = doTestRename(\"\"\"\n        fn foo() {\n            let /*caret*/a = 0;\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        fn foo() {\n            let x/*caret*/ = 0;\n            let b = x;\n        }\n    \"\"\", \"a\", \"x\"\n    ) {\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"x\")\n    }"
+  },
+  {
+   "name": "test delete and use invalid name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 0;\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"5\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test delete and use invalid name`() = doUnavailableTest(\"\"\"\n        fn foo() {\n            let /*caret*/a = 0;\n            let b = a;\n        }\n    \"\"\") {\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"5\")\n    }"
+  },
+  {
+   "name": "test do not rename constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 1;\n        fn foo() {\n            match 1 {\n                C/*caret*/ => println!(\"Oops\"),\n                X => println!(\"{}\", X)\n            };\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"1\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not rename constant`() = doUnavailableTest(\"\"\"\n        const C: i32 = 1;\n        fn foo() {\n            match 1 {\n                C/*caret*/ => println!(\"Oops\"),\n                X => println!(\"{}\", X)\n            };\n        }\n    \"\"\") {\n        myFixture.type(\"1\")\n    }"
+  },
+  {
+   "name": "test rename nested binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let (a/*caret*/, b) = (0, 0);\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let (ax/*caret*/, b) = (0, 0);\n            let b = ax;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "ax"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename nested binding`() = doTestRename(\"\"\"\n        fn foo() {\n            let (a/*caret*/, b) = (0, 0);\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        fn foo() {\n            let (ax/*caret*/, b) = (0, 0);\n            let b = ax;\n        }\n    \"\"\", \"a\", \"ax\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {\n            let a = 5;\n        }\n        fn baz<T>(t: T) {}\n        fn bar() {\n            foo();\n            baz(foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foox/*caret*/() {\n            let a = 5;\n        }\n        fn baz<T>(t: T) {}\n        fn bar() {\n            foox();\n            baz(foox);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "foox"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function`() = doTestRename(\"\"\"\n        fn foo/*caret*/() {\n            let a = 5;\n        }\n        fn baz<T>(t: T) {}\n        fn bar() {\n            foo();\n            baz(foo);\n        }\n    \"\"\", \"\"\"\n        fn foox/*caret*/() {\n            let a = 5;\n        }\n        fn baz<T>(t: T) {}\n        fn bar() {\n            foox();\n            baz(foox);\n        }\n    \"\"\", \"foo\", \"foox\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S/*caret*/;\n        fn bar(s: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Sx/*caret*/;\n        fn bar(s: Sx) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S"
+      },
+      {
+       "kind": "string",
+       "value": "Sx"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename struct`() = doTestRename(\"\"\"\n        struct S/*caret*/;\n        fn bar(s: S) {}\n    \"\"\", \"\"\"\n        struct Sx/*caret*/;\n        fn bar(s: Sx) {}\n    \"\"\", \"S\", \"Sx\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a/*caret*/: u32\n        }\n        fn bar(s: S) {\n            let x = s.a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            ax/*caret*/: u32\n        }\n        fn bar(s: S) {\n            let x = s.ax;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "ax"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename struct field`() = doTestRename(\"\"\"\n        struct S {\n            a/*caret*/: u32\n        }\n        fn bar(s: S) {\n            let x = s.a;\n        }\n    \"\"\", \"\"\"\n        struct S {\n            ax/*caret*/: u32\n        }\n        fn bar(s: S) {\n            let x = s.ax;\n        }\n    \"\"\", \"a\", \"ax\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait/*caret*/ {}\n        fn bar<T: Trait>(t: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Traitx/*caret*/ {}\n        fn bar<T: Traitx>(t: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Trait"
+      },
+      {
+       "kind": "string",
+       "value": "Traitx"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename trait`() = doTestRename(\"\"\"\n        trait Trait/*caret*/ {}\n        fn bar<T: Trait>(t: T) {}\n    \"\"\", \"\"\"\n        trait Traitx/*caret*/ {}\n        fn bar<T: Traitx>(t: T) {}\n    \"\"\", \"Trait\", \"Traitx\"\n    ) { myFixture.type(\"x\") }"
+  },
+  {
+   "name": "test rename macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestRename",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo/*caret*/ {\n            () => {}\n        }\n        fn bar() {\n            foo!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foox/*caret*/ {\n            () => {}\n        }\n        fn bar() {\n            foox!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "foox"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename macro`() = doTestRename(\"\"\"\n        macro_rules! foo/*caret*/ {\n            () => {}\n        }\n        fn bar() {\n            foo!();\n        }\n    \"\"\", \"\"\"\n        macro_rules! foox/*caret*/ {\n            () => {}\n        }\n        fn bar() {\n            foox!();\n        }\n    \"\"\", \"foo\", \"foox\"\n    ) { myFixture.type(\"x\") }"
+  }
+ ],
+ "helpers": []
+}

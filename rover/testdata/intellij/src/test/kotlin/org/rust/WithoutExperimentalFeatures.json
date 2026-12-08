@@ -1,0 +1,36 @@
+{
+ "file": "src/test/kotlin/org/rust/WithoutExperimentalFeatures.kt",
+ "package": "org.rust",
+ "class": "WithoutExperimentalFeatures",
+ "kind": "annotation class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "Inherited"
+  },
+  {
+   "name": "Target",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.FUNCTION"
+    },
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.CLASS"
+    }
+   ]
+  },
+  {
+   "name": "Retention",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationRetention.RUNTIME"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": []
+}

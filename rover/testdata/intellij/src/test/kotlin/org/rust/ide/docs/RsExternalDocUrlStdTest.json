@@ -1,0 +1,403 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsExternalDocUrlStdTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsExternalDocUrlStdTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: std::fmt::Debug>(x: T) {}\n                     //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/alloc/fmt/index.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v = std::env::var(\"HOME\");\n                             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/env/fn.var.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: String) {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/alloc/string/struct.String.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Option<i32>) {}\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/option/enum.Option.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Eq>(x: T) {}\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/cmp/trait.Eq.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: std::fmt::Result) {}\n                           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/fmt/type.Result.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = std::f64::consts::E;\n                                    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/f64/consts/constant.E.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello!\");\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/macro.println.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Vec::new();\n                       //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/alloc/vec/struct.Vec.html#method.new"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(ptr: *const i32) {\n            let x = ptr.is_null();\n                          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/primitive.pointer.html#method.is_null"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tymethod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> T {\n            T::default()\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/default/trait.Default.html#tymethod.default"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionFailedError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doUrlTestByText(\"\"\"\n        fn foo<T: Iterator>(x: T) -> T::Item {\n                                       //^\n            unimplemented!();\n        }\n    \"\"\", \"https://doc.rust-lang.org/core/iter/trait.Iterator.html#associatedtype.Item\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test associated type`() = expect<AssertionFailedError> {\n        doUrlTestByText(\"\"\"\n        fn foo<T: Iterator>(x: T) -> T::Item {\n                                       //^\n            unimplemented!();\n        }\n    \"\"\", \"https://doc.rust-lang.org/core/iter/trait.Iterator.html#associatedtype.Item\")\n    }"
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = Some(123);\n                   //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/core/option/enum.Option.html#variant.Some"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: std::process::Child) {\n            let stdin = x.stdin;\n                         //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/process/struct.Child.html#structfield.stdin"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {}\n                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/primitive.bool.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/keyword.struct.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test boolean value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n                   //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/keyword.true.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo().await;\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://doc.rust-lang.org/std/keyword.await.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

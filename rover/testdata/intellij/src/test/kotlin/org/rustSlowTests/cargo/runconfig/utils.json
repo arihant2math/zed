@@ -1,0 +1,55 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/utils.kt",
+ "package": "org.rustSlowTests.cargo.runconfig",
+ "class": "AnsiAwareCapturingProcessAdapter",
+ "kind": "class",
+ "base_classes": [
+  "ProcessAdapter"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun onTextAvailable(event: ProcessEvent, outputType: Key<*>) =\n        decoder.escapeText(event.text, outputType, this)",
+  "private fun addToOutput(text: String, outputType: Key<*>) {\n        if (outputType === ProcessOutputTypes.STDERR) {\n            output.appendStderr(text)\n        } else {\n            output.appendStdout(text)\n        }\n    }",
+  "override fun processTerminated(event: ProcessEvent) {\n        output.exitCode = event.exitCode\n    }",
+  "override fun coloredTextAvailable(text: String, attributes: Key<*>) =\n        addToOutput(text, attributes)"
+ ],
+ "properties": [
+  "val output = ProcessOutput()",
+  "private val decoder = object : AnsiEscapeDecoder() {\n        override fun getCurrentOutputAttributes(outputType: Key<*>) = outputType\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "TestExecutionListener",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun processNotStarted(executorId: String, env: ExecutionEnvironment, cause: Throwable?) {\n        checkAndExecute(env) {\n            notStartedCause = cause\n            latch.countDown()\n        }\n    }",
+    "override fun processStarting(executorId: String, env: ExecutionEnvironment, handler: ProcessHandler) {\n        checkAndExecute(env) {\n            isProcessStarted = true\n            handler.addProcessListener(processListener)\n            Disposer.register(parentDisposable) {\n                ExecutionManagerImpl.stopProcess(handler)\n            }\n        }\n    }",
+    "override fun processTerminated(executorId: String, env: ExecutionEnvironment, handler: ProcessHandler, exitCode: Int) {\n        checkAndExecute(env) {\n            descriptor = env.contentToReuse?.also {\n                Disposer.register(parentDisposable, it)\n            }\n            latch.countDown()\n        }\n    }",
+    "private fun checkAndExecute(env: ExecutionEnvironment, action: () -> Unit) {\n        if (env.runProfile == configuration) {\n            action()\n        }\n    }",
+    "@Throws(InterruptedException::class)\n    fun waitFinished(timeoutMs: Long = 5000): TestExecutionResult? {\n        if (!latch.waitFinished(timeoutMs)) return null\n        val output = if (isProcessStarted) processListener.output else null\n        return TestExecutionResult(output, descriptor, notStartedCause)\n    }"
+   ],
+   "properties": [
+    "private val latch = CountDownLatch(1)",
+    "private val processListener = AnsiAwareCapturingProcessAdapter()",
+    "private var isProcessStarted = false",
+    "private var notStartedCause: Throwable? = null",
+    "private var descriptor: RunContentDescriptor? = null"
+   ]
+  },
+  {
+   "class": "TestExecutionResult",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "@Throws(InterruptedException::class)\nfun CountDownLatch.waitFinished(timeoutMs: Long): Boolean {\n    for (i in 1..timeoutMs / ConcurrencyUtil.DEFAULT_TIMEOUT_MS) {\n        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()\n        if (await(ConcurrencyUtil.DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) return true\n    }\n    return false\n}"
+ ]
+}

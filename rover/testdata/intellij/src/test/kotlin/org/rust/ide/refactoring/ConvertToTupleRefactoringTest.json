@@ -1,0 +1,226 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/ConvertToTupleRefactoringTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "ConvertToTupleRefactoringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test{/*caret*/\n            pub a:usize,\n            b:i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize, i32);\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test{/*caret*/}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test();\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Test{\n            A{ /*caret*/a:usize,\n                b:i32 },\n            B\n        }\n        fn main(){\n            let Test::A{a,b} = Test::A {a:0,b:0};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Test{\n            A(usize, i32),\n            B\n        }\n        fn main(){\n            let Test::A(a, b) = Test::A(0, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test{/*caret*/\n            pub a:usize,\n            b:i32\n        }\n        fn main (){\n            let (a, b) = (0, 0);\n            let x = Test{a: 0,b: 0};\n            let x = Test{b: 1,a: 0};\n            let x = Test{a, b};\n            let a = 0;\n            let x = Test{a, ..x };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize, i32);\n\n        fn main (){\n            let (a, b) = (0, 0);\n            let x = Test(0, 0);\n            let x = Test(0, 1);\n            let x = Test(a, b);\n            let a = 0;\n            let x = Test { 0: a, ..x };\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert field access",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test{/*caret*/\n            pub a:usize,\n            b:i32\n        }\n        fn main (){\n            let var = Test{a: 0, b: 0};\n            let x = var.a;\n            let x = var.b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize, i32);\n\n        fn main (){\n            let var = Test(0, 0);\n            let x = var.0;\n            let x = var.1;\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test{/*caret*/\n            pub a:usize,\n            b:i32\n        }\n        fn main (){\n            let Test{a, b} = Test{a: 0, b: 0};\n            let Test{ref a, b:mut var} = Test{a: 0, b: 0};\n            let Test{a:var1, b:var2} = Test{a: 0, b: 0};\n            let Test{a, ..} = Test{a: 0, b: 0};\n            let Test{b:var, ..} = Test{a: 0, b: 0};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test(pub usize, i32);\n\n        fn main (){\n            let Test(a, b) = Test(0, 0);\n            let Test(ref a, mut var) = Test(0, 0);\n            let Test(var1, var2) = Test(0, 0);\n            let Test(a, _) = Test(0, 0);\n            let Test(_, var) = Test(0, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            /*caret*/a: u32\n        }\n        impl S {\n            fn new(v: u32) -> S {\n                S { a: v }\n            }\n        }\n\n        fn main() {\n            let s = S::new(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32);\n\n        impl S {\n            fn new(v: u32) -> S {\n                S(v)\n            }\n        }\n\n        fn main() {\n            let s = S::new(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T> where T: Trait {/*caret*/\n            a: T,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T>(T) where T: Trait;\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause (multiline)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T1, T2>\n            where\n                T1: Trait,\n                T2: Trait,\n        {/*caret*/\n            a: T1,\n            b: T2,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct Test<T1, T2>(T1, T2)\n            where\n                T1: Trait,\n                T2: Trait;\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace Self in impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Test/*caret*/ { a: i32, b: i32 }\n        impl Test {\n            fn new() -> Self {\n                let b = 1;\n                Self { a: 0, b }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Test(i32, i32);\n\n        impl Test {\n            fn new() -> Self {\n                let b = 1;\n                Self(0, b)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ConvertToTupleRefactoringTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doAvailableTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        InlineFile(before.trimIndent()).withCaret()\n        myFixture.launchAnAction(\"Rust.RsConvertToTuple\")\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }"
+ ]
+}

@@ -1,0 +1,422 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsAngleBraceTypedHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsAngleBraceTypedHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test pair angle brace after colon colon token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() { let _ = foo::<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in implementation block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "impl<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in generic function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in generic struct declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct Foo<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in before brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct Foo<caret>{}"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in generic enum declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum Foo<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in generic trait declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "trait Foo<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace in generic type alias declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "type Foo<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair angle brace after type like identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() -> Result<caret>"
+      }
+     ],
+     "defined_in": "RsAngleBraceTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't pair angle brace in the middle of identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum Fo<caret>o"
+      },
+      {
+       "kind": "string",
+       "value": "enum Fo<<caret>o"
+      },
+      {
+       "kind": "char",
+       "value": "<"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't pair angle brace after not type like identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() { if a<caret> }"
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { if a<<caret> }"
+      },
+      {
+       "kind": "char",
+       "value": "<"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't pair angle after constant like identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "const CONSTANT<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "const CONSTANT<<caret>"
+      },
+      {
+       "kind": "char",
+       "value": "<"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't pair angle brace if braces aren't balanced",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct Foo<caret>>"
+      },
+      {
+       "kind": "string",
+       "value": "struct Foo<<caret>>"
+      },
+      {
+       "kind": "char",
+       "value": "<"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't remove next GT if braces aren't balanced",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() { let _ = foo::<<<caret>>"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() { let _ = foo::<<caret>>"
+      },
+      {
+       "kind": "char",
+       "value": "\b"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closing brace just moves the caret",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() { let x: Result::<E, X<caret>> }"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() { let x: Result::<E, X><caret> }"
+      },
+      {
+       "kind": "char",
+       "value": ">"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't jump over angle brace in the comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/* <<caret>> */ fn foo() {}"
+      },
+      {
+       "kind": "string",
+       "value": "/* <><caret>> */ fn foo() {}"
+      },
+      {
+       "kind": "char",
+       "value": ">"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test right angle is inserted if it is not a closing brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() { let x: Result::<E, X><caret> }"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo() { let x: Result::<E, X>><caret> }"
+      },
+      {
+       "kind": "char",
+       "value": ">"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty open",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "<<caret>"
+      },
+      {
+       "kind": "char",
+       "value": "<"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty close",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "><caret>"
+      },
+      {
+       "kind": "char",
+       "value": ">"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doComplexTest(@Language(\"Rust\") before: String) {\n        val afterWithGT = before.replace(\"<caret>\", \"<<caret>>\")\n        // check completion at the end of file\n        doTypeDeleteTest(before, afterWithGT)\n        // check completion in the middle of file\n        doTypeDeleteTest(before, afterWithGT, \"mod Foo { <code> }\")\n\n        val afterWithoutGT = before.replace(\"<caret>\", \"<<caret>\")\n        // check completion in string literal\n        doTypeDeleteTest(before, afterWithoutGT, \"\"\"fn main() { let _ = \"<code>\" }\"\"\")\n        // check completion in comments\n        doTypeDeleteTest(before, afterWithoutGT, \"\"\"fn main() { /* <code> */ }\"\"\")\n    }",
+  "private fun doTypeDeleteTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String, @Language(\"Rust\") surroundings: String) = doTypeDeleteTest(\n        surroundings.replace(\"<code>\", before),\n        surroundings.replace(\"<code>\", after)\n    )",
+  "private fun doTypeDeleteTest(before: String, after: String) {\n        // First type a '<' sign...\n        doTestByText(before, after, '<')\n        // ...then delete it.\n        doTestByText(after, before, '\\b')\n    }"
+ ]
+}

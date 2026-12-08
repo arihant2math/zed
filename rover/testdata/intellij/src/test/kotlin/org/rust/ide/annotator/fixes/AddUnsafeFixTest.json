@@ -1,0 +1,682 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddUnsafeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddUnsafeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add unsafe to function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn bar() {\n            <error>foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        unsafe fn bar() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to function (method)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            unsafe fn foo(&self) {}\n        }\n\n        fn bar() {\n            let s = S;\n            <error>s.foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            unsafe fn foo(&self) {}\n        }\n\n        unsafe fn bar() {\n            let s = S;\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to function (external linkage)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo(); }\n\n        fn test() {\n            <error>foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo(); }\n\n        unsafe fn test() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            {\n                <error>foo()/*caret*/</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe {\n                foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe inside for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn bar() {\n            for i in 0..1 {\n                <error>foo()/*caret*/</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        unsafe fn bar() {\n            for i in 0..1 {\n                foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe inside loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn bar() {\n            loop {\n                <error>foo()/*caret*/</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        unsafe fn bar() {\n            loop {\n                foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe inside if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn bar() {\n            if true {\n                <error>foo()/*caret*/</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        unsafe fn bar() {\n            if true {\n                foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not provide 'add unsafe to function' in the main function 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoAddUnsafeFixOnMainFun",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      }
+     ],
+     "defined_in": "AddUnsafeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not provide 'add unsafe to function' in the main function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoAddUnsafeFixOnMainFun",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build.rs"
+      }
+     ],
+     "defined_in": "AddUnsafeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not provide 'add unsafe to function' in the main function 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoAddUnsafeFixOnMainFun",
+     "args": [
+      {
+       "kind": "string",
+       "value": "example/a.rs"
+      }
+     ],
+     "defined_in": "AddUnsafeFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to function (similar main function)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            fn main() {\n                <error>foo()/*caret*/</error>;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe fn main() {\n                foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to main function with no_main attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_main]\n\n        unsafe fn foo() {}\n\n        fn main() {\n            <error>foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_main]\n\n        unsafe fn foo() {}\n\n        unsafe fn main() {\n            foo()/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe inside if in a block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() -> u32 { 0 }\n\n        fn main() {\n            let x = {\n                if true {\n                    <error>foo()/*caret*/</error>\n                } else {\n                    5\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() -> u32 { 0 }\n\n        fn main() {\n            let x = unsafe {\n                if true {\n                    foo()\n                } else {\n                    5\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap function with an unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            <error>foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe { foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap function with an unsafe block 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            <error>foo()/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe { foo() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap function with an unsafe block inline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn pi() -> f64 { 3.14 }\n\n        fn main() {\n            let s = <error>pi()/*caret*/</error> * 10.0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn pi() -> f64 { 3.14 }\n\n        fn main() {\n            let s = unsafe { pi() } * 10.0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap ptr deref with a unsafe block inline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = <error>*char_ptr/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = unsafe { *char_ptr };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap function call with unsafe block (external linkage)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo(); }\n\n        fn test() {\n            <error>foo()/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo(); }\n\n        fn test() {\n            unsafe { foo(); }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test left-hand side assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let buffer = 0xb00000 as *mut u8;\n            <error>*buffer/*caret*/</error> = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let buffer = 0xb00000 as *mut u8;\n            unsafe { *buffer = 5; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested left-hand side assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo() -> *mut u8; }\n\n        fn test() {\n            <error>*<error>foo()/*caret*/</error></error> = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo() -> *mut u8; }\n\n        fn test() {\n            unsafe { *foo() = 5; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap tail expression with an unsafe block 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            if <error>ERROR/*caret*/</error> != 0 {\n                panic!();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            unsafe {\n                if ERROR != 0 {\n                    panic!();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap tail expression with an unsafe block 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            if true {\n                if <error>ERROR/*caret*/</error> != 0 {\n                    panic!();\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            if true {\n                unsafe {\n                    if ERROR != 0 {\n                        panic!();\n                    }\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap tail expression inside closure with an unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            bar(|| {\n                if <error>ERROR/*caret*/</error> != 0 {\n                    panic!();\n                }\n            });\n        }\n        fn bar(f: fn()) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut ERROR: i32 = 0;\n        fn main() {\n            bar(|| {\n                unsafe {\n                    if ERROR != 0 {\n                        panic!();\n                    }\n                }\n            });\n        }\n        fn bar(f: fn()) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrap item inside block with an unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Surround with unsafe block"
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut C1: i32 = 0;\n        fn main() {\n            static C2: i32 = <error>C1/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        static mut C1: i32 = 0;\n        fn main() {\n            static C2: i32 = unsafe { C1 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unsafe to impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to impl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Trait {}\n\n        impl <error>Trait/*caret*/</error> for () {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Trait {}\n\n        unsafe impl Trait/*caret*/ for () {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no add unsafe to function fix if test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        #[test]\n        fn some_test() {\n            <error>foo()<caret></error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no add unsafe to function fix if doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// unsafe fn foo() {}\n        /// foo()<caret>;\n        /// ```\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no add unsafe to function fix if implementing safe function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add unsafe to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn unsafe_foo() {}\n\n        trait Foo {\n            fn foo();\n        }\n\n        struct Bar;\n\n        impl Foo for Bar {\n            fn foo() {\n                <error>unsafe_foo()<caret></error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> {\n        val annotatorClasses = listOf(RsUnsafeExpressionAnnotator::class, RsErrorAnnotator::class)\n        return RsAnnotationTestFixture(this, myFixture, annotatorClasses = annotatorClasses)\n    }",
+  "private fun checkNoAddUnsafeFixOnMainFun(filePath: String) = checkFixIsUnavailableByFileTree(\"Add unsafe to function\", \"\"\"\n    //- $filePath\n        unsafe fn foo() {}\n\n        fn main() {\n            <error descr=\"Call to unsafe function requires unsafe function or block [E0133]\">foo()/*caret*/</error>;\n        }\n    \"\"\")"
+ ]
+}

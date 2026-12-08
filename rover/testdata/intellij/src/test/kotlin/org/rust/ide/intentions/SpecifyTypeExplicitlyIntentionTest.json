@@ -1,0 +1,522 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/SpecifyTypeExplicitlyIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "SpecifyTypeExplicitlyIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "SpecifyTypeExplicitlyIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            <selection>let mut a;</selection>\n            a = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test availability range 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            <selection>let a =</selection> 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inferred type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let var/*caret*/ = 42; } "
+      },
+      {
+       "kind": "string",
+       "value": " fn main() { let var: i32 = 42; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct A<T>(T); fn main() { let var/*caret*/ = A(42); } "
+      },
+      {
+       "kind": "string",
+       "value": "struct A<T>(T); fn main() { let var: A<i32> = A(42); } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type with const generic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct A<const N: usize>; fn main() { let var/*caret*/ = A::<1>; } "
+      },
+      {
+       "kind": "string",
+       "value": "struct A<const N: usize>; fn main() { let var: A<1> = A::<1>; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let (a, b)/*caret*/ = (1, 2); } "
+      },
+      {
+       "kind": "string",
+       "value": " fn main() { let (a, b): (i32, i32) = (1, 2); } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>;\n        struct Bar<T>;\n        type Baz<T> = Foo<Bar<T>>;\n        fn foo<T>(c: &Baz<T>) {\n            let b/*caret*/ = c;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>;\n        struct Bar<T>;\n        type Baz<T> = Foo<Bar<T>>;\n        fn foo<T>(c: &Baz<T>) {\n            let b: &Baz<T> = c;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(S);\n\n        fn foo(c: S<u32>) {\n            let b/*caret*/ = c;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(S);\n\n        fn foo(c: S<u32>) {\n            let b: S = c;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable in expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let var = /*caret*/1; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable in expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let var = 1/*caret*/; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not inferred type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let var/*caret*/ = a; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type with not inferred type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct A<T>(T); fn main() { let var/*caret*/ = A(a); } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type with not inferred const generic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "struct A<const N: usize>; fn main() { let var/*caret*/ = A; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test anon type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n        fn foo() -> impl T { unimplemented!() }\n        fn main() {\n            let var/*caret*/ = foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n        fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, S};\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n        fn main() { let var: S = foo(); }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use crate::a::foo;\n        mod a {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n        fn main() { let var: S = foo(); }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try import unresolved type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use a::foo;\n            mod a {\n                struct S;\n                pub fn foo() -> S { S }\n            }\n            fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            use a::foo;\n            mod a {\n                struct S;\n                pub fn foo() -> S { S }\n            }\n            fn main() { let var: S = foo(); }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use crate::a::foo;\n            mod a {\n                pub struct S<T>(T);\n                pub struct P;\n                pub fn foo() -> S<P> { S(P) }\n            }\n            fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n            use crate::a::{foo, P, S};\n            mod a {\n                pub struct S<T>(T);\n                pub struct P;\n                pub fn foo() -> S<P> { S(P) }\n            }\n            fn main() { let var: S<P> = foo(); }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n            use crate::a::foo;\n            mod a {\n                pub struct S<T>(T);\n                pub struct P;\n                pub fn foo() -> S<P> { S(P) }\n            }\n            fn main() { let var: S<P> = foo(); }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, A};\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub type B = A;\n            pub fn foo() -> B { S }\n        }\n        fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, A, B};\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub type B = A;\n            pub fn foo() -> B { S }\n        }\n        fn main() { let var: B = foo(); }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use crate::a::{foo, A};\n        mod a {\n            pub struct S;\n            pub type A = S;\n            pub type B = A;\n            pub fn foo() -> B { S }\n        }\n        fn main() { let var: B = foo(); }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import skip default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn foo() -> S<R> { S(R) }\n        }\n        fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, S};\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn foo() -> S<R> { S(R) }\n        }\n        fn main() { let var: S = foo(); }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use crate::a::foo;\n        mod a {\n            pub struct R;\n            pub struct S<T = R>(T);\n            pub fn foo() -> S<R> { S(R) }\n        }\n        fn main() { let var: S = foo(); }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import std type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use a::foo;\n\n        mod a {\n            use std::collections::HashMap;\n            pub fn foo() -> HashMap<i32, i32> { HashMap::new() }\n        }\n        fn main() { let var/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::HashMap;\n        use a::foo;\n\n        mod a {\n            use std::collections::HashMap;\n            pub fn foo() -> HashMap<i32, i32> { HashMap::new() }\n        }\n        fn main() { let var: HashMap<i32, i32> = foo(); }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        use a::foo;\n\n        mod a {\n            use std::collections::HashMap;\n            pub fn foo() -> HashMap<i32, i32> { HashMap::new() }\n        }\n        fn main() { let var: HashMap<i32, i32> = foo(); }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let ref var/*caret*/ = 42; } "
+      },
+      {
+       "kind": "string",
+       "value": " fn main() { let ref var: i32 = 42; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref mut pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn main() { let ref mut var/*caret*/ = 42; } "
+      },
+      {
+       "kind": "string",
+       "value": " fn main() { let ref mut var: i32 = 42; } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import shadowed type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod m1 {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n        pub mod m2 { pub struct S; }\n        use m2::S;\n        use crate::m1::foo;\n        fn main() { let s/*caret*/ = foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod m1 {\n            pub struct S;\n            pub fn foo() -> S { S }\n        }\n        pub mod m2 { pub struct S; }\n        use m2::S;\n        use crate::m1::foo;\n        fn main() { let s: crate::m1::S = foo(); }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

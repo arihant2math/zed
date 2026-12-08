@@ -1,0 +1,473 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsLiteralSuffixCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsLiteralSuffixCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test i32 suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "123i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123i/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123i32/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test i64 suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1i64"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1i6/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1i64/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test u32 suffix before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "5u32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5u/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5u32/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usize suffix negative number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "-1usize"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = -1us/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = -1usize/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test isize suffix hex number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0xffisize"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0xffi/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0xffisize/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test f64 suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0f64"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1.0f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1.0f64/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0u8"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u8;\n        }\n\n        impl Foo for () {\n            const FOO: u8 = 0u/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u8;\n        }\n\n        impl Foo for () {\n            const FOO: u8 = 0u8/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion if no suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"1\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion if no suffix`() = checkNotContainsCompletion(possibleCompletions(\"1\"), \"\"\"\n        fn main() {\n            let a = 1/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion for string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"\\\"\\\"\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"\"/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for string literal`() = checkNotContainsCompletion(possibleCompletions(\"\\\"\\\"\"), \"\"\"\n        fn main() {\n            let a = \"\"/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion for boolean literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"true\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for boolean literal`() = checkNotContainsCompletion(possibleCompletions(\"true\"), \"\"\"\n        fn main() {\n            let a = true/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion for char literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"'c'\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'c'/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for char literal`() = checkNotContainsCompletion(possibleCompletions(\"'c'\"), \"\"\"\n        fn main() {\n            let a = 'c'/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no usize completion for i suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1usize"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1i/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion if in variable name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"1\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let 1/*caret*/ = 5\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion if in variable name`() = checkNotContainsCompletion(possibleCompletions(\"1\"), \"\"\"\n        fn main() {\n            let 1/*caret*/ = 5\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion if in struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"1\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            1/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion if in struct field`() = checkNotContainsCompletion(possibleCompletions(\"1\"), \"\"\"\n        struct S {\n            1/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion for octal literal and float suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0o3f32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0o3f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for float literal and integer suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0i64"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1.0i/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion for scientific notation and float suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1e5f32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1e5f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for scientific notation and integer suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1e5i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1e5i/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for already existing integer suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"1i32\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1i32i/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for already existing integer suffix`() = checkNotContainsCompletion(possibleCompletions(\"1i32\"), \"\"\"\n        fn main() {\n            let a = 1i32i/*caret*/\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test no completion for already existing float suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "possibleCompletions(\"1.0f64\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1.0f64f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for already existing float suffix`() = checkNotContainsCompletion(possibleCompletions(\"1.0f64\"), \"\"\"\n        fn main() {\n            let a = 1.0f64f/*caret*/\n        }\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "private fun possibleCompletions(prefix: String): List<String> {\n        val suffixes = TyInteger.NAMES + TyFloat.NAMES\n        return suffixes + suffixes.map { \"$prefix$it\" }\n    }"
+ ]
+}

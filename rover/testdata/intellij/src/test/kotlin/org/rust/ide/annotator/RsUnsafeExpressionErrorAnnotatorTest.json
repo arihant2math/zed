@@ -1,0 +1,414 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsUnsafeExpressionErrorAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsUnsafeExpressionErrorAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnsafeExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test extern static requires unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            static C: i32;\n        }\n\n        fn main() {\n            let a = <error descr=\"Use of extern static is unsafe and requires unsafe function or block [E0133]\">C</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe static mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static mut test : u8 = 0;\n\n        fn main() {\n            <error descr=\"Use of mutable static is unsafe and requires unsafe function or block [E0133]\">test</error> += 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            unsafe fn foo(&self) { return; }\n        }\n\n        fn main() {\n            let s = S;\n            <error descr=\"Call to unsafe function requires unsafe function or block [E0133]\">s.foo()</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            unsafe fn foo(&self) { return; }\n        }\n\n        fn main() {\n            {\n                let s = S;\n                <error descr=\"Call to unsafe function requires unsafe function or block [E0133]\">s.foo()</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() { return; }\n\n        fn main() {\n            <error>foo()</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test external ABI is unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { fn foo(); }\n\n        fn main() {\n            <error descr=\"Call to unsafe function requires unsafe function or block [E0133]\">foo()</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe {\n                {\n                    <UNSAFE_CODE descr=\"Call to unsafe function\">foo</UNSAFE_CODE>();\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is unsafe function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n\n        fn main() {\n            unsafe {\n                fn bar() {\n                    <error>foo()</error>;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer dereference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = <error descr=\"Dereference of raw pointer requires unsafe function or block [E0133]\">*char_ptr</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer dereference in unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = unsafe { <info descr=\"Unsafe dereference of raw pointer\">*char_ptr</info> };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer dereference in unsafe fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n        }\n        unsafe fn foo() {\n            let char_ptr: *const char = 42 as *const _;\n            let val = <info descr=\"Unsafe dereference of raw pointer\">*char_ptr</info>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function defined in wasm_bindgen extern block is not unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[wasm_bindgen]\n        extern {\n            fn foo();\n        }\n\n        fn main() {\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test access union field outside unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union Foo {\n            x: u32,\n            y: u64\n        }\n\n        fn main() {\n            let foo = Foo { x: 22 };\n            let a = /*error descr=\"Access to union field is unsafe and requires unsafe function or block [E0133]\"*/foo.x/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test access union field inside unsafe block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union Foo {\n            x: u32,\n            y: u64\n        }\n\n        fn main() {\n            let foo = Foo { x: 22 };\n            let a = unsafe { foo.x };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error only when use union field in assignment as left operand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union TTT {\n            v1: [u8; 2],\n            v2: u16,\n        }\n\n        fn test() {\n            let ttt = TTT { v2: 10 };\n            ttt.v1 = [1, 1];\n            let foo;\n            foo = /*error descr=\"Access to union field is unsafe and requires unsafe function or block [E0133]\"*/ttt.v1/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe asm macro call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       use std::arch::asm; // required since 1.59\n       fn main() {\n            <error descr=\"use of `asm!()` is unsafe and requires unsafe function or block [E0133]\">asm!(\"nop\")</error>;\n       }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test need unsafe asm macro expr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       use std::arch::asm; // required since 1.59\n       fn main() {\n            <error descr=\"use of `asm!()` is unsafe and requires unsafe function or block [E0133]\">asm!(\"nop\")</error>\n       }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a repeatedly defined asm macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! asm {\n            () => ()\n        }\n\n    //- lib.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n\n        fn main() {\n            asm!();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe intrinsics",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(core_intrinsics)]\n\n        use std::intrinsics::breakpoint;\n\n        fn main() {\n            <error descr=\"Call to unsafe function requires unsafe function or block [E0133]\">breakpoint()</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test safe intrinsics",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(core_intrinsics)]\n\n        use std::intrinsics::{add_with_overflow, likely};\n\n        fn main() {\n            if likely(true) {}\n            let x = add_with_overflow(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(listOf(RsColor.UNSAFE_CODE.testSeverity))\n    }"
+ ]
+}

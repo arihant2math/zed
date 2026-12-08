@@ -1,0 +1,1982 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/paste/RsConvertJsonToStructCopyPasteTest.kt",
+ "package": "org.rust.ide.typing.paste",
+ "class": "RsConvertJsonToStructCopyPasteTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test paste into string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {\n            let a = \"/*caret*/\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {\n            let a = \"{\"a\": null, \"b\": []}\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": null, \"b\": []}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste into function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {\n            {\"a\": null, \"b\": []}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": null, \"b\": []}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste into empty document",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\":  5}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste into module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            /*caret*/\n\n            struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        mod foo {\n            struct Root {\n                pub a: i64,\n            }\n\n            struct S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\":  5}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste reserved identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub r#type: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"type\":  5}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste invalid identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub _oi_d: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"$oi/d\":  5}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste numeric identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub _1: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"1\":  5}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        [1]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "[1]"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paste number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        1\n    "
+      },
+      {
+       "kind": "string",
+       "value": "1"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid json",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        {a:\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{a:"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicated struct keys",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: bool,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": true, \"a\": 0}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bool true field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: bool,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": true}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bool false field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: bool,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": false}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test integer field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": 0}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test float field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: f64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": 0.1}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: String,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": \"foo\"}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test null field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Option<_>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": null}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<_>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": []}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test integer array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<i64>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [1, 2, 3]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test null array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<Option<_>>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [null]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nullable type array 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<Option<i64>>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [1, null]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nullable type array 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<Option<i64>>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [null, 1]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested array in array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<Vec<i64>>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [[1], [2]]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested struct in array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub b: i64,\n        }\n\n        struct Root {\n            pub a: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [{\"b\": 5}, {\"b\": 4}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<_>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [1, true]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed array ignore encountered struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<_>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [1, true, {\"c\":  5}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: String,\n            pub b: i64,\n            pub bar: bool,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": \"foo\", \"b\": 1, \"bar\": true}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test object field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct A {\n            pub foo: i64,\n        }\n\n        struct Root {\n            pub a: A,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"foo\": 5}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test same object appears multiple times",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub foo: i64,\n        }\n\n        struct Root {\n            pub a: Struct,\n            pub b: Struct,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"foo\": 5}, \"b\":  {\"foo\": 3}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test same object appears multiple times with different field order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub bar: bool,\n            pub foo: i64,\n        }\n\n        struct Root {\n            pub a: Struct,\n            pub b: Struct,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"bar\": false, \"foo\": 5}, \"b\":  {\"foo\": 3, \"bar\": true}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fill struct name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo {\n            pub a: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": 0}"
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename struct references",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo {\n            pub b: i64,\n        }\n\n        struct Bar {\n            pub a: Foo,\n            pub b: Foo,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": {\"b\": 5}, \"b\": {\"b\": 5}}"
+      },
+      {
+       "kind": "string",
+       "value": "Foo\tBar\t"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct lowercase single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"field\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct lowercase multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub field: i64,\n            pub bar: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"field\": 1, \"bar\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct snake case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub my_long_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"my_long_field\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct snake case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub my_long_field: i64,\n            pub my_long_field_b: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"my_long_field\": 1, \"my_long_field_b\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct kebab case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"my-long-field\")]\n            pub my_long_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"my-long-field\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct kebab case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"my-long-field\")]\n            pub my_long_field: i64,\n            #[serde(rename = \"my-long-field-2\")]\n            pub my_long_field_2: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"my-long-field\": 1, \"my-long-field-2\": 2}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct camel case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"myLongField\")]\n            pub my_long_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"myLongField\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct camel case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"myLongField\")]\n            pub my_long_field: i64,\n            #[serde(rename = \"myLongFieldB\")]\n            pub my_long_field_b: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"myLongField\": 1, \"myLongFieldB\": 2}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct pascal case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"MyLongField\")]\n            pub my_long_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"MyLongField\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct pascal case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"MyLongField\")]\n            pub my_long_field: i64,\n            #[serde(rename = \"MyLongFieldB\")]\n            pub my_long_field_b: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"MyLongField\": 1, \"MyLongFieldB\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct upper case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"FIELD\")]\n            pub field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"FIELD\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct upper case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"FIELD\")]\n            pub field: i64,\n            #[serde(rename = \"BAR\")]\n            pub bar: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"FIELD\": 1, \"BAR\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct screaming snake case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"FOO_BAR\")]\n            pub foo_bar: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"FOO_BAR\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct screaming snake case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"FOO_BAR\")]\n            pub foo_bar: i64,\n            #[serde(rename = \"BAR_BAZ\")]\n            pub bar_baz: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"FOO_BAR\": 1, \"BAR_BAZ\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct screaming kebab case single field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"MY-LONG-FIELD\")]\n            pub my_long_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"MY-LONG-FIELD\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct screaming kebab case multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"MY-LONG-FIELD\")]\n            pub my_long_field: i64,\n            #[serde(rename = \"ANOTHER-FIELD\")]\n            pub another_field: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"MY-LONG-FIELD\": 1, \"ANOTHER-FIELD\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field with multiple conventions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"foo_bar-baz\")]\n            pub foo_bar_baz: i64,\n            #[serde(rename = \"bar_baz-foo\")]\n            pub bar_baz_foo: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo_bar-baz\": 1, \"bar_baz-foo\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct rename invalid fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            #[serde(rename = \"f@\")]\n            pub f: i64,\n            #[serde(rename = \"0\")]\n            pub _0: i64,\n            #[serde(rename = \"#\")]\n            pub _field: i64,\n            #[serde(rename = \"\\\"asd\\\"\")]\n            pub _asd: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"f@\": 1, \"0\": 1, \"#\": 1, \"\\\"asd\\\"\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct duplicated field names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        #[derive(Serialize, Deserialize)]\n        struct Root {\n            pub _0: i64,\n            #[serde(rename = \"0\")]\n            pub _0_0: i64,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"_0\": 1, \"0\": 1}"
+      },
+      {
+       "kind": "named",
+       "name": "hasSerde",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fill underscore types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo {\n            pub a: Option<u32>,\n            pub b: Vec<bool>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": null, \"b\": []}"
+      },
+      {
+       "kind": "string",
+       "value": "Foo\tu32\tbool\t"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow trailing commas",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub a: Vec<i64>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"a\": [1, 2, 3,],}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array disjoint types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: Option<i64>,\n            pub b: Option<i64>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"items\": [{\"a\": 1}, {\"b\":  2}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array one array is empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: Vec<String>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"items\": [{\"a\": []}, {\"a\": [\"a\", \"b\"]}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array one array contains null",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: Vec<Option<String>>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"items\": [{\"a\": [\"a\", null]}, {\"a\": [\"a\", \"b\"]}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array field with multiple types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: i64,\n            pub opt_field: Option<_>,\n            pub opt_field_2: Option<i64>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"items\": [{\"a\": 1, \"opt_field\": true}, {\"a\":  2}, {\"a\":  2, \"opt_field_2\": 2}, {\"a\":  2, \"opt_field\": 1}]}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array nested optional field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct A {\n            pub field1: i64,\n            pub optional: Option<i64>,\n        }\n\n        struct Struct {\n            pub a: A,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n  \"items\": [\n    {\n      \"a\": {\n        \"field1\": 1\n      }\n    },\n    {\n      \"a\": {\n        \"field1\": 1,\n        \"optional\": 2\n      }\n    }\n  ]\n}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array nested disjoint and optional keys",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct C {\n            pub field1: Option<i64>,\n            pub field2: Option<i64>,\n        }\n\n        struct A {\n            pub field1: Option<i64>,\n            pub optional: Option<i64>,\n        }\n\n        struct Struct {\n            pub a: A,\n            pub b: Option<i64>,\n            pub c: Option<C>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n  \"items\": [\n    {\n      \"a\": {\n        \"field1\": 1\n      },\n      \"b\": 5,\n      \"c\": {\n        \"field1\": 1\n      }\n    },\n    {\n      \"a\": {\n        \"field1\": 1,\n        \"optional\": 2\n      },\n      \"c\": {\n        \"field2\": 1\n      }\n    },\n    {\n      \"a\": {\n        \"optional\": 2\n      }\n    }\n  ]\n}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array containing null",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: String,\n            pub b: Option<i64>,\n        }\n\n        struct Root {\n            pub items: Vec<Option<Struct>>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n      \"items\": [\n        {\n          \"a\": \"1\"\n        },\n        {\n          \"a\": \"2\",\n          \"b\": 1\n        },\n        null,\n        null\n      ]\n    }"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array containing non-struct type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Root {\n            pub items: Vec<_>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n      \"items\": [\n        {\n          \"a\": \"1\"\n        },\n        {\n          \"a\": \"2\",\n          \"b\": 1\n        },\n        1\n      ]\n    }"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unify structs in array null field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub a: Option<String>,\n        }\n\n        struct Root {\n            pub items: Vec<Struct>,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n      \"items\": [\n        {\n          \"a\": \"1\"\n        },\n        {\n          \"a\": null\n        }\n      ]\n    }"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name for inner struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo {\n            pub a: i64,\n        }\n\n        struct Root {\n            pub foo: Foo,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo\": {\"a\":  5}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name for inner struct use camel case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct FooBar {\n            pub a: i64,\n        }\n\n        struct Root {\n            pub foo_bar: FooBar,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo_bar\": {\"a\":  5}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name conflicting names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo1 {\n            pub y: i64,\n        }\n\n        struct B {\n            pub foo: Foo1,\n        }\n\n        struct Foo {\n            pub x: i64,\n        }\n\n        struct A {\n            pub foo: Foo,\n        }\n\n        struct Root {\n            pub a: A,\n            pub b: B,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n  \"a\": {\n    \"foo\": { \"x\": 1 }\n  },\n  \"b\": {\n    \"foo\": { \"y\": 2 }\n  }\n}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name based on field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Bar {\n            pub bar_field: i64,\n        }\n\n        struct Foo {\n            pub foo_field: i64,\n        }\n\n        struct Root {\n            pub foo: Foo,\n            pub bar: Bar,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n  \"foo\": {\n    \"foo_field\": 1\n  },\n  \"bar\": {\n    \"bar_field\": 2\n  }\n}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name struct contained in multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Struct {\n            pub foo_field: i64,\n        }\n\n        struct Root {\n            pub foo: Struct,\n            pub bar: Struct,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\n  \"foo\": {\n    \"foo_field\": 1\n  },\n  \"bar\": {\n    \"foo_field\": 2\n  }\n}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not use names existing in file scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo;\n        struct Root;\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo;\n        struct Root;\n\n        struct Foo1 {\n            pub b: i64,\n            pub c: i64,\n        }\n\n        struct Root1 {\n            pub foo: Foo1,\n            pub b: bool,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo\": {\"b\": 1, \"c\": 2}, \"b\": true}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not use names existing in mod scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo1;\n        struct Root1;\n\n        mod foo {\n            struct Foo;\n            struct Root;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct Foo1;\n        struct Root1;\n\n        mod foo {\n            struct Foo;\n            struct Root;\n\n            struct Foo1 {\n                pub b: i64,\n                pub c: i64,\n            }\n\n            struct Root1 {\n                pub foo: Foo1,\n                pub b: bool,\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo\": {\"b\": 1, \"c\": 2}, \"b\": true}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name kebab case field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct FooBar {\n            pub field: i64,\n        }\n\n        struct Root {\n            pub foo_bar: FooBar,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"foo-bar\": {\"field\": 1}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest name invalid field name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCopyPasteTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct _1 {\n            pub field: i64,\n        }\n\n        struct Root {\n            pub _1: _1,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "{\"1_\": {\"field\": 1}}"
+      }
+     ],
+     "defined_in": "RsConvertJsonToStructCopyPasteTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doCopyPasteTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        @Language(\"JSON\") toPaste: String,\n        hasSerde: Boolean = false\n    ) = doTest(before, after, toPaste, hasSerde = hasSerde)",
+  "private fun doCopyPasteTestWithLiveTemplate(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        @Language(\"JSON\") toPaste: String,\n        toType: String,\n        hasSerde: Boolean = false\n    ) {\n        TemplateManagerImpl.setTemplateTesting(testRootDisposable)\n\n        doTest(before, after, toPaste, {\n            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()\n\n            assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n            myFixture.type(toType)\n            assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n        }, hasSerde)\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        @Language(\"JSON\") toPaste: String,\n        action: () -> Unit = {},\n        hasSerde: Boolean\n    ) {\n        val testProject = fileTreeFromText(before).create()\n        CopyPasteManager.getInstance().setContents(StringSelection(toPaste))\n\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        convertJsonWithSerdePresent(hasSerde) {\n            myFixture.performEditorAction(IdeActions.ACTION_PASTE)\n            action()\n        }\n\n        fileTreeFromText(after).assertEquals(myFixture.findFileInTempDir(\".\"))\n    }"
+ ]
+}

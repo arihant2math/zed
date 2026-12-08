@@ -1,0 +1,242 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsLintCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsLintCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAttributeCompletionTestBase",
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete inner attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(unused_var/*caret*/)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(unused_variables/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete outer attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_var/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_variables/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete clippy group at root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(clip/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(clippy::/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete clippy lints at root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "borrow_interior_mutable_const"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(borr/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete inside clippy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "identity_op"
+        },
+        {
+         "kind": "string",
+         "value": "flat_map_identity"
+        },
+        {
+         "kind": "string",
+         "value": "map_identity"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(clippy::ident/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete all in clippy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "all"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(clippy::al/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test warn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![warn(unused_var/*caret*/)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![warn(unused_variables/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused_var/*caret*/)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused_variables/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test forbid",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleAttributeCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![forbid(unused_var/*caret*/)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![forbid(unused_variables/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsAttributeCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete path with leading double colon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(::/*caret*/)]\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

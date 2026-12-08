@@ -1,0 +1,482 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddMissingSupertraitImplFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddMissingSupertraitImplFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        <selection>impl <error>B</error> for S</selection> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        impl <error>B/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        impl A for S {}\n\n        impl B/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait with items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type FOO;\n            const BAR: u32;\n            fn foo(&self);\n        }\n        trait B: A {}\n\n        struct S;\n\n        impl <error>B/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type FOO;\n            const BAR: u32;\n            fn foo(&self);\n        }\n        trait B: A {}\n\n        struct S;\n\n        impl A for S {\n            type FOO = <selection>()</selection>;\n            const BAR: u32 = 0;\n\n            fn foo(&self) {\n                todo!()\n            }\n        }\n\n        impl B for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple supertraits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        trait C: A + B {}\n\n        struct S;\n\n        impl <error>C/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        trait C: A + B {}\n\n        struct S;\n\n        impl A for S {}\n\n        impl B for S {}\n\n        impl C/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test grandparent supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n        trait C: B {}\n\n        struct S;\n\n        impl <error>C/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n        trait C: B {}\n\n        struct S;\n\n        impl B for S {}\n\n        impl A for S {}\n\n        impl C/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not implement supertrait multiple times",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n        trait C: B + A {}\n\n        struct S;\n\n        impl <error>C/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n        trait C: B + A {}\n\n        struct S;\n\n        impl B for S {}\n\n        impl A for S {}\n\n        impl C/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement supertrait multiple times with different generic arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B: A<u32> {}\n        trait C: B + A<bool> {}\n\n        struct S;\n\n        impl <error>C/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B: A<u32> {}\n        trait C: B + A<bool> {}\n\n        struct S;\n\n        impl B for S {}\n\n        impl A<u32> for S {}\n\n        impl A<bool> for S {}\n\n        impl C/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test already implemented trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        trait C: A + B {}\n\n        struct S;\n\n        impl B for S {}\n\n        impl <error>C/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n        trait C: A + B {}\n\n        struct S;\n\n        impl B for S {}\n\n        impl A for S {}\n\n        impl C/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implemented trait for specific generic argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {\n            fn foo(&self) -> T;\n        }\n        trait C<T>: A<T> {}\n\n        struct S;\n\n        impl <error>C<u32>/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {\n            fn foo(&self) -> T;\n        }\n        trait C<T>: A<T> {}\n\n        struct S;\n\n        impl A<u32> for S {\n            fn foo(&self) -> u32 {\n                <selection>todo!()</selection>\n            }\n        }\n\n        impl C<u32> for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait partially implemented for specific type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait C<T>: A<T> {}\n\n        struct S;\n\n        impl A<u32> for S {}\n\n        impl <R> <error>C<R>/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait C<T>: A<T> {}\n\n        struct S;\n\n        impl A<u32> for S {}\n\n        impl<R> A<R> for S {}\n\n        impl <R> C<R>/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type generic type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B<T>: A<T> {}\n\n        struct S<T>(T);\n\n        impl <R> <error>B<u32>/*caret*/</error> for S<R> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B<T>: A<T> {}\n\n        struct S<T>(T);\n\n        impl<R> A<u32> for S<R> {}\n\n        impl <R> B<u32> for S<R> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type specific type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B<T>: A<T> {}\n\n        struct S<T>(T);\n\n        impl <error>B<u32>/*caret*/</error> for S<bool> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B<T>: A<T> {}\n\n        struct S<T>(T);\n\n        impl A<u32> for S<bool> {}\n\n        impl B<u32> for S<bool> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T1<A> {}\n        trait T2<B>: T1<B> {}\n        trait T3<D>: T2<D> {}\n        trait T4<R>: T3<R> {}\n        trait T5<C>: T4<C> {}\n        trait T6<D>: T5<D> {}\n        trait T7<E>: T6<E> {}\n\n        struct S<T>(T);\n\n        impl <R> <error>T7<R>/*caret*/</error> for S<R> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T1<A> {}\n        trait T2<B>: T1<B> {}\n        trait T3<D>: T2<D> {}\n        trait T4<R>: T3<R> {}\n        trait T5<C>: T4<C> {}\n        trait T6<D>: T5<D> {}\n        trait T7<E>: T6<E> {}\n\n        struct S<T>(T);\n\n        impl<R> T6<R> for S<R> {}\n\n        impl<R> T5<R> for S<R> {}\n\n        impl<R> T4<R> for S<R> {}\n\n        impl<R> T3<R> for S<R> {}\n\n        impl<R> T2<R> for S<R> {}\n\n        impl<R> T1<R> for S<R> {}\n\n        impl <R> T7<R> for S<R> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter unused type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B<T>: A {}\n\n        struct S<T>(T);\n\n        impl <R> <error>B<R>/*caret*/</error> for S<u32> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B<T>: A {}\n\n        struct S<T>(T);\n\n        impl A for S<u32> {}\n\n        impl <R> B<R> for S<u32> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter unused where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B<T>: A {}\n\n        struct S<T>(T);\n\n        impl <R> <error>B<R>/*caret*/</error> for S<u32> where R: A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B<T>: A {}\n\n        struct S<T>(T);\n\n        impl A for S<u32> {}\n\n        impl <R> B<R> for S<u32> where R: A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait A {}\n            pub trait B: A {}\n        }\n\n        struct S;\n\n        impl <error>foo::B/*caret*/</error> for S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::A;\n\n        mod foo {\n            pub trait A {}\n            pub trait B: A {}\n        }\n\n        struct S;\n\n        impl A for S {}\n\n        impl foo::B/*caret*/ for S {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        mod foo {\n            pub trait A {}\n            pub trait B: A {}\n        }\n\n        struct S;\n\n        impl A for S {}\n\n        impl foo::B for S {}\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty supertrait with an impl for normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        impl <error>B/*caret*/</error> for <Struct as Trait>::Item {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        impl A for <Struct as Trait>::Item {}\n\n        impl B/*caret*/ for <Struct as Trait>::Item {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test grandparent supertrait with an impl for normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement missing supertrait(s)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        trait A {}\n        trait B: A {}\n        trait C: B {}\n\n        struct S;\n\n        impl A for S {}\n\n        impl <error>C/*caret*/</error> for <Struct as Trait>::Item {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        trait A {}\n        trait B: A {}\n        trait C: B {}\n\n        struct S;\n\n        impl A for S {}\n\n        impl B for <Struct as Trait>::Item {}\n\n        impl C/*caret*/ for <Struct as Trait>::Item {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

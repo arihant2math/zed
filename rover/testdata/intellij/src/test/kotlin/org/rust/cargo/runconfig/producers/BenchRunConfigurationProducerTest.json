@@ -1,0 +1,617 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/producers/BenchRunConfigurationProducerTest.kt",
+ "package": "org.rust.cargo.runconfig.producers",
+ "class": "BenchRunConfigurationProducerTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationProducerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test bench producer works for annotated functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for annotated functions`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test bench producer uses complete function path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n            mod foo_mod {\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer uses complete function path`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n            mod foo_mod {\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test bench producer disabled for non annotated functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"fn bench_foo() { /*caret*/assert!(true); }\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer disabled for non annotated functions`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"fn bench_foo() { /*caret*/assert!(true); }\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test bench producer remembers context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() {\n                    assert_eq!(2 + 2, 4);\n                }\n                 #[bench]\n                fn bench_bar() {\n                    assert_eq!(2 * 2, 4);\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "doTestRemembersContext",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoBenchRunConfigurationProducer",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "ctx1"
+      },
+      {
+       "kind": "code",
+       "text": "ctx2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer remembers context`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() {\n                    assert_eq!(2 + 2, 4);\n                }\n                 #[bench]\n                fn bench_bar() {\n                    assert_eq!(2 * 2, 4);\n                }\n            \"\"\").open()\n        }\n\n        val ctx1 = myFixture.findElementByText(\"+\", PsiElement::class.java)\n        val ctx2 = myFixture.findElementByText(\"*\", PsiElement::class.java)\n        doTestRemembersContext(CargoBenchRunConfigurationProducer(), ctx1, ctx2)\n    }"
+  },
+  {
+   "name": "test bench producer remembers context in test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                mod tests {\n                    fn foo() {\n                        let x = 2 + 2;\n                    }\n\n                    #[bench]\n                    fn bench_bar() {\n                        let x = 2 * 2;\n                    }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "doTestRemembersContext",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoBenchRunConfigurationProducer",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "ctx1"
+      },
+      {
+       "kind": "code",
+       "text": "ctx2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer remembers context in test mod`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[cfg(test)]\n                mod tests {\n                    fn foo() {\n                        let x = 2 + 2;\n                    }\n\n                    #[bench]\n                    fn bench_bar() {\n                        let x = 2 * 2;\n                    }\n                }\n            \"\"\").open()\n        }\n\n        val ctx1 = myFixture.findElementByText(\"+\", PsiElement::class.java)\n        val ctx2 = myFixture.findElementByText(\"*\", PsiElement::class.java)\n        doTestRemembersContext(CargoBenchRunConfigurationProducer(), ctx1, ctx2)\n    }"
+  },
+  {
+   "name": "test bench producer works for modules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    #[bench] fn bar() {}\n\n                    #[bench] fn baz() {}\n\n                    fn quux() {/*caret*/}\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for modules`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    #[bench] fn bar() {}\n\n                    #[bench] fn baz() {}\n\n                    fn quux() {/*caret*/}\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test bench producer works for module declarations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            file(\"src/tests.rs\", \"\"\"\n                #[bench]\n                fn bench() {}\n            \"\"\")\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod tests/*caret*/;\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsModDeclItem"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for module declarations`() {\n        testProject {\n            file(\"src/tests.rs\", \"\"\"\n                #[bench]\n                fn bench() {}\n            \"\"\")\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod tests/*caret*/;\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsModDeclItem>()\n    }"
+  },
+  {
+   "name": "test bench producer works for nested modules 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[bench] fn bar() {}\n\n                        #[bench] fn baz() {}\n\n                        fn quux() { /*caret*/ }\n                    }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for nested modules 1`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[bench] fn bar() {}\n\n                        #[bench] fn baz() {}\n\n                        fn quux() { /*caret*/ }\n                    }\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test bench producer works for nested modules 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[bench] fn bar() {}\n\n                        #[bench] fn baz() {}\n                    }\n                    fn quux() { /*caret*/ }\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for nested modules 2`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                mod foo {\n                    mod bar {\n                        #[bench] fn bar() {}\n\n                        #[bench] fn baz() {}\n                    }\n                    fn quux() { /*caret*/ }\n                }\n            \"\"\").open()\n        }\n        checkOnTopLevel<RsMod>()\n    }"
+  },
+  {
+   "name": "test bench producer works for files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/foo.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnElement",
+     "type_args": [
+      "RsFile"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for files`() {\n        testProject {\n            bench(\"foo\", \"benches/foo.rs\").open()\n        }\n        checkOnElement<RsFile>()\n    }"
+  },
+  {
+   "name": "test bench producer works for root module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench] fn bar() {}\n\n                #[bench] fn baz() {}\n\n                fn quux() {/*caret*/}\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for root module`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench] fn bar() {}\n\n                #[bench] fn baz() {}\n\n                fn quux() {/*caret*/}\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test meaningful bench configuration name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"mod bar;\")\n            file(\"src/bar/mod.rs\", \"\"\"\n                mod tests {\n                    fn quux() /*caret*/{}\n\n                    #[bench] fn baz() {}\n                }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test meaningful bench configuration name`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"mod bar;\")\n            file(\"src/bar/mod.rs\", \"\"\"\n                mod tests {\n                    fn quux() /*caret*/{}\n\n                    #[bench] fn baz() {}\n                }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test bench producer adds bin name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"src/bin/foo.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer adds bin name`() {\n        testProject {\n            bin(\"foo\", \"src/bin/foo.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test bench configuration uses default environment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "modifyTemplateConfiguration",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench configuration uses default environment`() {\n        testProject {\n            lib(\"foo\", \"src/lib.rs\", \"\"\"\n                #[bench]\n                fn bench_foo() { as/*caret*/sert!(true); }\n            \"\"\").open()\n        }\n\n        modifyTemplateConfiguration {\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }\n\n        checkOnTopLevel<RsFunction>()\n    }"
+  },
+  {
+   "name": "test bench producer works for multiple files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/bar.rs\", \"\"\"\n                #[bench] fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/baz.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "file1"
+      },
+      {
+       "kind": "code",
+       "text": "file2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for multiple files`() {\n        testProject {\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/bar.rs\", \"\"\"\n                #[bench] fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"benches/foo.rs\")\n        val file1 = myFixture.file\n        openFileInEditor(\"benches/baz.rs\")\n        val file2 = myFixture.file\n        checkOnFiles(file1, file2)\n    }"
+  },
+  {
+   "name": "test bench producer ignores selected files that contain no benches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/bar.rs\", \"\"\"\n                fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/bar.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "file1"
+      },
+      {
+       "kind": "code",
+       "text": "file2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer ignores selected files that contain no benches`() {\n        testProject {\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/bar.rs\", \"\"\"\n                fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"benches/foo.rs\")\n        val file1 = myFixture.file\n        openFileInEditor(\"benches/bar.rs\")\n        val file2 = myFixture.file\n        checkOnFiles(file1, file2)\n    }"
+  },
+  {
+   "name": "test bench producer works for benches source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "sourceRoot"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for benches source root`() {\n        testProject {\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"benches/foo.rs\")\n        val sourceRoot = myFixture.file.containingDirectory\n        checkOnFiles(sourceRoot)\n    }"
+  },
+  {
+   "name": "test bench producer works for directories inside benches source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/dir/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/dir/bar.rs\", \"\"\"\n                fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/dir/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/dir/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer works for directories inside benches source root`() {\n        testProject {\n            bench(\"foo\", \"benches/dir/foo.rs\", \"\"\"\n                #[bench] fn bench_foo() {}\n            \"\"\")\n\n            bench(\"bar\", \"benches/dir/bar.rs\", \"\"\"\n                fn bench_bar() {}\n            \"\"\")\n\n            bench(\"baz\", \"benches/dir/baz.rs\", \"\"\"\n                #[bench] fn bench_baz() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"benches/dir/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  },
+  {
+   "name": "test bench producer doesn't works for directories without benches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                fn foo() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkOnFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dir"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench producer doesn't works for directories without benches`() {\n        testProject {\n            bench(\"foo\", \"benches/foo.rs\", \"\"\"\n                fn foo() {}\n            \"\"\")\n        }\n\n        openFileInEditor(\"benches/foo.rs\")\n        val dir = myFixture.file.containingDirectory\n        checkOnFiles(dir)\n    }"
+  }
+ ],
+ "helpers": []
+}

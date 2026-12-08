@@ -1,0 +1,1410 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RenameTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RenameTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod b {\n                pub fn /*caret*/foo() {}\n\n                fn bar() {\n                    foo()\n                }\n            }\n\n            use self::b::foo;\n\n            fn bar() {\n                foo()\n            }\n        }\n\n        fn foo() { }\n\n        fn bar() {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod b {\n                pub fn spam() {}\n\n                fn bar() {\n                    spam()\n                }\n            }\n\n            use self::b::spam;\n\n            fn bar() {\n                spam()\n            }\n        }\n\n        fn foo() { }\n\n        fn bar() {\n            foo()\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function with quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn fo/*caret*/o() { foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() { bar(); }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { /*caret*/foo: i32 }\n\n        fn main() {\n            let x = S { foo: 92 };\n            println!(\"{}\", x.foo);\n            let S { foo } = x;\n            let foo = 62;\n            S { foo };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { spam: i32 }\n\n        fn main() {\n            let x = S { spam: 92 };\n            println!(\"{}\", x.spam);\n            let S { spam: foo } = x;\n            let foo = 62;\n            S { spam: foo };\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat binding in let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n        fn main() {\n            let S { ref foo } = S { foo: 92 };\n            let x = foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n        fn main() {\n            let S { foo: ref spam } = S { foo: 92 };\n            let x = spam;\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat binding in fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n        fn test(S { foo }:S) {\n            let x = foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n        fn test(S { foo: spam }:S) {\n            let x = spam;\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field initialization shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n\n        fn main() {\n            let /*caret*/foo = 92;\n            let x = S { foo };\n            println!(\"{}\", x.foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32 }\n\n        fn main() {\n            let spam = 92;\n            let x = S { foo: spam };\n            println!(\"{}\", x.foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'foo>(a: &/*caret*/'foo u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'bar>(a: &'bar u32) {}\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename lifetime without quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "baz"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'foo>(a: &/*caret*/'foo u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'baz>(a: &'baz u32) {}\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*caret*/'foo: loop { break 'foo }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'bar: loop { break 'bar }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename file`() = checkByDirectory(\"\"\"\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\", \"\"\"\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+  },
+  {
+   "name": "test rename mod declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = mod.reference.resolve()!!\n        myFixture.renameElement(file, \"bar\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename mod declaration`() = checkByDirectory(\"\"\"\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\", \"\"\"\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\") {\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = mod.reference.resolve()!!\n        myFixture.renameElement(file, \"bar\")\n    }"
+  },
+  {
+   "name": "test rename file to mod_rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use r#mod::Spam;\n        mod r#mod;\n\n        fn main() { let _ = Spam::Quux; }\n    //- mod.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"mod.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename file to mod_rs`() = checkByDirectory(\"\"\"\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\", \"\"\"\n    //- main.rs\n        use r#mod::Spam;\n        mod r#mod;\n\n        fn main() { let _ = Spam::Quux; }\n    //- mod.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"mod.rs\")\n    }"
+  },
+  {
+   "name": "test rename mod declaration for dir module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo/mod.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar/mod.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = mod.reference.resolve()!!\n        myFixture.renameElement(file, \"bar\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename mod declaration for dir module`() = checkByDirectory(\"\"\"\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo/mod.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\", \"\"\"\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar/mod.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\") {\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = mod.reference.resolve()!!\n        myFixture.renameElement(file, \"bar\")\n    }"
+  },
+  {
+   "name": "test rename dir for dir module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo/mod.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar/mod.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = myFixture.configureFromTempProjectFile(\"foo/mod.rs\")\n        myFixture.renameElement(file, \"bar\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename dir for dir module`() = checkByDirectory(\"\"\"\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n\n        fn main() { let _ = Spam::Quux; }\n    //- foo/mod.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\", \"\"\"\n    //- main.rs\n        use bar::Spam;\n        mod bar;\n\n        fn main() { let _ = Spam::Quux; }\n    //- bar/mod.rs\n        pub enum Spam { Quux, Eggs }\n    \"\"\") {\n        val mod = myFixture.configureFromTempProjectFile(\"main.rs\").descendantsOfType<RsModDeclItem>().single()\n        check(mod.name == \"foo\")\n        val file = myFixture.configureFromTempProjectFile(\"foo/mod.rs\")\n        myFixture.renameElement(file, \"bar\")\n    }"
+  },
+  {
+   "name": "test do not invoke rename refactoring for directory outside of cargo project",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EmptyDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "RsDirectoryRenameProcessor.Testmarks.RustDirRenameHandler.checkNotHit",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            myFixture.renameElement(dir, \"dir2\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(EmptyDescriptor::class)\n    fun `test do not invoke rename refactoring for directory outside of cargo project`() {\n        val dir = myFixture.tempDirFixture.findOrCreateDir(\"dir\").toPsiDirectory(project)!!\n        RsDirectoryRenameProcessor.Testmarks.RustDirRenameHandler.checkNotHit {\n            myFixture.renameElement(dir, \"dir2\")\n        }\n    }"
+  },
+  {
+   "name": "test rename file to keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        use foo::bar;\n\n        fn main() {\n            bar();\n        }\n    //- foo.rs\n        pub fn bar() { println!(\"Bar\"); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod r#match;\n        use r#match::bar;\n\n        fn main() {\n            bar();\n        }\n    //- match.rs\n        pub fn bar() { println!(\"Bar\"); }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"match\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename file to keyword`() = checkByDirectory(\"\"\"\n    //- main.rs\n        mod foo;\n        use foo::bar;\n\n        fn main() {\n            bar();\n        }\n    //- foo.rs\n        pub fn bar() { println!(\"Bar\"); }\n    \"\"\", \"\"\"\n    //- main.rs\n        mod r#match;\n        use r#match::bar;\n\n        fn main() {\n            bar();\n        }\n    //- match.rs\n        pub fn bar() { println!(\"Bar\"); }\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"match\")\n    }"
+  },
+  {
+   "name": "test does not rename lambda parameter shadowed in an outer comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "new_name"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let param = 123;\n            vec![\"abc\"].iter().inspect(|param/*caret*/| {\n                println!(\"{}\", param);\n                // Prints out `param`.\n            });\n            // `param` printed out.\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let param = 123;\n            vec![\"abc\"].iter().inspect(|new_name| {\n                println!(\"{}\", new_name);\n                // Prints out `new_name`.\n            });\n            // `param` printed out.\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename raw identifier 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            r#foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn main() {\n            bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename raw identifier 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "match"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn r#match() {}\n        fn main() {\n            r#match();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test handle file references in include macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            include!(\"foo.rs\");\n        //- foo.rs\n            fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            include!(\"bar.rs\");\n        //- bar.rs\n            fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test handle file references in include macro`() = checkByDirectory(\"\"\"\n        //- main.rs\n            include!(\"foo.rs\");\n        //- foo.rs\n            fn foo() {}\n    \"\"\", \"\"\"\n        //- main.rs\n            include!(\"bar.rs\");\n        //- bar.rs\n            fn foo() {}\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+  },
+  {
+   "name": "test handle file references in path attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            #[path = \"foo.rs\"]\n            mod baz;\n        //- foo.rs\n            fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            #[path = \"bar.rs\"]\n            mod baz;\n        //- bar.rs\n            fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test handle file references in path attribute`() = checkByDirectory(\"\"\"\n        //- main.rs\n            #[path = \"foo.rs\"]\n            mod baz;\n        //- foo.rs\n            fn foo() {}\n    \"\"\", \"\"\"\n        //- main.rs\n            #[path = \"bar.rs\"]\n            mod baz;\n        //- bar.rs\n            fn foo() {}\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.rs\")\n        myFixture.renameElement(file, \"bar.rs\")\n    }"
+  },
+  {
+   "name": "test base function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn foo/*caret*/();\n        }\n        impl T for S {\n            fn foo() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn spam();\n        }\n        impl T for S {\n            fn spam() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "SPAM"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            const A/*caret*/: i32;\n        }\n        impl T for S {\n            const A: i32 = 42;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            const SPAM: i32;\n        }\n        impl T for S {\n            const SPAM: i32 = 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "SPAM"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type A/*caret*/;\n        }\n        impl T for S {\n            type A = ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type SPAM;\n        }\n        impl T for S {\n            type SPAM = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            fn foo();\n        }\n        impl T for S {\n            fn foo/*caret*/() {}\n        }\n        impl T for S {\n            fn foo() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            fn spam();\n        }\n        impl T for S {\n            fn spam() {}\n        }\n        impl T for S {\n            fn spam() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "SPAM"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            const A: i32;\n        }\n        impl T for S1 {\n            const A/*caret*/: i32 = 42;\n        }\n        impl T for S2 {\n            const A: i32 = 42;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            const SPAM: i32;\n        }\n        impl T for S1 {\n            const SPAM: i32 = 42;\n        }\n        impl T for S2 {\n            const SPAM: i32 = 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "SPAM"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            type A;\n        }\n        impl T for S1 {\n            type A/*caret*/ = ();\n        }\n        impl T for S2 {\n            type A = ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        trait T {\n            type SPAM;\n        }\n        impl T for S1 {\n            type SPAM = ();\n        }\n        impl T for S2 {\n            type SPAM = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change file type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByDirectory",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.txt\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val file = myFixture.configureFromTempProjectFile(\"foo.txt\")\n        myFixture.renameElement(file, \"foo.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change file type`() = checkByDirectory(\"\"\"\n    //- foo.txt\n        fn foo() {}\n    \"\"\", \"\"\"\n    //- foo.rs\n        fn foo() {}\n    \"\"\") {\n        val file = myFixture.configureFromTempProjectFile(\"foo.txt\")\n        myFixture.renameElement(file, \"foo.rs\")\n    }"
+  },
+  {
+   "name": "test rename reference inside a macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        struct Foo;\n        foo! { type T = /*caret*/Foo; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        struct Spam;\n        foo! { type T = Spam; }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use initialization shorthand after rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(/*caret*/foo: u32) -> Foo {\n            Foo {\n                value: foo\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(value: u32) -> Foo {\n            Foo {\n                value\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use initialization shorthand after rename with comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(/*caret*/foo: u32) -> Foo {\n            Foo {\n                value: /* comment */ foo\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(value: u32) -> Foo {\n            Foo {\n                value /* comment */\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't use initialization shorthand after rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(/*caret*/foo: u32) -> Foo {\n            Foo {\n                value: foo\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32\n        }\n        fn bar(bar: u32) -> Foo {\n            Foo {\n                value: bar\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't use initialization shorthand after rename 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32,\n        }\n\n        fn bar(/*caret*/bar: u32) -> Foo {\n            Foo {\n                value: foo(bar),\n            }\n        }\n        fn foo(value: u32) -> u32 { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            value: u32,\n        }\n\n        fn bar(value: u32) -> Foo {\n            Foo {\n                value: foo(value),\n            }\n        }\n        fn foo(value: u32) -> u32 { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't use initialization shorthand after rename 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "value2"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { value: u32 }\n        fn bar() -> Foo {\n            const /*caret*/value: i32 = 1;\n            Foo { value }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { value: u32 }\n        fn bar() -> Foo {\n            const value2: i32 = 1;\n            Foo { value: value2 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can't use initialization shorthand after rename 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "value2"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> { value: T }\n        fn bar() -> Foo {\n            fn /*caret*/value() {}\n            Foo { value }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> { value: T }\n        fn bar() -> Foo {\n            fn value2() {}\n            Foo { value: value2 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename variable with variable conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let a = 1;\n            let b/*caret*/ = 1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Variable `a` is already declared in function `test`"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename variable with parameter conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(a: u32) {\n            let b/*caret*/ = 1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Parameter `a` is already declared in function `test`"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename variable with binding conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn test(S { a }: S) {\n            let b/*caret*/ = 1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Binding `a` is already declared in function `test`"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename variable multiple conflicts",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn test(S { a }: S) {\n            let a = 1;\n            let b/*caret*/ = 1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Binding `a` is already declared in function `test`"
+        },
+        {
+         "kind": "string",
+         "value": "Variable `a` is already declared in function `test`"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename parameter with variable conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestWithConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(b/*caret*/: u32) {\n            let a = 1;\n            let c = 1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Variable `a` is already declared in function `test`"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename variable nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let a = 1;\n            fn foo() {\n                let b/*caret*/ = 1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let a = 1;\n            fn foo() {\n                let a = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename macro metavar",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "b"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i/*caret*/:item) => { $ i }; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ b:item) => { $ b }; }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename function expanded from declarative macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        foo! {\n            fn foo() {}\n        }\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        foo! {\n            fn bar() {}\n        }\n        fn main() {\n            bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename lifetime in function expanded from declarative macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'b"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        foo! {\n            fn foo<'a/*caret*/>() { let a: &'a i32; }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i }; }\n        foo! {\n            fn foo<'b>() { let a: &'b i32; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test base function expanded from declarative macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "spam"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ i:item)*) => { $($ i)* }; }\n        struct S;\n        foo! {\n            trait T {\n                fn foo/*caret*/();\n            }\n            impl T for S {\n                fn foo() {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($($ i:item)*) => { $($ i)* }; }\n        struct S;\n        foo! {\n            trait T {\n                fn spam();\n            }\n            impl T for S {\n                fn spam() {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename function expanded from attr proc macro",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        fn foo() {}\n\n        fn main() {\n            foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        fn bar() {}\n\n        fn main() {\n            bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename struct expanded from attr proc macro (the name in the attr)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_declare_struct_with_name;\n\n        #[attr_declare_struct_with_name(Foo)]\n        fn foo() {}\n\n        fn main() {\n            let _: Foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_declare_struct_with_name;\n\n        #[attr_declare_struct_with_name(Bar)]\n        fn foo() {}\n\n        fn main() {\n            let _: Bar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename different crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn foo() {}\n    //- main.rs\n        fn main() {\n            test_package::/*caret*/foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn bar() {}\n    //- main.rs\n        fn main() {\n            test_package::bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename derive proc macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(Foo)]\n        pub fn func(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::Foo;\n        #[derive(/*caret*/Foo)]\n        struct Struct {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(Bar)]\n        pub fn func(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::Bar;\n        #[derive(Bar)]\n        struct Struct {}\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path inside doc link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// 1 [link1](foo)\n        /// 2 [link2]\n        ///\n        /// [link2]: foo\n        fn test() {}\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// 1 [link1](bar)\n        /// 2 [link2]\n        ///\n        /// [link2]: bar\n        fn test() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RenameTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        newName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = checkByText(before, after) {\n        myFixture.renameElement(myFixture.elementAtCaret, newName, true, true)\n    }",
+  "private fun doTestByFileTree(\n        newName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = checkByDirectory(before, after) {\n        myFixture.configureFromTempProjectFile(it.fileWithCaret)\n        myFixture.renameElementAtCaret(newName)\n    }",
+  "private fun doTestWithConflicts(\n        newName: String,\n        @Language(\"Rust\") code: String,\n        conflicts: Set<String>\n    ) {\n        try {\n            doTest(newName, code, code)\n            error(\"Conflicts $conflicts missing\")\n        }\n        catch (e: BaseRefactoringProcessor.ConflictsInTestsException) {\n            assertEquals(e.messages.toSet(), conflicts)\n        }\n    }"
+ ]
+}

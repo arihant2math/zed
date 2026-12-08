@@ -1,0 +1,117 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsFunctionSignatureSyntaxTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsFunctionSignatureSyntaxTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0045 error when use variadic parameter on non-C ABI",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"Rust\" {\n            /*error descr=\"C-variadic function must have a compatible calling convention, like `C` or `cdecl` [E0045]\"*/fn foo(x: u8, ...);/*error**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0045 no error when use variadic parameter on C ABI",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn foo (x: u8, ...);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0045 no error when use variadic parameter on cdecl ABI",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"cdecl\" {\n            fn foo (x: u8, ...);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0045 no error when use variadic parameter on default ABI",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            fn foo (x: u8, ...);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0045 no error when use variadic parameter in extern function declaration",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(c_variadic)]\n        unsafe extern fn foo(x: u8, ...) -> bool {\n            x == 1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

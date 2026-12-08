@@ -1,0 +1,202 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RemoveMetaItemFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RemoveMetaItemFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAttrErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test single item",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove feature `managed_boxes`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(<error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes/*caret*/</error>)]\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two items left",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove feature `managed_boxes`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(<error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes/*caret*/</error>, <error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes</error>)]\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(managed_boxes)]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two items right",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove feature `managed_boxes`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(<error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes</error>, <error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes/*caret*/</error>)]\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(managed_boxes)]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature is not removed",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0.9.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove feature `managed_boxes`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(managed_boxes/*caret*/)]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature inside cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove feature `managed_boxes`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(intellij_rust, feature(<error descr=\"Feature `managed_boxes` has been removed [E0557]\">managed_boxes/*caret*/</error>))]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

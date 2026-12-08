@@ -1,0 +1,508 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionFilteringTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionFilteringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unsatisfied bound filtered 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound> Trait1 for T {}\n        impl<T> Trait2 for T {}\n        struct S;\n        fn main() { S./*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound> Trait1 for T {}\n        impl<T> Trait2 for T {}\n        struct S;\n        fn main() { S.bar()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsatisfied bound filtered 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound1 {}\n        trait Bound2 {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound1> Trait1 for T {}\n        impl<T: Bound2> Trait2 for T {}\n        struct S;\n        impl Bound1 for S {}\n        fn main() { S./*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound1 {}\n        trait Bound2 {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound1> Trait1 for T {}\n        impl<T: Bound2> Trait2 for T {}\n        struct S;\n        impl Bound1 for S {}\n        fn main() { S.foo()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsatisfied bound filtered 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound1 {}\n        trait Bound2 {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound1> Trait1 for T {}\n        impl<T: Bound2> Trait2 for T {}\n        struct S;\n        impl Bound1 for S {}\n        fn foo(a: &S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound1 {}\n        trait Bound2 {}\n        trait Trait1 { fn foo(&self) {} }\n        trait Trait2 { fn bar(&self) {} }\n        impl<T: Bound1> Trait1 for T {}\n        impl<T: Bound2> Trait2 for T {}\n        struct S;\n        impl Bound1 for S {}\n        fn foo(a: &S) { a.foo()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsatisfied bound not filtered for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait { fn foo(&self) {} }\n        impl<T: Bound> Trait for S1<T> {}\n        struct S1<T>(T);\n        fn main() { S1(SomeUnknownType).f/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait { fn foo(&self) {} }\n        impl<T: Bound> Trait for S1<T> {}\n        struct S1<T>(T);\n        fn main() { S1(SomeUnknownType).foo()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsatisfied bound not filtered for unconstrained type var",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait { fn foo(&self) {} }\n        impl<T: Bound> Trait for S1<T> {}\n        struct S1<T>(T);\n        fn ty_var<T>() -> T { unimplemented!() }\n        fn main() { S1(ty_var()).f/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait { fn foo(&self) {} }\n        impl<T: Bound> Trait for S1<T> {}\n        struct S1<T>(T);\n        fn ty_var<T>() -> T { unimplemented!() }\n        fn main() { S1(ty_var()).foo()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsatisfied bound path filtering",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait1 { fn foo(){} }\n        trait Trait2 { fn bar() {} }\n        impl<T: Bound> Trait1 for T {}\n        impl<T> Trait2 for T {}\n        struct S;\n        fn main() { S::/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Bound {}\n        trait Trait1 { fn foo(){} }\n        trait Trait2 { fn bar() {} }\n        impl<T: Bound> Trait1 for T {}\n        impl<T> Trait2 for T {}\n        struct S;\n        fn main() { S::bar()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method is not filtered by Sync+Send bounds",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait { fn foo(&self) {} }\n        impl<T: Sync + Send> Trait for T {}\n        fn main() { S.fo/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait { fn foo(&self) {} }\n        impl<T: Sync + Send> Trait for T {}\n        fn main() { S.foo()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { fn bar() {} }\n        fn main() {\n            foo::ba/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { mod bar {} }\n        fn main() {\n            foo::ba/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { enum MyEnum {} }\n        fn main() {\n            foo::MyEn/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private method 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S { fn bar(&self) {} }\n        }\n        fn main() {\n            foo::S.b/*caret*/()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S { fn bar(&self) {} }\n        }\n        fn main() {\n            foo::S.b/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {\n                field: i32\n            }\n        }\n        fn bar(s: S) {\n            s.f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public item reexported with restricted visibility 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod inner1 {\n            pub mod inner2 {\n                pub fn foo() {}\n                pub(in crate::inner1) use foo as bar;\n            }\n        }\n        fn main() {\n            crate::inner1::inner2::ba/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public item reexported with restricted visibility 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar2"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod inner1 {\n            pub mod inner2 {\n                pub fn bar1() {}\n                pub(in crate::inner1) use bar1 as bar2;\n            }\n            fn main() {\n                crate::inner1::inner2::ba/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private reexport of public function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub fn foo() {}\n        }\n        mod mod2 {\n            use crate::mod1::foo as bar;\n        }\n\n        fn main() {\n            mod2::b/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion on empty mod 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! empty { () => {}; }\n        mod foo {}\n        pub use foo::empt/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion on empty mod 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n        pub use foo::asser/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 3694",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S { field: i32 }\n            fn bar(s: S) {\n                s./*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S { field: i32 }\n            fn bar(s: S) {\n                s.field/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc(hidden) item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            pub struct MyStruct;\n        }\n        fn main() {\n            foo::My/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc(hidden) item from the same module isn't filtered",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(hidden)]\n        struct MyStruct;\n        fn main() {\n            My/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc(hidden)]\n        struct MyStruct;\n        fn main() {\n            MyStruct/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived method is not completed if the derived trait is not implemented to type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"clone\"]  pub trait Clone { fn clone(&self) -> Self; }\n        struct X; // Not `Clone`\n        #[derive(Clone)]\n        struct S<T>(T);\n        fn main() {\n            S(X).cl/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived method is not completed UFCS if the derived trait is not implemented to type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"clone\"]  pub trait Clone { fn clone(&self) -> Self; }\n        struct X; // Not `Clone`\n        #[derive(Clone)]\n        struct S<T>(T);\n        fn main() {\n            <S<X>>::cl/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait implementation on multiple dereference levels",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn foo(&self); }\n\n        impl T for S { fn foo(&self) {} }\n        impl T for &S { fn foo(&self) {} }\n\n        fn main(a: &S) {\n            a.f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn foo(&self); }\n\n        impl T for S { fn foo(&self) {} }\n        impl T for &S { fn foo(&self) {} }\n\n        fn main(a: &S) {\n            a.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter by a bound unsatisfied because of a negative impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait Sync {}\n        struct S<T> { value: T }\n        impl<T: Sync> S<T> { fn foo1(&self) {} }\n        impl<T> S<T> { fn foo2(&self) {} }\n        struct S0;\n        impl !Sync for S0 {}\n        fn main1(v: S<S0>) {\n            v.fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        auto trait Sync {}\n        struct S<T> { value: T }\n        impl<T: Sync> S<T> { fn foo1(&self) {} }\n        impl<T> S<T> { fn foo2(&self) {} }\n        struct S0;\n        impl !Sync for S0 {}\n        fn main1(v: S<S0>) {\n            v.foo2()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

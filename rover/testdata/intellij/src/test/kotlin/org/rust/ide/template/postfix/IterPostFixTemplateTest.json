@@ -1,0 +1,136 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/IterPostFixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "IterPostFixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "IterPostFixTemplateTestBase",
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "string",
+   "value": "iter"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "IterPostFixTemplateTestBase",
+   "kind": "abstract class",
+   "base_classes": [
+    "RsPostfixTemplateTest",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "IterPostfixTemplate::class"
+    },
+    {
+     "kind": "code",
+     "text": "key"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test non iterable expr",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTestNotApplicable",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n            let b = 5;\n            b./*caret*/\n        "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "test iterable expr",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            v.iter().$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main(){\n            let v = vec![1, 2, 3];\n            for x in v.iter() {\n                /*caret*/\n            }\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test iterable expr`() = doTest(\"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            v.iter().$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            for x in v.iter() {\n                /*caret*/\n            }\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test intoIterable expr",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main(){\n            let v = vec![1, 2, 3];\n            for x in v {\n                /*caret*/\n            }\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test intoIterable expr`() = doTest(\"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main(){\n            let v = vec![1, 2, 3];\n            for x in v {\n                /*caret*/\n            }\n        }\n    \"\"\")"
+    }
+   ],
+   "helpers": []
+  },
+  {
+   "class": "ForPostFixTemplateTest",
+   "kind": "class",
+   "base_classes": [
+    "IterPostFixTemplateTestBase",
+    "RsPostfixTemplateTest",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "string",
+     "value": "for"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

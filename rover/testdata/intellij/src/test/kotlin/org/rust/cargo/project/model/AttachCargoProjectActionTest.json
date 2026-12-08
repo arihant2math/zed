@@ -1,0 +1,344 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/AttachCargoProjectActionTest.kt",
+ "package": "org.rust.cargo.project.model",
+ "class": "AttachCargoProjectActionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test attach cargo project via root directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ActionPlaces.PROJECT_VIEW_POPUP"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "rootDir"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Failed to attach project in `$rootDir`\""
+      },
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test attach cargo project via root directory`() {\n        val testProject = buildProject {\n            dir(\"dir\", cargoProjectSupplier)\n        }\n\n        val rootDir = testProject.file(\"dir\")\n        testAction(ActionPlaces.PROJECT_VIEW_POPUP, true, contextFile = rootDir)\n        val cargoProject = project.cargoProjects.allProjects.find { it.rootDir == rootDir }\n        assertNotNull(\"Failed to attach project in `$rootDir`\", cargoProject)\n    }"
+  },
+  {
+   "name": "test attach cargo project via cargo toml",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ActionPlaces.PROJECT_VIEW_POPUP"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Failed to attach project via `$cargoToml` file\""
+      },
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test attach cargo project via cargo toml`() {\n        val testProject = buildProject {\n            dir(\"dir\", cargoProjectSupplier)\n        }\n\n        val cargoToml = testProject.file(\"dir/Cargo.toml\")\n        testAction(ActionPlaces.PROJECT_VIEW_POPUP, true, contextFile = cargoToml)\n        val cargoProject = project.cargoProjects.allProjects.find { it.manifest == cargoToml.pathAsPath }\n        assertNotNull(\"Failed to attach project via `$cargoToml` file\", cargoProject)\n    }"
+  },
+  {
+   "name": "test no action for cargo toml of existing cargo project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ActionPlaces.PROJECT_VIEW_POPUP"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no action for cargo toml of existing cargo project`() {\n        val testProject = buildProject(cargoProjectSupplier)\n        val cargoToml = testProject.file(\"Cargo.toml\")\n        testAction(ActionPlaces.PROJECT_VIEW_POPUP, false, contextFile = cargoToml)\n    }"
+  },
+  {
+   "name": "test no action for cargo toml of existing package in cargo project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ActionPlaces.PROJECT_VIEW_POPUP"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no action for cargo toml of existing package in cargo project`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [ \"foo\" ]\n            \"\"\")\n\n            dir(\"foo\", cargoProjectSupplier)\n        }\n\n        val cargoToml = testProject.file(\"foo/Cargo.toml\")\n        testAction(ActionPlaces.PROJECT_VIEW_POPUP, false, contextFile = cargoToml)\n    }"
+  },
+  {
+   "name": "test no action for cargo toml outside of project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ActionPlaces.PROJECT_VIEW_POPUP"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no action for cargo toml outside of project`() {\n        val libraryProject = fileTree(cargoProjectSupplier).create(project, tempDirFixture.getFile(\"\")!!)\n        val cargoToml = libraryProject.file(\"Cargo.toml\")\n        testAction(ActionPlaces.PROJECT_VIEW_POPUP, false, contextFile = cargoToml)\n    }"
+  },
+  {
+   "name": "test action is always available from cargo tool window",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CargoToolWindow.CARGO_TOOLBAR_PLACE"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      },
+      {
+       "kind": "named",
+       "name": "mockChosenFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Failed to attach project via `$cargoToml` file\""
+      },
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test action is always available from cargo tool window`() {\n        val testProject = buildProject {\n            dir(\"dir\", cargoProjectSupplier)\n        }\n\n        val cargoToml = testProject.file(\"dir/Cargo.toml\")\n        testAction(CargoToolWindow.CARGO_TOOLBAR_PLACE, true, contextFile = null, mockChosenFile = cargoToml)\n        val cargoProject = project.cargoProjects.allProjects.find { it.manifest == cargoToml.pathAsPath }\n        assertNotNull(\"Failed to attach project via `$cargoToml` file\", cargoProject)\n    }"
+  },
+  {
+   "name": "test action is available from editor notification 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsEditorNotificationPanel.NOTIFICATION_PANEL_PLACE"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "srcFile"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "mockChosenFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Failed to attach project via `$srcFile` file\""
+      },
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test action is available from editor notification 1`() {\n        val testProject = buildProject {\n            dir(\"dir\", cargoProjectSupplier)\n        }\n\n        val srcFile = testProject.file(\"dir/src/main.rs\")\n        val cargoToml = testProject.file(\"dir/Cargo.toml\")\n        testAction(RsEditorNotificationPanel.NOTIFICATION_PANEL_PLACE, true, contextFile = srcFile, mockChosenFile = cargoToml)\n        val cargoProject = project.cargoProjects.allProjects.find { it.manifest == cargoToml.pathAsPath }\n        assertNotNull(\"Failed to attach project via `$srcFile` file\", cargoProject)\n    }"
+  },
+  {
+   "name": "test action is available from editor notification 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testAction",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsEditorNotificationPanel.NOTIFICATION_PANEL_PLACE"
+      },
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "named",
+       "name": "contextFile",
+       "value": {
+        "kind": "code",
+        "text": "cargoToml"
+       }
+      }
+     ],
+     "defined_in": "AttachCargoProjectActionTest"
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Failed to attach project via `$cargoToml` file\""
+      },
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test action is available from editor notification 2`() {\n        val testProject = buildProject {\n            dir(\"dir\", cargoProjectSupplier)\n        }\n\n        val cargoToml = testProject.file(\"dir/Cargo.toml\")\n        testAction(RsEditorNotificationPanel.NOTIFICATION_PANEL_PLACE, true, contextFile = cargoToml)\n        val cargoProject = project.cargoProjects.allProjects.find { it.manifest == cargoToml.pathAsPath }\n        assertNotNull(\"Failed to attach project via `$cargoToml` file\", cargoProject)\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        tempDirFixture.setUp()\n    }",
+  "override fun tearDown() {\n        tempDirFixture.tearDown()\n        super.tearDown()\n    }",
+  "private fun testAction(place: String, shouldBeEnabled: Boolean, contextFile: VirtualFile? = null, mockChosenFile: VirtualFile? = null) {\n        val context = MapDataContext().apply {\n            put(PlatformDataKeys.PROJECT, project)\n            put(PlatformDataKeys.VIRTUAL_FILE, contextFile)\n            put(AttachCargoProjectAction.MOCK_CHOSEN_FILE_KEY, mockChosenFile)\n        }\n        val testEvent = createActionEvent(context, place)\n        val action = ActionManager.getInstance().getAction(\"Cargo.AttachCargoProject\")\n        action.beforeActionPerformedUpdate(testEvent)\n        assertEquals(shouldBeEnabled, testEvent.presentation.isEnabledAndVisible)\n        if (shouldBeEnabled) {\n            val latch = CountDownLatch(1)\n            project.messageBus.connect().subscribe(CargoProjectsService.CARGO_PROJECTS_TOPIC, CargoProjectsListener { _, _ ->\n                latch.countDown()\n            })\n\n            action.actionPerformed(testEvent)\n\n            for (i in 1..20) {\n                UIUtil.dispatchAllInvocationEvents()\n                if (latch.await(50, TimeUnit.MILLISECONDS)) break\n            }\n        }\n    }",
+  "private fun createActionEvent(dataContext: DataContext, testPlace: String): AnActionEvent {\n        return AnActionEvent(null, dataContext, testPlace, Presentation(), ActionManager.getInstance(), 0)\n    }"
+ ],
+ "properties": [
+  "private val tempDirFixture = TempDirTestFixtureImpl()",
+  "private val cargoProjectSupplier: FileTreeBuilder.() -> Unit = {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    println!(\"Hello, world!\");\n                }\n            \"\"\")\n        }\n    }"
+ ]
+}

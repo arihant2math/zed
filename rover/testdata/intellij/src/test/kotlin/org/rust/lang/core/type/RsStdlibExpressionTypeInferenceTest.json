@@ -1,0 +1,1637 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsStdlibExpressionTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsStdlibExpressionTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test RangeFull",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = ..;\n            x;\n          //^ RangeFull\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeFull no_std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        fn main() {\n            let x = ..;\n            x;\n          //^ RangeFull\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeFrom",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0u16..;\n            x;\n          //^ RangeFrom<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeTo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = ..42u16;\n            x;\n          //^ RangeTo<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Range 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0u16..42;\n            x;\n          //^ Range<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Range 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0..42u16;\n            x;\n          //^ Range<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeToInclusive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = ...42u16;\n            x;\n          //^ RangeToInclusive<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeToInclusive new syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = ..=42u16;\n            x;\n          //^ RangeToInclusive<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeInclusive 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0u16...42;\n            x;\n          //^ RangeInclusive<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeInclusive 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0...42u16;\n            x;\n          //^ RangeInclusive<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RangeInclusive new syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = 0..=42u16;\n            x;\n          //^ RangeInclusive<u16>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = vec!(1, 2u16, 4, 8);\n            x;\n          //^ Vec<u16> | Vec<u16, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec! with stdlib-like dependencies",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndStdlibLikeDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = vec!(1, 2u16, 4, 8);\n            x;\n          //^ Vec<u16> | Vec<u16, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec! no_std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        fn main() {\n            let x = vec!(1, 2u16, 4, 8);\n            x;\n          //^ Vec<u16> | Vec<u16, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty vec!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let mut x = vec![];\n            x.push(0u16);\n            x;\n          //^ Vec<u16> | Vec<u16, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test repeat vec!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = vec!(1u8; 2usize);\n            x;\n          //^ Vec<u8> | Vec<u8, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom vec!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! vec {\n            ($ name:ident [ $($ field:ident = $ index:expr),* ] = $ fixed:ty) => {  };\n        }\n        fn main() {\n            let x = vec!(Vector2 [x=0, y=1] = [T; 2]);\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = format!(\"{} {}\", \"Hello\", \"world!\");\n            x;\n          //^ String\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format! no_std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        fn main() {\n            let x = format!(\"{} {}\", \"Hello\", \"world!\");\n            x;\n          //^ String\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom format!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! format {\n            ($ name:ident [ $($ field:ident = $ index:expr),* ] = $ fixed:ty) => {  };\n        }\n        fn main() {\n            let x = format!(Vector2 [x=0, y=1] = [T; 2]);\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = format_args!(\"{} {}\", \"Hello\", \"world!\");\n            x;\n          //^ Arguments\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args! no_std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        fn main() {\n            let x = format_args!(\"{} {}\", \"Hello\", \"world!\");\n            x;\n          //^ Arguments\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test env",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = env!(\"PATH\");\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test env 2 args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = env!(\"PATH\", \"PATH env variable not found\");\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test option_env",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = option_env!(\"PATH\");\n            a;\n          //^ Option<&str>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test concat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = concat!(\"hello\", 10);\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = line!();\n            a;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test column",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = column!();\n            a;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = file!();\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test stringify",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = stringify!(1 + 1);\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include_str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = include_str!(\"file.txt\");\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include_bytes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = include_bytes!(\"file.txt\");\n            a;\n          //^ &[u8; <unknown>]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module_path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = module_path!();\n            a;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = cfg!(windows);\n            a;\n          //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = assert!(1 != 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test debug_assert!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = debug_assert!(1 != 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_eq!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = assert_eq!(1 + 1, 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_ne!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = assert_ne!(1, 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test debug_assert_eq!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = debug_assert_eq!(1 + 1, 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test debug_assert_ne!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = debug_assert_ne!(1, 2);\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom assert!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! assert {\n            ($ name:ident [ $($ field:ident = $ index:expr),* ] = $ fixed:ty) => {  };\n        }\n        fn main() {\n            let x = assert!(Vector2 [x=0, y=1] = [T; 2]);\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test print!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = print!(\"Something went wrong\");\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = println!(\"Something went wrong\");\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test eprint!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = eprint!(\"Something went wrong\");\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test eprintln!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x = eprintln!(\"Something went wrong\");\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test warn!",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(PartialOrd, Ord, PartialEq, Eq)]\n        enum Level {\n            Warn\n        }\n\n        const STATIC_MAX_LEVEL: Level = Level::Warn;\n\n        fn max_level() -> Level { unimplemented!() }\n\n        fn __private_api_log(\n            args: std::fmt::Arguments,\n            level: Level,\n            &(target, module_path, file, line): &(&str, &'static str, &'static str, u32),\n        ) {}\n\n        #[macro_export]\n        macro_rules! __log_format_args {\n            ($($ args:tt)*) => {\n                format_args!($($ args)*)\n            };\n        }\n\n        #[macro_export(local_inner_macros)]\n        macro_rules! log {\n            (target: $ target:expr, $ lvl:expr, $($ arg:tt)+) => ({\n                let lvl = $ lvl;\n                if lvl <= STATIC_MAX_LEVEL && lvl <= max_level() {\n                    __private_api_log(\n                        __log_format_args!($($ arg)+),\n                        lvl,\n                        &($ target, std::module_path!(), std::file!(), std::line!()),\n                    );\n                }\n            });\n            ($ lvl:expr, $($ arg:tt)+) => (log!(target: std::module_path!(), $ lvl, $($ arg)+))\n        }\n\n        #[macro_export(local_inner_macros)]\n        macro_rules! warn {\n            (target: $ target:expr, $($ arg:tt)+) => (\n                log!(target: $ target, Level::Warn, $($ arg)+)\n            );\n            ($($ arg:tt)+) => (\n                log!(Level::Warn, $($ arg)+)\n            )\n        }\n\n        fn main() {\n            let x = warn!(\"Something went wrong\");\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let test: Vec<String> = Vec::new();\n            test.into_iter().map(|a| a.to_string());\n                                   //^ String\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer type of derivable trait method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(Clone)]\n        struct Foo;\n\n        fn bar(foo: Foo) {\n            let foo2 = foo.clone();\n            foo2;\n           //^ Foo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer iterator map chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S<T>(T);\n        fn main() {\n            let test: Vec<String> = Vec::new();\n            let a = test.into_iter()\n                .map(|x| x.to_string())\n                .map(|x| S(x))\n                .map(|x| x.0)\n                .next().unwrap();\n            a;\n          //^ String\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer iterator filter chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S<T>(T);\n        fn main() {\n            let test: Vec<i32> = Vec::new();\n            let a = test.into_iter()\n                .filter(|x| *x < 30)\n                .filter(|x| *x > 10)\n                .filter(|x| x % 2 == 0)\n                .next().unwrap();\n            a;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice iter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S<T>(T);\n        fn main() {\n            let test: Vec<i32> = Vec::new();\n            let a = test.iter()\n                .next().unwrap();\n            a;\n          //^ &i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice iter_mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S<T>(T);\n        fn main() {\n            let mut test: Vec<i32> = Vec::new();\n            let a = test.iter_mut()\n                .next().unwrap();\n            a;\n          //^ &mut i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iter take",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let mut names = vec![0i32, 1]\n                .iter()\n                .take(3)\n                .next();\n            names;\n          //^ Option<&i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator collect",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::vec::Vec;\n\n        fn main() {\n            let vec = vec![1, 2, 3];\n            let b: Vec<_> = vec.into_iter().collect();\n            b;\n          //^ Vec<i32> | Vec<i32, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator collect with path parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::vec::Vec;\n\n        fn main() {\n            let vec = vec![1, 2, 3];\n            let b = vec.into_iter().collect::<Vec<_>>();\n            b;\n          //^ Vec<i32> | Vec<i32, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator cloned",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = vec![1, 2].iter()\n                .cloned()\n                .next();\n            a;\n        } //^ Option<i32>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec push",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::vec::Vec;\n\n        fn main() {\n            let mut vec = Vec::new();\n            vec.push(1);\n            vec;\n          //^ Vec<i32> | Vec<i32, Global>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec push 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::vec::Vec;\n\n        fn main() {\n            let a = 0;\n                  //^ u8\n            let mut vec = Vec::new();\n            vec.push(a);\n            vec.push(1u8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array indexing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let xs = [\"foo\", \"bar\"];\n            let x = xs[0];\n            x;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test arithmetic op with unconstrained integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = 2+2+2;\n            a;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test all arithmetic ops with all numeric types",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test all arithmetic ops with all numeric types`() {\n        TyInteger.NAMES.permutations(ArithmeticOp.values())\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0\", numeric) }\n\n        val floatOps = listOf(ArithmeticOp.ADD, ArithmeticOp.SUB, ArithmeticOp.MUL, ArithmeticOp.DIV)\n        TyFloat.NAMES.permutations(floatOps)\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0.0\", numeric) }\n    }"
+  },
+  {
+   "name": "test all arithmetic assignment ops with all numeric types",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test all arithmetic assignment ops with all numeric types`() {\n        TyInteger.NAMES.permutations(ArithmeticAssignmentOp.values())\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0\", \"()\") }\n\n        val floatOps = listOf(ArithmeticAssignmentOp.PLUSEQ, ArithmeticAssignmentOp.MINUSEQ,\n            ArithmeticAssignmentOp.MULEQ, ArithmeticAssignmentOp.DIVEQ)\n        TyFloat.NAMES.permutations(floatOps)\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0.0\", \"()\") }\n    }"
+  },
+  {
+   "name": "test all cmp ops with all numeric types",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test all cmp ops with all numeric types`() {\n        val ops: List<OverloadableBinaryOperator> = EqualityOp.values() + ComparisonOp.values()\n        TyInteger.NAMES.permutations(ops)\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0\", \"bool\") }\n        TyFloat.NAMES.permutations(ops)\n            .forEach { (numeric, op) -> doTestBinOp(numeric, op, \"0.0\", \"bool\") }\n    }"
+  },
+  {
+   "name": "test write macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::fmt::Write;\n        fn main() {\n            let mut s = String::new();\n            let a = write!(s, \"text\");\n            a;\n          //^ Result<(), Error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test write macro &mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::fmt::Write;\n        fn main() {\n            let mut s = String::new();\n            let a = write!(&mut s, \"text\");\n            a;\n          //^ Result<(), Error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 2514",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct Foo {\n            bar: Box<i32>\n        }\n\n        impl Foo {\n            fn test(&self) {\n                let b = self.bar.as_ref().clone();\n                b;\n            } //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 2791",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let mut vec: Vec<i32> = Vec::new();\n            for x in &mut vec { x; }\n        }                     //^ &mut i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterate for impl Iterator type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo() -> impl Iterator<Item=u8> { unimplemented!() }\n        fn main() {\n            for x in foo() { x; }\n        }                  //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S;\n        fn main() {\n            let a = box S;\n            a;\n        } //^ Box<S> | Box<S, Global>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterate 'for' complex pattern in complex type (correct type vars resolve)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            for (a, _) in [(Some(42), false)].iter().map(|(n, f)| (n, f)) {\n                a;\n            } //^ &Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterate 'while let' complex pattern = complex type (correct type vars resolve)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            while let Some((a, _)) = [(Some(42), false)].iter().map(|(n, f)| (n, f)).next() {\n                a;\n            } //^ &Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'if let' complex pattern = complex type (correct type vars resolve)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            if let Some((a, _)) = [(Some(42), false)].iter().map(|(n, f)| (n, f)).next() {\n                a;\n            } //^ &Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'try expr' on a complex type = complex type (correct type vars resolve)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = vec![Some(42)].into_iter().next()??;\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = 0.to_string();\n            a;\n          //^ String\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded add String + &String",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = String::new();\n            let b = String::new();\n            let c = a + &b;\n            c;\n        } //^ String\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'Clone' is not derived for generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct X; // Not `Clone`\n        #[derive(Clone)]\n        struct S<T>(T);\n        fn main() {\n            let a = &S(X);\n            let b = a.clone(); // `S<X>` is not `Clone`, so resolved to std `impl for &T`\n            b;\n        } //^ &S<X>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await pin future",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::future::Future;\n        use std::pin::Pin;\n        async fn foo<T: Future<Output=i32>>(p: Pin<&mut T>) {\n            let a = p.await;\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clone through mut ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(Clone)]\n        pub struct S;\n\n        fn main() {\n            let a = &mut S;\n            let b = a.clone();\n            b;\n        } //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test diverging and non-diverging match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(x: i32) {}\n\n        fn main() {\n            let num2 = match \"42\".parse() {\n                Ok(v) => v,\n                Err(e) => panic!(),\n            }; // type of `num2` should be `i32`, not `!`\n            foo(num2);\n            num2;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test addr_of_mut!",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.51.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::ptr::addr_of_mut;\n        fn main() {\n            let mut a = 123;\n            let b = addr_of_mut!(a);\n            b;\n          //^ *mut i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iter map using std identity",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = vec![1, 2]\n                .into_iter()\n                .map(std::convert::identity)\n                .next()\n                .unwrap();\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call an fn pointer reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(f: &fn() -> i32) {\n            let a = f();\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call an fn pointer 2-reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(f: &&fn() -> i32) {\n            let a = f();\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call an fn pointer under Rc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::rc::Rc;\n        fn foo(f: Rc<fn() -> i32>) {\n            let a = f();\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call type parameter with FnOnce with implicit return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        pub fn foo<F: FnOnce(i32)>(f: F) -> Self {\n            let a = f(1);\n            a;\n        } //^ ()\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test box unsizing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            foo(Box::new([1, 2, 3]));\n        }             //^ Box<[u8; 3], Global>|Box<[u8; 3]>\n\n        fn foo(a: Box<[u8]>) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda parameter type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = |b| {\n                b;\n            };//^ i32\n            foo(a);\n        }\n\n        fn foo(_: fn(i32)) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda parameter type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = |b| {\n                b;\n            };//^ i32\n            foo(a);\n        }\n\n        fn foo<T: FnOnce(i32)>(_: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try-poll",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::task::Poll;\n        fn foo(p: Poll<Result<i32, ()>>) -> Result<(), ()> {\n            let a = p?;\n            a;\n          //^ Poll<i32>\n            Ok(())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for loop over type parameter implementing Iterator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo<I: Iterator<Item = i32>>(a: I) {\n            for b in a {\n                b;\n            } //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Option clone method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = Some(String::new());\n            let b = a.clone();\n            b;\n        } //^ Option<String>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test todo macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = todo!();\n            a;\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cstr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = c\"foo\";\n            a;\n        } //^ &CStr\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw cstr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = cr#\"foo\"#;\n            a;\n        } //^ &CStr\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom macros with stdlib names",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(name, argsCount) in macros"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val argsDefinition = (0..argsCount).joinToString(\", \") { \"$ x$it:expr\" }\n            val args = (0..argsCount).joinToString(\", \") { \"\\\"it\\\"\" }\n            // We try to construct custom macro definition in a way to trigger the same parser rules\n            // as if it would be a macro from stdlib\n            stubOnlyTypeInfer(\"\"\"\n            //- main.rs\n                struct S;\n                macro_rules! $name {\n                    ($argsDefinition) => { S };\n                }\n\n                fn main() {\n                    let a = $name!($args);\n                    a;\n                  //^ S\n                }\n            \"\"\", description = \"Macro `$name`\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test custom macros with stdlib names`() {\n        // name -> argument count\n        val macros = mapOf(\n            \"dbg\" to 1,\n            \"format\" to 1,\n            \"format_args\" to 1,\n            \"format_args_nl\" to 1,\n            \"write\" to 1,\n            \"writeln\" to 1,\n            \"print\" to 1,\n            \"println\" to 1,\n            \"eprint\" to 1,\n            \"eprintln\" to 1,\n            \"panic\" to 1,\n            \"unimplemented\" to 1,\n            \"unreachable\" to 1,\n            \"todo\" to 1,\n            \"assert\" to 1,\n            \"debug_assert\" to 1,\n            \"assert_eq\" to 2,\n            \"assert_ne\" to 2,\n            \"debug_assert_eq\" to 2,\n            \"debug_assert_ne\" to 2,\n            \"vec\" to 1,\n            \"include_str\" to 1,\n            \"include_bytes\" to 1,\n            // `MacroExpansionManagerImpl.getExpansionFor` always processes `include!` call as if `include!` is from stdlib.\n            // As a result, the expansion is null in this test and the plugin can't infer the proper type.\n            //\n            //\"include\" to 1,\n            \"concat\" to 1,\n            \"env\" to 1,\n            \"option_env\" to 1,\n            \"line\" to 0,\n            \"column\" to 0,\n            \"file\" to 0,\n            \"stringify\" to 1,\n            \"cfg\" to 1,\n            \"module_path\" to 0\n        )\n\n        for ((name, argsCount) in macros) {\n            val argsDefinition = (0..argsCount).joinToString(\", \") { \"$ x$it:expr\" }\n            val args = (0..argsCount).joinToString(\", \") { \"\\\"it\\\"\" }\n            // We try to construct custom macro definition in a way to trigger the same parser rules\n            // as if it would be a macro from stdlib\n            stubOnlyTypeInfer(\"\"\"\n            //- main.rs\n                struct S;\n                macro_rules! $name {\n                    ($argsDefinition) => { S };\n                }\n\n                fn main() {\n                    let a = $name!($args);\n                    a;\n                  //^ S\n                }\n            \"\"\", description = \"Macro `$name`\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun <A, B> Collection<A>.permutations(other: Collection<B>): List<Pair<A, B>> {\n        val result = ArrayList<Pair<A, B>>(size*other.size)\n        for (a in this) {\n            for (b in other) {\n                result += Pair(a, b)\n            }\n        }\n        return result\n    }",
+  "private fun doTestBinOp(\n        lhsType: String,\n        op: OverloadableBinaryOperator,\n        rhsLiteral: String,\n        expectedOutputType: String\n    ) {\n        val sign = op.sign\n        val expectedRhsType = if ((op as BinaryOperator).category == BinOpCategory.Shift) {\n            \"i32\"\n        } else {\n            lhsType\n        }\n        stubOnlyTypeInfer(\"\"\"\n            //- main.rs\n            fn foo(lhs: $lhsType) {\n                let rhs = $rhsLiteral;\n                let x = lhs $sign rhs;\n                (x, rhs);\n              //^ ($expectedOutputType, $expectedRhsType)\n            }\n        \"\"\")\n    }"
+ ]
+}

@@ -1,0 +1,2297 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsAdjustmentTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsAdjustmentTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.42.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test never to any",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32 = never();\n        }                   //^ neverToAny(i32)\n        fn never() -> ! { panic!() }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method without adjustments 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(self) {} }\n        fn main() {\n            S.foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method without adjustments 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            (&S).foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method without adjustments 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&mut self) {} }\n        fn main() {\n            let mut a = S;\n            (&mut a).foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method borrow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            S.foo();\n        } //^ borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method borrow mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&mut self) {} }\n        fn main() {\n            S.foo();\n        } //^ borrow(&mut S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            (&&S).foo();\n        }  //^ deref(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            (&&&S).foo();\n        }  //^ deref(&&S), deref(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref mut and borrow ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            let mut a = S;\n            (&mut a).foo();\n        }  //^ deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref mut 2 and borrow ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            let mut a = S;\n            (&mut &mut a).foo();\n        }  //^ deref(&mut S), deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref Rc and borrow ref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        impl S { fn foo(&self) {} }\n        fn main() {\n            (Rc::new(S)).foo();\n        }         //^ overloaded_deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref and move Rc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        impl S { fn foo(self) {} }\n        fn main() {\n            (Rc::new(S)).foo();\n        }         //^ overloaded_deref(S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method deref Rc and borrow ref mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        impl S { fn foo(&mut self) {} }\n        fn main() {\n            (Rc::new(S)).foo();\n        }         //^ overloaded_deref_mut(S), borrow(&mut S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method no adjustments with Box self",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(self: Box<Self>) {} }\n        fn main() {\n            (Box::new(S)).foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field without adjustments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f: i32\n        }\n        fn foo(s: S) {\n            s.f;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f: i32\n        }\n        fn foo(s: &S) {\n            s.f;\n        } //^ deref(S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field deref 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f: i32\n        }\n        fn foo(s: &&S) {\n            s.f;\n        } //^ deref(&S), deref(S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field without adjustments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n        fn foo(s: S) {\n            s.0;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n        fn foo(s: &S) {\n            s.0;\n        } //^ deref(S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field deref 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n        fn foo(s: &&S) {\n            s.0;\n        } //^ deref(&S), deref(S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no reference coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: &S = &S;\n        }             //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: &S = &&S;\n        }             //^ deref(&S), deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let mut a = S;\n            let _: &S = &mut a;\n        }             //^ deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion mut mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let mut a = S;\n            let _: &mut S = &mut a;\n        }                 //^ deref(S), borrow(&mut S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion Rc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        fn main() {\n            let _: &S = &Rc::new(S);\n        }             //^ deref(Rc<S>), overloaded_deref(S), borrow(&S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion Rc mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        fn main() {\n            let _: &mut S = &mut Rc::new(S);\n        }                 //^ deref(Rc<S>), overloaded_deref_mut(S), borrow(&mut S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference coercion in field shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testFieldShorthand",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct W<'a> {\n            f: &'a S\n        }\n        fn main() {\n            let f = &&S;\n            let _ = W {\n                f\n            };//^ deref(&S), deref(S), borrow(&S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference to const pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: *const S = &S;\n        }                   //^ deref(S), borrow(*const S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut reference to const pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: *const S = &mut S;\n        }                   //^ deref(S), borrow(*const S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut reference to mut pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: *mut S = &mut S;\n        }                 //^ deref(S), borrow(*mut S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut pointer to const pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a: *mut S = &mut S;\n            let _: *const S = a;\n        }                   //^ mutToConstPtr(*const S)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assign index expr without adjustments",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = Vec::<i32>::new();\n            let v = &mut a;\n            v[0] = 1;\n        } //^ deref(Vec<i32, Global>), borrow(&mut Vec<i32, Global>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array index expr without adjustments",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [1, 2, 3];\n            a[0];\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array assign index expr without adjustments",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = [1, 2, 3];\n            a[0] = 1;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array index expr deref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = &[1, 2, 3];\n            a[0];\n        } //^ deref([i32; 3])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array index expr with range",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = &[1, 2, 3];\n            a[..];\n        } //^ deref([i32; 3]), borrow(&[i32; 3])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice assign 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [u8]) {\n            buf[0] = 1;\n        }  //^ deref([u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice assign 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [u8]) {\n            (buf[0]) = 1;\n        }   //^ deref([u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice assign 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [&mut [u8]]) {\n            buf[0][0] = 1;\n        }  //^ deref([&mut [u8]])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice mut 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [u8]) {\n            let _ = &mut (buf[0]);\n        }                //^ deref([u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice mut 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [u8]) {\n            let ref mut a = (buf[0]);\n        }                   //^ deref([u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice mut 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&mut self) {} }\n        fn f(buf: &mut [S]) {\n            buf[0].foo();\n        }  //^ deref([S])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice mut 4",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = [1, 2, 3];\n            let b = a[..].get_mut(1);\n        }         //^ borrow(&mut [i32; 3])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            buf[0] = 1;\n        }  //^ deref(Indexable<u8>), borrow(&mut Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            (buf[0]) = 1;\n        }   //^ deref(Indexable<u8>), borrow(&mut Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<&mut Indexable<u8>>) {\n            buf[0][0] = 1;\n        }  //^ deref(Indexable<&mut Indexable<u8>>), borrow(&mut Indexable<&mut Indexable<u8>>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(mut buf: Indexable<u8>) {\n            buf[0] = 1;\n        }   //^ borrow(&mut Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index mut 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            let _ = &mut (buf[0]);\n        }                //^ deref(Indexable<u8>), borrow(&mut Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index mut 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            let ref mut a = (buf[0]);\n        }                   //^ deref(Indexable<u8>), borrow(&mut Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index with &mut method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        struct S;\n        impl S { fn foo(&mut self) {} }\n        fn f(buf: &mut Indexable<S>) {\n            buf[0].foo();\n        }  //^ deref(Indexable<S>), borrow(&mut Indexable<S>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: Indexable<u8>) {\n            buf[0];\n        }  //^ borrow(&Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &Indexable<u8>) {\n            buf[0];\n        }  //^ deref(Indexable<u8>), borrow(&Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &&Indexable<u8>) {\n            buf[0];\n        }  //^ deref(&Indexable<u8>), deref(Indexable<u8>), borrow(&Indexable<u8>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test builtin explicit deref rvalue 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(a: &i32) {\n            let _ = *a;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test builtin explicit deref rvalue 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn f(a: *const i32) {\n            let _ = *a;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test builtin explicit deref lvalue 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(a: &mut i32) {\n            *a = 1;\n        }  //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded explicit deref rvalue",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        fn f(a: Rc<i32>) {\n            let _ = &*a;\n        }           //^ borrow(&Rc<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded explicit deref lvalue 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        fn f(a: Rc<i32>) {\n            *a = 1;\n        }  //^ borrow(&mut Rc<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded explicit deref lvalue 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        fn f(a: Rc<i32>) {\n            *(a) = 1;\n        }   //^ borrow(&mut Rc<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded explicit deref lvalue 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        fn f(a: Rc<i32>) {\n            (*(a)) = 1;\n        }    //^ borrow(&mut Rc<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice ref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: &[u8] = &[1, 2, 3];\n        }                //^ deref([u8; 3]), borrow(&[u8; 3]), unsize(&[u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice ref mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: &mut [u8] = &mut [1, 2, 3];\n        }                    //^ deref([u8; 3]), borrow(&mut [u8; 3]), unsize(&mut [u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice ref mut to ref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: &[u8] = &mut [1, 2, 3];\n        }                //^ deref([u8; 3]), borrow(&[u8; 3]), unsize(&[u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice ref mut to ref wrapped",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: &[u8] = (&mut [1, 2, 3]);\n        }                 //^ deref([u8; 3]), borrow(&[u8; 3]), unsize(&[u8])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice Box",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: Box<[u8]> = Box::new([1, 2, 3]);\n        }                            //^ unsize(Box<[u8], Global>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice method call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [1, 2, 3];\n            a.len();\n        } //^ borrow(&[i32; 3]), unsize(&[i32])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice method call mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = [1, 2, 3];\n            a.first_mut();\n        } //^ borrow(&mut [i32; 3]), unsize(&mut [i32])\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = || {};\n                        //^ closureFnPointer(fn())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer with param",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn(i32) = |b: i32| {};\n                           //^ closureFnPointer(fn(i32))\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer with return value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() -> i32 = || { 0i32 };\n                               //^ closureFnPointer(fn() -> i32)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer with param and return value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn(i32) -> i64 = |b: i32| { 0i64 };\n                                  //^ closureFnPointer(fn(i32) -> i64)\n        }\n\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to unsafe function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: unsafe fn() = || {};\n                               //^ closureFnPointer(unsafe fn())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont coerce closure to another closure",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = || {};\n            a = || {};\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont coerce closure to function def",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let mut a = foo;\n            a = || {};\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function def to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n                        //^ reifyFnPointer(fn())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum X {\n            A(i32)\n        }\n        fn main() {\n            let a: fn(i32) -> X = X::A;\n                                //^ reifyFnPointer(fn(i32) -> X)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct constructor to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        fn main() {\n            let a: fn(i32) -> S = S;\n                                //^ reifyFnPointer(fn(i32) -> S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function def to unsafe function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: unsafe fn() = foo;\n                               //^ reifyFnPointer(fn()), unsafeFnPointer(unsafe fn())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont coerce function to another function",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {}\n        fn main() {\n            let mut a = foo;\n            a = bar;\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont coerce function to closure",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let mut a = || {};\n            a = foo;\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function pointer to unsafe function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n            let b: unsafe fn() = a;\n                               //^ unsafeFnPointer(unsafe fn())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no coercion needed for function pointer to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n            let b: fn() = a;\n                        //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't coerce function pointer to function def",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n            let mut b = foo;\n            b = a;\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't coerce function pointer to closure",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n            let mut b = || {};\n            b = a;\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in arithmetic binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2 + 2;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in arithmetic binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2 + 2;\n        }             //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in comparison binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2 < 2;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in comparison binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 2 < 2;\n        }             //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in logical binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true || false;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in logical binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true || false;\n        }                 //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in arithmetic assignment binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 1;\n            a += 2;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in arithmetic assignment binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 1;\n            a += 2;\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded arithmetic binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = std::num::Wrapping(1);\n            let b = a + a;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded arithmetic binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = std::num::Wrapping(1);\n            let b = a + a;\n        }             //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded comparison binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = std::num::Wrapping(1);\n            let b = a < a;\n        }         //^ borrow(&Wrapping<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded comparison binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = std::num::Wrapping(1);\n            let b = a < a;\n        }             //^ borrow(&Wrapping<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded arithmetic assignment binop 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = std::num::Wrapping(1);\n            a += std::num::Wrapping(2);\n        } //^ borrow(&mut Wrapping<i32>)\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded arithmetic assignment binop 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = std::num::Wrapping(1);\n            let b = std::num::Wrapping(2);\n            a += b;\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsAdjustmentTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testExpr(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (expr, expectedAdjustments) = findElementAndDataInEditor<RsExpr>()\n        checkAdjustments(expr, expectedAdjustments)\n    }",
+  "private fun testFieldShorthand(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (expr, expectedAdjustments) = findElementAndDataInEditor<RsStructLiteralField>()\n        checkAdjustments(expr, expectedAdjustments)\n    }",
+  "private fun checkAdjustments(expr: RsElement, expectedAdjustments: String) {\n        val adjustments = when (expr) {\n            is RsExpr -> expr.adjustments\n            is RsStructLiteralField -> expr.adjustments\n            else -> error(\"Unsupported element: $expr\")\n        }\n        val adjustmentsStr = adjustments.joinToString(\"\\n\") {\n            when (it) {\n                is Adjustment.NeverToAny -> \"neverToAny(${it.target})\"\n                is Adjustment.Deref -> when (it.overloaded) {\n                    Mutability.MUTABLE -> {\n                        \"overloaded_deref_mut(${it.target})\"\n                    }\n                    Mutability.IMMUTABLE -> {\n                        \"overloaded_deref(${it.target})\"\n                    }\n                    null -> {\n                        \"deref(${it.target})\"\n                    }\n                }\n                is Adjustment.BorrowReference -> \"borrow(${it.target})\"\n                is Adjustment.BorrowPointer -> \"borrow(${it.target})\" // FIXME: should be different from BorrowReference\n                is Adjustment.MutToConstPointer -> \"mutToConstPtr(${it.target})\"\n                is Adjustment.Unsize -> \"unsize(${it.target})\"\n                is Adjustment.ClosureFnPointer -> \"closureFnPointer(${it.target})\"\n                is Adjustment.ReifyFnPointer -> \"reifyFnPointer(${it.target})\"\n                is Adjustment.UnsafeFnPointer -> \"unsafeFnPointer(${it.target})\"\n            }\n        }\n        assertEquals(expectedAdjustments.replace(\"), \", \")\\n\"), adjustmentsStr)\n    }"
+ ],
+ "properties": [
+  "@Language(\"Rust\")\n    private val indexable = \"\"\"\n        #[lang = \"index\"]\n        pub trait Index<Idx> { type Output; }\n        #[lang = \"index_mut\"]\n        pub trait IndexMut<Idx>: Index<Idx> {}\n        struct Indexable<T>;\n        impl<T> Index<usize> for Indexable<T> { type Output = T; }\n        impl<T> IndexMut<usize> for Indexable<T> {}\n    \"\"\".trimIndent()"
+ ]
+}

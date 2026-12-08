@@ -1,0 +1,268 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/fixes/QualifyPathFixTest.kt",
+ "package": "org.rust.ide.inspections.fixes",
+ "class": "QualifyPathFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnresolvedReferenceInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path to `crate::foo::bar`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }\n        fn main() {\n            <error descr=\"Unresolved reference: `bar`\">bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }\n        fn main() {\n            crate::foo::bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path to `crate::foo::S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        fn main() {\n            let x: <error descr=\"Unresolved reference: `S`\">S/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        fn main() {\n            let x: crate::foo::S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path to `crate::foo::S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n        }\n        fn main() {\n            let x: <error descr=\"Unresolved reference: `S`\">S/*caret*/</error><u32>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n        }\n        fn main() {\n            let x: crate::foo::S<u32>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct associated method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path to `crate::foo::S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S {\n                pub fn bar() {}\n            }\n        }\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `S`\">S/*caret*/</error>::bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S {\n                pub fn bar() {}\n            }\n        }\n        fn main() {\n            let x = crate::foo::S::bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct associated method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path to `crate::foo::S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n            impl<T> S<T> {\n                pub fn bar() {}\n            }\n        }\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `S`\">S/*caret*/</error>::<u32>::bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S<T>(T);\n            impl<T> S<T> {\n                pub fn bar() {}\n            }\n        }\n        fn main() {\n            let x = crate::foo::S::<u32>::bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple candidates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }\n        mod baz {\n            pub fn bar() {}\n        }\n        fn main() {\n            <error descr=\"Unresolved reference: `bar`\">bar/*caret*/</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                const C: i32;\n            }\n\n            impl<T> Foo for T {\n                const C: i32 = 0;\n            }\n        }\n\n        fn main() {\n            let x = i32::<error descr=\"Unresolved reference: `C`\">C/*caret*/</error>(123);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                fn foo(&self) {}\n            }\n\n            impl<T> Foo for T {}\n        }\n\n        fn main() {\n            let x = i32::<error descr=\"Unresolved reference: `foo`\">foo/*caret*/</error>(123);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add extern crate with 2015 edition",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Qualify path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n        //- lib.rs\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(t: dep_lib_target::foo::Bar) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo(t: dep_lib_target::foo::Bar) {}\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

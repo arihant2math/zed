@@ -1,0 +1,182 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/expression/RsWithParenthesesSurrounderTest.kt",
+ "package": "org.rust.ide.surroundWith.expression",
+ "class": "RsWithParenthesesSurrounderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSurrounderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsWithParenthesesSurrounder",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test select part of expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                let inner = 3;\n                inner <selection>* inner</selection>\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                <selection>let inner = 3;</selection>\n                inner * inner\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test surround parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                let inner = 3;\n                <selection>inner * inner</selection>\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                let inner = 3;\n                (inner * inner)<caret>\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spacing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = <selection>  1 + 1  </selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = (1 + 1)<caret>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test true 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            tr<caret>ue\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            (true)<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test true 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            t<selection>ru</selection>e\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            (true)<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ident 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            fo<caret>o\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            (foo)<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ident 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            f<selection>o</selection>o\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            (foo)<caret>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

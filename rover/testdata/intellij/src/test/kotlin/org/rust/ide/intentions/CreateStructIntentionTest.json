@@ -1,0 +1,255 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/CreateStructIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "CreateStructIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CreateStructIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>Foo</selection> { a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Foo/*caret*/ { a: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32\n        }\n\n        fn main() {\n            Foo { a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shorthand field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            Foo/*caret*/ { a };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32\n        }\n\n        fn main() {\n            let a = 1;\n            Foo { a };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Foo/*caret*/ {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n\n        fn main() {\n            Foo {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Foo/*caret*/ { a: true, b: \"foo\" };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: bool,\n            b: &'static str\n        }\n\n        fn main() {\n            Foo { a: true, b: \"foo\" };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Foo/*caret*/ { x1: Bar, x2: (Unknown1, Unknown2) };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x1\tType1\tx2\tType2\tType3\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            x1: Type1,\n            x2: (Type2, Type3)\n        }\n\n        fn main() {\n            Foo { x1: Bar, x2: (Unknown1, Unknown2) };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create in a module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n\n        fn main() {\n            foo::Foo/*caret*/ { a: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Foo {\n                pub(crate) a: i32\n            }\n        }\n\n        fn main() {\n            foo::Foo { a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invoke inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32,\n        }\n\n        impl Foo {\n            fn foo() {\n                /*caret*/Baz { a: true }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            bar: i32,\n        }\n\n        struct Baz {\n            a: bool\n        }\n\n        impl Foo {\n            fn foo() {\n                Baz { a: true }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field with aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Bar = u32;\n\n        fn foo(bar: Bar) {\n            Foo/*caret*/ { a: bar };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Bar = u32;\n\n        struct Foo {\n            a: Bar\n        }\n\n        fn foo(bar: Bar) {\n            Foo { a: bar };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn foo(bar: S<u32>) {\n            Foo/*caret*/ { a: bar };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        struct Foo {\n            a: S\n        }\n\n        fn foo(bar: S<u32>) {\n            Foo { a: bar };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        fn foo() {\n            Foo/*caret*/ { a: bar::S };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::bar::S;\n\n        mod bar {\n            pub struct S;\n        }\n\n        struct Foo {\n            a: S\n        }\n\n        fn foo() {\n            Foo { a: bar::S };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

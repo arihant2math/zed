@@ -1,0 +1,633 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/RsMultipleDefMapsUpdateTest.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "RsMultipleDefMapsUpdateTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor::class"
+    }
+   ]
+  },
+  {
+   "name": "WithDisabledMacroExpansion"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test no modifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify binary crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "BIN"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "BIN"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify trans-lib and trans-lib-2 crates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify trans-lib-2 crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "BIN"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify trans-lib-2 crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "BIN"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "BIN"
+        },
+        {
+         "kind": "symbol",
+         "name": "LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify dep-lib-2 and trans-lib-2 crates 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB2"
+      },
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB2"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modify dep-lib-2 and trans-lib-2 crates 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "modifyCrates",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB2"
+      },
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB2"
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB2"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TRANS_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB"
+        },
+        {
+         "kind": "symbol",
+         "name": "TRANS_LIB2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "symbol",
+         "name": "DEP_LIB"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    },
+    {
+     "callee": "getDefMap",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DEP_LIB"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyArray",
+       "args": []
+      }
+     ],
+     "defined_in": "RsMultipleDefMapsUpdateTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        fileTreeFromText(codeAllCrates).create()\n        project.getAllDefMaps()\n    }",
+  "private fun modifyCrates(vararg crates: CrateInfo) {\n        runWriteCommandAction(project) {\n            for (crateToModify in crates) {\n                val file = crateToModify.crate.rootMod!!\n                val modificationCount = project.rustStructureModificationTracker.modificationCount\n                file.add(RsPsiFactory(project).createFunction(\"pub fn foo$modificationCount() {}\"))\n            }\n        }\n    }",
+  "private fun getDefMap(crateInfo: CrateInfo, cratesUpdatedExpected: Array<CrateInfo>) {\n        val crates = project.crateGraph.topSortedCrates\n        val crateIds = crates.mapNotNull { it.id }\n\n        val getDefMapStamps = {\n            crateIds.associateWith {\n                val holder = project.defMapService.getDefMapHolder(it)\n                holder.defMap!!.timestamp\n            }\n        }\n\n        val defMapStampsOld = getDefMapStamps()\n        project.defMapService.getOrUpdateIfNeeded(crateInfo.crate.id!!)!!\n        val defMapStampsNew = getDefMapStamps()\n\n        val cratesUpdatedActual = crateIds\n            .filter { defMapStampsOld[it] != defMapStampsNew[it] }\n            .map { id -> values().single { it.crate.id == id } }\n            .sorted()\n        Assert.assertEquals(cratesUpdatedExpected.sorted(), cratesUpdatedActual)\n    }"
+ ],
+ "properties": [
+  "private val CrateInfo.crate: Crate\n        get() {\n            val crateRoot = myFixture.findFileInTempDir(crateRootPath)\n            return project.crateGraph.findCrateByRootMod(crateRoot)!!\n        }"
+ ],
+ "other_classes": [
+  {
+   "class": "CrateInfo",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "private const val codeAllCrates: String = \"\"\"\n//- main.rs\n//- lib.rs\n//- dep-lib/lib.rs\n//- dep-lib-new/lib.rs\n//- trans-lib/lib.rs\n//- trans-lib-2/lib.rs\n\"\"\""
+ ]
+}

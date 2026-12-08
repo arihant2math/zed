@@ -1,0 +1,56 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsAnnotationTestFixture.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsAnnotationTestFixture",
+ "kind": "open class",
+ "base_classes": [
+  "AnnotationTestFixtureBase",
+  "BaseFixture"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "testCase"
+  },
+  {
+   "kind": "code",
+   "text": "codeInsightFixture"
+  },
+  {
+   "kind": "code",
+   "text": "annotatorClasses"
+  },
+  {
+   "kind": "code",
+   "text": "inspectionClasses"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun checkByFileTree(\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n        stubOnly: Boolean = true,\n    ) = check(\n        text,\n        checkWarn = checkWarn,\n        checkInfo = checkInfo,\n        checkWeakWarn = checkWeakWarn,\n        ignoreExtraHighlighting = ignoreExtraHighlighting,\n        configure = { configureByFileTree(it, stubOnly) },\n    )",
+  "fun checkFixByFileTree(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        stubOnly: Boolean = true,\n        preview: Preview? = SamePreviewAsResult,\n    ) = checkFix(\n        fixName,\n        before,\n        after,\n        configure = { configureByFileTree(it, stubOnly) },\n        checkBefore = { codeInsightFixture.checkHighlighting(checkWarn, checkInfo, checkWeakWarn) },\n        checkAfter = this::checkByFileTree,\n        preview = preview,\n    )",
+  "fun checkFixByFileTreeWithoutHighlighting(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        stubOnly: Boolean = true,\n        preview: Preview? = SamePreviewAsResult,\n    ) = checkFix(\n        fixName,\n        before,\n        after,\n        configure = { configureByFileTree(it, stubOnly) },\n        checkBefore = {},\n        checkAfter = this::checkByFileTree,\n        preview = preview,\n    )",
+  "fun checkFixIsUnavailableByFileTree(\n        fixName: String,\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n        stubOnly: Boolean = true,\n    ) = checkFixIsUnavailable(\n        fixName,\n        text,\n        checkWarn = checkWarn,\n        checkInfo = checkInfo,\n        checkWeakWarn = checkWeakWarn,\n        ignoreExtraHighlighting = ignoreExtraHighlighting,\n        configure = { configureByFileTree(it, stubOnly) },\n    )",
+  "fun checkByFile(\n        file: VirtualFile,\n        context: C? = null,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n    ) = check(\n        file,\n        checkWarn = checkWarn,\n        checkInfo = checkInfo,\n        checkWeakWarn = checkWeakWarn,\n        ignoreExtraHighlighting = ignoreExtraHighlighting,\n        configure = { configureByFile(file, context) },\n    )",
+  "override fun checkFixAvailableInSelectionOnly(\n        fixName: String,\n        before: String,\n        checkWarn: Boolean,\n        checkInfo: Boolean,\n        checkWeakWarn: Boolean,\n    ) {\n        if (testWrapping == TestWrapping.NONE) {\n            super.checkFixAvailableInSelectionOnly(fixName, before, checkWarn, checkInfo, checkWeakWarn)\n        } else {\n            // Pass\n        }\n    }",
+  "private fun checkByFileTree(text: String) {\n        fileTreeFromText(replaceCaretMarker(text)).check(codeInsightFixture)\n    }",
+  "override fun configureByText(text: String) {\n        if (testWrapping == TestWrapping.NONE) {\n            super.configureByText(text.replaceHighlightingCommentsWithXmlTags())\n        } else {\n            val (text2, unwrapper) = testWrapping.wrapCode(\n                project,\n                text.trimIndent().replaceHighlightingXmlTagsWithRustComments()\n            )\n            codeInsightFixture.configureByText(\n                baseFileName,\n                replaceCaretMarker(text2.replaceHighlightingCommentsWithXmlTags())\n            )\n            codeInsightFixture.project.macroExpansionManagerIfCreated?.updateInUnitTestMode()\n            unwrapper?.init(codeInsightFixture.file)\n            this.testWrappingUnwrapper = unwrapper\n        }\n    }",
+  "override fun checkByText(text: String) {\n        testWrappingUnwrapper?.unwrap()\n        codeInsightFixture.checkResult(replaceCaretMarker(text.trimIndent()))\n    }",
+  "private fun configureByFileTree(text: String, stubOnly: Boolean) {\n        val testProject = configureByFileTree(text)\n        if (stubOnly) {\n            (codeInsightFixture as CodeInsightTestFixtureImpl).setVirtualFileFilter {\n                !it.path.endsWith(testProject.fileWithCaret)\n                    && !MacroExpansionManager.isExpansionFile(it)\n            }\n        }\n    }",
+  "protected open fun configureByFile(file: VirtualFile, context: C?) {\n        codeInsightFixture.configureFromExistingVirtualFile(file)\n    }",
+  "private fun configureByFileTree(text: String): TestProject {\n        return fileTreeFromText(text.replaceHighlightingCommentsWithXmlTags())\n            .createAndOpenFileWithCaretMarker(codeInsightFixture)\n    }",
+  "override fun registerSeverities(severities: List<HighlightSeverity>) {\n        severities.mapTo(extraSeverities) { it.name }\n        super.registerSeverities(severities)\n    }",
+  "private fun String.replaceHighlightingCommentsWithXmlTags(): String {\n        return replace(commentHighlightingTagRegex()) {\n            if (it.groups[3] == null) \"<${it.groupValues[1]}>\" else \"</${it.groupValues[1]}>\"\n        }\n    }",
+  "private fun String.replaceHighlightingXmlTagsWithRustComments(): String {\n        return replace(xmlHighlightingOpenTagRegex()) {\n            \"/*\" + it.groupValues[2] + (if (it.groups[1] == null) \"*/\" else \"**/\")\n        }\n    }",
+  "private fun buildSeveritiesList(): String {\n        val severities = listOf(ERROR_MARKER, WARNING_MARKER, WEAK_WARNING_MARKER, INFO_MARKER) +\n            extraSeverities\n        return severities.joinToString(separator = \"|\")\n    }",
+  "private fun xmlHighlightingOpenTagRegex(): Regex {\n        return (\"<(/)?((${buildSeveritiesList()})\" +\n            \"(?:\\\\s+descr=\\\"((?:[^\\\"]|\\\\\\\\\\\"|\\\\\\\\\\\\\\\\\\\"|\\\\\\\\\\\\[|\\\\\\\\])*)\\\")?\" +\n            \"(?:\\\\s+type=\\\"([0-9A-Z_]+)\\\")?\" +\n            \"(?:\\\\s+foreground=\\\"([0-9xa-f]+)\\\")?\" +\n            \"(?:\\\\s+background=\\\"([0-9xa-f]+)\\\")?\" +\n            \"(?:\\\\s+effectcolor=\\\"([0-9xa-f]+)\\\")?\" +\n            \"(?:\\\\s+effecttype=\\\"([A-Z]+)\\\")?\" +\n            \"(?:\\\\s+fonttype=\\\"([0-9]+)\\\")?\" +\n            \"(?:\\\\s+textAttributesKey=\\\"((?:[^\\\"]|\\\\\\\\\\\"|\\\\\\\\\\\\\\\\\\\"|\\\\\\\\\\\\[|\\\\\\\\])*)\\\")?\" +\n            \"(?:\\\\s+bundleMsg=\\\"((?:[^\\\"]|\\\\\\\\\\\"|\\\\\\\\\\\\\\\\\\\")*)\\\")?\" +\n            \"(?:\\\\s+tooltip=\\\"((?:[^\\\"]|\\\\\\\\\\\"|\\\\\\\\\\\\\\\\\\\")*)\\\")?\" +\n            \"?)(/)?>\").toRegex(RegexOption.MULTILINE)\n    }",
+  "private fun commentHighlightingTagRegex(): Regex =\n        \"\"\"/\\*((${buildSeveritiesList()}).*?)(\\*)?\\*/\"\"\".toRegex(RegexOption.MULTILINE)"
+ ],
+ "properties": [
+  "private val extraSeverities: MutableSet<String> = mutableSetOf()",
+  "private val testWrapping: TestWrapping = (testCase as? RsTestBase)?.testWrapping ?: TestWrapping.NONE",
+  "private var testWrappingUnwrapper: TestUnwrapper? = null",
+  "override val isWrappingActive: Boolean get() = testWrappingUnwrapper != null"
+ ]
+}

@@ -1,0 +1,1621 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsQuickNavigationInfoTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsQuickNavigationInfoTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            mod b {\n                mod c {\n                    pub fn double(x: i16) -> i32 { x * 2 }\n                }\n            }\n\n            fn main() {\n                b::c::double(2);\n                      //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::a::b::c\n        pub fn <b>double</b>(x: i16) -&gt; i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Comments should not be present in\n        /// quick navigation info\n        fn foo() { }\n\n        fn main() {\n            foo()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        fn <b>foo</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test big signature",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Docs\n        #[cfg(intellij_rust)]\n        /// More Docs\n        pub const unsafe extern \"C\" fn foo<T>(x: T) -> u32 where T: Clone { 92 }\n\n        fn main() {\n            foo()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub const unsafe extern \"C\" fn <b>foo</b>&lt;T&gt;(x: T) -&gt; u32<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Clone\">Clone</a>,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            pub fn consume(self) -> i32 { 92 }\n        }\n        fn main() {\n            let s = S;\n            s.consume();\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl <a href=\"psi_element://S\">S</a>\n        pub fn <b>consume</b>(self) -&gt; i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n\n        impl<T> Foo<T> {\n            pub fn foo(&self) {}\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T&gt; <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;\n        pub fn <b>foo</b>(&amp;self)\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct method with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, F>(T, F);\n\n        impl<T, F> Foo<T, F> where T: Ord, F: Into<String> {\n            pub fn foo(&self) {}\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Foo\">Foo</a>&lt;T, F&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Ord\">Ord</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        pub fn <b>foo</b>(&amp;self)\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait\n        fn <b>my_func</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait&lt;T&gt;\n        fn <b>my_func</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> where T: Into<String> {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        fn <b>my_func</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple where",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Debug, Display};\n\n        /// Docs\n        pub const unsafe extern \"C\" fn foo<T, U, V>(x: T) -> u32 where T: Clone,\n                                                                       U: Debug,\n                                                                       V: Display\n        { 92 }\n\n        fn main() {\n            foo()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub const unsafe extern \"C\" fn <b>foo</b>&lt;T, U, V&gt;(x: T) -&gt; u32<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Clone\">Clone</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;U: <a href=\"psi_element://Debug\">Debug</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;V: <a href=\"psi_element://Display\">Display</a>,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expanded signature",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Debug, Display};\n\n        /// Docs\n        pub const unsafe extern \"C\" fn foo<T, U, V>(\n         x: T,\n         y: u32,\n         z: u64\n        ) -> (\n         u32,\n         u64,\n         u64\n        ) where T: Clone,\n                U: Debug,\n                V: Display\n        {\n            92\n        }\n\n        fn main() {\n            foo()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub const unsafe extern \"C\" fn <b>foo</b>&lt;T, U, V&gt;(x: T, y: u32, z: u64) -&gt; (u32, u64, u64)<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Clone\">Clone</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;U: <a href=\"psi_element://Debug\">Debug</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;V: <a href=\"psi_element://Display\">Display</a>,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo();\n        }\n        struct Foo;\n        impl Trait for Foo {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        fn <b>foo</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            fn foo();\n        }\n        struct Foo<T>(T);\n        impl<T, F> Trait<T> for Foo<F> {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Trait\">Trait</a>&lt;T&gt; for <a href=\"psi_element://Foo\">Foo</a>&lt;F&gt;\n        fn <b>foo</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method impl with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            fn foo();\n        }\n        struct Foo<T>(T);\n        impl<T, F> Trait<T> for Foo<F> where T: Ord, F: Into<String> {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Trait\">Trait</a>&lt;T&gt; for <a href=\"psi_element://Foo\">Foo</a>&lt;F&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Ord\">Ord</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        fn <b>foo</b>()\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xyz = 42;\n                //^\n            do_something(xyz);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        variable <b>xyz</b>: i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut xyz = 42;\n            do_something(xyz);\n                        //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        variable <b>xyz</b>: i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo { /* foo code */ }\n        use self::foo;\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod <b>foo</b> [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub mod bar { pub mod baz { } } }\n        use self::foo::bar::baz;\n                       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod <b>bar</b> [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo { a: bool }\n        use self::Foo;\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub struct <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo(i32);\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub struct <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        struct <b>Foo</b>&lt;T&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T) where T: Into<String>;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        struct <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo { pub foo: bool }\n        fn foo() {\n            let _ = Foo { foo: true };\n                          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub <b>foo</b>: bool [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BAR, BAZ };\n        use self::Foo;\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        enum <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum Foo {\n               //^\n            Bar\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub enum <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> {\n            //^\n            Bar(T)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        enum <b>Foo</b>&lt;T&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> where T: Into<String> {\n             //^\n            Bar(T)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        enum <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BAR(bool, u32) };\n        use self::Foo::BAR;\n                       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>BAR</b>(bool, u32) [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { /* no methods */ }\n        impl Foo for u32 {}\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        trait <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Foo {\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub trait <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Foo {\n                    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        unsafe trait <b>Foo</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        trait <b>Foo</b>&lt;T&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> where T: Into<String> {\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        trait <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Str = &'static str;\n        fn foo(s: Str) {}\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        type <b>Str</b> = &amp;&#39;static str\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub type alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub type Foo = Result<(), i32>;\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        pub type <b>Foo</b> = <a href=\"psi_element://Result\">Result</a>&lt;(), i32&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> = Result<T, i32>;\n            //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        type <b>Foo</b>&lt;T&gt; = <a href=\"psi_element://Result\">Result</a>&lt;T, i32&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> where T: Into<String> = Result<T, i32>;\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        type <b>Foo</b>&lt;T&gt; = <a href=\"psi_element://Result\">Result</a>&lt;T, i32&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl assoc type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo(i32);\n        impl Trait for Foo {\n            type AssocType = Option<i32>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;i32&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic impl assoc type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo<T>(T);\n        impl<T> Trait for Foo<T> {\n            type AssocType = Option<T>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T&gt; <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;T&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic impl assoc type with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo<T>(T);\n        impl<T> Trait for Foo<T> where T: Into<String> {\n            type AssocType = Option<T>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package<br>impl&lt;T&gt; <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;T&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait\n        type <b>Awesome</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait&lt;T&gt;\n        type <b>Awesome</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait assoc type with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> where T: Into<String> {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package::MyTrait&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        type <b>Awesome</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Documented\n        macro_rules! makro {\n                   //^\n            () => { };\n        }\n\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        macro <b>makro</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub const FOO: u32 = 42;\n        fn foo() { let _ = FOO; }\n                           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub const <b>FOO</b>: u32 = 42 [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub static mut FOO: bool = true;\n        fn foo() { let _ = FOO; }\n                           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub static mut <b>FOO</b>: bool = true [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Str<'foo> = &'foo str;\n                           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <i>lifetime:</i> <b>'foo</b> [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) {}\n                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type parameter <b>T</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex type parameter",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n        use std::hash::Hash;\n\n        fn foo<'a, Q, T: 'a + Eq>(t: T) where T: Hash + Borrow<Q> { }\n                                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type parameter <b>T</b>: &#39;a + <a href=\"psi_element://Eq\">Eq</a> + <a href=\"psi_element://Hash\">Hash</a> + <a href=\"psi_element://Borrow\">Borrow</a>&lt;Q&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'foo: loop { break 'foo }\n                                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>'foo</b>: loop [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'foo: for x in 0..4 { continue 'foo }\n                                            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>'foo</b>: for x in 0..4 [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'foo: while true { continue 'foo }\n                                         //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>'foo</b>: while true [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self parameter 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&mut self) { let _ = self; }\n                                         //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        &amp;mut <b>self</b> [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self parameter 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(self: &mut Foo) { let _ = self; }\n                                              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>self</b>: &amp;mut Foo [main.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test value parameter 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(val: &mut u32) { let _ = val; }\n                                       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        value parameter <b>val</b>: &amp;mut u32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test value parameter 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo((val, flag): &mut (u32, bool)) { let _ = val; }\n                                                       //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        value parameter <b>val</b>: &amp;mut u32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match Some(12) {\n                foo => foo\n                       //^\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        match arm binding <b>foo</b>: Option&lt;i32&gt;\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match Some(12) {\n                Some(foo) => foo\n                             //^\n                None => 0\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        match arm binding <b>foo</b>: i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { foo: bool }\n        fn foo() {\n            let f = Foo { foo: true };\n            match f {\n                Foo { foo } => foo\n                               //^\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        match arm binding <b>foo</b>: bool\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm with cfg attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {}\n        fn foo(f: Foo) {\n            match f {\n                #[cfg(afsd)]\n                Basdfwe => { Basdfwe },\n                                //^\n                _ => {},\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        match arm binding <b>Basdfwe</b>: Foo\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match if let",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let Some(ref foo) = Some(0) {\n                *foo;\n                 //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        condition binding <b>foo</b>: &amp;i32\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const PI: f64 = std::f64::consts::PI;\n                            //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod <b>f64</b> [f64.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const PI: f64 = std::f64::consts::PI;\n                        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <b>crate</b> [lib.rs]\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo { ($ i:item) => { $ i } }\n        foo! { struct S; }\n        type T = S;\n               //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        test_package\n        struct <b>S</b>\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derived method",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone)]\n        struct S;\n        fn main() { S.clone(); }\n                    //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        core::clone::Clone\n        fn <b>clone</b>(&amp;self) -&gt; Self\n    "
+      }
+     ],
+     "defined_in": "RsQuickNavigationInfoTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Html\") expected: String)\n        = doTest(code, expected, block = RsDocumentationProvider::getQuickNavigateInfo)"
+ ]
+}

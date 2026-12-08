@@ -1,0 +1,91 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsModCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsModCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test mod completion same directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod my_m/*caret*/\n\n    //- my_mod.rs\n        pub fn test() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod my_mod/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod completion subdirectory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod my_m/*caret*/;\n\n    //- my_mod/mod.rs\n        pub fn test() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod my_mod/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod completion same directory no mod rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- function.rs\n        mod mo/*caret*/;\n\n        fn main() {}\n\n    //- mod.rs\n        pub fn test() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod completion same directory no main rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod m/*caret*/;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

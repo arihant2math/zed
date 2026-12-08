@@ -1,0 +1,1421 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsAttrErrorAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsAttrErrorAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAttrErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test attributes wrong delimiter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![crate_type = foo!()]\n\n        #[allow <error descr=\"Wrong meta list delimiters\">{ foo_lint }</error> ]\n        fn delim_brace() {}\n\n        #[allow <error descr=\"Wrong meta list delimiters\">[ foo_lint ]</error> ]\n        fn delim_bracket() {}\n\n        #[cfg_attr(unix, allow { foo_lint })]\n        fn cfg() {}\n\n        #[cfg_attr(unix, cfg_attr(unix, foo{bar}))]\n        fn nested_cfg() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove attributes wrong delimiter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace brackets"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow <error descr=\"Wrong meta list delimiters\">{/*caret*/ foo_lint }</error> ]\n        fn delim_brace() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow ( foo_lint ) ]\n        fn delim_brace() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test any delimiter is allowed for custom attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr_macro_foo{foo_meta}]\n        fn delim_brace() {}\n\n        #[attr_macro_foo[foo_meta]]\n        fn delim_bracket() {}\n\n        #[cfg_attr(unix, attr_macro_foo{foo_meta})]\n        fn cfg() {}\n\n        #[cfg_attr(unix, cfg_attr(unix, attr_macro_foo{foo_meta}))]\n        fn nested_cfg() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes template compatibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![<error descr=\"Malformed `recursion_limit` attribute input\">recursion_limit</error>]\n\n        #[<error descr=\"Malformed `rustc_lint_query_instability` attribute input\">rustc_lint_query_instability(a)</error>]\n        fn f1() {}\n\n        #[<error descr=\"Malformed `link_name` attribute input\">link_name</error>]\n        extern \"C\" {\n            fn bar() -> u32;\n        }\n\n        #[<error descr=\"Malformed `marker` attribute input\">marker(always)</error>]\n        trait Marker1 {}\n\n        #[<error descr=\"Malformed `marker` attribute input\">marker(\"never\")</error>]\n        trait Marker2 {}\n\n        #[<error descr=\"Malformed `marker` attribute input\">marker(key = \"value\")</error>]\n        trait Marker3 {}\n\n        trait Foo {}\n\n        #[<error descr=\"Malformed `rustc_on_unimplemented` attribute input\">rustc_on_unimplemented</error>]\n        impl Foo for u32 {}\n\n        #[<error descr=\"Malformed `track_caller` attribute input\">track_caller(1)</error>]\n        fn f() {}\n\n        #[<error descr=\"Malformed `rustc_must_implement_one_of` attribute input\">rustc_must_implement_one_of</error>]\n        trait Tr3 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal with suffixes in attrs are not allowed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Multiple 'rustc_legacy_const_generics' attributes\">rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1usize</error>)</error>]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1u8</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1u16</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1u32</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1u64</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1isize</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1i8</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1i16</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1i32</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1i64</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1.0f32</error>)]\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1.0f64</error>)]\n        fn bar<const X: usize>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove suffix from literal in attribute macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove suffix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_legacy_const_generics(<error descr=\"Suffixed literals are not allowed in attributes\">1.0f64/*caret*/</error>)]\n        fn bar<const X: usize>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_legacy_const_generics(1.0)]\n        fn bar<const X: usize>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal with suffixes in attrs are allowed in attr macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr_macro_foo(1usize)]\n        #[attr_macro_foo(1u8)]\n        #[attr_macro_foo(1u16)]\n        #[attr_macro_foo(1u32)]\n        #[attr_macro_foo(1u64)]\n        #[attr_macro_foo(1isize)]\n        #[attr_macro_foo(1i8)]\n        #[attr_macro_foo(1i16)]\n        #[attr_macro_foo(1i32)]\n        #[attr_macro_foo(1i64)]\n        #[attr_macro_foo(1.0f32)]\n        #[attr_macro_foo(1.0f64)]\n        fn bar<const X: usize>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[<warning descr=\"Unused attribute\">ignore</warning>]\n        #[ignore]\n        fn foo() {}\n\n\n        #[<warning descr=\"Unused attribute\">macro_use</warning>]\n        #[macro_use(lazy_static)]\n        #[macro_use]\n        extern crate a;\n\n        #[<error descr=\"Multiple 'proc_macro' attributes\">proc_macro</error>]\n        #[proc_macro]\n        pub fn make_answer(_item: TokenStream) -> TokenStream {\n            \"fn answer() -> u32 { 42 }\".parse().unwrap()\n        }\n\n        #[instruction_set(arm::a32)]\n        #[<error descr=\"Multiple 'instruction_set' attributes\">instruction_set(arm::a32)</error>]\n        fn foo_arm_code() {}\n\n        #[<warning descr=\"Unused attribute\">should_panic(expected = \"values don't match\")</warning>]\n        #[should_panic(expected = \"values don't match\")]\n        fn mytest() {\n            assert_eq!(1, 2, \"values don't match\");\n        }\n\n        extern {\n            #[link_name = \"actual_symbol_name\"]\n            #[<warning descr=\"Unused attribute\">link_name = \"actual_symbol_name\"</warning>]\n            fn name_in_rust();\n        }\n\n\n        #[cfg_attr(unix, cfg_attr(unix, <warning descr=\"Unused attribute\">macro_use</warning>))]\n        #[cfg_attr(unix, cfg_attr(unix, macro_use))]\n        fn nested_cfg() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error for cfg feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\")]\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error empty feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature()]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates remove first",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `#[instruction_set(arm::a32)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[instruction_set(arm::a32)]\n        #[<error descr=\"Multiple 'instruction_set' attributes\">instruction_set(arm::a32)/*caret*/</error>]\n        fn foo_arm_code() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[instruction_set(arm::a32)]\n        fn foo_arm_code() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates remove last",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `#[ignore]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[<warning descr=\"Unused attribute\">ignore/*caret*/</warning>]\n        #[ignore]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[ignore]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated attr E0538",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated]\n        fn foo() {}\n\n        #[deprecated = \"hello world\"]\n        fn bar() {}\n\n        #[deprecated(\n            since = \"a\",\n            <error descr=\"Multiple 'since' items [E0538]\">since = \"b\"</error>,\n            note = \"c\"\n        )]\n        fn f1() { }\n\n        #[deprecated(\n            since=\"1.0.0\",\n            note=\"First deprecation note.\",\n            <error descr=\"Multiple 'note' items [E0538]\">note=\"Second deprecation note.\"</error>\n        )]\n        fn f2() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated attr E0541",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(\n            since=\"1.0.0\",\n            suggestion=\"42\"\n        )]\n        fn f1() {}\n\n        #[deprecated(\n            since=\"1.0.0\",\n            <error descr=\"Unknown meta item 'hello' [E0541]\">hello=\"world\"</error>\n        )]\n        fn f2() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deprecated attr E0551",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(<error descr=\"Incorrect meta item [E0551]\">since(b)</error>, note = \"a\")]\n        fn f1() {}\n\n        #[deprecated(<error descr=\"Incorrect meta item [E0551]\">since</error>, note = \"a\")]\n        fn f2() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 valid cfg not pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(unix))]\n        fn one() {}\n\n        #[cfg(not(all(unix, feature = \"magic\")))]\n        fn two() {}\n\n        #[cfg(not(any(unix, windows)))]\n        fn three() {}\n\n        #[cfg(not(feature = \"magic\"))]\n        fn four() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 invalid cfg not pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error desc=\"Expected 1 cfg-pattern [E0536]\">not()</error>)]\n        fn one() {}\n\n        #[cfg(<error desc=\"Expected 1 cfg-pattern [E0536]\">not(unix, windows)</error>)]\n        fn two() {}\n\n        #[cfg(<error desc=\"Expected 1 cfg-pattern [E0536]\">not(feature = \"magic\", unix)</error>)]\n        fn three() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 quick fix to all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to `all(not(unix), not(feature = \"magic\"), not(windows))`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Expected 1 cfg-pattern [E0536]\">not(/*caret*/unix, feature = \"magic\", windows)</error>)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(all(not(unix), not(feature = \"magic\"), not(windows)))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 quick fix to all not available for empty not",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to `all()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Expected 1 cfg-pattern [E0536]\">not(/*caret*/)</error>)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 invalid cfg_attr not pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(<error desc=\"Expected 1 cfg-pattern [E0536]\">not()</error>, attr)]\n        fn one() {}\n\n        #[cfg_attr(<error desc=\"Expected 1 cfg-pattern [E0536]\">not(unix, windows)</error>, attr)]\n        fn two() {}\n\n        #[cfg_attr(<error desc=\"Expected 1 cfg-pattern [E0536]\">not(feature = \"magic\", unix)</error>, attr)]\n        fn three() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 cfg_attr quick fix to all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to `all(not(unix), not(feature = \"magic\"), not(windows))`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(<error descr=\"Expected 1 cfg-pattern [E0536]\">not(/*caret*/unix, feature = \"magic\", windows)</error>, attr)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(all(not(unix), not(feature = \"magic\"), not(windows)), attr)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0536 cfg_attr quick fix to all not available for empty not",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to `all()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(<error descr=\"Expected 1 cfg-pattern [E0536]\">not(/*caret*/)</error>, attr)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0537 valid cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(foo, bar))]\n        #[cfg(all(foo, baz))]\n        #[cfg(not(foo))]\n        #[cfg(all(not(foo)))]\n        #[cfg(not(any(foo)))]\n        #[cfg(foo)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 invalid cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Invalid predicate `an` [E0537]\">an</error>(foo))]\n        #[cfg(<error descr=\"Invalid predicate `allx` [E0537]\">allx</error>(foo))]\n        #[cfg(<error descr=\"Invalid predicate `non` [E0537]\">non</error>(foo))]\n        #[cfg(<error descr=\"Invalid predicate `non` [E0537]\">non</error>(an(foo)))]\n        #[cfg(all(x, <error descr=\"Invalid predicate `bar` [E0537]\">bar</error>()))]\n        #[cfg(all(x, not(y), <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()))]\n        #[cfg(not(<error descr=\"Invalid predicate `foo` [E0537]\">foo</error>()))]\n        #[cfg(all(not(any(bar, <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()))))]\n        #[cfg(any(x, not(y), <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0537 valid cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(any(foo), bar)]\n        #[cfg_attr(all(foo), bar)]\n        #[cfg_attr(not(foo), bar)]\n        #[cfg_attr(all(not(foo)), bar)]\n        #[cfg_attr(not(any(foo)), bar)]\n        #[cfg_attr(non, bar)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 invalid cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(<error descr=\"Invalid predicate `an` [E0537]\">an</error>(foo), bar)]\n        #[cfg_attr(<error descr=\"Invalid predicate `allx` [E0537]\">allx</error>(foo), bar)]\n        #[cfg_attr(<error descr=\"Invalid predicate `non` [E0537]\">non</error>(foo), bar)]\n        #[cfg_attr(<error descr=\"Invalid predicate `non` [E0537]\">non</error>(an(foo)), bar)]\n        #[cfg_attr(not(<error descr=\"Invalid predicate `foo` [E0537]\">foo</error>()), non())]\n        #[cfg_attr(all(not(any(bar, <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()))), non())]\n        #[cfg_attr(all(x, not(y), <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()), bar)]\n        #[cfg_attr(any(x, not(y), <error descr=\"Invalid predicate `baz` [E0537]\">baz</error>()), bar)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 ignore non-root attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[bar(cfg(an(foo)))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 nested cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foo, cfg_attr(<error descr=\"Invalid predicate `an` [E0537]\">an</error>(), baz))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0537 cfg version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(version())]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 quick fix any",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to `any`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Invalid predicate `an` [E0537]\">an/*caret*/</error>(foo))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(foo))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 quick fix all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to `all`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Invalid predicate `allx` [E0537]\">allx/*caret*/</error>(foo))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(all(foo))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 quick fix not",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to `not`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Invalid predicate `noo` [E0537]\">noo/*caret*/</error>(foo))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(foo))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0537 no quick fix high distance",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(<error descr=\"Invalid predicate `a` [E0537]\">a/*caret*/</error>(foo))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature attribute in nightly channel",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(never_type)]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature attribute in beta channel",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0-beta"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![<error descr=\"`#![feature]` may not be used on the beta release channel [E0554]\">feature</error>(never_type)]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature attribute in stable channel",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![<error descr=\"`#![feature]` may not be used on the stable release channel [E0554]\">feature</error>(never_type)]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature attribute inside cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(intellij_rust, <error descr=\"`#![feature]` may not be used on the stable release channel [E0554]\">feature</error>(never_type))]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature attribute inside cfg_attr that doesn't expand",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(non_existent, feature(never_type))]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer feature attribute",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[feature(never_type)]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove feature attribute quick-fix",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove attribute `feature`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![<error>/*caret*/feature</error>(never_type)]\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no remove feature attribute quick-fix inside cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove attribute `feature`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![cfg_attr(intellij_rust, <error>/*caret*/feature</error>(never_type))]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 derive string literal error",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">\"Clone\"</error>)]\n        struct A {}\n\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">\"Clone\"</error>, Clone, <error descr=\"Expected path to a trait, found literal [E0777]\">\"Debug\"</error>)]\n        struct B {}\n\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">16</error>)]\n        struct C {}\n\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">\"Debug\n\"</error>)]\n        struct D {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 derive string literal in cfg_attr that doesn't expand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(non_existent, derive(\"Clone\"))]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 derive path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone)]\n        struct A {}\n\n        #[derive(Clone, Debug)]\n        struct B {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 remove quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove quotes"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">\"/*caret*/Clone\"</error>)]\n        struct A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone)]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 remove quotes multiple arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove quotes"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, <error descr=\"Expected path to a trait, found literal [E0777]\">\"/*caret*/Clone\"</error>, Copy)]\n        struct A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone, Copy)]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 remove quotes multiple arguments in a single string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove quotes"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, <error descr=\"Expected path to a trait, found literal [E0777]\">\"/*caret*/Clone, PartialEq\"</error>, Copy)]\n        struct A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone, PartialEq, Copy)]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0777 remove quotes fix not available for non-string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove quotes"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(<error descr=\"Expected path to a trait, found literal [E0777]\">1/*caret*/6</error>)]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align with no arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` needs an argument [E0589]\">align</error>)]\n        struct S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align with no arguments fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add parentheses to `align`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` needs an argument [E0589]\">/*caret*/align</error>)]\n        struct S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(align())]\n        struct S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align not an unsuffixed integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">align(\"8\")</error>)]\n        struct A {}\n\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">align(\"hello world :)\")</error>)]\n        struct A1 {}\n\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">align(8.0)</error>)]\n        struct B {}\n\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">align(8i64)</error>)]\n        struct C {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align string literal fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to align(8)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">/*caret*/align(\"8\")</error>)]\n        struct A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(align(8))]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align suffixed integer fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to align(8)"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` argument must be an unsuffixed integer [E0589]\">/*caret*/align(8i64)</error>)]\n        struct A {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(align(8))]\n        struct A {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align not a power of two",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` argument must be a power of two [E0589]\">align(7)</error>)]\n        struct A {}\n\n        #[repr(<error descr=\"`align` argument must be a power of two [E0589]\">align(0)</error>)]\n        struct B {}\n\n        #[repr(<error descr=\"`align` argument must be a power of two [E0589]\">align(1073741825)</error>)]\n        struct C {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 align larger than 2^29",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` argument must not be larger than 2^29 [E0589]\">align(1073741824)</error>)]\n        struct A {}\n\n        #[repr(<error descr=\"`align` argument must not be larger than 2^29 [E0589]\">align(4294967296)</error>)]\n        struct B {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0589 correct align",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(align(8))]\n        struct A {}\n\n        #[repr(align(1))]\n        struct B {}\n\n        #[repr(align(536870912))]\n        struct C {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0693 align with incorrect representation hint",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"Incorrect `repr(align)` attribute format [E0693]\">align = 8</error>)]\n        struct A {}\n\n        #[repr(<error descr=\"Incorrect `repr(align)` attribute format [E0693]\">align = \"8\"</error>)]\n        struct B {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0693 align with incorrect number of arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"`align` takes exactly one argument in parentheses [E0693]\">align()</error>)]\n        struct A {}\n\n        #[repr(<error descr=\"`align` takes exactly one argument in parentheses [E0693]\">align(8, 4)</error>)]\n        struct B {}\n\n        #[repr(<error descr=\"`align` takes exactly one argument in parentheses [E0693]\">align(8, 4, 16)</error>)]\n        struct C {}\n\n\n        #[repr(<error descr=\"`align` takes exactly one argument in parentheses [E0693]\">align(all(8))</error>)]\n        struct D {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0552 unrecognized repr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"Unrecognized representation CD [E0552]\">CD</error>)]\n        struct Test(i32);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty enum with repr E0084",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Enum with no variants can't have `repr` attribute [E0084]\">repr</error>(u8)]\n        enum Test {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum without body with repr E0084",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u8)] // There should not be a `repr` error when enum doesn't have a body\n        enum Test<EOLError descr=\"<, where or '{' expected\"></EOLError>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 placement repr C",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"C attribute should be applied to struct, enum, or union [E0517]\">C</error>)]\n        type Test = i32;\n\n        #[repr(C)]\n        struct Test1(i32);\n\n        #[repr(C)]\n        enum Test2 { AA }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 placement repr transparent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"transparent attribute should be applied to struct, enum, or union [E0517]\">transparent</error>)]\n        type Test = i32;\n\n        #[repr(transparent)]\n        struct Test1(i32);\n\n        #[repr(transparent)]\n        enum Test2 { AA }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 placement repr align",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"align attribute should be applied to struct, enum, or union [E0517]\">align(2)</error>)]\n        type Test = i32;\n\n        #[repr(align(2))]\n        struct Test1(i32);\n\n        #[repr(align(2))]\n        enum Test2 { AA }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 placement repr primitive representations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"u32 attribute should be applied to enum [E0517]\">u32</error>)]\n        type Test = i32;\n\n        #[repr(<error descr=\"i32 attribute should be applied to enum [E0517]\">i32</error>)]\n        struct Test1(i32);\n\n        #[repr(isize)]\n        enum Test2 { AA }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 placement packed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(<error descr=\"packed attribute should be applied to struct or union [E0517]\">packed</error>)]\n        type Test = i32;\n\n        #[repr(packed)]\n        struct Test1(i32);\n\n        #[repr(<error descr=\"packed attribute should be applied to struct or union [E0517]\">packed</error>)]\n        enum Test2 { AA }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0517 custom repr proc macro attr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        use proc_macro::TokenStream;\n\n        #[proc_macro_attribute]\n        pub fn repr(attr: TokenStream, item: TokenStream) -> TokenStream {\n            item\n        }\n    //- main.rs\n        extern crate dep_proc_macro;\n\n        use dep_proc_macro::repr;\n\n        #[repr/*caret*/(<error descr=\"C attribute should be applied to struct, enum, or union [E0517]\">C</error>)]\n        type Foo = i32;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,18 @@
+{
+ "file": "idea/src/test/kotlin/org/rust/ide/idea/RsIdeaProjectViewTest.kt",
+ "package": "org.rust.ide.idea",
+ "class": "RsIdeaProjectViewTest",
+ "kind": "class",
+ "base_classes": [
+  "RsProjectViewTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "Ignore"
+  }
+ ],
+ "methods": [],
+ "helpers": []
+}

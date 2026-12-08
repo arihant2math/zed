@@ -1,0 +1,135 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsShortTypeRenderingTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsShortTypeRenderingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test ignore ref for levels",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = &&&&S;\n            s;\n          //^ &&&&S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test basic test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U>;\n\n        impl<T, U> S<T, U> {\n            fn wrap<F>(self, f: F) -> S<F, Self> {\n                unimplemented!()\n            }\n        }\n\n        fn main() {\n            let s: S<(), ()> = unimplemented!();\n            let foo = s\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x);\n            foo;\n            //^ S<fn(i32) -> i32, S<fn(…) -> …, S<…, …>>>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test long 2-level type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B, C, D>;\n        struct SomeLongNamedType;\n\n        fn main() {\n            let s: S<SomeLongNamedType, SomeLongNamedType, SomeLongNamedType, SomeLongNamedType> = unimplemented!();\n            s;\n        } //^ S<…, …, …, …>\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        fn main() {\n            let s = S(UnknownType);\n            s;\n        } //^ S<?>\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B>(A, B);\n        type Foo<T> = S<T, u8>;\n        fn foo(s: Foo<i32>) {\n            s;\n        } //^ Foo<i32>\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(a: i32) -> u64 { 1u64 }\n        fn main() {\n            func;\n        } //^ fn(i32) -> u64 {func}\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testShortTypeExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn func(a: i32) -> u64 { 1u64 }\n        fn main() {\n            func;\n        } //^ unsafe fn(i32) -> u64 {func}\n    "
+      }
+     ],
+     "defined_in": "RsShortTypeRenderingTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testShortTypeExpr(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val (expr, expectedType) = findElementAndDataInEditor<RsExpr>()\n        val actualType = expr.type.shortPresentableText\n        assertEquals(expectedType, actualType)\n    }"
+ ]
+}

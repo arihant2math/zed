@@ -1,0 +1,44 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/newProject/RsProjectNameValidationTest.kt",
+ "package": "org.rust.ide.newProject",
+ "class": "RsProjectNameValidationTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assert",
+     "args": [
+      {
+       "kind": "code",
+       "text": "message"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() {\n        val message = RsPackageNameValidator.validate(name, isBinary)\n        val assert: (String?) -> Unit = if (isValid) Assert::assertNull else Assert::assertNotNull\n        assert(message)\n    }"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: \\\"{0}\\\" is valid: {2}\")\n        @JvmStatic fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(\"valid-package_name\", false, true),\n            arrayOf(\"crate\", false, false),\n            arrayOf(\"build\", false, true),\n            arrayOf(\"build\", true, false),\n            arrayOf(\"1name\", false, false),\n            arrayOf(\"package.name\", false, false),\n            arrayOf(\"パッケージ\", false , true),\n            arrayOf(\"test\", false, false),\n            arrayOf(\"async\", false, false),\n            arrayOf(\"dyn\", false, false),\n            arrayOf(\"native\", true, true)\n        )"
+ ]
+}

@@ -1,0 +1,170 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsFilePathResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsFilePathResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test include macro path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo.rs\");\n                  //^ foo.rs\n    //- foo.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test relative include macro path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.txt\n        // some text\n    //- foo/mod.rs\n        fn foo() {\n            let s = include_str!(\"../foo.txt\");\n        }                          //^ foo.txt\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include macro path with raw literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include_bytes!(r#\"foo.txt\"#);\n                        //^ foo.txt\n    //- foo.txt\n        // some text\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include macro path with escape symbols",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include_bytes!(\"\\u{0066}oo.txt\");\n                        //^ foo.txt\n    //- foo.txt\n        // some text\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path on mod decl 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"bar.rs\"]\n               //^ bar.rs\n        mod foo;\n\n    //- bar.rs\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path on mod decl 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"baz/bar.rs\"]\n                   //^ baz/bar.rs\n        mod foo;\n\n    //- baz/bar.rs\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"baz\"]\n               //^ baz\n        mod foo {\n            #[path=\"qqq.rs\"]\n            mod bar;\n        }\n\n    //- baz/qqq.rs\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path in nested mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"baz\"]\n        mod foo {\n            #[path=\"qqq.rs\"]\n                   //^ baz/qqq.rs\n            mod bar;\n        }\n\n    //- baz/qqq.rs\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve path on mod decl under cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg_attr(unix, path=\"bar.rs\")]\n                              //^ bar.rs\n        mod foo;\n\n    //- bar.rs\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsFilePathResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkResolve(@Language(\"Rust\") code: String) {\n        stubOnlyResolve<RsLitExpr>(fileTreeFromText(code)) { it is PsiFileSystemItem }\n    }"
+ ]
+}

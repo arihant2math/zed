@@ -1,0 +1,221 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/extractTrait/RsExtractSuperTraitTest.kt",
+ "package": "org.rust.ide.refactoring.extractTrait",
+ "class": "RsExtractSuperTraitTest",
+ "kind": "class",
+ "base_classes": [
+  "RsExtractTraitBaseTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one method 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {}\n\n        trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n            fn b(&self);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {\n            fn b(&self);\n        }\n\n        trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n            /*caret*/fn b(&self);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {}\n\n        trait Trait {\n            fn a(&self);\n            fn b(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Derived {\n            /*caret*/fn a(&self);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait Derived: Trait {}\n\n        pub trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test restricted trait 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) trait Derived {\n            /*caret*/fn a(&self);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) trait Derived: Trait {}\n\n        pub(crate) trait Trait {\n            fn a(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test restricted trait 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner1 {\n            mod inner2 {\n                pub(super) trait Derived {\n                    /*caret*/fn a(&self);\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner1 {\n            mod inner2 {\n                pub(super) trait Derived: Trait {}\n\n                pub(in crate::inner1) trait Trait {\n                    fn a(&self);\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in same mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n        }\n        struct Struct;\n        impl Derived for Struct {\n            fn a(&self) { /* a */ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {}\n\n        trait Trait {\n            fn a(&self);\n        }\n\n        struct Struct;\n        impl Derived for Struct {}\n\n        impl Trait for Struct {\n            fn a(&self) { /* a */ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in different mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n        }\n        mod inner {\n            use crate::Derived;\n            struct Struct;\n            impl Derived for Struct {\n                fn a(&self) { /* a */ }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {}\n\n        trait Trait {\n            fn a(&self);\n        }\n\n        mod inner {\n            use crate::{Derived, Trait};\n            struct Struct;\n            impl Derived for Struct {}\n\n            impl Trait for Struct {\n                fn a(&self) { /* a */ }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add trait imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived {\n            /*caret*/fn a(&self);\n        }\n        struct Struct;\n        impl Derived for Struct {\n            fn a(&self) { /* a */ }\n        }\n\n        mod inner {\n            use crate::Derived;\n            fn func(foo: crate::Struct) {\n                foo.a();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Derived: Trait {}\n\n        trait Trait {\n            fn a(&self);\n        }\n\n        struct Struct;\n        impl Derived for Struct {}\n\n        impl Trait for Struct {\n            fn a(&self) { /* a */ }\n        }\n\n        mod inner {\n            use crate::{Derived, Trait};\n            fn func(foo: crate::Struct) {\n                foo.a();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Derived<A, B> {\n            /*caret*/fn a(&self, _: A);\n            fn b(&self, _: B);\n        }\n        struct Struct<C> {}\n        impl<A1, A2, B, C> Derived<(A1, A2), B> for Struct<C> {\n            fn a(&self, _: (A1, A2)) { /* a */ }\n            fn b(&self, _: B) { /* b */ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractTraitBaseTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

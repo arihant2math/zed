@@ -1,0 +1,460 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/commands/RustfmtTest.kt",
+ "package": "org.rust.cargo.commands",
+ "class": "RustfmtTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test rustfmt is used for whole file formatting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt is used for whole file formatting`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test rustfmt is not used for part of file formatting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {\n                println!(\"Hello, ΣΠ∫!\");\n                }\n\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n\n        fn main() {\n        println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val endOffset = file.text.indexOf(\"fn main\")\n        val textRange = TextRange(file.textRange.startOffset, endOffset)\n        reformatRange(file, textRange, shouldHitTestmark = false)\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt is not used for part of file formatting`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn foo() {\n                println!(\"Hello, ΣΠ∫!\");\n                }\n\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn foo() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n\n        fn main() {\n        println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        val endOffset = file.text.indexOf(\"fn main\")\n        val textRange = TextRange(file.textRange.startOffset, endOffset)\n        reformatRange(file, textRange, shouldHitTestmark = false)\n    }"
+  },
+  {
+   "name": "test rustfmt file action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ reformatFile() }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") { reformatFile() }"
+  },
+  {
+   "name": "test rustfmt file action ignores emit option 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--emit files\"\n        }\n        reformatFile()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action ignores emit option 1`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--emit files\"\n        }\n        reformatFile()\n    }"
+  },
+  {
+   "name": "test rustfmt file action ignores emit option 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--emit=files\"\n        }\n        reformatFile()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action ignores emit option 2`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--emit=files\"\n        }\n        reformatFile()\n    }"
+  },
+  {
+   "name": "test rustfmt file action with edited configuration 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.NIGHTLY\n        }\n        reformatFile()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action with edited configuration 1`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.NIGHTLY\n        }\n        reformatFile()\n    }"
+  },
+  {
+   "name": "test rustfmt file action with edited configuration 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n        println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.STABLE\n        }\n        assertThrows(RsProcessExecutionException::class.java) {\n            reformatFile()\n        }\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action with edited configuration 2`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n        println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.STABLE\n        }\n        assertThrows(RsProcessExecutionException::class.java) {\n            reformatFile()\n        }\n    }"
+  },
+  {
+   "name": "test rustfmt file action supports toolchain override",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"+nightly --unstable-features\"\n        }\n        reformatFile()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action supports toolchain override`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"+nightly --unstable-features\"\n        }\n        reformatFile()\n    }"
+  },
+  {
+   "name": "test rustfmt file action edition 2018",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                async fn foo() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ reformatFile() }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt file action edition 2018`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                async fn foo() {/*caret*/\n                println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        async fn foo() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") { reformatFile() }"
+  },
+  {
+   "name": "test rustfmt cargo project action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ reformatCargoProject() }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt cargo project action`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") { reformatCargoProject() }"
+  },
+  {
+   "name": "test rustfmt cargo project action with edited configuration 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.NIGHTLY\n        }\n        reformatCargoProject()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt cargo project action with edited configuration 1`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.NIGHTLY\n        }\n        reformatCargoProject()\n    }"
+  },
+  {
+   "name": "test rustfmt cargo project action with edited configuration 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.STABLE\n        }\n        assertThrows(RsProcessExecutionException::class.java) {\n            reformatCargoProject()\n        }\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt cargo project action with edited configuration 2`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            println!(\"Hello, ΣΠ∫!\");\n        }\n    \"\"\") {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) {\n            it.additionalArguments = \"--unstable-features\"\n            it.channel = RustChannel.STABLE\n        }\n        assertThrows(RsProcessExecutionException::class.java) {\n            reformatCargoProject()\n        }\n    }"
+  },
+  {
+   "name": "test rustfmt on save",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"\\n\\n\\n\")\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) { it.runRustfmtOnSave = true }\n        saveAllDocuments()\n    }"
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustfmt on save`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                    println!(\"Hello, ΣΠ∫!\");\n                }\n            \"\"\")\n        }\n    }) {\n        myFixture.type(\"\\n\\n\\n\")\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) { it.runRustfmtOnSave = true }\n        saveAllDocuments()\n    }"
+  },
+  {
+   "name": "test use config from project root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            remove_nested_parens = false # default: true\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                ((((foo()))));\n                }\n            \"\"\")\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            ((((foo()))));\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use config from project root`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            remove_nested_parens = false # default: true\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {/*caret*/\n                ((((foo()))));\n                }\n            \"\"\")\n        }\n    }, \"\"\"\n        fn main() {\n            ((((foo()))));\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test use config from workspace root (rustfmt dot toml)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\"rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            ((((foo()))));\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use config from workspace root (rustfmt dot toml)`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\"rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }, \"\"\"\n        fn main() {\n            ((((foo()))));\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test use config from workspace root (dot rustfmt dot toml)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\".rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            ((((foo()))));\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use config from workspace root (dot rustfmt dot toml)`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\".rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }, \"\"\"\n        fn main() {\n            ((((foo()))));\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test use config from workspace root overrides config from project root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            control_brace_style = true\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\"rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            ((((foo()))));\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use config from workspace root overrides config from project root`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            control_brace_style = true\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            toml(\"rustfmt.toml\", \"\"\"\n                remove_nested_parens = false\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }, \"\"\"\n        fn main() {\n            ((((foo()))));\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test use config from project root if config from workspace root is not presented",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            remove_nested_parens = false\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            ((((foo()))));\n        }\n    "
+      }
+     ],
+     "defined_in": "RustfmtTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test use config from project root if config from workspace root is not presented`() = doTest({\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"hello\"\n            ]\n        \"\"\")\n\n        toml(\"rustfmt.toml\", \"\"\"\n            remove_nested_parens = false\n        \"\"\")\n\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {/*caret*/\n                    ((((foo()))));\n                    }\n                \"\"\")\n            }\n        }\n    }, \"\"\"\n        fn main() {\n            ((((foo()))));\n        }\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "private fun reformatRange(file: PsiFile, textRange: TextRange = file.textRange, shouldHitTestmark: Boolean = true) {\n        project.rustfmtSettings.modifyTemporary(testRootDisposable) { it.useRustfmt = true }\n        val testmark = RustfmtTestmarks.RustfmtUsed\n        val checkMark: (() -> Unit) -> Unit = if (shouldHitTestmark) testmark::checkHit else testmark::checkNotHit\n        checkMark {\n            WriteCommandAction.runWriteCommandAction(project, ReformatCodeProcessor.getCommandName(), null, {\n                CodeStyleManager.getInstance(project).reformatRange(file, textRange.startOffset, textRange.endOffset)\n            })\n        }\n    }",
+  "private fun reformatFile() {\n        myFixture.launchAnAction(\"Cargo.RustfmtFile\")\n    }",
+  "private fun reformatCargoProject() {\n        myFixture.launchAnAction(\"Cargo.RustfmtCargoProject\")\n    }",
+  "private fun doTest(\n        treeBuilder: FileTreeBuilder.() -> Unit,\n        expectedTextSupplier: () -> String = { editor.document.text },\n        action: () -> Unit = { reformatRange(myFixture.file) }\n    ) {\n        val fileWithCaret = fileTree(treeBuilder).create().fileWithCaret\n        myFixture.configureFromTempProjectFile(fileWithCaret)\n        val expected = expectedTextSupplier()\n        action()\n        UIUtil.dispatchAllInvocationEvents()\n        assertEquals(expected.trim(), editor.document.text.trim())\n    }",
+  "private fun doTest(\n        treeBuilder: FileTreeBuilder.() -> Unit,\n        @Language(\"Rust\") expectedText: String,\n        action: () -> Unit = { reformatRange(myFixture.file) }\n    ) = doTest(treeBuilder, { expectedText.trimIndent() }, action)"
+ ]
+}

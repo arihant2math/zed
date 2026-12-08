@@ -1,0 +1,491 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsPathCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsPathCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete paths in path constructor root path 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        fn main() {\n            std::path::Path::new(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::path::Path::new(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in path constructor root path 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        fn main() {\n            std::path::Path::new(\"crate-b/m/*caret*/\");\n        }\n    //- crate-b/main.rs\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::path::Path::new(\"crate-b/main.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in path constructor imported path",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        use std::path::Path;\n        fn main() {\n            Path::new(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::path::Path;\n        fn main() {\n            Path::new(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete paths in path trait impl",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        use std::path::Path;\n        trait Foo {\n            fn new(x: &str) -> i32;\n        }\n        impl Foo for Path {\n            fn new(x: &str) -> i32 {\n                123\n            }\n        }\n        fn main() {\n            <Path as Foo>::new(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in pathbuf constructor",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        fn main() {\n            std::path::PathBuf::from(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::path::PathBuf::from(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in asref path",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        fn main() {\n            std::fs::canonicalize(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::fs::canonicalize(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in method call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        struct Bar;\n        impl Bar {\n            fn foo<T: AsRef<std::path::Path>>(&self, path: T) {}\n        }\n\n        fn main() {\n            Bar.foo(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar;\n        impl Bar {\n            fn foo<T: AsRef<std::path::Path>>(&self, path: T) {}\n        }\n\n        fn main() {\n            Bar.foo(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in ufcs call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        struct Bar;\n        impl Bar {\n            fn foo<T: AsRef<std::path::Path>>(&self, path: T) {}\n        }\n\n        fn main() {\n            Bar::foo(&Bar, \"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar;\n        impl Bar {\n            fn foo<T: AsRef<std::path::Path>>(&self, path: T) {}\n        }\n\n        fn main() {\n            Bar::foo(&Bar, \"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete paths in self parameter of ufcs call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        struct Bar;\n        impl Bar {\n            fn foo<T: AsRef<std::path::Path>>(&self, path: T) {}\n        }\n\n        fn main() {\n            Bar::foo(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in impl asref",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithWorkspaceAndStdLibProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- crate-a/main.rs\n        fn foo(path: impl AsRef<std::path::Path>) {}\n\n        fn main() {\n            foo(\"fo/*caret*/\");\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(path: impl AsRef<std::path::Path>) {}\n\n        fn main() {\n            foo(\"foo.rs/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete paths in string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let s = \"fo/*caret*/\";\n        }\n    //- foo.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete paths in include macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"fo/*caret*/\");\n    //- foo.rs\n        pub struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        include!(\"foo.rs/*caret*/\");\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete path in path attribute on mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"b/*caret*/\"]\n        mod foo;\n    //- bar.rs\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"bar.rs/*caret*/\"]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete rust file path in path attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"b/*caret*/\"]\n        mod foo;\n    //- bar.rs\n        fn bar() {}\n    //- baz.txt\n        // some text\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"bar.rs/*caret*/\"]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete path in path attribute on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"ba/*caret*/\"]\n        mod foo {\n        }\n    //- baz/bar.rs\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"baz/*caret*/\"]\n        mod foo {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete path in path attribute on inner mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"baz\"]\n        mod foo {\n            #[path=\"ba/*caret*/\"]\n            mod qqq;\n        }\n    //- baz/bar.rs\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path=\"baz\"]\n        mod foo {\n            #[path=\"bar.rs/*caret*/\"]\n            mod qqq;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete path in path attribute under cfg_attr on mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg_attr(unix, path=\"b/*caret*/\")]\n        mod foo;\n    //- bar.rs\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, path=\"bar.rs/*caret*/\")]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "WithWorkspaceProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val crateA = testCargoPackage(\"$contentRoot/crate-a\", name=\"crate-a\")\n        val crateB = testCargoPackage(\"$contentRoot/crate-b\", name=\"crate-b\")\n\n        val packages = listOf(\n            crateA,\n            crateB\n        )\n        return CargoWorkspace.deserialize(\n            Paths.get(\"${Urls.newFromIdea(contentRoot).path}/workspace/Cargo.toml\"),\n            CargoWorkspaceData(packages, emptyMap(), emptyMap(), contentRoot),\n        )\n    }"
+   ]
+  },
+  {
+   "class": "WithWorkspaceAndStdLibProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithRustup",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "WithWorkspaceProjectDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

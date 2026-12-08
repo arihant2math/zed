@@ -1,0 +1,121 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsExpressionCodeFragmentCompletionTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsExpressionCodeFragmentCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCodeFragmentCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "::RsExpressionCodeFragment"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete public field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod my {\n            pub struct Foo { pub inner: i32 }\n        }\n        fn bar(foo: my::Foo) {\n            /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo.in<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "inner"
+      }
+     ],
+     "defined_in": "RsCodeFragmentCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete private field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod my {\n            pub struct Foo { inner: i32 }\n        }\n        fn bar(foo: my::Foo) {\n            /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo.in<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "inner"
+      }
+     ],
+     "defined_in": "RsCodeFragmentCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete public function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod my {\n            pub fn foobar() {}\n        }\n        fn bar() {\n            use my::*;\n            /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "foobar"
+      }
+     ],
+     "defined_in": "RsCodeFragmentCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete private function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod my {\n            fn foobar() {}\n        }\n        fn bar() {\n            use my::*;\n            /*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "foobar"
+      }
+     ],
+     "defined_in": "RsCodeFragmentCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

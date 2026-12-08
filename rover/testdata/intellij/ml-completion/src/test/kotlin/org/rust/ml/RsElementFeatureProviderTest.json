@@ -1,0 +1,948 @@
+{
+ "file": "ml-completion/src/test/kotlin/org/rust/ml/RsElementFeatureProviderTest.kt",
+ "package": "org.rust.ml",
+ "class": "RsElementFeatureProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "Suppress",
+   "args": [
+    {
+     "kind": "string",
+     "value": "UnstableApiUsage"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test top level keyword kind features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_kind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/\n        fn main() {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "struct"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Struct.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "enum"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Enum.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "fn"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Fn.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "const"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Const.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "pub"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Pub.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "extern"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Extern.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "trait"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Trait.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "type"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Type.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "use"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Use.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "static"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Static.name"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test body keyword kind features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_kind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "let"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Let.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "struct"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Struct.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "enum"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Enum.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "if"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.If.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "match"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Match.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "return"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Return.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "crate"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsKeywordMLKind.Crate.name"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test named elements kind features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_kind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo_func() {}\n        fn main() {\n            let foo_var = 42;\n            f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo_var"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsPsiElementMLKind.PatBinding.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo_func"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsPsiElementMLKind.Function.name"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field method kind feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_kind"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { field1: i32, field2: i32 }\n        impl S {\n            fn foo(&self) {}\n        }\n        fn foo(s: S) {\n            s.f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "field1"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsPsiElementMLKind.NamedFieldDecl.name"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "symbol",
+          "name": "RsPsiElementMLKind.Function.name"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_from_stdlib feature",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_from_stdlib"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn my_print() {}\n        fn main() {\n            prin/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "println"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "my_print"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test all keywords are covered",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "UsefulTestCase.assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "kindsKeywords"
+      },
+      {
+       "kind": "code",
+       "text": "actualKeywords"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test all keywords are covered`() {\n        val kindsKeywords = RsKeywordMLKind.values().map {\n            it.lookupString\n        }\n        val actualKeywords = RS_KEYWORDS.types.map {\n            when (val name = it.toString()) {\n                \"async_kw\" -> \"async\"\n                \"auto_kw\" -> \"auto\"\n                \"default_kw\" -> \"default\"\n                \"dyn_kw\" -> \"dyn\"\n                \"raw_kw\" -> \"raw\"\n                \"union_kw\" -> \"union\"\n                else -> name\n            }\n        }\n        UsefulTestCase.assertSameElements(kindsKeywords, actualKeywords)\n    }"
+  },
+  {
+   "name": "test is_operator_method feature for a method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_operator_method"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"add\"]\n        pub trait Add<Rhs = Self> {\n            type Output;\n            fn add(self, rhs: Rhs) -> Self::Output;\n        }\n        pub trait AsRef<T: ?Sized> {\n            fn as_ref(&self) -> &T;\n        }\n        struct S(i32);\n        impl Add for S {\n            type Output = S;\n            fn add(self, rhs: Self) -> S {\n                S(self.0 + rhs.0)\n            }\n        }\n        impl AsRef<i32> for S {\n            fn as_ref(&self) -> &i32 { &self.0 }\n        }\n        fn main() {\n            let a = S(0);\n            a.a/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "add"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "as_ref"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_operator_method feature for a UFCS path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_operator_method"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"add\"]\n        pub trait Add<Rhs = Self> {\n            type Output;\n            fn add(self, rhs: Rhs) -> Self::Output;\n        }\n        pub trait AsRef<T: ?Sized> {\n            fn as_ref(&self) -> &T;\n        }\n        struct S(i32);\n        impl Add for S {\n            type Output = S;\n            fn add(self, rhs: Self) -> S {\n                S(self.0 + rhs.0)\n            }\n        }\n        impl AsRef<i32> for S {\n            fn as_ref(&self) -> &i32 { &self.0 }\n        }\n        fn main() {\n            S::a/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "add"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "as_ref"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_blanket_impl_member feature for a method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_blanket_impl_member"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {\n            fn foo(&self);\n        }\n        impl<T> Trait1 for T {\n            fn foo(&self) {}\n        }\n        trait Trait2 {\n            fn bar(&self);\n        }\n        impl Trait2 for S {\n            fn bar(&self) {}\n        }\n        impl S {\n            fn baz(&self) {}\n        }\n        struct S;\n        fn main() {\n            S./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "baz"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_blanket_impl_member feature for a UFCS path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_blanket_impl_member"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {\n            fn foo(&self);\n            fn bar();\n            const BAZ: i32;\n        }\n        impl<T> Trait1 for T {\n            fn foo(&self) {}\n            fn bar() {}\n            const BAZ: i32 = 1;\n        }\n        trait Trait2 {\n            fn qux(&self);\n            fn spam();\n            const EGGS: i32;\n        }\n        impl Trait2 for S {\n            fn qux(&self) {}\n            fn spam() {}\n            const EGGS: i32 = 1;\n        }\n        struct S;\n        fn main() {\n            S::/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "BAZ"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "qux"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "spam"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "EGGS"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_unsafe_fn feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_unsafe_fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n        extern \"C\" {\n            fn bar();\n        }\n        fn baz() {}\n        extern \"C\" fn qux() {}\n        fn main() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "baz"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "qux"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_async_fn feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_async_fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        fn bar() {}\n        fn main() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_const_fn_or_const feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_const_fn_or_const"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const fn foo() {}\n        const C: i32 = 1;\n        fn bar() {}\n        static S: i32 = 1;\n        fn main() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "C"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "S"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test is_extern_fn feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ml_rust_is_extern_fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" fn foo() {}\n        fn bar() {}\n        extern \"C\" {\n            fn baz();\n        }\n        fn main() {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "mapOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "foo"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 1
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "bar"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "string",
+          "value": "baz"
+         },
+         "second": {
+          "kind": "literal",
+          "value": 0
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsElementFeatureProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(feature: String, @Language(\"Rust\") code: String, values: Map<String, Any>) {\n        InlineFile(code.trimIndent()).withCaret()\n        myFixture.completeBasic()\n        val lookup = LookupManager.getInstance(project).activeLookup as LookupImpl\n        for ((lookupString, expectedValue) in values) {\n            checkFeatureValue(lookup, feature, lookupString, expectedValue)\n        }\n    }",
+  "private fun checkFeatureValue(\n        lookup: LookupImpl,\n        feature: String,\n        lookupString: String,\n        expectedValue: Any\n    ) {\n        val items = lookup.items\n        val allRelevanceObjects = lookup.getRelevanceObjects(items, false)\n\n        val matchedItem = items.firstOrNull { it.lookupString == lookupString } ?: error(\"No `$lookupString` in lookup\")\n        val relevanceObjects = allRelevanceObjects[matchedItem].orEmpty()\n        val featuresMap = asRelevanceMaps(relevanceObjects).second\n        val actualValue = featuresMap[feature]\n        assertEquals(\"Invalid value for `$feature` of `$lookupString`\", expectedValue, actualValue)\n    }"
+ ]
+}

@@ -1,0 +1,143 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/console/RsConsoleFoldingTest.kt",
+ "package": "org.rust.ide.console",
+ "class": "RsConsoleFoldingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsConsoleFoldingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test do not fold unrelated text",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        Hello world\n        1 + 1 = 2\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        0: backtrace::backtrace::libunwind::trace\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //foldstart <1 internal call>\n        0: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        //foldend\n        1: test_package::foo\n            at lib.rs:1\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //foldstart <2 internal calls>\n        0: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        1: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        //foldend\n        2: test_package::foo\n            at lib.rs:1\n        3: test_package::foo\n            at lib.rs:1\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test before and after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //foldstart <2 internal calls>\n        0: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        1: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        //foldend\n        2: test_package::foo\n            at lib.rs:1\n        3: test_package::foo\n            at lib.rs:1\n        //foldstart <2 internal calls>\n        4: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        5: backtrace::backtrace::libunwind::trace\n            at /cargo/registry/src/github.com-1ecc6299db9ec823/backtrace-0.3.46/src/backtrace/libunwind.rs:86\n        //foldend\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-existent code",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFoldingTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //foldstart <1 internal call>\n        0: foo::bar\n            at foo/bar.rs:1\n        //foldend\n        1: test_package::foo\n            at lib.rs:1\n    "
+      }
+     ],
+     "defined_in": "RsConsoleFoldingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun shouldRunTest(): Boolean {\n        if (!super.shouldRunTest()) return false\n        return System.getenv(\"CI\") == null\n    }"
+ ]
+}

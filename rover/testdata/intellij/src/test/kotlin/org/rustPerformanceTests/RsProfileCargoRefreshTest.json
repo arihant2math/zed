@@ -1,0 +1,49 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsProfileCargoRefreshTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsProfileCargoRefreshTest",
+ "kind": "class",
+ "base_classes": [
+  "RsPerfTestBase",
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "profile",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/cargo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsProfileCargoRefreshTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun profile(info: RealProjectInfo) {\n        openProject(info)\n\n        profile(\"Cargo refresh\") {\n            project.testCargoProjects.refreshAllProjectsSync()\n            project.getAllDefMaps()\n        }\n    }"
+ ]
+}

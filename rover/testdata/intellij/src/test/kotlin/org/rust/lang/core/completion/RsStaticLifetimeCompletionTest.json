@@ -1,0 +1,57 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsStaticLifetimeCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsStaticLifetimeCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete static lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: &'s/*caret*/ str) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: &'static/*caret*/ str) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefer local lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'stat>(x: &'s/*caret*/ str) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'stat>(x: &'stat/*caret*/ str) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

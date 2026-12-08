@@ -1,0 +1,206 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsContentRootsTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsContentRootsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test project with subproject",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "projectFolders"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test project with subproject`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [workspace]\n                members = [\"subproject\"]\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n            dir(\"examples\") {}\n            dir(\"tests\") {}\n            dir(\"benches\") {}\n            dir(\"target\") {}\n\n            dir(\"subproject\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"subproject\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\")\n                }\n                dir(\"examples\") {}\n                dir(\"tests\") {}\n                dir(\"benches\") {}\n                dir(\"target\") {}\n            }\n        }\n\n        val projectFolders = listOf(\n            ProjectFolder.Source(project.file(\"src\"), false),\n            ProjectFolder.Source(project.file(\"examples\"), false),\n            ProjectFolder.Source(project.file(\"tests\"), true),\n            ProjectFolder.Source(project.file(\"benches\"), true),\n            ProjectFolder.Excluded(project.file(\"target\")),\n            ProjectFolder.Source(project.file(\"subproject/src\"), false),\n            ProjectFolder.Source(project.file(\"subproject/examples\"), false),\n            ProjectFolder.Source(project.file(\"subproject/tests\"), true),\n            ProjectFolder.Source(project.file(\"subproject/benches\"), true),\n            ProjectFolder.Excluded(project.file(\"subproject/target\"))\n        )\n\n        check(myModule, projectFolders)\n    }"
+  },
+  {
+   "name": "test do not add non existing roots",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "projectFolders"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not add non existing roots`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n            dir(\"tests\") {}\n            dir(\"target\") {}\n        }\n\n        val projectFolders = listOf(\n            ProjectFolder.Source(project.file(\"src\"), false),\n            ProjectFolder.Source(project.file(\"tests\"), true),\n            ProjectFolder.Excluded(project.file(\"target\"))\n        )\n\n        check(myModule, projectFolders)\n    }"
+  },
+  {
+   "name": "test workspace without root package",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "projectFolders"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace without root package`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\"package1\", \"package2\"]\n            \"\"\")\n            dir(\"target\") {}\n\n            dir(\"package1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\")\n                }\n                dir(\"examples\") {}\n                dir(\"tests\") {}\n                dir(\"benches\") {}\n                dir(\"target\") {}\n            }\n            dir(\"package2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\")\n                }\n                dir(\"examples\") {}\n                dir(\"tests\") {}\n                dir(\"benches\") {}\n                dir(\"target\") {}\n            }\n        }\n\n        val projectFolders = listOf(\n            ProjectFolder.Excluded(project.file(\"target\")),\n\n            ProjectFolder.Source(project.file(\"package1/src\"), false),\n            ProjectFolder.Source(project.file(\"package1/examples\"), false),\n            ProjectFolder.Source(project.file(\"package1/tests\"), true),\n            ProjectFolder.Source(project.file(\"package1/benches\"), true),\n            ProjectFolder.Excluded(project.file(\"package1/target\")),\n\n            ProjectFolder.Source(project.file(\"package2/src\"), false),\n            ProjectFolder.Source(project.file(\"package2/examples\"), false),\n            ProjectFolder.Source(project.file(\"package2/tests\"), true),\n            ProjectFolder.Source(project.file(\"package2/benches\"), true),\n            ProjectFolder.Excluded(project.file(\"package2/target\"))\n        )\n\n        check(myModule, projectFolders)\n    }"
+  },
+  {
+   "name": "test several modules in workspace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "project.testCargoProjects.discoverAndRefreshSync",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "listOf(ProjectFolder.Excluded(testProject.file(\"target\")))"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "moduleA"
+      },
+      {
+       "kind": "code",
+       "text": "listOf(\n            ProjectFolder.Source(testProject.file(\"a/src\"), false),\n            ProjectFolder.Source(testProject.file(\"a/examples\"), false),\n            ProjectFolder.Source(testProject.file(\"a/tests\"), true),\n            ProjectFolder.Source(testProject.file(\"a/benches\"), true),\n            ProjectFolder.Excluded(testProject.file(\"a/target\")),\n        )"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "moduleB"
+      },
+      {
+       "kind": "code",
+       "text": "listOf(\n            ProjectFolder.Source(testProject.file(\"b/src\"), false),\n            ProjectFolder.Source(testProject.file(\"b/examples\"), false),\n            ProjectFolder.Source(testProject.file(\"b/tests\"), true),\n            ProjectFolder.Source(testProject.file(\"b/benches\"), true),\n            ProjectFolder.Excluded(testProject.file(\"b/target\"))\n        )"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test several modules in workspace`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"a\",\n                    \"b\",\n                ]\n            \"\"\")\n\n            dir(\"target\") {}\n            dir(\"a\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"a\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    b = { path = \"../b\" }\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n                dir(\"examples\") {}\n                dir(\"tests\") {}\n                dir(\"benches\") {}\n                dir(\"target\") {}\n            }\n            dir(\"b\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"b\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n                dir(\"examples\") {}\n                dir(\"tests\") {}\n                dir(\"benches\") {}\n                dir(\"target\") {}\n            }\n        }.create(project, cargoProjectDirectory)\n\n        val moduleA = createModule(testProject.file(\"a\"))\n        val moduleB = createModule(testProject.file(\"b\"))\n\n        project.testCargoProjects.discoverAndRefreshSync()\n\n        check(myModule, listOf(ProjectFolder.Excluded(testProject.file(\"target\"))))\n        check(moduleA, listOf(\n            ProjectFolder.Source(testProject.file(\"a/src\"), false),\n            ProjectFolder.Source(testProject.file(\"a/examples\"), false),\n            ProjectFolder.Source(testProject.file(\"a/tests\"), true),\n            ProjectFolder.Source(testProject.file(\"a/benches\"), true),\n            ProjectFolder.Excluded(testProject.file(\"a/target\")),\n        ))\n        check(moduleB, listOf(\n            ProjectFolder.Source(testProject.file(\"b/src\"), false),\n            ProjectFolder.Source(testProject.file(\"b/examples\"), false),\n            ProjectFolder.Source(testProject.file(\"b/tests\"), true),\n            ProjectFolder.Source(testProject.file(\"b/benches\"), true),\n            ProjectFolder.Excluded(testProject.file(\"b/target\"))\n        ))\n    }"
+  },
+  {
+   "name": "test do not override existing settings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "ModuleRootModificationUtil.updateModel",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "{ model ->\n            val contentEntry = model.contentEntries.firstOrNull() ?: error(\"Can't find any content entry\")\n            contentEntry.clearSourceFolders()\n            contentEntry.clearExcludeFolders()\n\n            // Add some weird user content root settings\n            contentEntry.addExcludeFolder(testProject.file(\"examples\"))\n            contentEntry.addExcludeFolder(testProject.file(\"tests\"))\n            contentEntry.addExcludeFolder(testProject.file(\"benches\"))\n\n            contentEntry.addSourceFolder(testProject.file(\"target\"), true)\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "project.testCargoProjects.refreshAllProjectsSync",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myModule"
+      },
+      {
+       "kind": "code",
+       "text": "projectFolders"
+      }
+     ],
+     "defined_in": "RsContentRootsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not override existing settings`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n            dir(\"examples\") {}\n            dir(\"tests\") {}\n            dir(\"benches\") {}\n            dir(\"target\") {}\n        }\n\n        ModuleRootModificationUtil.updateModel(myModule) { model ->\n            val contentEntry = model.contentEntries.firstOrNull() ?: error(\"Can't find any content entry\")\n            contentEntry.clearSourceFolders()\n            contentEntry.clearExcludeFolders()\n\n            // Add some weird user content root settings\n            contentEntry.addExcludeFolder(testProject.file(\"examples\"))\n            contentEntry.addExcludeFolder(testProject.file(\"tests\"))\n            contentEntry.addExcludeFolder(testProject.file(\"benches\"))\n\n            contentEntry.addSourceFolder(testProject.file(\"target\"), true)\n        }\n\n        project.testCargoProjects.refreshAllProjectsSync()\n\n        val projectFolders = listOf(\n            ProjectFolder.Source(testProject.file(\"src\"), false),\n            ProjectFolder.Excluded(testProject.file(\"examples\")),\n            ProjectFolder.Excluded(testProject.file(\"tests\")),\n            ProjectFolder.Excluded(testProject.file(\"benches\")),\n            ProjectFolder.Source(testProject.file(\"target\"), true),\n        )\n\n        check(myModule, projectFolders)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun check(module: Module, projectFolders: List<ProjectFolder>) {\n        ModuleRootModificationUtil.updateModel(module) { model ->\n            val contentEntry = model.contentEntries.firstOrNull() ?: error(\"Can't find any content entry\")\n            val sourceFiles = contentEntry.sourceFolders.associateBy {\n                it.file ?: error(\"Can't find file with `${it.url}`\")\n            }\n            val excludedFiles = contentEntry.excludeFolders.associateBy {\n                it.file ?: error(\"Can't find file with `${it.url}`\")\n            }\n\n            for (projectFolder in projectFolders) {\n                when (projectFolder) {\n                    is ProjectFolder.Source -> {\n                        val sourceFile = sourceFiles[projectFolder.file]\n                            ?: error(\"Can't find `${projectFolder.file}` folder in source folders\")\n                        check(sourceFile.isTestSource == projectFolder.isTest)\n                        if (excludedFiles[projectFolder.file] != null) {\n                            error(\"`${projectFolder.file}` folder shouldn't be in excluded folders\")\n                        }\n                    }\n                    is ProjectFolder.Excluded -> {\n                        if (excludedFiles[projectFolder.file] == null) {\n                            error(\"Can't find `${projectFolder.file}` folder in excluded folders\")\n                        }\n                        if (sourceFiles[projectFolder.file] != null) {\n                            error(\"`${projectFolder.file}` folder shouldn't be in source folders\")\n                        }\n                    }\n                }\n            }\n        }\n    }",
+  "private fun createModule(contentRoot: VirtualFile): Module {\n        val moduleManager = ModuleManager.getInstance(project)\n        val module = runWriteAction { moduleManager.newModule(contentRoot.path, RsModuleType.ID) }\n        ModuleRootModificationUtil.addContentRoot(module, contentRoot)\n        return module\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsContentRootsTest.ProjectFolder",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RsContentRootsTest.ProjectFolder.Source",
+   "kind": "data class",
+   "base_classes": [
+    "RsContentRootsTest.ProjectFolder"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RsContentRootsTest.ProjectFolder.Excluded",
+   "kind": "data class",
+   "base_classes": [
+    "RsContentRootsTest.ProjectFolder"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

@@ -1,0 +1,230 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsDocHighlightingAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsDocHighlightingAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDocHighlightingAnnotator::class"
+  },
+  {
+   "kind": "symbol",
+   "name": "RsHighlightingAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test line doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! <DOC_HEADING># Iterator</DOC_HEADING>\n        //!\n        //! The heart and soul of this module is the <DOC_LINK>[`Iterator`]</DOC_LINK> trait. The core of\n        //! <DOC_LINK>[`Iterator`]</DOC_LINK> looks like this:\n        //!\n        //! <DOC_CODE>```</DOC_CODE>\n        //! <DOC_CODE>trait Iterator {</DOC_CODE>\n        //! <DOC_CODE>    type Item;</DOC_CODE>\n        //! <DOC_CODE>    fn next(&mut self) -> Option<Self::Item>;</DOC_CODE>\n        //! <DOC_CODE>}</DOC_CODE>\n        //! <DOC_CODE>```</DOC_CODE>\n        //!\n        //! An iterator has a method, <DOC_LINK>[`next()`]</DOC_LINK>, which when called, returns an\n        //! <DOC_LINK>[`Option`]</DOC_LINK><DOC_CODE>`<Item>`</DOC_CODE>. <DOC_LINK>[`next()`]</DOC_LINK> will return <DOC_CODE>`Some(Item)`</DOC_CODE> as long as there\n        //! are elements, and once they've all been exhausted, will return <DOC_CODE>`None`</DOC_CODE> to\n        //! indicate that iteration is finished. Individual iterators may choose to\n        //! resume iteration, and so calling <DOC_LINK>[`next()`]</DOC_LINK> again may or may not eventually\n        //! start returning <DOC_CODE>`Some(Item)`</DOC_CODE> again at some point.\n        //!\n        //! <DOC_LINK>[`Iterator`]</DOC_LINK>'s full definition includes a number of other methods as well,\n        //! but they are default methods, built on top of <DOC_LINK>[`next()`]</DOC_LINK>, and so you get\n        //! them for free.\n        //!\n        //! Iterators are also composable, and it's common to chain them together to do\n        //! more complex forms of processing. See the <DOC_LINK>[Adapters](#adapters)</DOC_LINK> section\n        //! below for more details.\n        //!\n        //! <DOC_LINK>[`Iterator`]: trait.Iterator.html</DOC_LINK>\n        //! <DOC_LINK>[`next()`]: trait.Iterator.html#tymethod.next</DOC_LINK>\n        //! <DOC_LINK>[`Option`]: ../../std/option/enum.Option.html</DOC_LINK>\n\n        /// The <DOC_CODE>`Option`</DOC_CODE> type. See <DOC_LINK>[the module level documentation](index.html)</DOC_LINK> for more.\n\n            /// Lorem ipsum dolor sit amet, consectetur adipiscing elit,\n            /// sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.\n            /// Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris\n            /// nisi ut aliquip ex ea commodo consequat.\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*!\n         *  <DOC_HEADING># Iterator</DOC_HEADING>\n         *\n         *  The heart and soul of this module is the <DOC_LINK>[`Iterator`]</DOC_LINK> trait. The core of\n         *  <DOC_LINK>[`Iterator`]</DOC_LINK> looks like this:\n         *\n         *  <DOC_CODE>```</DOC_CODE>\n         *  <DOC_CODE>trait Iterator {</DOC_CODE>\n         *  <DOC_CODE>    type Item;</DOC_CODE>\n         *  <DOC_CODE>    fn next(&mut self) -> Option<Self::Item>;</DOC_CODE>\n         *  <DOC_CODE>}</DOC_CODE>\n         *  <DOC_CODE>```</DOC_CODE>\n         *\n         *  An iterator has a method, <DOC_LINK><DOC_LINK>[`next()`]</DOC_LINK></DOC_LINK>, which when called, returns an\n         *  <DOC_LINK>[`Option`]</DOC_LINK><DOC_CODE>`<Item>`</DOC_CODE>. <DOC_LINK>[`next()`]</DOC_LINK> will return <DOC_CODE>`Some(Item)`</DOC_CODE> as long as there\n         *  are elements, and once they've all been exhausted, will return <DOC_CODE>`None`</DOC_CODE> to\n         *  indicate that iteration is finished. Individual iterators may choose to\n         *  resume iteration, and so calling <DOC_LINK>[`next()`]</DOC_LINK> again may or may not eventually\n         *  start returning <DOC_CODE>`Some(Item)`</DOC_CODE> again at some point.\n         *\n         *  <DOC_LINK>[`Iterator`]</DOC_LINK>'s full definition includes a number of other methods as well,\n         *  but they are default methods, built on top of <DOC_LINK>[`next()`]</DOC_LINK>, and so you get\n         *  them for free.\n         *\n         *  Iterators are also composable, and it's common to chain them together to do\n         *  more complex forms of processing. See the <DOC_LINK>[Adapters](#adapters)</DOC_LINK> section\n         *  below for more details.\n         *\n         *  <DOC_LINK>[`Iterator`]: trait.Iterator.html</DOC_LINK>\n         *  <DOC_LINK>[`next()`]: trait.Iterator.html#tymethod.next</DOC_LINK>\n         *  <DOC_LINK>[`Option`]: ../../std/option/enum.Option.html</DOC_LINK>\n         */\n\n        /**The <DOC_CODE>`Option`</DOC_CODE> type. See <DOC_LINK>[the module level documentation](index.html)</DOC_LINK> for more.*/\n\n            /** Lorem ipsum dolor sit amet, consectetur adipiscing elit,\n             *   sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.\n             *   Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris\n             *   nisi ut aliquip ex ea commodo consequat.\n             */\n\n        /**\n            missing asterisk\n         */\n\n        /**\n            <DOC_CODE>```</DOC_CODE>\n            <DOC_CODE>missing asterisk</DOC_CODE>\n            <DOC_CODE>```</DOC_CODE>\n         */\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc heading",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// This is Setext level 1 header!\n        /// ==============================\n        ///\n        /// This is Setext level 2 header!\n        /// ------------------------------\n        ///\n        /// <DOC_HEADING># foo</DOC_HEADING>\n        /// <DOC_HEADING>## foo</DOC_HEADING>\n        /// <DOC_HEADING>### foo</DOC_HEADING>\n        /// <DOC_HEADING>#### foo</DOC_HEADING>\n        /// <DOC_HEADING>##### foo</DOC_HEADING>\n        /// <DOC_HEADING>###### foo</DOC_HEADING>\n        /// ####### foo\n        /// #5 bolt\n        /// #hashtag\n        /// <DOC_HEADING>#\tthere is tab here</DOC_HEADING>\n        /// \\## foo\n        /// <DOC_HEADING> ### foo</DOC_HEADING>\n        /// <DOC_HEADING>  ## foo</DOC_HEADING>\n        /// <DOC_HEADING>   # foo</DOC_HEADING>\n        /// <DOC_CODE>    # not a header</DOC_CODE>\n        /// totally # not a header\n        /// these two guys have to be at the end of the test comment\n        /// <DOC_HEADING>##</DOC_HEADING>\n        /// <DOC_HEADING>#</DOC_HEADING>\n\n        /**<DOC_HEADING> # foo </DOC_HEADING>*/\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_LINK>[link](/uri \"title\")</DOC_LINK>\n        /// <DOC_LINK>[link](/uri)</DOC_LINK>\n        /// <DOC_LINK>[link]()</DOC_LINK>\n        /// <DOC_LINK>[link](<>)</DOC_LINK>\n        /// <DOC_LINK>[link](/my uri)</DOC_LINK>\n        /// <DOC_LINK>[link](</my uri>)</DOC_LINK>\n        /// <DOC_LINK>[link](\\(foo\\))</DOC_LINK>\n        /// <DOC_LINK>[link](<foo(and(bar))>)</DOC_LINK>\n        /// <DOC_LINK>[link](/url \"title\")</DOC_LINK>\n        /// <DOC_LINK>[link](/url 'title')</DOC_LINK>\n        /// <DOC_LINK>[link](/url (title))</DOC_LINK>\n        /// <DOC_LINK>[link](/url \"title \\\"&quot;\")</DOC_LINK>\n        /// <DOC_LINK>[link](/url 'title \"and\" title')</DOC_LINK>\n        /// <DOC_LINK>[link \\[bar](/uri)</DOC_LINK>\n        /// <DOC_LINK>[link <DOC_EMPHASIS>*foo <DOC_STRONG>**bar**</DOC_STRONG> `#`*</DOC_EMPHASIS>](/uri)</DOC_LINK>\n        /// *<DOC_LINK>[foo*](/uri)</DOC_LINK>\n        /// <DOC_LINK>[foo *bar](baz*)</DOC_LINK>\n        /// <DOC_LINK>[foo][bar]</DOC_LINK>\n        /// <DOC_LINK>[link \\[bar][ref]</DOC_LINK>\n        /// <DOC_LINK>[link <DOC_EMPHASIS>*foo <DOC_STRONG>**bar**</DOC_STRONG> `#`*</DOC_EMPHASIS>][ref]</DOC_LINK>\n        /// *<DOC_LINK>[foo*][ref]</DOC_LINK>\n        /// <DOC_LINK>[foo][]</DOC_LINK>\n        /// <DOC_LINK>[foo]</DOC_LINK>\n        /// [vec[]]\n        /// [vec[][][]]\n        /// [box<<DOC_LINK>[T]</DOC_LINK>>]\n        ///\n        /// [multiline\n        /// short link]\n        ///\n        /// <DOC_LINK>[bar]: /url \"title\"</DOC_LINK>\n        /// <DOC_LINK>[ref]: /uri</DOC_LINK>\n        /// [multiline]:\n        /// foobar\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intra doc link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_LINK>[rust path]: foo::bar</DOC_LINK>\n        /// <DOC_LINK>[rust path generics]: Vec<Struct></DOC_LINK>\n        pub fn <FUNCTION>func</FUNCTION>() {}\n        pub struct <STRUCT>Struct</STRUCT> {}\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code span",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_CODE>`foo`</DOC_CODE>\n        /// <DOC_CODE>`foo\\`</DOC_CODE>bar`\n        ///\n        /// <DOC_CODE>`multiline</DOC_CODE>\n        /// <DOC_CODE>code span`</DOC_CODE>\n        ///\n        /// <DOC_CODE>`foo`</DOC_CODE> <DOC_CODE>`bar`</DOC_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code fence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_CODE>```</DOC_CODE><DOC_CODE>foo</DOC_CODE>\n        /// <DOC_CODE>bar</DOC_CODE>\n        /// <DOC_CODE>```</DOC_CODE>\n\n        /// <DOC_CODE>~~~</DOC_CODE><DOC_CODE>md</DOC_CODE>\n        /// <DOC_CODE># Not a header</DOC_CODE>\n        /// <DOC_CODE>```</DOC_CODE>\n        /// <DOC_CODE>nesting</DOC_CODE>\n        /// <DOC_CODE>```</DOC_CODE>\n        /// <DOC_CODE>~~~</DOC_CODE>\n\n        /// <DOC_CODE>```</DOC_CODE>\n        /// <DOC_CODE>foo</DOC_CODE>\n        /// <DOC_CODE>~~~</DOC_CODE>\n        /// <DOC_CODE>bar</DOC_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test header after code fence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_CODE>```</DOC_CODE>\n        /// <DOC_CODE>code</DOC_CODE>\n        /// <DOC_CODE>```</DOC_CODE>\n        /// <DOC_HEADING># header</DOC_HEADING>\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test heading with formatting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_HEADING># header <DOC_CODE>`code`</DOC_CODE> <DOC_EMPHASIS>*emphasis*</DOC_EMPHASIS></DOC_HEADING>\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test emphasis and strong emphasis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// <DOC_EMPHASIS>*emphasis*</DOC_EMPHASIS>, and <DOC_EMPHASIS>_also emphasis_</DOC_EMPHASIS>\n        /// <DOC_STRONG>**strong emphasis**</DOC_STRONG>, and <DOC_STRONG>__also strong emphasis__</DOC_STRONG>\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no highlighting in cfg-disabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlightingStrict",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// # Heading\n        /// *emphasis*, and _also emphasis_\n        /// **strong emphasis**, and __also strong emphasis__\n        /// [link](/uri \"title\")\n        /// `code`\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDocHighlightingAnnotatorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(RsColor.values().map(RsColor::testSeverity))\n    }",
+  "private fun checkHighlightingStrict(@Language(\"Rust\") text: String) =\n        annotationFixture.checkHighlighting(text, ignoreExtraHighlighting = false)"
+ ]
+}

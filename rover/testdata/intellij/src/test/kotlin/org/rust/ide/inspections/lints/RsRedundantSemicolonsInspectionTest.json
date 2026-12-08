@@ -1,0 +1,224 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsRedundantSemicolonsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsRedundantSemicolonsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsRedundantSemicolonsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test single redundant semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;\n            struct B;/*warning descr=\"Unnecessary trailing semicolon\"*/;/*warning**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single redundant semicolon after assign statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _a = 1 + 1;/*warning descr=\"Unnecessary trailing semicolon\"*/;/*warning**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple redundant semicolons on one line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*warning descr=\"Unnecessary trailing semicolons\"*/; ;/*warning**/\n            {/*warning descr=\"Unnecessary trailing semicolons\"*/;;;/*warning**/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple redundant semicolon on many lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*warning descr=\"Unnecessary trailing semicolons\"*/;\n\n            ;\n\n            ;/*warning**/\n\n            {/*warning descr=\"Unnecessary trailing semicolons\"*/;\n            ;\n            ;/*warning**/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow redundant_semicolons",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(redundant_semicolons)]\n        fn main() {\n            struct A;;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow unused",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused)]\n        fn main() {\n            struct A;;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary trailing semicolons"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*warning descr=\"Unnecessary trailing semicolon\"*//*caret*/;/*warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary trailing semicolons"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*warning descr=\"Unnecessary trailing semicolons\"*/;\n            ;/*caret*/\n            ;/*warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple semicolons after item statements fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary trailing semicolons"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A {}/*warning descr=\"Unnecessary trailing semicolon\"*//*caret*/;/*warning**/\n            struct B {}/*warning descr=\"Unnecessary trailing semicolon\"*/;/*warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A {}/*caret*/\n            struct B {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppression quick fix for main fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Suppress `redundant_semicolons` for fn main"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct A;/*warning descr=\"Unnecessary trailing semicolon\"*//*caret*/;/*warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(redundant_semicolons)]\n        fn main() {\n            struct A;;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,113 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/BorrowsTest.kt",
+ "package": "org.rust.lang.core.mir.dataflow.impls",
+ "class": "BorrowsTest",
+ "kind": "class",
+ "base_classes": [
+  "MirDataflowTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            let b = &a;\n            let c = a; // E0505\n            let d = b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:3:19: 3:19\n            let _1: S;                           // in scope 0 at src/main.rs:4:17: 4:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:4:17: 4:18\n                let _2: &S;                      // in scope 1 at src/main.rs:5:17: 5:18\n                scope 2 {\n                    debug b => _2;               // in scope 2 at src/main.rs:5:17: 5:18\n                    let _3: S;                   // in scope 2 at src/main.rs:6:17: 6:18\n                    scope 3 {\n                        debug c => _3;           // in scope 3 at src/main.rs:6:17: 6:18\n                        let _4: &S;              // in scope 3 at src/main.rs:7:17: 7:18\n                        scope 4 {\n                            debug d => _4;       // in scope 4 at src/main.rs:7:17: 7:18\n                        }\n                    }\n                }\n            }\n\n            bb0: {                               // {}\n                StorageLive(_1);\n                _1 = S;\n                FakeRead(ForLet(None), _1);\n                StorageLive(_2);\n                _2 = &_1;                        // +_0\n                FakeRead(ForLet(None), _2);\n                StorageLive(_3);\n                _3 = move _1;\n                FakeRead(ForLet(None), _3);\n                StorageLive(_4);\n                _4 = _2;\n                FakeRead(ForLet(None), _4);\n                _0 = const ();\n                StorageDead(_4);\n                StorageDead(_3);\n                StorageDead(_2);\n                StorageDead(_1);                 // -_0\n                return;\n            }                                    // {}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            let b = &a;\n            let c = a; // false-positive E0505\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:3:19: 3:19\n            let _1: S;                           // in scope 0 at src/main.rs:4:17: 4:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:4:17: 4:18\n                let _2: &S;                      // in scope 1 at src/main.rs:5:17: 5:18\n                scope 2 {\n                    debug b => _2;               // in scope 2 at src/main.rs:5:17: 5:18\n                    let _3: S;                   // in scope 2 at src/main.rs:6:17: 6:18\n                    scope 3 {\n                        debug c => _3;           // in scope 3 at src/main.rs:6:17: 6:18\n                    }\n                }\n            }\n\n            bb0: {                               // {}\n                StorageLive(_1);\n                _1 = S;\n                FakeRead(ForLet(None), _1);\n                StorageLive(_2);\n                _2 = &_1;                        // +_0\n                FakeRead(ForLet(None), _2);\n                StorageLive(_3);\n                _3 = move _1;\n                FakeRead(ForLet(None), _3);\n                _0 = const ();\n                StorageDead(_3);\n                StorageDead(_2);\n                StorageDead(_1);                 // -_0\n                return;\n            }                                    // {}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            let b = S;\n            let ar = if false {\n                &a\n            } else {\n                &b\n            };\n            let c = a; // E0505\n            let d = ar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:3:19: 3:19\n            let _1: S;                           // in scope 0 at src/main.rs:4:17: 4:18\n            let mut _4: bool;                    // in scope 0 at src/main.rs:6:25: 6:30\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:4:17: 4:18\n                let _2: S;                       // in scope 1 at src/main.rs:5:17: 5:18\n                scope 2 {\n                    debug b => _2;               // in scope 2 at src/main.rs:5:17: 5:18\n                    let _3: &S;                  // in scope 2 at src/main.rs:6:17: 6:19\n                    scope 3 {\n                        debug ar => _3;          // in scope 3 at src/main.rs:6:17: 6:19\n                        let _5: S;               // in scope 3 at src/main.rs:11:17: 11:18\n                        scope 4 {\n                            debug c => _5;       // in scope 4 at src/main.rs:11:17: 11:18\n                            let _6: &S;          // in scope 4 at src/main.rs:12:17: 12:18\n                            scope 5 {\n                                debug d => _6;   // in scope 5 at src/main.rs:12:17: 12:18\n                            }\n                        }\n                    }\n                }\n            }\n\n            bb0: {                               // {}\n                StorageLive(_1);\n                _1 = S;\n                FakeRead(ForLet(None), _1);\n                StorageLive(_2);\n                _2 = S;\n                FakeRead(ForLet(None), _2);\n                StorageLive(_3);\n                StorageLive(_4);\n                _4 = const false;\n                switchInt(move _4) -> [0: bb2, otherwise: bb1];\n            }                                    // {}\n\n            bb1: {                               // {}\n                _3 = &_1;                        // +_0\n                goto -> bb4;\n            }                                    // {_0}\n\n            bb2: {                               // {}\n                goto -> bb3;\n            }                                    // {}\n\n            bb3: {                               // {}\n                _3 = &_2;                        // +_1\n                goto -> bb4;\n            }                                    // {_1}\n\n            bb4: {                               // {_0, _1}\n                StorageDead(_4);\n                FakeRead(ForLet(None), _3);\n                StorageLive(_5);\n                _5 = move _1;\n                FakeRead(ForLet(None), _5);\n                StorageLive(_6);\n                _6 = _3;\n                FakeRead(ForLet(None), _6);\n                _0 = const ();\n                StorageDead(_6);\n                StorageDead(_5);\n                StorageDead(_3);\n                StorageDead(_2);                 // -_1\n                StorageDead(_1);                 // -_0\n                return;\n            }                                    // {}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            let b = foo(&a);\n            let c = a; // E0505\n            let d = b;\n        }\n        fn foo<T>(a: T) -> T {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:3:19: 3:19\n            let _1: S;                           // in scope 0 at src/main.rs:4:17: 4:18\n            let mut _3: &S;                      // in scope 0 at src/main.rs:5:25: 5:27\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:4:17: 4:18\n                let _2: &S;                      // in scope 1 at src/main.rs:5:17: 5:18\n                scope 2 {\n                    debug b => _2;               // in scope 2 at src/main.rs:5:17: 5:18\n                    let _4: S;                   // in scope 2 at src/main.rs:6:17: 6:18\n                    scope 3 {\n                        debug c => _4;           // in scope 3 at src/main.rs:6:17: 6:18\n                        let _5: &S;              // in scope 3 at src/main.rs:7:17: 7:18\n                        scope 4 {\n                            debug d => _5;       // in scope 4 at src/main.rs:7:17: 7:18\n                        }\n                    }\n                }\n            }\n\n            bb0: {                               // {}\n                StorageLive(_1);\n                _1 = S;\n                FakeRead(ForLet(None), _1);\n                StorageLive(_2);\n                StorageLive(_3);\n                _3 = &_1;                        // +_0\n                _2 = foo(move _3) -> [return: bb1, unwind: bb2];\n            }                                    // {_0}\n\n            bb1: {                               // {_0}\n                StorageDead(_3);\n                FakeRead(ForLet(None), _2);\n                StorageLive(_4);\n                _4 = move _1;\n                FakeRead(ForLet(None), _4);\n                StorageLive(_5);\n                _5 = _2;\n                FakeRead(ForLet(None), _5);\n                _0 = const ();\n                StorageDead(_5);\n                StorageDead(_4);\n                StorageDead(_2);\n                StorageDead(_1);                 // -_0\n                return;\n            }                                    // {}\n\n            bb2 (cleanup): {                     // {_0}\n                resume;\n            }                                    // {_0}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun createAnalysis(body: MirBody): Analysis<BitSet> {\n        val moveData = MoveData.gatherMoves(body)\n        val localsAreInvalidatedAtExit = body.sourceElement.ancestorOrSelf<RsItemElement>() is RsFunctionOrLambda\n        val borrowSet = BorrowSet.build(body, localsAreInvalidatedAtExit, moveData)\n        return Borrows(borrowSet, emptyMap())\n    }",
+  "override fun formatState(state: BitSet): String {\n        return state\n            .stream()\n            .asSequence()\n            .joinToString(prefix = \"{\", separator = \", \", postfix = \"}\") { \"_$it\" }\n    }",
+  "override fun formatStateDiff(oldState: BitSet, newState: BitSet): String? {\n        val diff = oldState.clone() as BitSet\n        diff.xor(newState)\n        val adds = mutableListOf<String>()\n        val rems = mutableListOf<String>()\n        for (i in diff.stream()) {\n            if (newState.get(i)) {\n                adds += \"+_$i\"\n            } else {\n                rems += \"-_$i\"\n            }\n        }\n        return if (adds.isNotEmpty() || rems.isNotEmpty()) {\n            (adds + rems).joinToString(separator = \", \")\n        } else {\n            null\n        }\n    }"
+ ]
+}

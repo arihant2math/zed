@@ -1,0 +1,318 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCfgAttributeCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCfgAttributeCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete unix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(un/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(unix/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete windows",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(wind/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(windows/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(al/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(all(/*caret*/))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete target_os",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(taros/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(target_os = \"/*caret*/\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert paren if present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(no/*caret*/(unix))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(/*caret*/unix))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert value if present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(taos/*caret*/ = \"linux\")]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(target_os = \"/*caret*/linux\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested predicates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(and(unix, target_endi/*caret*/)))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(and(unix, target_endian = \"/*caret*/\")))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in feature names 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"/*caret*/\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in feature names 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = /*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in cfg_attr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(un/*caret*/)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in cfg_attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(un/*caret*/, foo)]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix/*caret*/, foo)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in cfg_attr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foobar, cfg_attr(un/*caret*/, foo))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(foobar, cfg_attr(unix/*caret*/, foo))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in second argument of cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(unix, window/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in doc cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(cfg(un/*caret*/))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc(cfg(unix/*caret*/))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "feature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feat/*caret*/)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

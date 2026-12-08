@@ -1,0 +1,633 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddStructFieldsFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddStructFieldsFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test no named fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: f64 }\n\n        fn main() {\n            let _ = <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: f64 }\n\n        fn main() {\n            let _ = S { foo: 0/*caret*/, bar: 0.0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no positional fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, f64);\n\n        fn main() {\n            let _ = <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, f64);\n\n        fn main() {\n            let _ = S { 0: 0/*caret*/, 1: 0.0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: f64 }\n        type T = S;\n\n        fn main() {\n            let _ = <error>T</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: f64 }\n        type T = S;\n\n        fn main() {\n            let _ = T { foo: 0/*caret*/, bar: 0.0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no comma",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: String }\n\n        fn main() {\n            <error>S</error> { a: 92/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: String }\n\n        fn main() {\n            S { a: 92, b: \"\".to_string()/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with comma",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: String }\n\n        fn main() {\n            <error>S</error> { a: 92, /*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: String }\n\n        fn main() {\n            S { a: 92, b: \"\".to_string()/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test some existing fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32, i32, i32);\n\n        fn main() {\n            let _ = <error>S</error> {\n                0: 92,\n                2: 92/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32, i32, i32);\n\n        fn main() {\n            let _ = S {\n                0: 92,\n                1: 0/*caret*/,\n                2: 92,\n                3: 0,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first field is added first",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn main() {\n            let _ = <error>S</error> { b: 0,/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn main() {\n            let _ = S { a: 0/*caret*/, b: 0, };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test last field is added last",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn main() {\n            let _ = <error>S</error> { /*caret*/a: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn main() {\n            let _ = S { a: 0, b: 0/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserves order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32, c: i32, d: i32, e: i32}\n\n        fn main() {\n            let _ = <error>S</error> { a: 0, c: 1, e: 2/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32, c: i32, d: i32, e: i32}\n\n        fn main() {\n            let _ = S { a: 0, b: 0/*caret*/, c: 1, d: 0, e: 2 };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 980",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n        }\n\n        fn main() {\n            <error>Mesh</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n        }\n\n        fn main() {\n            Mesh{\n                name: \"\".to_string(),\n                vertices: vec![],\n                faces: vec![],\n                material: None,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test many type fields",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type AliasedString = String;\n        struct TrivialStruct;\n        struct EmptyTupleStruct();\n        struct EmptyStruct {}\n\n        struct DataContainer<'a > {\n            bool_field: bool,\n            char_field: char,\n            i8_field: i8,\n            i16_field: i16,\n            i32_field: i32,\n            i64_field: i64,\n            u8_field: u8,\n            u16_field: u16,\n            u32_field: u32,\n            u64_field: u64,\n            isize_field: isize,\n            usize_field: usize,\n            f32_field: f32,\n            f64_field: f64,\n            slice_field: [i32],\n            array_field: [i32; 3],\n            str_field: String,\n            vec_field: Vec<i32>,\n            opt_field: Option<i32>,\n            ref_field: &'a String,\n            ref_mut_field: &'a mut String,\n            tuple_field: (bool, char, i8, String),\n            aliased_field: AliasedString,\n            trivial_struct: TrivialStruct,\n            empty_tuple_struct: EmptyTupleStruct,\n            empty_struct: EmptyStruct,\n            unsupported_type_field: fn(i32) -> i32\n        }\n\n        fn main() {\n            <error>DataContainer</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type AliasedString = String;\n        struct TrivialStruct;\n        struct EmptyTupleStruct();\n        struct EmptyStruct {}\n\n        struct DataContainer<'a > {\n            bool_field: bool,\n            char_field: char,\n            i8_field: i8,\n            i16_field: i16,\n            i32_field: i32,\n            i64_field: i64,\n            u8_field: u8,\n            u16_field: u16,\n            u32_field: u32,\n            u64_field: u64,\n            isize_field: isize,\n            usize_field: usize,\n            f32_field: f32,\n            f64_field: f64,\n            slice_field: [i32],\n            array_field: [i32; 3],\n            str_field: String,\n            vec_field: Vec<i32>,\n            opt_field: Option<i32>,\n            ref_field: &'a String,\n            ref_mut_field: &'a mut String,\n            tuple_field: (bool, char, i8, String),\n            aliased_field: AliasedString,\n            trivial_struct: TrivialStruct,\n            empty_tuple_struct: EmptyTupleStruct,\n            empty_struct: EmptyStruct,\n            unsupported_type_field: fn(i32) -> i32\n        }\n\n        fn main() {\n            DataContainer{\n                bool_field: false,\n                char_field: '',\n                i8_field: 0,\n                i16_field: 0,\n                i32_field: 0,\n                i64_field: 0,\n                u8_field: 0,\n                u16_field: 0,\n                u32_field: 0,\n                u64_field: 0,\n                isize_field: 0,\n                usize_field: 0,\n                f32_field: 0.0,\n                f64_field: 0.0,\n                slice_field: [],\n                array_field: [],\n                str_field: \"\".to_string(),\n                vec_field: vec![],\n                opt_field: None,\n                ref_field: &\"\".to_string(),\n                ref_mut_field: &mut \"\".to_string(),\n                tuple_field: (false, '', 0, \"\".to_string()),\n                aliased_field: \"\".to_string(),\n                trivial_struct: TrivialStruct,\n                empty_tuple_struct: EmptyTupleStruct(),\n                empty_struct: EmptyStruct {},\n                unsupported_type_field: (),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart pointers",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        use std::sync::{Arc, Mutex};\n        use std::cell::{Cell, RefCell, UnsafeCell};\n\n        struct S<'a> {\n            a: Box<Box<u32>>,\n            b: Rc<&'a u64>,\n            c: Arc<String>,\n            d: Cell<f32>,\n            e: RefCell<u32>,\n            f: UnsafeCell<u64>,\n            g: Mutex<String>\n        }\n\n        fn main() {\n            <error>S</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        use std::sync::{Arc, Mutex};\n        use std::cell::{Cell, RefCell, UnsafeCell};\n\n        struct S<'a> {\n            a: Box<Box<u32>>,\n            b: Rc<&'a u64>,\n            c: Arc<String>,\n            d: Cell<f32>,\n            e: RefCell<u32>,\n            f: UnsafeCell<u64>,\n            g: Mutex<String>\n        }\n\n        fn main() {\n            S{\n                a: Box::new(Box::new(0)),\n                b: Rc::new(&0),\n                c: Arc::new(\"\".to_string()),\n                d: Cell::new(0.0),\n                e: RefCell::new(0),\n                f: UnsafeCell::new(0),\n                g: Mutex::new(\"\".to_string()),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Default)]\n        struct A {\n            a: u64\n        }\n\n        struct B {\n            b: u64\n        }\n\n        impl Default for B {\n            fn default() -> Self {\n                Self { b: 1 }\n            }\n        }\n\n        struct S {\n            a: A,\n            b: B\n        }\n\n        fn main() {\n            <error>S</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Default)]\n        struct A {\n            a: u64\n        }\n\n        struct B {\n            b: u64\n        }\n\n        impl Default for B {\n            fn default() -> Self {\n                Self { b: 1 }\n            }\n        }\n\n        struct S {\n            a: A,\n            b: B\n        }\n\n        fn main() {\n            S{ a: Default::default(), b: Default::default() };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local variable",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type AliasedString = String;\n        struct A {\n            x: u64\n        }\n        struct S<'a> {\n            a: u64,\n            b: &'a u64,\n            c: &'a &'a mut u64,\n            d: u32,\n            e: u64,\n            f: String,\n            g: AliasedString,\n            obj: A\n        }\n\n        fn test(a: u64) {\n            let b = 3 as u64;\n            let mut c: u64 = 1;\n            let d: u64 = 5;\n            {\n                let e: u64 = 5;\n            }\n            let f = \"\".to_string();\n            let g = \"\".to_string();\n            let obj = A { x: 5 };\n\n            <error>S</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type AliasedString = String;\n        struct A {\n            x: u64\n        }\n        struct S<'a> {\n            a: u64,\n            b: &'a u64,\n            c: &'a &'a mut u64,\n            d: u32,\n            e: u64,\n            f: String,\n            g: AliasedString,\n            obj: A\n        }\n\n        fn test(a: u64) {\n            let b = 3 as u64;\n            let mut c: u64 = 1;\n            let d: u64 = 5;\n            {\n                let e: u64 = 5;\n            }\n            let f = \"\".to_string();\n            let g = \"\".to_string();\n            let obj = A { x: 5 };\n\n            S{\n                a,\n                b: &b,\n                c: &&mut c,\n                d: 0,\n                e: 0,\n                f,\n                g,\n                obj,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local variable recursive",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkRecursiveQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u64\n        }\n\n        struct B {\n            a: A\n        }\n\n        fn main() {\n            let a: u64 = 5;\n            <error>B</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u64\n        }\n\n        struct B {\n            a: A\n        }\n\n        fn main() {\n            let a: u64 = 5;\n            B{ a: A { a } };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 1-level recursively fill struct",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkRecursiveQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union Union {\n            a: i32,\n            b: f32\n        }\n\n        enum Enum {\n            A { a: i32 },\n            B(i32),\n            C\n        }\n\n        struct TupleStruct(i32, i32);\n\n        struct MetaData {\n            author: String,\n            licence: Option<String>,\n            specVersion: u32\n        }\n\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n            pub un: Union,\n            pub en: Enum,\n            pub metadata: MetaData,\n            pub tupleStruct: TupleStruct\n        }\n\n        fn main() {\n            <error>Mesh</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        union Union {\n            a: i32,\n            b: f32\n        }\n\n        enum Enum {\n            A { a: i32 },\n            B(i32),\n            C\n        }\n\n        struct TupleStruct(i32, i32);\n\n        struct MetaData {\n            author: String,\n            licence: Option<String>,\n            specVersion: u32\n        }\n\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n            pub un: Union,\n            pub en: Enum,\n            pub metadata: MetaData,\n            pub tupleStruct: TupleStruct\n        }\n\n        fn main() {\n            Mesh{\n                name: \"\".to_string(),\n                vertices: vec![],\n                faces: vec![],\n                material: None,\n                un: (),\n                en: Enum::C,\n                metadata: MetaData {\n                    author: \"\".to_string(),\n                    licence: None,\n                    specVersion: 0,\n                },\n                tupleStruct: TupleStruct(0, 0),\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2-level recursively fill struct",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkRecursiveQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct ToolInfo {\n            name: String,\n            toolVersion: String,\n        }\n\n        struct MetaData {\n            author: String,\n            licence: Option<String>,\n            specVersion: u32,\n            tool: ToolInfo\n        }\n\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n            pub metadata: MetaData\n        }\n\n        fn main() {\n            <error>Mesh</error>{/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct ToolInfo {\n            name: String,\n            toolVersion: String,\n        }\n\n        struct MetaData {\n            author: String,\n            licence: Option<String>,\n            specVersion: u32,\n            tool: ToolInfo\n        }\n\n        struct Mesh {\n            pub name: String,\n            pub vertices: Vec<Vector3>,\n            pub faces: Vec<Face>,\n            pub material: Option<String>,\n            pub metadata: MetaData\n        }\n\n        fn main() {\n            Mesh{\n                name: \"\".to_string(),\n                vertices: vec![],\n                faces: vec![],\n                material: None,\n                metadata: MetaData {\n                    author: \"\".to_string(),\n                    licence: None,\n                    specVersion: 0,\n                    tool: ToolInfo { name: \"\".to_string(), toolVersion: \"\".to_string() },\n                },\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test we don't filling struct that can't be instantiated (has private fields)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRecursiveQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Outer {\n                pub inner: Inner,\n                pub field2: i32\n            }\n\n            pub struct Inner {\n                field1: i32,\n                field2: i32\n            }\n        }\n\n        fn main() {\n            <error>foo::Outer</error> {/*caret*/};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Outer {\n                pub inner: Inner,\n                pub field2: i32\n            }\n\n            pub struct Inner {\n                field1: i32,\n                field2: i32\n            }\n        }\n\n        fn main() {\n            foo::Outer { inner: (), field2: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#type: i32 }\n\n        fn main() {\n            <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#type: i32 }\n\n        fn main() {\n            S { r#type: 0/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier field local variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#type: i32 }\n\n        fn main() {\n            let r#type: i32 = 0;\n            <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#type: i32 }\n\n        fn main() {\n            let r#type: i32 = 0;\n            S { r#type };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier field unnecessary escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#foo: i32, bar: i32 }\n\n        fn main() {\n            let foo: i32 = 0;\n            let r#bar: i32 = 0;\n            <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { r#foo: i32, bar: i32 }\n\n        fn main() {\n            let foo: i32 = 0;\n            let r#bar: i32 = 0;\n            S { foo, bar };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with a field with normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        struct S { foo: <Struct as Trait>::Item, bar: <Struct as Trait>::Item }\n\n        fn main() {\n            let bar = 1;\n            let _ = <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        struct S { foo: <Struct as Trait>::Item, bar: <Struct as Trait>::Item }\n\n        fn main() {\n            let bar = 1;\n            let _ = S { foo: 0/*caret*/, bar };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with a field with normalizable associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkRecursiveQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        struct S { foo: T }\n        struct T(<Struct as Trait>::Item);\n\n        fn main() {\n            let _ = <error>S</error> { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        struct S { foo: T }\n        struct T(<Struct as Trait>::Item);\n\n        fn main() {\n            let _ = S { foo: T(0)/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't add trailing comma if last field already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBothQuickFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { x: i32, y: i32 }\n        fn main() {\n            let foo = <error>Foo</error> {/*caret*/\n                y: 2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { x: i32, y: i32 }\n        fn main() {\n            let foo = Foo {\n                x: 0,\n                y: 2\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "AddStructFieldsFixTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkBothQuickFix(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        checkFixByText(\"Add missing fields\", before, after)\n        checkFixByText(\"Recursively add missing fields\", before, after)\n    }",
+  "private fun checkRecursiveQuickFix(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkFixByText(\"Recursively add missing fields\", before, after)"
+ ]
+}

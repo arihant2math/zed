@@ -1,0 +1,379 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/folding/RsFoldingBuilderTest.kt",
+ "package": "org.rust.ide.folding",
+ "class": "RsFoldingBuilderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loops",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro brace arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one liner function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test uses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parameter list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom region",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom region attached to function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom region in struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom region in match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom region in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "RsFoldingBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest() {\n        myFixture.testFolding(\"$testDataPath/$fileName\")\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/folding/fixtures\""
+ ]
+}

@@ -1,0 +1,425 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlDependencyKeysCompletionProviderTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlDependencyKeysCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "LocalCargoTomlCompletionTestBase",
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner::class"
+    }
+   ]
+  },
+  {
+   "name": "Parameterized.UseParametersRunnerFactory",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters.Factory::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test complete inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { ${prefix}<caret> }\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { $keyName = $valueStart<caret>$valueEnd }\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete inline table`() = doFirstCompletion(\"\"\"\n        [dependencies]\n        foo = { ${prefix}<caret> }\n    \"\"\", \"\"\"\n        [dependencies]\n        foo = { $keyName = $valueStart<caret>$valueEnd }\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete inline table when another key already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { features = [], ${prefix}<caret> }\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { features = [], $keyName = $valueStart<caret>$valueEnd }\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete inline table when another key already exists`() = doFirstCompletion(\"\"\"\n        [dependencies]\n        foo = { features = [], ${prefix}<caret> }\n    \"\"\", \"\"\"\n        [dependencies]\n        foo = { features = [], $keyName = $valueStart<caret>$valueEnd }\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret>\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete table`() = doFirstCompletion(\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret>\n    \"\"\", \"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete when another key already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        version = \"0.1.0\"\n        ${prefix}<caret>\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        version = \"0.1.0\"\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete when another key already exists`() = doFirstCompletion(\"\"\"\n        [dependencies.foo]\n        version = \"0.1.0\"\n        ${prefix}<caret>\n    \"\"\", \"\"\"\n        [dependencies.foo]\n        version = \"0.1.0\"\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete when another key already exists after",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret>\n        version = \"0.1.0\"\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n        version = \"0.1.0\"\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete when another key already exists after`() = doFirstCompletion(\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret>\n        version = \"0.1.0\"\n    \"\"\", \"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n        version = \"0.1.0\"\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete inline table when value already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { ${prefix}<caret> = $valueStart$valueEnd }\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { $keyName = $valueStart<caret>$valueEnd }\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete inline table when value already exists`() = doFirstCompletion(\"\"\"\n        [dependencies]\n        foo = { ${prefix}<caret> = $valueStart$valueEnd }\n    \"\"\", \"\"\"\n        [dependencies]\n        foo = { $keyName = $valueStart<caret>$valueEnd }\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test complete table when value already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret> = $valueStart$valueEnd\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete table when value already exists`() = doFirstCompletion(\"\"\"\n        [dependencies.foo]\n        ${prefix}<caret> = $valueStart$valueEnd\n    \"\"\", \"\"\"\n        [dependencies.foo]\n        $keyName = $valueStart<caret>$valueEnd\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test no completion in inline table value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies]\n        foo = { key = \"${prefix}<caret>\" }\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion in inline table value`() = checkNoCompletion(\"\"\"\n        [dependencies]\n        foo = { key = \"${prefix}<caret>\" }\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test no completion in property value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        key = ${prefix}<caret>\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion in property value`() = checkNoCompletion(\"\"\"\n        [dependencies.foo]\n        key = ${prefix}<caret>\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  },
+  {
+   "name": "test no completion for version in values",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0.1.0"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        [dependencies.foo]\n        $keyName = \"<caret>\"\n    \"\"\""
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no completion for version in values`() = checkNotContainsCompletion(\"0.1.0\", \"\"\"\n        [dependencies.foo]\n        $keyName = \"<caret>\"\n    \"\"\", \"foo\" to CargoRegistryCrate.of(\"0.1.0\"))"
+  }
+ ],
+ "helpers": [
+  "@JvmStatic\n        @Parameterized.Parameters(name = \"{1}\")\n        fun data(): Iterable<Array<String>> {\n            return listOf(\n                arrayOf(\"b\", \"branch\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"d\", \"default-features\", \"\", \"\"),\n                arrayOf(\"f\", \"features\", \"[\", \"]\"),\n                arrayOf(\"g\", \"git\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"o\", \"optional\", \"\", \"\"),\n                arrayOf(\"pac\", \"package\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"pat\", \"path\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"reg\", \"registry\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"rev\", \"rev\", \"\\\"\", \"\\\"\"),\n                arrayOf(\"t\", \"tag\", \"\\\"\", \"\\\"\")\n            )\n        }"
+ ],
+ "properties": [
+  "@Parameterized.Parameter(0)\n    lateinit var prefix: String",
+  "@Parameterized.Parameter(1)\n    lateinit var keyName: String",
+  "@Parameterized.Parameter(2)\n    lateinit var valueStart: String",
+  "@Parameterized.Parameter(3)\n    lateinit var valueEnd: String"
+ ]
+}

@@ -1,0 +1,1543 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/match/RsNonExhaustiveMatchInspectionTest.kt",
+ "package": "org.rust.ide.inspections.match",
+ "class": "RsNonExhaustiveMatchInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsNonExhaustiveMatchInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple boolean exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                true => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => {}\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple int exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 3;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                3 => {}\n                1 => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 3;\n            match a {\n                3 => {}\n                1 => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple double exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 3.9;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                3.1 => {}\n                1.777 => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 3.9;\n            match a {\n                3.1 => {}\n                1.777 => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple string exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"str\";\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                \"test1\" => {}\n                \"test2\" => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"str\";\n            match a {\n                \"test1\" => {}\n                \"test2\" => {}\n                &_ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple char exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'c';\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                'w' => {}\n                'h' => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'c';\n            match a {\n                'w' => {}\n                'h' => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple path exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                E::B => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            match a {\n                E::B => {}\n                E::A => {}\n                E::C => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path with use exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            use E::*;\n            let a = A;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> a {\n                B => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            use E::*;\n            let a = A;\n            match a {\n                B => {}\n                A => {}\n                C => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair of bool exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (true, true);\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {\n                (false, true) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (true, true);\n            match x {\n                (false, true) => {}\n                (true, _) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair of paths exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let ab = (E::A, E::B);\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> ab {\n                (E::A, E::A) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let ab = (E::A, E::B);\n            match ab {\n                (E::A, E::A) => {}\n                (E::B, _) => {}\n                (E::C, _) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested enum exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Animal { Dog(Color), Cat(Color), Horse(Color) }\n        enum Color { Black, White }\n        fn main() {\n            let dog = Animal::Dog(Color::Black);\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> dog {\n                Animal::Cat(Color::White) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Animal { Dog(Color), Cat(Color), Horse(Color) }\n        enum Color { Black, White }\n        fn main() {\n            let dog = Animal::Dog(Color::Black);\n            match dog {\n                Animal::Cat(Color::White) => {}\n                Animal::Dog(_) => {}\n                Animal::Horse(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum pattern with guard exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B(i32), C }\n        fn foo(e: E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> e {\n                E::A(_) | E::C => {}\n                E::B(x) if x > 0 => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B(i32), C }\n        fn foo(e: E) {\n            match e {\n                E::A(_) | E::C => {}\n                E::B(x) if x > 0 => {}\n                E::B(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> &e {\n                B => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            match &e {\n                B => {}\n                A(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match reference exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> e {\n                &B => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B }\n        use E::*;\n        fn foo(e: &E) {\n            match e {\n                &B => {}\n                &A(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with multiple types exhaustiveness",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A }\n\n        fn main() {\n            match (E::A, true) {\n                (E::A, true) => {}\n                (E::A, false) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with multiple types exhaustiveness",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A }\n        struct S { e: E, x: bool }\n\n        fn main() {\n            match (S { e: E::A, x: true }) {\n                S { e: E::A, x: true } => {}\n                S { e: E::A, x: false } => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with different types remaining",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n\n        fn main() {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> (E::A, true) {\n                (E::A, true) => {}\n                (E::A, false) => {}\n                (E::B, true) => {}\n            }\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n\n        fn main() {\n            match (E::A, true) {\n                (E::A, true) => {}\n                (E::A, false) => {}\n                (E::B, true) => {}\n                (E::B, false) => {}\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with unknown type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { x: T }\n\n        fn foo(s: S<MyBool>) {\n            match s {\n                S { x: true } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(F<i32>) }\n        enum F<T> { B(T), C }\n\n        fn foo(x: E) {\n            match x {\n                E::A(F::B(b)) => {}\n                E::A(F::C) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with type parameters exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn bar(e: E<bool>) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> e {\n                E::A(true) => {},\n                E::B => {},\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(T), B }\n\n        fn bar(e: E<bool>) {\n            match e {\n                E::A(true) => {},\n                E::B => {},\n                E::A(false) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with type parameters exhaustive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(S<T>), B }\n        struct S<T> { x: T}\n\n        fn bar(e: E<bool>) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> e {\n                E::A(S { x: true }) => {},\n                E::B => {},\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { A(S<T>), B }\n        struct S<T> { x: T}\n\n        fn bar(e: E<bool>) {\n            match e {\n                E::A(S { x: true }) => {},\n                E::B => {},\n                E::A(S { x: false }) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test full and shorthand pat fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: bool, y: i32 }\n\n        fn foo(s: S) {\n            match s {\n                S { x: true, y } => {}\n                S { x: false, y: _ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {}\n\n        fn foo(e: E) {\n            match e {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignored fields 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: bool, y: i32 }\n\n        fn foo(s: S) {\n            match s {\n                S { x: true, y } => {}\n                S { x: false, .. } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignored fields 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { s: String, e: E }\n        enum E { A, B }\n\n        fn foo(s: S) {\n            match s {\n                S { e: E::A, s } => {}\n                S { e: E::B, .. } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignored fields 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: bool, b: bool, c: bool }\n\n        fn foo(s: S) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> s {\n                S { a: true, .. } => {}\n                S { b: true, .. } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: bool, b: bool, c: bool }\n\n        fn foo(s: S) {\n            match s {\n                S { a: true, .. } => {}\n                S { b: true, .. } => {}\n                S { a: false, b: false, c: _ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignored fields with normalizable associated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = bool; }\n\n        struct S { a: <Struct as Trait>::Item, b: <Struct as Trait>::Item, c: <Struct as Trait>::Item }\n\n        fn foo(s: S) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> s {\n                S { a: true, .. } => {}\n                S { b: true, .. } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = bool; }\n\n        struct S { a: <Struct as Trait>::Item, b: <Struct as Trait>::Item, c: <Struct as Trait>::Item }\n\n        fn foo(s: S) {\n            match s {\n                S { a: true, .. } => {}\n                S { b: true, .. } => {}\n                S { a: false, b: false, c: _ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::E::A;\n        use crate::a::foo;\n\n        mod a {\n            pub enum E { A, B }\n            pub fn foo() -> E { E::A }\n        }\n\n        fn main() {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> foo() {\n                A => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::E::A;\n        use crate::a::{E, foo};\n\n        mod a {\n            pub enum E { A, B }\n            pub fn foo() -> E { E::A }\n        }\n\n        fn main() {\n            match foo() {\n                A => {}\n                E::B => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::E::A;\n        use crate::a::foo;\n\n        mod a {\n            pub enum E { A, B }\n            pub fn foo() -> E { E::A }\n        }\n\n        fn main() {\n            match foo() {\n                A => {}\n                E::B => {}\n            };\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no add _ pattern for empty match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for no expression in match",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true =><EOLError descr=\"<expr> expected, got '}'\"></EOLError>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true =>,\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for unit expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => (),\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for macro expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => println!(\"test\")\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => println!(\"test\"),\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for dot expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => \"test\".as_bytes()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => \"test\".as_bytes(),\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for call expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test_fun() {}\n\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => test_fun()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test_fun() {}\n\n        fn main() {\n            let test = true;\n            match test {\n                true => test_fun(),\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add _ pattern for block expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add _ pattern"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for no expression in match",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true =><EOLError descr=\"<expr> expected, got '}'\"></EOLError>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true =>,\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for unit expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => ()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => (),\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for macro expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => println!(\"test\")\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => println!(\"test\"),\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for dot expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => \"test\".as_bytes()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => \"test\".as_bytes(),\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for call expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test_fun() {}\n\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => test_fun()\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test_fun() {}\n\n        fn main() {\n            let test = true;\n            match test {\n                true => test_fun(),\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add remaining patterns for block expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> test {\n                true => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = true;\n            match test {\n                true => {}\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-exhaustive enum match in same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[non_exhaustive]\n        enum Error {\n            Variant\n        }\n\n        fn main() {\n            let error = Error::Variant;\n\n            match error {\n                Error::Variant => println!(\"Variant\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-exhaustive enum match in different crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[non_exhaustive]\n        pub enum Error {\n            Variant\n        }\n\n        //- main.rs\n        extern crate dep_lib_target;\n        use dep_lib_target::Error;\n\n        fn main() {\n            let error = Error::Variant;\n\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> error {\n                Error::Variant => println!(\"Variant\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer add remaining arms fix for non-exhaustive enum match in different crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[non_exhaustive]\n        pub enum Error {\n            Variant\n        }\n\n        //- main.rs\n        extern crate dep_lib_target;\n        use dep_lib_target::Error;\n\n        fn main() {\n            let error = Error::Variant;\n\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> error {\n                Error::Variant => println!(\"Variant\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match simple enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar { Foo, Bar }\n\n        fn foo(x: FooBar) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar { Foo, Bar }\n\n        fn foo(x: FooBar) {\n            match/*caret*/ x {\n                FooBar::Foo => {}\n                FooBar::Bar => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match ergonomics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn foo(x: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn foo(x: &E) {\n            match/*caret*/ x {\n                E::A => {}\n                E::B => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match struct enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar {\n            Foo { foo: i32 },\n            Bar { bar1: bool, bar2: f64 }\n        }\n\n        fn foo(x: FooBar) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar {\n            Foo { foo: i32 },\n            Bar { bar1: bool, bar2: f64 }\n        }\n\n        fn foo(x: FooBar) {\n            match/*caret*/ x {\n                FooBar::Foo { .. } => {}\n                FooBar::Bar { .. } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match different enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            X,\n            Y(i32),\n            Z { foo: bool }\n        }\n\n        fn foo(x: Foo) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            X,\n            Y(i32),\n            Z { foo: bool }\n        }\n\n        fn foo(x: Foo) {\n            match/*caret*/ x {\n                Foo::X => {}\n                Foo::Y(_) => {}\n                Foo::Z { .. } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match don't remove comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar {\n            Foo,\n            Bar\n        }\n\n        fn foo(x: FooBar) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {\n                // test\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar {\n            Foo,\n            Bar\n        }\n\n        fn foo(x: FooBar) {\n            match/*caret*/ x {\n                // test\n                FooBar::Foo => {}\n                FooBar::Bar => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match Option enum",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Option<i32>) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Option<i32>) {\n            match/*caret*/ x {\n                None => {}\n                Some(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match Result enum",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Result<i32, bool>) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Result<i32, bool>) {\n            match/*caret*/ x {\n                Ok(_) => {}\n                Err(_) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match one variant is in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            enum E { A, B }\n        }\n        use foo::E;\n        use foo::E::A;\n        fn foo(x: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> x {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            enum E { A, B }\n        }\n        use foo::E;\n        use foo::E::A;\n        fn foo(x: &E) {\n            match/*caret*/ x {\n                A => {}\n                E::B => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty match import unresolved type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub enum FooBar { Foo, Bar }\n            pub fn foo() -> FooBar { FooBar::Foo }\n        }\n\n        fn main() {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> foo() {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, FooBar};\n\n        mod a {\n            pub enum FooBar { Foo, Bar }\n            pub fn foo() -> FooBar { FooBar::Foo }\n        }\n\n        fn main() {\n            match/*caret*/ foo() {\n                FooBar::Foo => {}\n                FooBar::Bar => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub enum FooBar { Foo, Bar }\n            pub fn foo() -> FooBar { FooBar::Foo }\n        }\n\n        fn main() {\n            match foo() {\n                FooBar::Foo => {}\n                FooBar::Bar => {}\n            };\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no match body with enum expr",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n\n        fn test(e: E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> e<EOLError descr=\"'!', '(', '+', '-', '::', <operator>, '[' or '{' expected, got '}'\"></EOLError>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n\n        fn test(e: E) {\n            match/*caret*/ e {\n                E::A => {}\n                E::B => {}\n                E::C => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no match body with i32 expr",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(i: i32) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> i<EOLError descr=\"'!', '(', '+', '-', '::', <operator>, '[' or '{' expected, got '}'\"></EOLError>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(i: i32) {\n            match/*caret*/ i { _ => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no match body with {} expr",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add remaining patterns"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> {}<EOLError descr=\"'(', '+', '-', <operator>, '[' or '{' expected, got '}'\"></EOLError>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            match/*caret*/ {} { _ => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair of Options",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: Option<bool>, b: Option<bool>) {\n            match (a, b) {\n                (None, None) => {}\n                (Some(true), _) | (_, Some(true)) => {}\n                (Some(false), _) | (_, Some(false)) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error on pair of Options match ergonomics",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: Option<bool>, b: &Option<bool>) {\n            match (a, b) {\n                (None, None) => {}\n                (Some(true), _) | (_, &Some(true)) => {}\n                (Some(false), _) | (_, Some(false)) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error on pair of Options match ergonomics different refs",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &Option<bool>) {\n            match a {\n                None => {}\n                &Some(true) => {}\n                Some(false) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match ergonomics different refs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkFixByText(\"Add remaining patterns\", \"\"\"\n        enum E { A(i32), B, C }\n        use E::*;\n        fn foo(e: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> &e {\n                B => {}\n                &C => {}\n            }\n        }\n    \"\"\", \"\"\"\n        enum E { A(i32), B, C }\n        use E::*;\n        fn foo(e: &E) {\n            match &e {\n                B => {}\n                &C => {}\n                A(_) => {}\n            }\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test match ergonomics different refs`() = expect<AssertionError> {\n        checkFixByText(\"Add remaining patterns\", \"\"\"\n        enum E { A(i32), B, C }\n        use E::*;\n        fn foo(e: &E) {\n            <error descr=\"Match must be exhaustive [E0004]\">match/*caret*/</error> &e {\n                B => {}\n                &C => {}\n            }\n        }\n    \"\"\", \"\"\"\n        enum E { A(i32), B, C }\n        use E::*;\n        fn foo(e: &E) {\n            match &e {\n                B => {}\n                &C => {}\n                A(_) => {}\n            }\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test no error on different expr and arm types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E1 { A, B }\n        enum E2 { C, D }\n        fn foo(a: E1) {\n            match a {\n                E2::C => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error on Fn call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &dyn Fn() -> Option<bool>) {\n            match f() {\n                Some(_) => {}\n                None => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

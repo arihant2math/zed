@@ -1,0 +1,443 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsBacktraceFilterTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsBacktraceFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "HighlightFilterTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "BothEditions"
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test rustc source code link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "          at src/main.rs:24"
+      },
+      {
+       "kind": "string",
+       "value": "          at [src/main.rs:24 -> main.rs]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustc source code link`() =\n        checkHighlights(filter,\n            \"          at src/main.rs:24\",\n            \"          at [src/main.rs:24 -> main.rs]\")"
+  },
+  {
+   "name": "test rustc source code link with absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "code",
+       "text": "\"          at $absPath:24\""
+      },
+      {
+       "kind": "code",
+       "text": "\"          at [$absPath:24 -> main.rs]\""
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rustc source code link with absolute path`() {\n        // Windows does not handle abs paths on the tmpfs\n        if (SystemInfo.isWindows) return\n        val absPath = \"${projectDir.canonicalPath}/src/main.rs\"\n        checkHighlights(filter,\n            \"          at $absPath:24\",\n            \"          at [$absPath:24 -> main.rs]\")\n    }"
+  },
+  {
+   "name": "test full backtrace line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "   7:     0x7feeefb7d11f - std::io::Stdin::read_line::h93df64e7370b5253"
+      },
+      {
+       "kind": "string",
+       "value": "   7:     0x7feeefb7d11f - [std::io::Stdin::read_line -> stdio.rs][::h93df64e7370b5253]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test full backtrace line`() =\n        checkHighlights(filter,\n            \"   7:     0x7feeefb7d11f - std::io::Stdin::read_line::h93df64e7370b5253\",\n            \"   7:     0x7feeefb7d11f - [std::io::Stdin::read_line -> stdio.rs][::h93df64e7370b5253]\")"
+  },
+  {
+   "name": "test short backtrace line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "   7: std::io::Stdin::read_line"
+      },
+      {
+       "kind": "string",
+       "value": "   7: [std::io::Stdin::read_line -> stdio.rs]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test short backtrace line`() =\n        checkHighlights(filter,\n            \"   7: std::io::Stdin::read_line\",\n            \"   7: [std::io::Stdin::read_line -> stdio.rs]\")"
+  },
+  {
+   "name": "test backtrace no links to internal calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "  16:        0x106bfe616 - std::rt::lang_start::h538f8960e7644c80"
+      },
+      {
+       "kind": "string",
+       "value": "  16:        0x106bfe616 - std::rt::lang_start[::h538f8960e7644c80]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace no links to internal calls`() =\n        checkHighlights(filter,\n            \"  16:        0x106bfe616 - std::rt::lang_start::h538f8960e7644c80\",\n            \"  16:        0x106bfe616 - std::rt::lang_start[::h538f8960e7644c80]\")"
+  },
+  {
+   "name": "test backtrace line with closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": " 103:     0x7feeefb480ee - std::io::Stdin::lock::{{closure}}::hbe9ea065746f6376"
+      },
+      {
+       "kind": "string",
+       "value": " 103:     0x7feeefb480ee - [std::io::Stdin::lock::{{closure}} -> stdio.rs][::hbe9ea065746f6376]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace line with closure`() =\n        checkHighlights(filter,\n            \" 103:     0x7feeefb480ee - std::io::Stdin::lock::{{closure}}::hbe9ea065746f6376\",\n            \" 103:     0x7feeefb480ee - [std::io::Stdin::lock::{{closure}} -> stdio.rs][::hbe9ea065746f6376]\")"
+  },
+  {
+   "name": "test backtrace line with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "  10:     0x70ae3fe9d6a3 - <core::option::Option<T>>::unwrap::h5dd7da6bb3d06020"
+      },
+      {
+       "kind": "string",
+       "value": "  10:     0x70ae3fe9d6a3 - [<core::option::Option<T>>::unwrap -> option.rs][::h5dd7da6bb3d06020]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace line with generics`() =\n        checkHighlights(filter,\n            \"  10:     0x70ae3fe9d6a3 - <core::option::Option<T>>::unwrap::h5dd7da6bb3d06020\",\n            \"  10:     0x70ae3fe9d6a3 - [<core::option::Option<T>>::unwrap -> option.rs][::h5dd7da6bb3d06020]\")"
+  },
+  {
+   "name": "test backtrace no links to unknown functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "  17:        0x106c24240 - foo::bar::unknown[::h5dd7da6bb3d06020]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace no links to unknown functions`() =\n        checkNoHighlights(filter, \"  17:        0x106c24240 - foo::bar::unknown[::h5dd7da6bb3d06020]\")"
+  },
+  {
+   "name": "test backtrace not applied to internal functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "  19:        0x106bf9a49 - main"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace not applied to internal functions`() =\n        checkNoHighlights(filter, \"  19:        0x106bf9a49 - main\")"
+  },
+  {
+   "name": "test full output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "    Running `target/debug/test`\nthread '<main>' panicked at 'called `Option::unwrap()` on a `None` value', ../src/libcore/option.rs:325\nstack backtrace:\n   1:     0x7feeefb45b1f - std::sys::backtrace::tracing::imp::write::h3800f45f421043b8\n   2:     0x7feeefb47b93 - std::panicking::default_hook::hf3839060ccbb8764\n   3:     0x7feeefb4095d - std::panicking::rust_panic_with_hook::h5dd7da6bb3d06020\n   4:     0x7feeefb48151 - std::panicking::begin_panic::h9bf160aee246b9f6\n   5:     0x7feeefb411fa - std::panicking::begin_panic_fmt::haf08a9a70a097ee1\n   6:     0x7feeefb480ee - rust_begin_unwind\n   7:     0x7feeefb7d11f - core::panicking::panic_fmt::h93df64e7370b5253\n   8:     0x7feeefb7d3f8 - core::panicking::panic::h9d5bd65bbb401959\n   9:     0x7feeefb3f765 - <core::option::Option<T>>::unwrap::hbe9ea065746f6376\n                        at ../src/libcore/macros.rs:21\n  10:     0x7feeefb3f538 - btest::main::h888e623968051ab6\n                        at src/main.rs:22"
+      },
+      {
+       "kind": "string",
+       "value": "                        at [src/main.rs:22 -> main.rs]"
+      },
+      {
+       "kind": "literal",
+       "value": 14
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test full output`() =\n        checkHighlights(filter,\n            \"\"\"    Running `target/debug/test`\nthread '<main>' panicked at 'called `Option::unwrap()` on a `None` value', ../src/libcore/option.rs:325\nstack backtrace:\n   1:     0x7feeefb45b1f - std::sys::backtrace::tracing::imp::write::h3800f45f421043b8\n   2:     0x7feeefb47b93 - std::panicking::default_hook::hf3839060ccbb8764\n   3:     0x7feeefb4095d - std::panicking::rust_panic_with_hook::h5dd7da6bb3d06020\n   4:     0x7feeefb48151 - std::panicking::begin_panic::h9bf160aee246b9f6\n   5:     0x7feeefb411fa - std::panicking::begin_panic_fmt::haf08a9a70a097ee1\n   6:     0x7feeefb480ee - rust_begin_unwind\n   7:     0x7feeefb7d11f - core::panicking::panic_fmt::h93df64e7370b5253\n   8:     0x7feeefb7d3f8 - core::panicking::panic::h9d5bd65bbb401959\n   9:     0x7feeefb3f765 - <core::option::Option<T>>::unwrap::hbe9ea065746f6376\n                        at ../src/libcore/macros.rs:21\n  10:     0x7feeefb3f538 - btest::main::h888e623968051ab6\n                        at src/main.rs:22\"\"\",\n            \"                        at [src/main.rs:22 -> main.rs]\", 14)"
+  },
+  {
+   "name": "test full output without explicit project dir and workspace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "cargoProject.setRootDir",
+     "args": [
+      {
+       "kind": "code",
+       "text": "projectDir"
+      }
+     ]
+    },
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "RsBacktraceFilter(project)"
+      },
+      {
+       "kind": "string",
+       "value": "    Running `target/debug/test`\nthread '<main>' panicked at 'called `Option::unwrap()` on a `None` value', ../src/libcore/option.rs:325\nstack backtrace:\n   1:     0x7feeefb45b1f - std::sys::backtrace::tracing::imp::write::h3800f45f421043b8\n   2:     0x7feeefb47b93 - std::panicking::default_hook::hf3839060ccbb8764\n   3:     0x7feeefb4095d - std::panicking::rust_panic_with_hook::h5dd7da6bb3d06020\n   4:     0x7feeefb48151 - std::panicking::begin_panic::h9bf160aee246b9f6\n   5:     0x7feeefb411fa - std::panicking::begin_panic_fmt::haf08a9a70a097ee1\n   6:     0x7feeefb480ee - rust_begin_unwind\n   7:     0x7feeefb7d11f - core::panicking::panic_fmt::h93df64e7370b5253\n   8:     0x7feeefb7d3f8 - core::panicking::panic::h9d5bd65bbb401959\n   9:     0x7feeefb3f765 - <core::option::Option<T>>::unwrap::hbe9ea065746f6376\n                        at ../src/libcore/macros.rs:21\n  10:     0x7feeefb3f538 - btest::main::h888e623968051ab6\n                        at src/main.rs:22"
+      },
+      {
+       "kind": "string",
+       "value": "                        at [src/main.rs:22 -> main.rs]"
+      },
+      {
+       "kind": "literal",
+       "value": 14
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test full output without explicit project dir and workspace`() {\n        val cargoProject = project.cargoProjects.singleProject()\n        cargoProject.setRootDir(projectDir)\n\n        checkHighlights(RsBacktraceFilter(project),\n            \"\"\"    Running `target/debug/test`\nthread '<main>' panicked at 'called `Option::unwrap()` on a `None` value', ../src/libcore/option.rs:325\nstack backtrace:\n   1:     0x7feeefb45b1f - std::sys::backtrace::tracing::imp::write::h3800f45f421043b8\n   2:     0x7feeefb47b93 - std::panicking::default_hook::hf3839060ccbb8764\n   3:     0x7feeefb4095d - std::panicking::rust_panic_with_hook::h5dd7da6bb3d06020\n   4:     0x7feeefb48151 - std::panicking::begin_panic::h9bf160aee246b9f6\n   5:     0x7feeefb411fa - std::panicking::begin_panic_fmt::haf08a9a70a097ee1\n   6:     0x7feeefb480ee - rust_begin_unwind\n   7:     0x7feeefb7d11f - core::panicking::panic_fmt::h93df64e7370b5253\n   8:     0x7feeefb7d3f8 - core::panicking::panic::h9d5bd65bbb401959\n   9:     0x7feeefb3f765 - <core::option::Option<T>>::unwrap::hbe9ea065746f6376\n                        at ../src/libcore/macros.rs:21\n  10:     0x7feeefb3f538 - btest::main::h888e623968051ab6\n                        at src/main.rs:22\"\"\",\n            \"                        at [src/main.rs:22 -> main.rs]\", 14)\n    }"
+  },
+  {
+   "name": "test crate with a hyphen in name",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "\n                //- dep-lib/lib.rs\n                fn foo() {}/*caret*/\n            "
+      },
+      {
+       "kind": "string",
+       "value": "  6: dep_lib::foo"
+      },
+      {
+       "kind": "string",
+       "value": "  6: [dep_lib::foo -> lib.rs]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test crate with a hyphen in name`() =\n        checkHighlights(filter,\n            \"\"\"\n                //- dep-lib/lib.rs\n                fn foo() {}/*caret*/\n            \"\"\",\n            \"  6: dep_lib::foo\",\n            \"  6: [dep_lib::foo -> lib.rs]\")"
+  },
+  {
+   "name": "test resolve stdlib link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "\n                //- lib.rs\n                fn foo() {}/*caret*/\n            "
+      },
+      {
+       "kind": "string",
+       "value": " at src/libstd/panicking.rs:342"
+      },
+      {
+       "kind": "string",
+       "value": " at [src/libstd/panicking.rs:342]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve stdlib link`()\n        = checkHighlights(filter,\n            \"\"\"\n                //- lib.rs\n                fn foo() {}/*caret*/\n            \"\"\",\n            \" at src/libstd/panicking.rs:342\",\n            \" at [src/libstd/panicking.rs:342]\")"
+  },
+  {
+   "name": "test resolve long stdlib link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": "\n                //- lib.rs\n                fn foo() {}/*caret*/\n            "
+      },
+      {
+       "kind": "string",
+       "value": " at /rustc/foo/src/libstd/panicking.rs:342"
+      },
+      {
+       "kind": "string",
+       "value": " at [/rustc/foo/src/libstd/panicking.rs:342]"
+      }
+     ],
+     "defined_in": "HighlightFilterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve long stdlib link`()\n        = checkHighlights(filter,\n            \"\"\"\n                //- lib.rs\n                fn foo() {}/*caret*/\n            \"\"\",\n        \" at /rustc/foo/src/libstd/panicking.rs:342\",\n        \" at [/rustc/foo/src/libstd/panicking.rs:342]\")"
+  },
+  {
+   "name": "test backtrace filter can be safely created as extension",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter != null"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test backtrace filter can be safely created as extension`() {\n        val filter = AnalyzeStacktraceUtil.EP_NAME.getExtensions(project).find { it is RsBacktraceFilter }\n        check(filter != null)\n    }"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val filter: RsBacktraceFilter\n        get() = RsBacktraceFilter(project, projectDir, project.cargoProjects.singleWorkspace())"
+ ]
+}

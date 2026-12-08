@@ -1,0 +1,172 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/MissingFeaturesInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "MissingFeaturesInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainInspectionTestBase",
+  "RsWithToolchainAnnotationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MissingFeaturesInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test missing dependency feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "named",
+       "name": "pkgWithFeature",
+       "value": {
+        "kind": "string",
+        "value": "bar"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "featureName",
+       "value": {
+        "kind": "string",
+        "value": "feature_bar"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "fileToCheck",
+       "value": {
+        "kind": "string",
+        "value": "foo/src/main.rs"
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\"foo\", \"bar\"]\n        \"\"\")\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                bar = { path = \"../bar\", features = [\"feature_bar\"] }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_bar = [] # disabled\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n    }"
+      }
+     ],
+     "defined_in": "MissingFeaturesInspectionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test missing dependency feature`() = doTest(\n        pkgWithFeature = \"bar\",\n        featureName = \"feature_bar\",\n        fileToCheck = \"foo/src/main.rs\"\n    ) {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\"foo\", \"bar\"]\n        \"\"\")\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                bar = { path = \"../bar\", features = [\"feature_bar\"] }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_bar = [] # disabled\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n    }"
+  },
+  {
+   "name": "test missing required target feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "named",
+       "name": "pkgWithFeature",
+       "value": {
+        "kind": "string",
+        "value": "hello"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "featureName",
+       "value": {
+        "kind": "string",
+        "value": "feature_hello"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "fileToCheck",
+       "value": {
+        "kind": "string",
+        "value": "src/main.rs"
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [[bin]]\n            name = \"main\"\n            path = \"src/main.rs\"\n            required-features = [\"feature_hello\"]\n\n            [features]\n            feature_hello = []\n\n            [dependencies]\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n            rust(\"lib.rs\", \"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "MissingFeaturesInspectionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test missing required target feature`() = doTest(\n        pkgWithFeature = \"hello\",\n        featureName = \"feature_hello\",\n        fileToCheck = \"src/main.rs\"\n    ) {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [[bin]]\n            name = \"main\"\n            path = \"src/main.rs\"\n            required-features = [\"feature_hello\"]\n\n            [features]\n            feature_hello = []\n\n            [dependencies]\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n            rust(\"lib.rs\", \"\")\n        }\n    }"
+  },
+  {
+   "name": "test missing dependency feature in manifest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "named",
+       "name": "pkgWithFeature",
+       "value": {
+        "kind": "string",
+        "value": "bar"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "featureName",
+       "value": {
+        "kind": "string",
+        "value": "feature_bar"
+       }
+      },
+      {
+       "kind": "named",
+       "name": "fileToCheck",
+       "value": {
+        "kind": "string",
+        "value": "foo/Cargo.toml"
+       }
+      },
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\"foo\", \"bar\"]\n        \"\"\")\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                bar = { path = \"../bar\", features = [\"feature_bar\"] }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_bar = [] # disabled\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n    }"
+      }
+     ],
+     "defined_in": "MissingFeaturesInspectionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test missing dependency feature in manifest`() = doTest(\n        pkgWithFeature = \"bar\",\n        featureName = \"feature_bar\",\n        fileToCheck = \"foo/Cargo.toml\"\n    ) {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\"foo\", \"bar\"]\n        \"\"\")\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                bar = { path = \"../bar\", features = [\"feature_bar\"] }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_bar = [] # disabled\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Context> {\n        return object : RsAnnotationTestFixture<Context>(\n            this@MissingFeaturesInspectionTest,\n            myFixture,\n            inspectionClasses = listOf(inspectionClass)\n        ) {\n            override fun configureByFile(file: VirtualFile, context: Context?) {\n                require(context != null)\n                myFixture.configureFromExistingVirtualFile(file)\n                runWriteAction {\n                    with(myFixture.editor.document) {\n                        setText(\"<warning descr=\\\"Missing features: ${context.pkgWithFeature}/${context.featureName}\\\">$text</warning>\")\n                    }\n                }\n            }\n        }\n    }",
+  "override fun configureProject(fileTree: FileTree, context: Context?): VirtualFile {\n        require(context != null)\n        val testProject = fileTree.create()\n\n        val cargoProject = project.cargoProjects.singleProject()\n        val pkg = cargoProject.workspaceOrFail().packages.find { it.name == context.pkgWithFeature }\n            ?: error(\"Package ${context.pkgWithFeature} not found\")\n\n        project.cargoProjects.modifyFeatures(cargoProject, setOf(PackageFeature(pkg, context.featureName)), FeatureState.Disabled)\n        return testProject.file(context.fileToCheck)\n    }",
+  "private fun doTest(\n        pkgWithFeature: String,\n        featureName: String,\n        fileToCheck: String,\n        builder: FileTreeBuilder.() -> Unit\n    ) = check(context = Context(pkgWithFeature, featureName, fileToCheck), builder = builder)"
+ ],
+ "other_classes": [
+  {
+   "class": "MissingFeaturesInspectionTest.Context",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

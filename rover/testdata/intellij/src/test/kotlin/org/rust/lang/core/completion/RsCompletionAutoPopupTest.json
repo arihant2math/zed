@@ -1,0 +1,403 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionAutoPopupTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionAutoPopupTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { Bar, Baz}\n        fn main() {\n            let _ = Foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "::"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda argument 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: fn()) {}\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda argument 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: fn()) {}\n        fn main() {\n            foo(0, /*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda argument 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: fn()) {}\n        fn main() {\n            foo(\n                0,\n                /*caret*/\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is not shown after typing bit OR operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is not shown after typing OR pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 0;\n        fn foo(a: Option<E>) {\n            match a {\n                Some(/*caret*/) => {},\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "|"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is not shown when typing lowercase let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            let /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is not shown when typing nested lowercase let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            let (a, /*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing uppercase let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A1 { f: i32 }\n        const A2: i32 = 1;\n        fn main() {\n            let /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "A"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing if let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            if let /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing while let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            while let /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing binding in match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            match 1 {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing let mut 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "m"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing let mut 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let m/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "u"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing let mut 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*caret*/foo\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "m"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is shown when typing let mut 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let m/*caret*/foo\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "u"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test popup is not shown when typing lowercase let mut binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct a1 { f: i32 }\n        const a2: i32 = 1;\n        fn main() {\n            let mut /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ],
+     "defined_in": "RsCompletionAutoPopupTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        tester = CompletionAutoPopupTester(myFixture)\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        tester.runWithAutoPopupEnabled(testRunnable)\n    }",
+  "override fun runInDispatchThread(): Boolean = false",
+  "private fun checkPopupIsShownAfterTyping(@Language(\"Rust\") code: String, toType: String) {\n        configureAndType(code, toType)\n        assertNotNull(tester.lookup)\n    }",
+  "private fun checkPopupIsNotShownAfterTyping(@Language(\"Rust\") code: String, toType: String) {\n        configureAndType(code, toType)\n        assertNull(tester.lookup)\n    }",
+  "private fun configureAndType(code: String, toType: String) {\n        InlineFile(code).withCaret()\n        tester.typeWithPauses(toType)\n    }"
+ ],
+ "properties": [
+  "private lateinit var tester: CompletionAutoPopupTester"
+ ]
+}

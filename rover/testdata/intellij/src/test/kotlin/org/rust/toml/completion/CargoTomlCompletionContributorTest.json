@@ -1,0 +1,252 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlCompletionContributorTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlCompletionContributorTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete top level",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.toml"
+      },
+      {
+       "kind": "string",
+       "value": "[dep<caret>]"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "completions"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "dependencies"
+        },
+        {
+         "kind": "string",
+         "value": "build-dependencies"
+        },
+        {
+         "kind": "string",
+         "value": "dev-dependencies"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete top level`() {\n        myFixture.configureByText(\"Cargo.toml\", \"[dep<caret>]\")\n        val completions = myFixture.completeBasic().map { it.lookupString }\n        assertEquals(\n            completions,\n            listOf(\"dependencies\", \"build-dependencies\", \"dev-dependencies\")\n        )\n    }"
+  },
+  {
+   "name": "test complete hyphen 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[dev<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "[dev-dependencies<caret>]"
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete hyphen 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[dev-<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "[dev-dependencies<caret>]"
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete hyphen 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[build-d<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "[build-dependencies<caret>]"
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete rust version field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        rust<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        rust-version<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete key in table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [profile.release]\n        opt<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [profile.release]\n        opt-level<caret>\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete licenses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.toml"
+      },
+      {
+       "kind": "string",
+       "value": "license=\"<caret>\""
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "completions"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "AGPL-3"
+        },
+        {
+         "kind": "string",
+         "value": "Apache-2.0"
+        },
+        {
+         "kind": "string",
+         "value": "BSD-2"
+        },
+        {
+         "kind": "string",
+         "value": "BSD-3"
+        },
+        {
+         "kind": "string",
+         "value": "BSL-1"
+        },
+        {
+         "kind": "string",
+         "value": "CC0-1"
+        },
+        {
+         "kind": "string",
+         "value": "EPL-2"
+        },
+        {
+         "kind": "string",
+         "value": "GPL-2"
+        },
+        {
+         "kind": "string",
+         "value": "GPL-3"
+        },
+        {
+         "kind": "string",
+         "value": "LGPL-2"
+        },
+        {
+         "kind": "string",
+         "value": "MIT"
+        },
+        {
+         "kind": "string",
+         "value": "MPL-2"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complete licenses`() {\n        myFixture.configureByText(\"Cargo.toml\", \"license=\\\"<caret>\\\"\")\n        val completions = myFixture.completeBasic().map { it.lookupString }\n        assertEquals(\n            completions,\n            listOf(\n                \"AGPL-3\",\n                \"Apache-2.0\",\n                \"BSD-2\",\n                \"BSD-3\",\n                \"BSL-1\",\n                \"CC0-1\",\n                \"EPL-2\",\n                \"GPL-2\",\n                \"GPL-3\",\n                \"LGPL-2\",\n                \"MIT\",\n                \"MPL-2\"\n            )\n        )\n    }"
+  }
+ ],
+ "helpers": []
+}

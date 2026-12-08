@@ -1,0 +1,374 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/parser/RsPartialParsingTestCase.kt",
+ "package": "org.rust.lang.core.parser",
+ "class": "RsPartialParsingTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsParsingTestCaseBase",
+  "ParsingTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "string",
+   "value": "partial"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn_type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shifts",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct expr fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no lifetime bounds in generic args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test require commas",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exprs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reserved keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inc dec",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun checkResult(targetDataName: String, file: PsiFile) {\n        check(hasError(file)) {\n            \"Invalid file was parsed successfully: ${file.name}\"\n        }\n        super.checkResult(targetDataName, file)\n    }"
+ ]
+}

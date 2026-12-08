@@ -1,0 +1,2248 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/decl/RsMacroExpansionTest.kt",
+ "package": "org.rust.lang.core.macros.decl",
+ "class": "RsMacroExpansionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                fn $ i() {}\n            )\n        }\n        foo! { bar }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test any rust keyword may be matched as an identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            macro_rules! foo {\n                ($ i:ident) => (\n                    bar! { $ i }\n                )\n            }\n            ${keywords.joinToString(\"\\n\") { \"foo! { $it }\" }}\n        \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "*keywords.map { \"bar! { $it }\" }.toTypedArray()"
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test any rust keyword may be matched as an identifier`() {\n        val keywords = RS_KEYWORDS.types.map { it.toString() } +\n            listOf(\"true\", \"false\")\n        doTest(\"\"\"\n            macro_rules! foo {\n                ($ i:ident) => (\n                    bar! { $ i }\n                )\n            }\n            ${keywords.joinToString(\"\\n\") { \"foo! { $it }\" }}\n        \"\"\", *keywords.map { \"bar! { $it }\" }.toTypedArray())\n    }"
+  },
+  {
+   "name": "test any rust keyword may be used as a metavar name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "keywords.joinToString(\"\\n\") {\"\"\"\n            macro_rules! ${it}1 {\n                ($ $it:ident) => (\n                    use $ $it;\n                )\n            }\n            ${it}1! { bar }\n        \"\"\"}"
+      },
+      {
+       "kind": "code",
+       "text": "*keywords.map { \"use bar;\" }.toTypedArray()"
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test any rust keyword may be used as a metavar name`() {\n        val keywords = TokenSet.andNot(RS_KEYWORDS, tokenSetOf(CRATE)).types.map { it.toString() } +\n            listOf(\"true\", \"false\")\n        doTest(keywords.joinToString(\"\\n\") {\"\"\"\n            macro_rules! ${it}1 {\n                ($ $it:ident) => (\n                    use $ $it;\n                )\n            }\n            ${it}1! { bar }\n        \"\"\"}, *keywords.map { \"use bar;\" }.toTypedArray())\n    }"
+  },
+  {
+   "name": "test '$crate' metavar is matched as identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { bar!($ crate); } // $ crate consumed as a single identifier by `bar`\n        }\n        macro_rules! bar {\n            ($ i:ident) => { mod a {} }\n        }\n        foo! {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:path) => {\n                fn foo() { let a = $ i; }\n            }\n        }\n        foo! { foo }\n        foo! { bar::<u8> }\n        foo! { bar::baz::<u8> }\n        foo! { bar::<u8>::baz::<u8> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a = foo; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a = bar::<u8>; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a = bar::baz::<u8>; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a = bar::<u8>::baz::<u8>; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type-like path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:path) => {\n                struct Foo<F: $ i> { inner: F }\n            }\n        }\n        foo! { Bar<Baz> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<F: Bar<Baz>> { inner: F }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:expr) => ( fn bar() { $ i; } )\n        }\n        foo! { 2 + 2 * baz(3).quux() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn bar() { (2 + 2 * baz(3).quux()); }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ty) => (\n                fn bar() -> $ i { unimplemented!() }\n            )\n        }\n        foo! { Baz<u8> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> Baz<u8> { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:pat) => { fn foo() { let $ i; } }\n        }\n        foo! { (a, b) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let (a, b); }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat_param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i1:pat_param | $ i2:pat_param | $ i3:pat_param) => { fn foo() { let $ i1; let $ i2; let $ i3; } }\n        }\n        foo! { a | b | Some(1 | 2) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a; let b; let Some(1 | 2); }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat 2018 edition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i1:pat | $ i2:pat) => { fn foo() { let $ i1; let $ i2; } }\n        }\n        foo! { a | b }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let a; let b; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat 2021 edition",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EDITION_2021"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doTest(\"\"\"\n        macro_rules! foo {\n            ($ i:pat) => { fn foo() { let $ i; } }\n        }\n        foo! { a | b }\n    \"\"\", \"\"\"\n        fn foo() { let a | b; }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockEdition(EDITION_2021)\n    fun `test pat 2021 edition`() = expect<IllegalStateException> {\n    doTest(\"\"\"\n        macro_rules! foo {\n            ($ i:pat) => { fn foo() { let $ i; } }\n        }\n        foo! { a | b }\n    \"\"\", \"\"\"\n        fn foo() { let a | b; }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:stmt) => (\n                fn bar() { $ i; }\n            )\n        }\n        foo! { 2 }\n        foo! { let a = 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn bar() { 2; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn bar() { let a = 0; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:block) => { fn foo() $ i }\n        }\n        foo! { { 1; } }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test meta",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:meta) => (\n                #[$ i]\n                fn bar() {}\n            )\n        }\n        foo! { cfg(target_os = \"windows\") }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(target_os = \"windows\")]\n         fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test meta with a macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:meta) => (\n                #[$ i]\n                fn bar() {}\n            )\n        }\n        foo! { doc = concat!(\"foo\", \"bar\") }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc = concat!(\"foo\", \"bar\")]\n         fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tt block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:tt) => { fn foo() $ i }\n        }\n        foo! { { 1; } }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tt collapsed token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:tt) => { fn foo() { true $ i false; } }\n        }\n        foo! { && }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { true && false; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tt collapsed token 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:tt) => { fn foo() { $ i; } }\n        }\n        foo! { 0.0 }\n        foo! { 0. }\n        foo! { 0.0f32 }\n        foo! { 0.1e-3f32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0.0; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0.; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0.0f32; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0.1e-3f32; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vis matcher",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ vis:vis $ name:ident) => { $ vis fn $ name() {}};\n        }\n        foo!(pub foo);\n        foo!(pub(crate) bar);\n        foo!(pub(in a::b) baz);\n        foo!(baz);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(in a::b) fn baz() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime matcher",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ lt:lifetime) => { struct Ref<$ lt>(&$ lt str);};\n        }\n        foo!('a);\n        foo!('lifetime);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Ref<'a>(&'a str);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Ref<'lifetime>(&'lifetime str);\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal matcher",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ type:ty $ lit:literal) => { const VALUE: $ type = $ lit;};\n        }\n        foo!(u8 0);\n        foo!(&'static str \"value\");\n        foo!(f64 0.0);\n        foo!(f64 0.);\n        foo!(f32 0.0f32);\n        foo!(f32 0.1e-3f32);\n        foo!(i32 -123);\n        foo!(f64 -123.456);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: u8 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: &'static str = \"value\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: f64 = 0.0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: f64 = 0.;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: f32 = 0.0f32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: f32 = 0.1e-3f32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: i32 = -123;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const VALUE: f64 = -123.456;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tt group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:tt)*) => { $($ i)* }\n        }\n        foo! { fn foo() {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty group",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.GroupInputEnd1::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:item)*) => ($ ( $ i )*)\n        }\n        foo! {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group after empty group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:meta)* ; $($ j:item)*) => {\n                $($ j)*\n            }\n        }\n\n        foo!{ ; fn foo() {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group with $crate usage",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.GroupInputEnd1::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:item)*; $ ($ j:item)*) => ($ ( use $ crate::$ i; )* $ ( use $ crate::$ i; )*)\n        }\n        foo! {;}\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test all items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:item)*) => ($ (\n                $ i\n            )*)\n        }\n        foo! {\n            extern crate a;\n            mod b;\n            mod c {}\n            use d;\n            const E: i32 = 0;\n            static F: i32 = 0;\n            impl G {}\n            struct H;\n            enum I { Foo }\n            trait J {}\n            fn h() {}\n            extern {}\n            type T = u8;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate a;\n        mod b;\n        mod c {}\n        use d;\n        const E: i32 = 0;\n        static F: i32 = 0;\n        impl G {}\n        struct H;\n        enum I { Foo }\n        trait J {}\n        fn h() {}\n        extern {}\n        type T = u8;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match complex pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (=/ $ i1:item #%*=> $ i2:item 0.0) => (\n                $ i1\n                $ i2\n            )\n        }\n        foo! {\n            =/\n            fn foo() {}\n            #%*=>\n            fn bar() {}\n            0.0\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by first token",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByToken::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                mod $ i {}\n            );\n            (= $ i:ident) => (\n                fn $ i() {}\n            );\n            (+ $ i:ident) => (\n                struct $ i;\n            )\n        }\n        foo! {   foo }\n        foo! { = bar }\n        foo! { + Baz }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by last token",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByToken::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                mod $ i {}\n            );\n            ($ i:ident =) => (\n                fn $ i() {}\n            );\n            ($ i:ident +) => (\n                struct $ i;\n            )\n        }\n        foo! { foo }\n        foo! { bar = }\n        foo! { Baz + }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by word token 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByToken::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                mod $ i {}\n            );\n            (spam $ i:ident) => (\n                fn $ i() {}\n            );\n            (eggs $ i:ident) => (\n                struct $ i;\n            )\n        }\n        foo! { foo }\n        foo! { spam bar }\n        foo! { eggs Baz }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by word token 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByToken::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                mod $ i {}\n            );\n            ('spam $ i:ident) => (\n                fn $ i() {}\n            );\n            ('eggs $ i:ident) => (\n                struct $ i;\n            )\n        }\n        foo! { foo }\n        foo! { 'spam bar }\n        foo! { 'eggs Baz }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by word token 3",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByToken::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                mod $ i {}\n            );\n            (\"spam\" $ i:ident) => (\n                fn $ i() {}\n            );\n            (\"eggs\" $ i:ident) => (\n                struct $ i;\n            )\n        }\n        foo! { foo }\n        foo! { \"spam\" bar }\n        foo! { \"eggs\" Baz }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by binding type 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByExtraInput::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => (\n                fn $ i() {}\n            );\n            ($ i:ty) => (\n                struct Bar { field: $ i }\n            )\n        }\n        foo! { foo }\n        foo! { Baz<u8> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar { field: Baz<u8> }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern by binding type 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.FailMatchPatternByBindingType::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => (\n                $ i\n            );\n            ($ i:ty) => (\n                struct Bar { field: $ i }\n            )\n        }\n        foo! { fn foo() {} }\n        foo! { Baz<u8> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar { field: Baz<u8> }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match group pattern by separator token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:ident),*) => ($ (\n                mod $ i {}\n            )*);\n            ($ ($ i:ident)#*) => ($ (\n                fn $ i() {}\n            )*);\n            ($ i:ident ,# $ j:ident) => (\n                struct $ i;\n                struct $ j;\n            )\n        }\n        foo! { foo, bar }\n        foo! { foo# bar }\n        foo! { Foo,# Bar }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        mod foo {}\n        mod bar {}\n    "
+       },
+       "second": {
+        "kind": "literal",
+        "value": null
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        fn foo() {}\n        fn bar() {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.FailMatchGroupBySeparator"
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        struct Foo;\n        struct Bar;\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.FailMatchPatternByExtraInput"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match 'asterisk' vs 'plus' group pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:ident)+) => (\n                mod plus_matched {}\n            );\n            ($ ($ i:ident)*) => (\n                mod asterisk_matched {}\n            );\n        }\n        foo! {  }\n        foo! { foo }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        mod asterisk_matched {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.FailMatchGroupTooFewElements"
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        mod plus_matched {}\n    "
+       },
+       "second": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match 'asterisk' vs 'q' group pattern",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.QuestionMarkGroupEnd::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:ident)?) => (\n                mod question_matched {}\n            );\n            ($ ($ i:ident)*) => (\n                mod asterisk_matched {}\n            );\n        }\n\n        foo! {  }\n        foo! { foo }\n        foo! { foo bar }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod question_matched {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod question_matched {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod asterisk_matched {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group pattern with collapsed token as a separator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:ident)&&*) => ($ (\n                mod $ i {}\n            )*)\n        }\n        foo! { foo && bar }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n        mod bar {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert group with separator token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:expr),*) => {\n                fn foo() { $ ($ i);*; }\n            }\n        }\n        foo! { 1, 2, 3, 4 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; 2; 3; 4; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match non-group pattern with asterisk",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:ident),*) => ($ (\n                mod $ i {}\n            )*);\n            ($ i:ident ,* $ j:ident) => (\n                struct $ i;\n                struct $ j;\n            )\n        }\n        foo! { foo, bar }\n        foo! { Foo,* Bar }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        mod foo {}\n        mod bar {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.GroupInputEnd3"
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        struct Foo;\n        struct Bar;\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.FailMatchPatternByExtraInput"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple groups with reversed variables order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item),*; $($ e:expr),*) => {\n                fn foo() { $($ e);*; }\n                $($ i)*\n            }\n        }\n        foo! { mod a {}, mod b {}; 1, 2 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; 2; }\n        mod a {}\n        mod b {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested groups",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:ident $($ e:expr),*);*) => {\n                $(fn $ i() { $($ e);*; })*\n            }\n        }\n        foo! { foo 1,2,3; bar 4,5,6 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; 2; 3; }\n        fn bar() { 4; 5; 6; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested groups that uses vars from outer group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:expr, $($ e:ident),*);*) => {\n                $($( fn $ e() { $ i; } )*)*\n            }\n        }\n        foo! { 1, foo, bar, baz; 2, quux, eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; }\n        fn bar() { 1; }\n        fn baz() { 1; }\n        fn quux() { 2; }\n        fn eggs() { 2; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group in braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ( { $($ i:item)* } $ j:expr) => {\n                $( $ i )*\n                fn foo() { $ j; }\n            };\n        }\n        foo! {\n            { mod a {} mod b {} }\n            2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         mod a {}\n         mod b {}\n         fn foo() { 2; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group with the separator the same as the next token 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.GroupInputEnd1::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)=* =) => {\n                $($ i)*\n            }\n        }\n\n        foo! {\n            fn foo() {} =\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group with the separator the same as the next token 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.GroupInputEnd2::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)=* = #) => {\n                $($ i)*\n            }\n        }\n\n        foo! {\n            fn foo() {} = #\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n         fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test distinguish between comma-ending groups",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ e:expr,)+) => { fn foo() { $( $ e; )+ } };\n            ($($ e:expr),*) => { fn bar() { $( $ e; )* } };\n        }\n        foo!{ 1, 2, }\n        foo!{ 1, 2 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 1; 2; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() { 1; 2; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test merged groups",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (($($ a:ident)*) ; ($($ b:block)*)) => {\n                $(\n                    fn $ a () $ b\n                )*\n            };\n        }\n\n        foo! {\n            (bar baz) ;\n            ({ 0; } { 1; })\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() { 0; }\n        fn baz() { 1; }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl members context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                fn foo() {}\n                type Bar = u8;\n                const BAZ: u8 = 0;\n            }\n        }\n\n        struct S;\n        impl S {\n            foo!();\n        }  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        type Bar = u8;\n        const BAZ: u8 = 0;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ident) => {\n                ($ i, $ j)\n            }\n        }\n\n        fn main() {\n            let (foo!(a, b), c) = ((1, 2), 3);\n        }      //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        (a, b)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ident) => {\n                $ i<$ j>\n            }\n        }\n\n        fn bar() -> foo!(Option, i32) { unimplemented!() }\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        Option<i32>\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test stmt context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ident) => {\n                struct $ i;\n                let $ j = 0;\n                ($ i, $ j)\n            }\n        }\n\n        fn main() {\n            foo!(S, a);\n        } //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        let a = 0;\n        (S, a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with name 'debug'",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! debug {\n            ($ t:ty) => { fn foo() -> $ t {} }\n        }\n        debug!(i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with name 'vec'",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       macro_rules! vec {\n           ($ t:ty) => { fn foo() -> $ t {} }\n       }\n       vec!(i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standard 'vec!'",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                vec![1, 2, 3];\n            } //^\n        "
+      },
+      {
+       "kind": "code",
+       "text": "expansion"
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test standard 'vec!'`() {\n        val rustcVersion = project.cargoProjects.singleProject().rustcInfo?.version?.semver!!\n        // language=Rust\n        val expansion = when {\n            rustcVersion < RUST_1_63 -> \"(<[_]>::into_vec(box [1, 2, 3]))\"\n            else -> \"\"\"(<[_]>::into_vec(\n                #[rustc_box]\n                    IntellijRustDollarCrate::boxed::Box::new([1, 2, 3])\n            ))\"\"\"\n        }\n        checkSingleMacro(\"\"\"\n            fn main() {\n                vec![1, 2, 3];\n            } //^\n        \"\"\", expansion)\n    }"
+  },
+  {
+   "name": "test expend macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                macro_rules! bar { () => {} }\n            }\n        }\n        foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                macro_rules! bar { () => { fn foo() {} } }\n                bar!();\n            }\n        }\n        foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar { () => { fn foo() {} } }\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro (with arguments) defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ a:item) => {\n                macro_rules! bar { ($ b:item) => { $ b }; }\n                bar!($ a);\n            }\n        }\n        foo!(fn foo() {});\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        macro_rules! bar { ($ b:item) => { $ b }; }\n        fn foo() {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.SubstMetaVarNotFound"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand macro defined in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro_rules! foo {\n                () => { 2 + 2 };\n            }\n            foo!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        2 + 2\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand macro qualified with $crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { $ crate::bar!(); };\n        }\n        #[macro_export]\n        macro_rules! bar {\n            () => { fn foo() {} };\n        }\n        foo!();\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        fn foo() {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "NameResolutionTestmarks.DollarCrateMagicIdentifier"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect 'vis' group does not cause OOM",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionMarks.GroupMatchedEmptyTT::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doErrorTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // error: repetition matches empty token tree\n        macro_rules! foo {\n            ($($ p:vis)*) => {}\n        }\n        foo!(a);\n        //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two sequential groups starting with the same token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foobar {\n            (\n                $(: foo)?\n                $(: bar)?\n                $ name:ident\n            ) => {\n                fn $ name(){}\n            }\n        }\n\n        foobar!(: foo a);\n        foobar!(: bar b);\n        foobar!(c);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn a(){}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn b(){}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn c(){}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacroByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        foo!();\n        //^\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            () => { bar!{} };\n        }\n\n        #[macro_export]\n        macro_rules! bar {\n            () => { fn bar() {} };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacroByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        foo!();\n        //^\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            () => {\n                macro_rules! bar {\n                    () => { fn fake_bar() {} };\n                }\n                bar!{}\n            };\n        }\n\n        #[macro_export]\n        macro_rules! bar {\n            () => { fn bar() {} };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar {\n            () => { fn fake_bar() {} };\n        }\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacroByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        macro_rules! bar {\n            () => { fn local_bar() {} };\n        }\n\n        foo! { bar!{} }\n        //^\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            ($ i:item) => { bar!{} $ i };\n        }\n\n        #[macro_export]\n        macro_rules! bar {\n            () => { fn bar() {} };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn local_bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros 4",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacroByTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        macro_rules! bar {\n            () => { fn local_bar() {} };\n        }\n        macro_rules! baz {\n            () => { foo! { bar!{} } };\n        }\n\n        baz!();\n        //^\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            ($ i:item) => { bar!{} $ i };\n        }\n\n        #[macro_export]\n        macro_rules! bar {\n            () => { fn bar() {} };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn local_bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item with docs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i }\n        }\n        foo! {\n            /// Some docs\n            fn foo() {}\n        }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        #[doc = \" Some docs\"]\n        fn foo() {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.DocsLowering"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test docs lowering",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (#[$ i:meta]) => {\n                #[$ i]\n                fn foo() {}\n            }\n        }\n        foo! {\n            /// Some docs\n        }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "\n        #[doc = \" Some docs\"]\n        fn foo() {}\n    "
+       },
+       "second": {
+        "kind": "symbol",
+        "name": "MacroExpansionMarks.DocsLowering"
+       }
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comment in macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foobar {\n            ($ name:ident) => {\n                // Say hello\n                pub fn $ name() {\n                    /* Yet another comment */\n                    println!(\"Hello!\")\n                }\n            }\n        }\n\n        foobar!(foo);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo() {\n            println!(\"Hello!\")\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc comment in macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foobar {\n            ($ name:ident) => {\n                /// outer doc comment\n                pub mod $ name {\n                    //! inner doc comment\n                    /*!  - Inner block doc */\n\n                    /** outer block comment */\n                    pub fn foobar() {\n                        println!(\"Hello!\")\n                    }\n                }\n            }\n        }\n\n        foobar!(foo);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// outer doc comment\n        pub mod foo {\n            //! inner doc comment\n            /*!  - Inner block doc */\n\n            /** outer block comment */\n            pub fn foobar() {\n                println!(\"Hello!\")\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test literal expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                #[cfg(feature = $ e)]\n                fn bar() {}\n            }\n        }\n        foo!(\"bar\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"bar\")]\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!(foo!(foo!(2 + 2)));\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        (2 + 2)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!(Vec::new);\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        Vec::new\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parens expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!((1 + 2));\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        (1 + 2)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!((1, 2));\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        (1, 2)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!([1, 2]);\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [1, 2]\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!(());\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        ()\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expr is not wrapped into parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                $ e\n            }\n        }\n        fn main() {\n            let a = foo!({ 1234 });\n        }         //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        { 1234 }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test matches! macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! matches {\n            ($ expression:expr, $( $ pattern:pat_param )|+ $( if $ guard: expr )? $(,)?) => {\n                match $ expression {\n                    $( $ pattern )|+ $( if $ guard )? => true,\n                    _ => false\n                }\n            }\n        }\n        fn main() {\n            let _ = matches!(Some(1), Some(2) | Some(3));\n        }           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        match (Some(1)) {\n            Some(2) | Some(3) => true,\n            _ => false\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 1-char macro call body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { fn bar() {} }\n        }\n        foo!{"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reserved keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => { fn foo () { let _ = stringify!($ i); } };\n        }\n\n        foo!(abstract);\n        foo!(become);\n        foo!(do);\n        foo!(final);\n        foo!(override);\n        foo!(priv);\n        foo!(typeof);\n        foo!(unsized);\n        foo!(virtual);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(abstract); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(become); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(do); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(final); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(override); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(priv); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(typeof); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(unsized); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo () { let _ = stringify!(virtual); }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call in an attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\"bar\"}\n        }\n\n        #[doc = foo!()]\n              //^\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        \"bar\"\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test marker_impls using macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro marker_impls {\n            ( $(#[$($ meta:tt)*])* $ Trait:ident for $({$($ bounds:tt)*})? $ T:ty $(, $($ rest:tt)*)? ) => {\n                    $(#[$($ meta)*])* impl< $($($ bounds)*)? > $ Trait for $ T {}\n                    marker_impls! { $(#[$($ meta)*])* $ Trait for $($($ rest)*)? }\n                },\n            ( $(#[$($ meta:tt)*])* $ Trait:ident for ) => {},\n\n            ( $(#[$($ meta:tt)*])* unsafe $ Trait:ident for $({$($ bounds:tt)*})? $ T:ty $(, $($ rest:tt)*)? ) => {\n                    $(#[$($ meta)*])* unsafe impl< $($($ bounds)*)? > $ Trait for $ T {}\n                    marker_impls! { $(#[$($ meta)*])* unsafe $ Trait for $($($ rest)*)? }\n                },\n            ( $(#[$($ meta:tt)*])* unsafe $ Trait:ident for ) => {},\n        }\n        marker_impls! {\n            #[stable(feature = \"rust1\", since = \"1.0.0\")]\n            Copy for\n                usize, u8, u16, u32, u64, u128,\n                isize, i8, i16, i32, i64, i128,\n                f32, f64,\n                bool, char,\n                {T: ?Sized} *const T,\n                {T: ?Sized} *mut T,\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for usize {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for u8 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for u16 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for u32 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for u64 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for u128 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for isize {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for i8 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for i16 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for i32 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for i64 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for i128 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for f32 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for f64 {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for bool {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<> Copy for char {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<T: ?Sized> Copy for *const T {}\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        impl<T: ?Sized> Copy for *mut T {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val RUST_1_63 = \"1.63.0\".parseSemVer()"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/type/RsInlayTypeHintsTestBase.kt",
+ "package": "org.rust.ide.hints.type",
+ "class": "RsInlayTypeHintsTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "Suppress",
+   "args": [
+    {
+     "kind": "string",
+     "value": "UnstableApiUsage"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        changeHintsProviderStatuses { it::class == providerClass }\n    }",
+  "override fun tearDown() {\n        changeHintsProviderStatuses { true }\n        super.tearDown()\n    }",
+  "protected fun checkByText(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent().replace(HINT_COMMENT_PATTERN, \"<$1/>\"))\n        checkInlays()\n    }",
+  "private fun checkInlays() {\n        myFixture.testInlays(\n            { (it.renderer as LinearOrderInlayRenderer<*>).toString() },\n            { it.renderer is LinearOrderInlayRenderer<*> }\n        )\n    }",
+  "private fun changeHintsProviderStatuses(statusGetter: (InlayHintsProvider<*>) -> Boolean) {\n            val settings = InlayHintsSettings.instance()\n            InlayHintsProviderExtension.findProviders()\n                .filter { it.language == RsLanguage }\n                .forEach { settings.changeHintTypeStatus(it.provider.key, it.language, statusGetter(it.provider)) }\n        }"
+ ],
+ "properties": [
+  "private val HINT_COMMENT_PATTERN = Regex(\"\"\"/\\*(hint.*?)\\*/\"\"\")"
+ ]
+}

@@ -1,0 +1,163 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ExtractInlineModuleIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ExtractInlineModuleIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ExtractInlineModuleIntention::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        <selection>pub mod foo</selection> {\n            fn bar() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test valid extract inline module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod /*caret*/foo {\n                    // function\n                    fn a() {}\n                }\n\n                fn main() {}\n            \"\"\")\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                // function\n                fn a() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "ExtractInlineModuleIntentionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test valid extract inline module`() = doTest(\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod /*caret*/foo {\n                    // function\n                    fn a() {}\n                }\n\n                fn main() {}\n            \"\"\")\n        },\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                // function\n                fn a() {}\n            \"\"\")\n        }\n    )"
+  },
+  {
+   "name": "test extract non-root module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                mod /*caret*/bar {\n                    fn baz() {}\n                }\n            \"\"\")\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                mod bar;\n            \"\"\")\n            dir(\"foo\") {\n                rust(\"bar.rs\", \"\"\"\n                    fn baz() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "ExtractInlineModuleIntentionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test extract non-root module`() = doTest(\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                mod /*caret*/bar {\n                    fn baz() {}\n                }\n            \"\"\")\n        },\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                mod bar;\n            \"\"\")\n            dir(\"foo\") {\n                rust(\"bar.rs\", \"\"\"\n                    fn baz() {}\n                \"\"\")\n            }\n        }\n    )"
+  },
+  {
+   "name": "test keep existing file content",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod /*caret*/foo {\n                    fn b() {}\n                }\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                fn a() {}\n            \"\"\")\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                fn a() {}\n\n                fn b() {}\n            \"\"\")\n        }"
+      }
+     ],
+     "defined_in": "ExtractInlineModuleIntentionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test keep existing file content`() = doTest(\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod /*caret*/foo {\n                    fn b() {}\n                }\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                fn a() {}\n            \"\"\")\n        },\n        fileTree {\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\"\"\n                fn a() {}\n\n                fn b() {}\n            \"\"\")\n        }\n    )"
+  },
+  {
+   "name": "test extracting module preserves attributes and visibility",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ExtractInlineModuleIntention.Testmarks.CopyAttrs::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "fileTree {\n                rust(\"main.rs\", \"\"\"\n                #[cfg(test)]\n                pub(in super) mod /*caret*/tests {\n                    #[test]\n                    fn foo() {}\n                }\n            \"\"\")\n            }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n                rust(\"main.rs\", \"\"\"\n                #[cfg(test)]\n                pub(in super) mod tests;\n            \"\"\")\n                rust(\"tests.rs\", \"\"\"\n                #[test]\n                fn foo() {}\n            \"\"\")\n            }"
+      }
+     ],
+     "defined_in": "ExtractInlineModuleIntentionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@CheckTestmarkHit(ExtractInlineModuleIntention.Testmarks.CopyAttrs::class)\n    fun `test extracting module preserves attributes and visibility`() {\n        doTest(\n            fileTree {\n                rust(\"main.rs\", \"\"\"\n                #[cfg(test)]\n                pub(in super) mod /*caret*/tests {\n                    #[test]\n                    fn foo() {}\n                }\n            \"\"\")\n            },\n            fileTree {\n                rust(\"main.rs\", \"\"\"\n                #[cfg(test)]\n                pub(in super) mod tests;\n            \"\"\")\n                rust(\"tests.rs\", \"\"\"\n                #[test]\n                fn foo() {}\n            \"\"\")\n            }\n        )\n    }"
+  },
+  {
+   "name": "test invalid extract inline module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // function\n            fn a() {}\n        }\n\n        fn /*caret*/main() {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(before: FileTree, after: FileTree) {\n        val testProject = before.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        myFixture.launchAction(ExtractInlineModuleIntention())\n        after.assertEquals(myFixture.findFileInTempDir(\".\"))\n    }"
+ ],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/intentions/fixtures/\"",
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

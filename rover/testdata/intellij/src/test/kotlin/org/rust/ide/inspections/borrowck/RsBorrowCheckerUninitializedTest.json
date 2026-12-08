@@ -1,0 +1,1012 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/borrowck/RsBorrowCheckerUninitializedTest.kt",
+ "package": "org.rust.ide.inspections.borrowck",
+ "class": "RsBorrowCheckerUninitializedTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBorrowCheckerInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "MIR_BORROW_CHECK"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test E0381 error no init",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            <error descr=\"Use of possibly uninitialized variable [E0381]\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32 = 0;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error no init default impl",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Default)]\n        struct A {\n            a: u64\n        }\n\n        fn main() {\n            let x: A;\n            <error descr=\"Use of possibly uninitialized variable [E0381]\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Default)]\n        struct A {\n            a: u64\n        }\n\n        fn main() {\n            let x: A = Default::default();\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error no init default initialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u64,\n            b: u64\n        }\n\n        fn main() {\n            let a: u64 = 1;\n            let x: A;\n            <error descr=\"Use of possibly uninitialized variable [E0381]\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u64,\n            b: u64\n        }\n\n        fn main() {\n            let a: u64 = 1;\n            let x: A = A { a, b: 0 };\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error init inside then",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if something { x = 1 } else {};\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32 = 0;\n            if something { x = 1 } else {};\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error init inside then mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x: i32;\n            if something { x = 1 } else {};\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x: i32 = 0;\n            if something { x = 1 } else {};\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error fix unavailable tuple 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (x,): (i32,);\n            if something { x = 1 } else {};\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error fix unavailable tuple 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (x, y): (i32, i32);\n            if something { x = 1 } else {};\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error init inside else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if something {} else { x = 1 };\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32 = 0;\n            if something {} else { x = 1 };\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 error init inside then and else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if something { x = 1 } else { x = 2 };\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error init inside match arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            match 42 {\n                0...10 => { x = 1 }\n                _ => {}\n            };\n            <error descr=\"Use of possibly uninitialized variable\">x<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32 = 0;\n            match 42 {\n                0...10 => { x = 1 }\n                _ => {}\n            };\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error no explicit type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x;\n            let y: i32 =  /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*caret*//*error**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0;\n            let y: i32 =  x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error declaration with attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #[foobar]\n            let x;\n            let y: i32 =  /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*caret*//*error**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #[foobar]\n            let x = 0;\n            let y: i32 =  x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error declaration with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Initialize with a default value"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // 123\n            let x; // 321\n            let y: i32 =  /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*caret*//*error**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // 123\n            let x = 0; // 321\n            let y: i32 =  x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 error init inside all match arms",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            match 42 {\n                0...10 => { x = 1 }\n                _ => { x = 2 }\n            };\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 error init inside while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            while something {\n                x = 1;\n            };\n            <error descr=\"Use of possibly uninitialized variable\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 never type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(flag: bool) -> i32 {\n            let value: i32;\n            match flag {\n                true => { value = 1 }\n                false => panic!()\n            };\n            value\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 init in macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro_init {\n            ($ i:ident) => ($ i = 42);\n        }\n        fn main() {\n            let value: i32;\n            my_macro_init!(value);\n            value;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 asm! macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(asm)]\n\n        fn main() {\n            let x: u64;\n            unsafe {\n                asm!(\"mov {}, 5\", out(reg) x);\n            }\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 asm! macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkByText(\"\"\"\n        #![feature(asm)]\n\n        fn main() {\n            let x: u64;\n            unsafe {\n                asm!(\"nop\");\n            }\n            <error descr=\"Use of possibly uninitialized variable\">x</error>;\n        }\n        \"\"\", checkWarn = false)\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test E0381 asm! macro`() = expect<AssertionError> {\n        checkByText(\"\"\"\n        #![feature(asm)]\n\n        fn main() {\n            let x: u64;\n            unsafe {\n                asm!(\"nop\");\n            }\n            <error descr=\"Use of possibly uninitialized variable\">x</error>;\n        }\n        \"\"\", checkWarn = false)\n    }"
+  },
+  {
+   "name": "test E0381 inside then branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if true {\n                let y = /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/;\n            } else {\n                x = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 inside else branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if true {\n                x = 1;\n            } else {\n                let y = /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 inside if expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            if /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/ {\n                x = 1;\n            } else {\n                x = 2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 inside loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            loop {\n                let y = /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/;\n                x = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, Foo);\n            let y = x.0;\n            let z = x.1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for nested tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y1 = x.0;\n            let y2 = x.1.0;\n            let y3 = x.1.1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            let foo = Foo { a: 1, b: 2 };\n            foo.a;\n            foo.b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for nested struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        struct Bar { b: i32, c: Foo }\n        fn main() {\n            let foo = Foo { a: 1 };\n            let bar = Bar { b: 2, c: foo };\n            bar.foo.a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 for add assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x: i32;\n            /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x += 1/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for add assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = 0;\n            x += 1;\n            let mut y = 0;\n            y += 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 in function argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: i32;\n            foo(/*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/);\n        }\n        fn foo(_a: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for variable assigned in function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a: i32;\n            a = foo();\n            let b = a;\n        }\n        fn foo() -> i32 { 0 }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let x: i32;\n            let foo = Foo { a: /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let x = 1;\n            let foo1 = Foo { a: x };\n            let foo2 = foo1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 in tuple struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n        fn main() {\n            let x: i32;\n            let foo = Foo(/*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in tuple struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n        fn main() {\n            let x = 1;\n            let foo1 = Foo(x);\n            let foo2 = foo1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0381 in enum variant literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { Foo { a: i32 } }\n        fn main() {\n            let x: i32;\n            let foo = E::Foo { a: /*error descr=\"Use of possibly uninitialized variable [E0381]\"*/x/*error**/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in enum variant literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { Foo { a: i32 } }\n        fn main() {\n            let x = 1;\n            let foo1 = E::Foo { a: x };\n            let foo2 = foo1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in builtin operators",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 1;\n            let y = 2;\n            x + y; x - y; x * y; x / y; x % y;\n            x & y; x | y; x ^ y; x << y; x >> y;\n            x > y; x >= y; x < y; x <= y;\n            x == y; x != y;\n            x; y;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in match pat binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let e = 1;\n            let e3 = match e {\n                e2 => e2,\n            };\n            e3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in match enum without fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn main() {\n            let e = E::A;\n            let x = match e {\n                E::A => { 1 }\n                E::B => { 2 }\n            };\n            x;\n            e;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 in match enum with fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B(i32, i32, i32, i32, i32) }\n        fn main() {\n            let e = E::A(0);\n            let x = match e {\n                E::A(a) => { a }\n                E::B(b1, b2, .., b3) => { b1 + b2 + b3 }\n            };\n            x;\n            e;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0381 for path expr reference to named const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 1;\n        fn main() {\n            let x = C;\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

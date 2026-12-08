@@ -1,0 +1,256 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsStdlibResolveLinkTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsStdlibResolveLinkTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test with import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Hash"
+      },
+      {
+       "kind": "string",
+       "value": "...hash/mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::hash::Hash;\n\n        fn foo<T: Hash>(t: T) {}\n          //^\n    "
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item from prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "String"
+      },
+      {
+       "kind": "string",
+       "value": "...string.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(s: String) {}\n          //^\n    "
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/index.html"
+      },
+      {
+       "kind": "string",
+       "value": "...std/src/lib.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/io/index.html"
+      },
+      {
+       "kind": "string",
+       "value": "...std/src/io/mod.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn link with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/cmp/trait.Eq.html"
+      },
+      {
+       "kind": "string",
+       "value": "...core/src/cmp.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod fqn link with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/marker/index.html"
+      },
+      {
+       "kind": "string",
+       "value": "...core/src/marker.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method fqn link with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/result/enum.Result.html#method.unwrap"
+      },
+      {
+       "kind": "string",
+       "value": "...core/src/result.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/macro.println.html"
+      },
+      {
+       "kind": "string",
+       "value": "...std/src/macros.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro fqn link with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/macro.assert_eq.html"
+      },
+      {
+       "kind": "string",
+       "value": "...core/src/macros/mod.rs"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn link in keyword doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std/future/trait.Future.html"
+      },
+      {
+       "kind": "string",
+       "value": "...core/src/future/future.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "PsiElement::class.java"
+      }
+     ],
+     "defined_in": "RsStdlibResolveLinkTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test fqn link in keyword doc`() = doTest(\"std/future/trait.Future.html\", \"...core/src/future/future.rs\", \"\"\"\n        async fn foo() {}\n        //^\n    \"\"\", PsiElement::class.java)"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        link: String,\n        expectedPaths: String,\n        @Language(\"Rust\") code: String = DEFAULT_TEXT,\n        psiClass: Class<out PsiElement> = RsNamedElement::class.java\n    ) {\n        val paths = expectedPaths.split(\"|\")\n        for (expectedPath in paths) {\n            check(expectedPath.startsWith(\"...\")) {\n                \"Expected path should start with '...', but '$expectedPath' was found\"\n            }\n        }\n        InlineFile(code)\n        val context = findElementInEditor(psiClass, \"^\")\n        val element = RsDocumentationProvider()\n            .getDocumentationElementForLink(PsiManager.getInstance(project), link, context)\n            ?: error(\"Failed to resolve link $link\")\n\n        val actualFile = element.containingFile.virtualFile\n\n        check(paths.any { actualFile.path.endsWith(it.drop(3)) }) {\n            if (paths.size == 1) {\n                \"Should resolve to ${paths.single()}, was ${actualFile.path} instead\"\n            } else {\n                \"Should resolve to one of $paths, was ${actualFile.path} instead\"\n            }\n        }\n    }"
+ ],
+ "properties": [
+  "@Language(\"Rust\")\n        private const val DEFAULT_TEXT = \"\"\"\n            struct Foo;\n                  //^\n        \"\"\""
+ ]
+}

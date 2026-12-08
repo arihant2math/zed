@@ -1,0 +1,77 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/lang/resolve/RsProcMacroExpansionResolveIntegrationTest.kt",
+ "package": "org.rustSlowTests.lang.resolve",
+ "class": "RsProcMacroExpansionResolveIntegrationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  },
+  {
+   "name": "ExpandMacros",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "MacroExpansionScope.WORKSPACE"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test 2 cargo projects (proc macro is a separate cargo project)",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test 2 cargo projects (proc macro is a separate cargo project)`() {\n        fileTree {\n            localProcMacroLib()\n            dir(\"mylib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"mylib\"\n                    version = \"1.0.0\"\n                    edition = \"2018\"\n\n                    [dependencies]\n                    proc-macro-id = { path = \"../proc-macro-id\" }\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        use proc_macro_id::id;\n\n                        struct Foo;\n                        impl Foo {\n                            fn bar(&self) {}\n                        }     //X\n\n                        id! {\n                            fn foo() -> Foo { Foo }\n                        }\n\n                        fn main() {\n                            foo().bar()\n                        }       //^\n                    \"\"\")\n                }\n            }\n        }.run {\n            val prj = create(project, cargoProjectDirectory)\n            project.testCargoProjects.attachCargoProjects(\n                cargoProjectDirectory.pathAsPath.resolve(\"proc-macro-id/Cargo.toml\"),\n                cargoProjectDirectory.pathAsPath.resolve(\"mylib/Cargo.toml\")\n            )\n            prj.checkReferenceIsResolved<RsMethodCall>(\"mylib/src/lib.rs\")\n        }\n    }"
+  },
+  {
+   "name": "test from crates_io",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test from crates_io`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mylib\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [dependencies]\n                proc-macro-id = \"=1.0.1\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    use proc_macro_id::id;\n\n                    struct Foo;\n                    impl Foo {\n                        fn bar(&self) {}\n                    }     //X\n\n                    id! {\n                        fn foo() -> Foo { Foo }\n                    }\n\n                    fn main() {\n                        foo().bar()\n                    }       //^\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsMethodCall>(\"src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test dev-dependency",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test dev-dependency`() {\n        buildProject {\n            localProcMacroLib()\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mylib\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [dev-dependencies]\n                proc-macro-id = { path = \"proc-macro-id\" }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(test)]\n                    mod tests {\n                        use proc_macro_id::id;\n\n                        struct Foo;\n                        impl Foo {\n                            fn bar(&self) {}\n                        }     //X\n\n                        id! {\n                            fn foo() -> Foo { Foo }\n                        }\n\n                        fn test() {\n                            foo().bar()\n                        }       //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsMethodCall>(\"src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test compilation error in workspace",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test compilation error in workspace`() {\n        buildProject {\n            localProcMacroLib()\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mylib\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [dependencies]\n                proc-macro-id = { path = \"proc-macro-id\" }\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                fn main() { // compilation error\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    use proc_macro_id::id;\n\n                    struct Foo;\n                    impl Foo {\n                        fn bar(&self) {}\n                    }     //X\n\n                    id! {\n                        fn foo() -> Foo { Foo }\n                    }\n\n                    fn test() {\n                        foo().bar()\n                    }       //^\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsMethodCall>(\"src/lib.rs\")\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        if (RsPathManager.nativeHelper(rustupFixture.toolchain is RsWslToolchain) == null &&\n            System.getenv(\"CI\") == null) {\n            System.err.println(\"SKIP \\\"$name\\\": no native-helper executable\")\n            return\n        }\n        super.runTestRunnable(testRunnable)\n    }",
+  "private fun FileTreeBuilder.localProcMacroLib(dirName: String = \"proc-macro-id\") {\n        dir(dirName) {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"proc-macro-id\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [lib]\n                proc-macro = true\n\n                [dependencies]\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    extern crate proc_macro;\n                    use proc_macro::TokenStream;\n\n                    #[proc_macro]\n                    pub fn id(input: TokenStream) -> TokenStream {\n                        return input;\n                    }\n                \"\"\")\n            }\n        }\n    }"
+ ]
+}

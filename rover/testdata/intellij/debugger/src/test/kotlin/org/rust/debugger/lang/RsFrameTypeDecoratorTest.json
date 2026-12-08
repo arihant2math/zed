@@ -1,0 +1,1208 @@
+{
+ "file": "debugger/src/test/kotlin/org/rust/debugger/lang/RsFrameTypeDecoratorTest.kt",
+ "package": "org.rust.debugger.lang",
+ "class": "RsFrameTypeDecoratorTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test decorate msvc str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "str"
+      },
+      {
+       "kind": "string",
+       "value": "&str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_const str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<str>"
+      },
+      {
+       "kind": "string",
+       "value": "*const str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_mut str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<str>"
+      },
+      {
+       "kind": "string",
+       "value": "*mut str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref str$",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref$<str$>"
+      },
+      {
+       "kind": "string",
+       "value": "&str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref_mut str$",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref_mut$<str$>"
+      },
+      {
+       "kind": "string",
+       "value": "&mut str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_const str$",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<str$>"
+      },
+      {
+       "kind": "string",
+       "value": "*const str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_mut str$",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<str$>"
+      },
+      {
+       "kind": "string",
+       "value": "*mut str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc str in generics",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<str>"
+      },
+      {
+       "kind": "string",
+       "value": "Foo<&str>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc never",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "never$"
+      },
+      {
+       "kind": "string",
+       "value": "!"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tuple$<Foo, Bar, Baz>"
+      },
+      {
+       "kind": "string",
+       "value": "(Foo, Bar, Baz)"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate nested msvc tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tuple$<tuple$<Foo, Bar>, Baz>"
+      },
+      {
+       "kind": "string",
+       "value": "((Foo, Bar), Baz)"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc tuple unit",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tuple$<>"
+      },
+      {
+       "kind": "string",
+       "value": "()"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_const",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "*const Foo"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "*mut Foo"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "&Foo"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref_mut$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "&mut Foo"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc array",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "array$<Foo, 10>"
+      },
+      {
+       "kind": "string",
+       "value": "[Foo; 10]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc array in generics",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<array$<Bar, 10>>"
+      },
+      {
+       "kind": "string",
+       "value": "Foo<[Bar; 10]>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "slice$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "&[Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_const slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<slice$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "*const [Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_mut slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<slice$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "*mut [Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref slice2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref$<slice2$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "&[Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ref_mut slice2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref_mut$<slice2$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "&mut [Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_const slice2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<slice2$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "*const [Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc ptr_mut slice2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<slice2$<Foo> >"
+      },
+      {
+       "kind": "string",
+       "value": "*mut [Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc slice in generics",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<slice$<Bar>>"
+      },
+      {
+       "kind": "string",
+       "value": "Foo<&[Bar]>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc enum option",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<core::option::Option<i32> >"
+      },
+      {
+       "kind": "string",
+       "value": "core::option::Option<i32>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc enum single",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<SingleVariantEnum, SingleVariant>"
+      },
+      {
+       "kind": "string",
+       "value": "SingleVariantEnum::SingleVariant"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc enum niche",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<core::option::Option<Foo>, 2, 16, Some>"
+      },
+      {
+       "kind": "string",
+       "value": "core::option::Option<Foo>::Some"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc enum2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum2$<core::option::Option<i32> >"
+      },
+      {
+       "kind": "string",
+       "value": "core::option::Option<i32>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc tuple enum2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo::Foo<tuple$<usize,usize,enum2$<bar::Bar> > >"
+      },
+      {
+       "kind": "string",
+       "value": "foo::Foo<(usize, usize, bar::Bar)>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc HashMap",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "std::collections::hash::map::HashMap<tuple$<usize,usize>,bool,std::collections::hash::map::RandomState>"
+      },
+      {
+       "kind": "string",
+       "value": "std::collections::hash::map::HashMap<(usize, usize), bool, std::collections::hash::map::RandomState>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc Vec",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "alloc::vec::Vec<tuple$<usize,usize,enum2$<foo::Foo> >,alloc::alloc::Global>"
+      },
+      {
+       "kind": "string",
+       "value": "alloc::vec::Vec<(usize, usize, foo::Foo), alloc::alloc::Global>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate msvc pointer to Vec",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "*mut alloc::vec::Vec<tuple$<i32, i32>,alloc::alloc::Global>"
+      },
+      {
+       "kind": "string",
+       "value": "*mut alloc::vec::Vec<(i32, i32), alloc::alloc::Global>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate deeply nested qualified names",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<Bar<Baz<Quux>>>"
+      },
+      {
+       "kind": "string",
+       "value": "Foo<Bar<…>>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test decorate nested qualified names unknown type",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkDecorate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<Bar<Baz<Quux>, unknown$>>"
+      },
+      {
+       "kind": "string",
+       "value": "Foo<Bar>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve qualified name",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo::Foo"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve nested qualified names",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo::Foo<bar::Bar>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&str"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve never",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "!"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "(i8, i16)"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve tuple unit",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "()"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve ptr const",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "*const i32"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve ptr mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "*mut i32"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve ref const",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&i32"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve ref mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&mut i32"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve array 1",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[foo::Foo; 5]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve array 2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[foo::Foo; LEN]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[foo::Foo]"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve unknown type",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPreserve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<Bar, unknown$>"
+      }
+     ],
+     "defined_in": "RsFrameTypeDecoratorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkDecorate(before: String, after: String) {\n        val decoratedTypeName = RsFrameTypeDecorator.decorate(before)\n        assertEquals(after, decoratedTypeName)\n    }",
+  "private fun checkPreserve(typeName: String) = checkDecorate(typeName, typeName)"
+ ]
+}

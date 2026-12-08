@@ -1,0 +1,244 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlFeatureDependencyReferenceProviderTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlFeatureDependencyReferenceProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlResolveTestBase",
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test feature in the same package 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [features]\n        foo = []\n        #X\n        bar = [ \"foo\" ]\n                #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature in the same package 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        foo = []\n        bar = []\n        #X\n        baz = [ \"foo\", \"bar\" ]\n                       #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency as a feature in the same package 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        bar = { version = \"*\", optional = true }\n        #X\n        [features]\n        foo = [\"bar\" ]\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency as a feature in the same package 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.bar]\n                     #X\n        version = \"1\"\n        optional = true\n\n        [features]\n        foo = [\"bar\" ]\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency as a namespaced feature in the same package 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        bar = { version = \"*\", optional = true }\n        #X\n        [features]\n        foo = [\"dep:bar\" ]\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency as a namespaced feature in the same package 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.bar]\n                     #X\n        version = \"1\"\n        optional = true\n\n        [features]\n        foo = [\"dep:bar\" ]\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlFeatureDependencyReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test feature in another package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/feature_foo\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test feature in another package`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/feature_foo\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test optional dependency as a feature in another package 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/trans-lib\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                trans-lib = { version = \"0.1.0\", optional = true }\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test optional dependency as a feature in another package 1`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/trans-lib\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                trans-lib = { version = \"0.1.0\", optional = true }\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test optional dependency as a feature in another package 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/trans-lib\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies.trans-lib]\n                version = \"0.1.0\"\n                optional = true\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test optional dependency as a feature in another package 2`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib/trans-lib\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = \"0.1.0\"\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies.trans-lib]\n                version = \"0.1.0\"\n                optional = true\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test weak dependency feature in another package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib?/feature_foo\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = { version = \"0.1.0\", optional = true }\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test weak dependency feature in another package`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [ \"dep-lib?/feature_foo\" ]\n                    #^ /dep-lib/Cargo.toml\n\n            [dependencies]\n            dep-lib = { version = \"0.1.0\", optional = true }\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkResolve(@Language(\"TOML\") code: String) = checkByCodeToml<TomlLiteral, TomlKeySegment>(code)"
+ ]
+}

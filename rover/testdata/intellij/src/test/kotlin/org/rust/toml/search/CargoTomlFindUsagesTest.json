@@ -1,0 +1,38 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/search/CargoTomlFindUsagesTest.kt",
+ "package": "org.rust.toml.search",
+ "class": "CargoTomlFindUsagesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [\"dep_pkg/feature_bar\"] # - Cargo feature dependency\n\n            [dependencies]\n            dep_pkg = { path = \"./dep_pkg\", features = [\"feature_bar\"] } # - Package dependency\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n        }\n\n        dir(\"dep_pkg\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"dep_pkg\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = [\"feature_bar\"] # - Cargo feature dependency\n                feature_bar = []\n                #^\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature = \"feature_bar\")] // - Cfg attribute\n                    #[cfg_attr(feature = \"feature_bar\", allow(all))] // - Cfg attribute\n                    fn foobar() {}\n                \"\"\")\n            }\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlFindUsagesTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun test() = doTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [features]\n            foo = [\"dep_pkg/feature_bar\"] # - Cargo feature dependency\n\n            [dependencies]\n            dep_pkg = { path = \"./dep_pkg\", features = [\"feature_bar\"] } # - Package dependency\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n        }\n\n        dir(\"dep_pkg\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"dep_pkg\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = [\"feature_bar\"] # - Cargo feature dependency\n                feature_bar = []\n                #^\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature = \"feature_bar\")] // - Cfg attribute\n                    #[cfg_attr(feature = \"feature_bar\", allow(all))] // - Cfg attribute\n                    fn foobar() {}\n                \"\"\")\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(fileTree: FileTreeBuilder.() -> Unit) {\n        val testProject = buildProject(fileTree)\n\n        assertNotNull(project.cargoProjects.allProjects.single().workspace)\n        val allFiles = mutableListOf<VirtualFile>()\n        VfsUtilCore.iterateChildrenRecursively(testProject.root, null) {\n            if (!it.isDirectory) {\n                allFiles += it\n            }\n            true\n        }\n        val vFile = testProject.file(testProject.fileWithCaret)\n        val psiFile = vFile.toPsiFile(project)!!\n\n        myFixture.openFileInEditor(vFile)\n\n        val markerOffset = psiFile.text.indexOf(\"^\")\n        check(markerOffset != -1) { \"No `^` in \\n${psiFile.text}\" }\n\n        val doc = psiFile.document!!\n        val markerLine = doc.getLineNumber(markerOffset)\n        val makerColumn = markerOffset - doc.getLineStartOffset(markerLine)\n        val elementOffset = doc.getLineStartOffset(markerLine - 1) + makerColumn\n\n        val source = TargetElementUtil.getInstance().findTargetElement(\n            myFixture.editor,\n            TargetElementUtil.ELEMENT_NAME_ACCEPTED,\n            elementOffset\n        ) as? PsiNamedElement ?: error(\"Element not found\")\n\n        val markersActual = myFixture.findUsages(source)\n            .mapNotNull { it.element }\n            .groupBy { it.containingFile.virtualFile!! }\n            .mapValues { (_, v) ->\n                v.map { Pair(it.line ?: -1, CargoTomlUsageTypeProvider().getUsageType(it).toString()) }\n                    .sortedBy { it.first }\n            }\n            .toMutableMap()\n\n        val expectedMarkers = allFiles.mapNotNull { file ->\n            markersFrom(file).takeIf { it.isNotEmpty() }?.let { file to it }\n        }.toMap()\n\n        for ((file, expected) in expectedMarkers) {\n            val actual = markersActual.remove(file) ?: error(\"Expected usages in $file, but found 0 usages\")\n            assertEquals(expected.joinToString(\"\\n\"), actual.joinToString(\"\\n\"))\n        }\n\n        if (markersActual.isNotEmpty()) {\n            error(\"Extra usages in $markersActual\")\n        }\n    }",
+  "private fun markersFrom(file: VirtualFile): List<Pair<Int, String>> {\n        val text = VfsUtil.loadText(file)\n        val commentPrefix = LanguageCommenters.INSTANCE.forLanguage(file.toPsiFile(project)!!.language).lineCommentPrefix ?: \"//\"\n        val marker = \"$commentPrefix - \"\n        return text.split('\\n')\n            .withIndex()\n            .filter { it.value.contains(marker) }\n            .map { Pair(it.index, it.value.substring(it.value.indexOf(marker) + marker.length).trim()) }\n    }"
+ ],
+ "properties": [
+  "private val PsiElement.line: Int? get() = containingFile.viewProvider.document?.getLineNumber(startOffset)"
+ ]
+}

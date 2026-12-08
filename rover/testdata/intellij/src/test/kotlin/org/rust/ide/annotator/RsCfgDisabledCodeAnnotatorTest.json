@@ -1,0 +1,363 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsCfgDisabledCodeAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsCfgDisabledCodeAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsCfgDisabledCodeAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test enabled function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        fn foo() {\n            let x = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg(not(intellij_rust))]\n        fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled function multiple attrs",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[allow(unused_variables)]\n        #[cfg(not(intellij_rust))]\n        #[allow(non_camel_case_types)]\n        fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled async function 2018 edition",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg(not(intellij_rust))]\n        async fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled try expr 2018 edition",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg(not(intellij_rust))]try {\n                let x = 1;\n            }</CFG_DISABLED_CODE>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no highlighting in batch mode",
+   "annotations": [
+    {
+     "name": "BatchMode"
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        fn foo() {\n            let x = 1;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "ignoreExtraHighlighting",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled under cfg_attr function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg_attr(intellij_rust, cfg(not(intellij_rust)))]\n        fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enabled under cfg_attr function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(not(intellij_rust), cfg(not(intellij_rust)))]\n        fn foo() {\n            let x = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg_attr(not(intellij_rust), deny(unused_variables))]</CFG_DISABLED_CODE>\n        fn foo() {\n            let x = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled cfg_attr annotation is not duplicated if the item is disabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <CFG_DISABLED_CODE descr=\"Conditionally disabled code\">#[cfg(not(intellij_rust))]\n        #[cfg_attr(not(intellij_rust), deny(unused_variables))]\n        fn foo() {\n            let x = 1;\n        }</CFG_DISABLED_CODE>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled code in a macro call",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                #[cfg(disabled)]\n                fn foo() {$ e;}\n            };\n        }\n        fn main() {\n            foo!(/*CFG_DISABLED_CODE*/2 + 2/*CFG_DISABLED_CODE**/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled code is not highlighted in a macro call if the same code is used as enabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr) => {\n                #[cfg(disabled)]\n                fn foo() {$ e;}\n            };\n        }\n        fn main() {\n            foo!(2 + 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(listOf(RsColor.CFG_DISABLED_CODE.testSeverity))\n    }"
+ ]
+}

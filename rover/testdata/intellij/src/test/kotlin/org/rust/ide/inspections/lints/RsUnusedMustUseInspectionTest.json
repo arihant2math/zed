@@ -1,0 +1,557 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnusedMustUseInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnusedMustUseInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedMustUseInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unused must_use with simple function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        fn foo() -> bool { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">foo()</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with simple function call and inner attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> bool {\n            #![must_use]\n            false\n        }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">foo()</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with custom struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn main() {\n            <weak_warning descr=\"Unused S that must be used\">S</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with method call though nested struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            #[must_use]\n            fn foo(&self) -> S { S }\n        }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">S.foo()</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with marked struct returned from function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn foo() -> S { S }\n\n        fn main() {\n            <weak_warning descr=\"Unused S that must be used\">foo()</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with marked trait returned from function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo();\n\n        #[must_use]\n        pub trait Trait {}\n        impl Trait for Foo {}\n\n        fn bar() -> impl Trait {\n            Foo()\n        }\n        fn main() {\n            /*weak_warning descr=\"Unused impl Trait that must be used\"*/bar()/*weak_warning**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use with method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            #[must_use]\n            fn foo(&self) -> S { S }\n        }\n\n        struct S2 { s: S }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">S2 { s: S }.s.foo()</weak_warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unused must_use block disabled by cfg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn xyz() -> S {\n            #[cfg(undeclared_feature)]\n            { S }\n\n            #[cfg(not(undeclared_feature))]\n            <weak_warning descr=\"Unused S that must be used\">{ S }</weak_warning>\n\n            { S }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no warning on reverse cfg disabled blocks",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        struct S;\n\n        fn xyz() -> S {\n            #[cfg(not(undeclared_feature))]\n            { S }\n\n            #[cfg(undeclared_feature)]\n            { S }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing by adding assigning to _",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `let _ =`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        fn foo() -> bool { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">/*caret*/foo()</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        fn foo() -> bool { false }\n\n        fn main() {\n            let _ = foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing by adding assigning to _ with template",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `let _ =`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        fn foo() -> bool { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused return value of foo that must be used\">/*caret*/foo()</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[must_use]\n        fn foo() -> bool { false }\n\n        fn main() {\n            let a = foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing unused result by adding unwrap",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.unwrap()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused Result<bool, ()> that must be used\">/*caret*/foo()</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            foo().unwrap();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing unused result by adding expect",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.expect(\"\")`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused Result<bool, ()> that must be used\">/*caret*/foo()</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            foo().expect(\"TODO: panic message\");\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing unused result by adding expect with template",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.expect(\"\")`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            <weak_warning descr=\"Unused Result<bool, ()> that must be used\">/*caret*/foo()</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "abc\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<bool, ()> { false }\n\n        fn main() {\n            foo().expect(\"abc\");\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing adding await for impl Future",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.await`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> impl std::future::Future {\n            async {}\n        }\n        async fn test() {\n            /*weak_warning descr=\"Unused impl Future that must be used\"*//*caret*/foo()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> impl std::future::Future {\n            async {}\n        }\n        async fn test() {\n            foo().await;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing adding await for Box dyn Future",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.await`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Box<dyn std::future::Future<Output=()> + Unpin> {\n            todo!()\n        }\n        async fn test() {\n            /*weak_warning descr=\"Unused dyn Future that must be used\"*//*caret*/foo()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Box<dyn std::future::Future<Output=()> + Unpin> {\n            todo!()\n        }\n        async fn test() {\n            foo().await;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fixing adding await for struct implementing Future",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.await`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::future::Future;\n        use std::pin::Pin;\n        use std::task::{Context, Poll};\n\n        #[must_use]\n        struct Foo();\n        impl Future for Foo {\n            type Output = ();\n            fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Self::Output> { todo!() }\n        }\n\n        fn foo() -> Foo { Foo() }\n        async fn test() {\n            /*weak_warning descr=\"Unused Foo that must be used\"*//*caret*/foo()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::future::Future;\n        use std::pin::Pin;\n        use std::task::{Context, Poll};\n\n        #[must_use]\n        struct Foo();\n        impl Future for Foo {\n            type Output = ();\n            fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Self::Output> { todo!() }\n        }\n\n        fn foo() -> Foo { Foo() }\n        async fn test() {\n            foo().await;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix add await for not impl Future",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `.await`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo();\n\n        #[must_use]\n        pub trait Trait {}\n        impl Trait for Foo {}\n\n        fn foo() -> impl Trait { Foo() }\n\n        async fn test() {\n            /*weak_warning descr=\"Unused impl Trait that must be used\"*//*caret*/foo()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

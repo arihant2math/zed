@@ -1,0 +1,102 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/stubs/RsLazyBlockStubCreationTest.kt",
+ "package": "org.rust.lang.core.stubs",
+ "class": "RsLazyBlockStubCreationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLazyBlockStubCreationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test raw ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let a = 123;\n            let b = &raw const a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime parameter in function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S<'a, T: ?Sized>(&'a T);\n        fn main() {\n            let lambda: &dyn for<'b> Fn(&'b str) -> S<'b, str> = &|s| S(s);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro_rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            macro_rules! foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested macro_rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            {\n                macro_rules! foo {}\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const lambdas",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "//- main.rs\n    fn main() {\n        let l1 = const |x: i32| x;\n        let l2 = const move |x: i32| x;\n    }"
+      }
+     ],
+     "defined_in": "RsLazyBlockStubCreationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") fileTreeText: String) {\n        fileTreeFromText(fileTreeText).create()\n        checkRustFiles(myFixture.findFileInTempDir(\".\"), emptyList())\n    }"
+ ]
+}

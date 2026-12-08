@@ -1,0 +1,249 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/ref/RsLiteralWebReferenceProviderTest.kt",
+ "package": "org.rust.lang.core.resolve.ref",
+ "class": "RsLiteralWebReferenceProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test single url",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"<info><caret>http://localhost:8080</info>\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "http://localhost:8080"
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple urls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"some text <info><caret>http://localhost:8080</info> <info><caret>https:///github.com/foo/bar</info>\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "http://localhost:8080"
+      },
+      {
+       "kind": "string",
+       "value": "https:///github.com/foo/bar"
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no urls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"some text <caret>http : // localhost:8080\";\n            \"<caret>some://localhost:8080\";\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test escaping",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            \"<info><caret>https:\\u{002F}\\u{002F}github.com/foo/bar</info>\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            r\"some text <info><caret>http://localhost:8080</info> <caret>https:\\u{002F}\\u{002F}github.com/foo/bar\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "http://localhost:8080"
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            b\"some text <info><caret>http://localhost:8080</info> <info><caret>https:\\u{002F}\\u{002F}github.com/foo/bar</info>\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "http://localhost:8080"
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/foo/bar"
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for invalid rust github issue attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![unstable(issue = \"<caret>0\")]\n\n        #[unstable(feature = \"foo\", issue = \"<caret>0\")]\n        fn foo() { }\n\n        #[rustc_const_unstable(feature = \"bar\", issue = \"<caret>0\")]\n        fn bar() { }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rust github issue attr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "StdlibLikeProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkUrlReferences",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![unstable(issue = \"<info><caret>0</info>\")]\n\n        #[unstable(issue = \"<info><caret>0</info>\")]\n        fn a() { }\n\n        #[unstable(issue = \"<caret>\")]\n        fn b() { }\n\n        #[foo(issue = \"<caret>\")]\n        fn c() { }\n\n        #[rustc_const_unstable(issue = \"<info><caret>0</info>\")]\n        fn d() { }\n\n        #[rustc_const_unstable(issue = \"<caret>none\")]\n        fn e() { }\n\n        #[rustc_const_unstable(number = \"<caret>none\")]\n        fn f() { }\n\n        #[cfg_attr(target_env = \"\", unstable(issue = \"<info><caret>0</info>\"))]\n        fn g() { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/rust-lang/rust/issues/0"
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/rust-lang/rust/issues/0"
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/rust-lang/rust/issues/0"
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "literal",
+       "value": null
+      },
+      {
+       "kind": "string",
+       "value": "https://github.com/rust-lang/rust/issues/0"
+      }
+     ],
+     "defined_in": "RsLiteralWebReferenceProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkUrlReferences(@Language(\"Rust\") code: String, vararg expectedUrls: String?) {\n        InlineFile(code, \"main.rs\")\n        val allCarets = myFixture.editor.caretModel.allCarets\n        check(allCarets.isNotEmpty()) {\n            \"You should specify at least one caret position\"\n        }\n\n        myFixture.testHighlighting(\n            /* checkWarnings = */ false,\n            /* checkInfos = */ true,\n            /* checkWeakWarnings = */ false\n        )\n\n        val actualUrls = allCarets.map {\n            (myFixture.file.findReferenceAt(it.offset) as? WebReference)?.url\n        }\n\n        assertEquals(expectedUrls.toList(), actualUrls)\n    }"
+ ],
+ "properties": [
+  "private const val RUST_GITHUB_ISSUE_URL = \"https://github.com/rust-lang/rust/issues/0\""
+ ]
+}

@@ -1,0 +1,723 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/generate/GenerateConstructorActionTest.kt",
+ "package": "org.rust.ide.refactoring.generate",
+ "class": "GenerateConstructorActionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsGenerateBaseTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {\n            n: i32,/*caret*/\n            m: T\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: T"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> {\n            n: i32,\n            m: T\n        }\n\n        impl<T> S<T> {\n            pub fn new(n: i32, m: T) -> Self {\n                Self { n, m }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty type declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,/*caret*/\n            m:\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: ()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m:\n        }\n\n        impl S {\n            pub fn new(n: i32, m: ()) -> Self {\n                Self { n, m }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        impl S {\n            pub fn new() -> Self {\n                Self {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Color(i32, i32, i32)/*caret*/;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field0: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field1: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field2: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Color(i32, i32, i32);\n\n        impl Color {\n            pub fn new(field0: i32, field1: i32, field2: i32) -> Self {\n                Self(field0, field1, field2)\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select none fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,/*caret*/\n            m: i64,\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: i64"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            pub fn new() -> Self {\n                Self { n: (), m: () }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select all fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,/*caret*/\n            m: i64,\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: i64"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            pub fn new(n: i32, m: i64) -> Self {\n                Self { n, m }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select some fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,/*caret*/\n            m: i64,\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: i64"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            pub fn new(n: i32) -> Self {\n                Self { n, m: () }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generate all fields on impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "n: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "m: i64"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            pub fn new(n: i32, m: i64) -> Self {\n                Self { n, m }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available when new method exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl S {\n            pub fn new() {}\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available on trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo() }\n\n        struct S {\n            n: i32,\n            m: i64,\n        }\n\n        impl T for S {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test take type parameters from impl block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl S<i32> {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field0: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl S<i32> {\n            pub fn new(field0: i32) -> Self {\n                Self(field0)\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test take lifetimes from impl block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T>(&'a T);\n\n        impl <'a> S<'a, i32> {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field0: &'a i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a, T>(&'a T);\n\n        impl <'a> S<'a, i32> {\n            pub fn new(field0: &'a i32) -> Self {\n                Self(field0)\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Coordinates = (u32, u32);\n\n        struct System/*caret*/ {\n            point: Coordinates,\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "point: Coordinates"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Coordinates = (u32, u32);\n\n        struct System {\n            point: Coordinates,\n        }\n\n        impl System {\n            pub fn new(point: Coordinates) -> Self {\n                Self { point }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path named struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        struct System/*caret*/ {\n            s: foo::S\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "s: foo::S"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        struct System {\n            s: foo::S\n        }\n\n        impl System {\n            pub fn new(s: foo::S) -> Self {\n                Self { s }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        struct System/*caret*/(foo::S);\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "field0: foo::S"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        struct System(foo::S);\n\n        impl System {\n            pub fn new(field0: foo::S) -> Self {\n                Self(field0)\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reuse impl block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct System {\n            s: u32/*caret*/\n        }\n\n        impl System {\n            fn foo(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "MemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "s: u32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct System {\n            s: u32\n        }\n\n        impl System {\n            fn foo(&self) {}\n            pub fn new(s: u32) -> Self {\n                Self { s }\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGenerateBaseTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val generateId: String = \"Rust.GenerateConstructor\""
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "file": "src/test/kotlin/org/rust/RsJUnit4TestRunner.kt",
+ "package": "org.rust",
+ "class": "RsJUnit4TestRunner",
+ "kind": "class",
+ "base_classes": [
+  "BlockJUnit4ClassRunner"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "testClass"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun computeTestMethods(): List<FrameworkMethod> =\n        addJUnit3Methods(super.computeTestMethods(), testClass)",
+  "fun addJUnit3Methods(junit4Methods: List<FrameworkMethod>, testClass: TestClass): List<FrameworkMethod> {\n            val junit3Methods = computeJUnit3TestMethods(testClass)\n\n            return if (junit3Methods.isEmpty()) {\n                junit4Methods\n            } else {\n                val all = junit4Methods.toMutableList()\n                junit3Methods.mapTo(all) { FrameworkMethod(it) }\n                Collections.unmodifiableList(all)\n            }.sortTests()\n        }",
+  "private fun computeJUnit3TestMethods(testClass: TestClass): List<Method> {\n            val theClass = testClass.javaClass\n            var superClass = theClass\n            val names = mutableSetOf<String>()\n            val testMethods = mutableListOf<Method>()\n            while (Test::class.java.isAssignableFrom(superClass)) {\n                for (method in MethodSorter.getDeclaredMethods(superClass)) {\n                    val name = method.name\n                    if (!names.contains(name) && isJUnit3TestMethod(method)) {\n                        names.add(name)\n                        testMethods += method\n                    }\n                }\n                superClass = superClass.superclass\n            }\n\n            return testMethods\n        }",
+  "private fun isJUnit3TestMethod(m: Method): Boolean {\n            return m.parameterTypes.isEmpty()\n                && m.name.startsWith(\"test\")\n                && m.returnType == Void.TYPE\n                && Modifier.isPublic(m.modifiers)\n                && m.getAnnotation(org.junit.Test::class.java) == null\n        }",
+  "private fun List<FrameworkMethod>.sortTests(): List<FrameworkMethod> {\n            // Switching between project descriptors is expensive, so let's group tests by project descriptor\n            return map { it to it.projectDescriptorName }\n                .sortedBy { it.second }\n                .map { it.first }\n        }"
+ ],
+ "properties": [
+  "private val FrameworkMethod.projectDescriptorName: String\n            get() = method.getAnnotation(ProjectDescriptor::class.java)?.descriptor?.simpleName ?: \"\""
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/RsGraphTest.kt",
+ "package": "org.rust.lang.utils",
+ "class": "RsGraphTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test graph depth traversal 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1 2 3"
+      },
+      {
+       "kind": "code",
+       "text": "depthFirst"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test graph depth traversal 1`() {\n        val graph = simpleGraph1()\n        val depthFirst = graph.depthFirstTraversal(graph.getNode(0)).map { it.data }.joinToString(\" \")\n        assertEquals(\"1 2 3\", depthFirst)\n    }"
+  },
+  {
+   "name": "test graph depth traversal 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1 2 5 6 4"
+      },
+      {
+       "kind": "code",
+       "text": "depthFirst"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test graph depth traversal 2`() {\n        val graph = simpleGraph2()\n        val depthFirst = graph.depthFirstTraversal(graph.getNode(0)).map { it.data }.joinToString(\" \")\n        assertEquals(\"1 2 5 6 4\", depthFirst)\n    }"
+  },
+  {
+   "name": "test graph postorder 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "3 2 1 4"
+      },
+      {
+       "kind": "code",
+       "text": "postorder"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test graph postorder 1`() {\n        val graph = simpleGraph1()\n        val postorder = graph.nodesInPostOrder(graph.getNode(0)).map { it.data }.joinToString(\" \")\n        assertEquals(\"3 2 1 4\", postorder)\n    }"
+  },
+  {
+   "name": "test graph postorder 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "6 5 2 4 1 3"
+      },
+      {
+       "kind": "code",
+       "text": "postorder"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test graph postorder 2`() {\n        val graph = simpleGraph2()\n        val postorder = graph.nodesInPostOrder(graph.getNode(0)).map { it.data }.joinToString(\" \")\n        assertEquals(\"6 5 2 4 1 3\", postorder)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun simpleGraph1(): Graph<Int, String> {\n        val graph = Graph<Int, String>()\n        (1..4).forEach { graph.addNode(it) }\n\n        graph.addEdge(0, 1, \"a\")\n        graph.addEdge(0, 2, \"b\")\n        graph.addEdge(1, 2, \"c\")\n        graph.addEdge(3, 1, \"d\")\n\n        return graph\n    }",
+  "private fun simpleGraph2(): Graph<Int, String> {\n        val graph = Graph<Int, String>()\n        (1..6).forEach { graph.addNode(it) }\n\n        graph.addEdge(0, 1, \"a\")\n        graph.addEdge(0, 3, \"b\")\n        graph.addEdge(1, 4, \"c\")\n        graph.addEdge(3, 1, \"d\")\n        graph.addEdge(4, 3, \"e\")\n        graph.addEdge(2, 4, \"f\")\n        graph.addEdge(2, 5, \"g\")\n        graph.addEdge(4, 5, \"h\")\n\n        return graph\n    }"
+ ]
+}

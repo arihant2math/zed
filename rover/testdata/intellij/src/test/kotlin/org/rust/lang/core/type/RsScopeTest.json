@@ -1,0 +1,242 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsScopeTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsScopeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test scope of binding is block remainder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let a = 42;/*start*/\n              //^\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test scope of binding is (nested) block remainder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            {\n                let a = 42;/*start*/\n                  //^\n                a\n            }/*end*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test scope of binding is subscope to prev binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let a = 42;/*start*/\n              //^\n            let b = 24;\n              //^\n            a + b\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test scope of nested block is sibling scope to next binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 /*start*/{\n            {\n                let a = 42;\n                  //^\n            }\n            let b = 24;\n              //^\n            b\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parameter scope is fn body scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(p: i32) -> i32 /*start*/{\n             //^\n            let a = 42;\n            a\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parameters scope is a supscope to stmt scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) -> i32 /*start*/{\n             //^\n            let a = 42;\n              //^\n            a\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let (a, b) = (42, 42);/*start*/\n                  //^\n            a + b\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A { x: i32 }\n        fn foo() -> i32 {\n            let a = A { x: 42 };\n            let A { x } = A;/*start*/\n                  //^\n            x\n        }/*end*/\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arm scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 42;\n            match x {\n       /*start*/y => { 42 }/*end*/\n     //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding in struct field initializer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: i32 }\n        fn foo() -> i32 {\n            let a = S {\n                f: {\n                    let x = 42;/*start*/\n                      //^\n                    x\n                }/*end*/\n            };\n            a.f\n        }\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding in const initializer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X: i32 = {\n            let x = 42;/*start*/\n              //^\n            x\n        }/*end*/;\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding in array type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f: [u8; { 1 } + {\n                let a = 42;/*start*/\n                  //^\n                a\n            }/*end*/ + { 1 }]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binding in enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            BAR = {\n                let a = 42;/*start*/\n                  //^\n                a\n            }/*end*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsScopeTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        val scopeStartOffset = findMarker(code, START_MARKER)\n        val scopeEndOffset = findMarker(code, END_MARKER)\n        check(scopeStartOffset < scopeEndOffset) { \"`$START_MARKER` occurs before `$END_MARKER`\" }\n        val expectedSpan = TextRange(scopeStartOffset, scopeEndOffset - START_MARKER.length)\n\n        val text = code\n            .removeRange(scopeEndOffset, scopeEndOffset + END_MARKER.length)\n            .removeRange(scopeStartOffset, scopeStartOffset + START_MARKER.length)\n        InlineFile(text)\n\n        val patAndDataAndOffsets = findElementsWithDataAndOffsetInEditor<RsPatBinding>()\n        val scopeWithScopeTrees = mutableListOf<Pair<Scope, ScopeTree>>()\n        for ((pat, data, _) in patAndDataAndOffsets) {\n            check(data.isEmpty()) { \"Did not expect marker data\" }\n            val contextOwner = checkNotNull(pat.ancestorOrSelf<RsInferenceContextOwner>()) { \"Cannot find pat owner\" }\n            val scopeTree = getRegionScopeTree(contextOwner)\n            val scope = checkNotNull(scopeTree.getVariableScope(pat)) { \"Cannot infer scope of pat: `${pat.text}`\" }\n            scopeWithScopeTrees.add(Pair(scope, scopeTree))\n        }\n        val (scope, _) = scopeWithScopeTrees.reduce { (scope1, scopeTree1), (scope2, scopeTree2) ->\n            check(scopeTree1 == scopeTree2) { \"Scopes refer to different scope trees\" }\n            val scopesCommonAncestor = scopeTree1.getLowestCommonAncestor(scope1, scope2)\n            Pair(scopesCommonAncestor, scopeTree1)\n        }\n        val actualSpan = scope.span\n\n        assertEquals(expectedSpan, actualSpan)\n    }",
+  "private fun findMarker(text: String, marker: String): Int {\n        val markerOffset = text.indexOf(marker)\n        check(markerOffset != -1) { \"No `$marker` marker:\\n$text\" }\n        check(text.indexOf(marker, startIndex = markerOffset + 1) == -1) {\n            \"More than one `$marker` marker:\\n$text\"\n        }\n        return markerOffset\n    }"
+ ],
+ "properties": [
+  "private const val START_MARKER = \"/*start*/\"",
+  "private const val END_MARKER = \"/*end*/\""
+ ]
+}

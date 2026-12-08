@@ -1,0 +1,20 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/RsLineMarkerProviderTestBase.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "RsLineMarkerProviderTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        lineMarkerTestHelper = LineMarkerTestHelper(myFixture)\n    }",
+  "protected fun doTestByText(@Language(\"Rust\") source: String) {\n        lineMarkerTestHelper.doTestByText(\"lib.rs\", source)\n    }",
+  "protected fun doTestByFileTree(filePath: String, builder: FileTreeBuilder.() -> Unit) {\n        val testProject = fileTree(builder).create()\n        lineMarkerTestHelper.doTestFromFile(testProject.file(filePath))\n    }"
+ ],
+ "properties": [
+  "protected lateinit var lineMarkerTestHelper: LineMarkerTestHelper"
+ ]
+}

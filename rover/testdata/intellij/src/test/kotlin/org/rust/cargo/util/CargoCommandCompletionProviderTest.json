@@ -1,0 +1,506 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/util/CargoCommandCompletionProviderTest.kt",
+ "package": "org.rust.cargo.util",
+ "class": "CargoCommandCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test split context prefix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": "build"
+      }
+     ]
+    },
+    {
+     "callee": "doCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "b"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": "b"
+      }
+     ]
+    },
+    {
+     "callee": "doCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build "
+      },
+      {
+       "kind": "string",
+       "value": "build"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test split context prefix`() {\n        val provider = CargoCommandCompletionProvider(project.cargoProjects, null)\n        fun doCheck(text: String, ctx: String, prefix: String) {\n            val (actualCtx, actualPrefix) = provider.splitContextPrefix(text)\n            assertEquals(ctx, actualCtx)\n            assertEquals(prefix, actualPrefix)\n        }\n\n        doCheck(\"build\", \"\", \"build\")\n        doCheck(\"b\", \"\", \"b\")\n        doCheck(\"build \", \"build\", \"\")\n    }"
+  },
+  {
+   "name": "test complete empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bench"
+        },
+        {
+         "kind": "string",
+         "value": "build"
+        },
+        {
+         "kind": "string",
+         "value": "check"
+        },
+        {
+         "kind": "string",
+         "value": "clean"
+        },
+        {
+         "kind": "string",
+         "value": "doc"
+        },
+        {
+         "kind": "string",
+         "value": "fetch"
+        },
+        {
+         "kind": "string",
+         "value": "fix"
+        },
+        {
+         "kind": "string",
+         "value": "run"
+        },
+        {
+         "kind": "string",
+         "value": "rustc"
+        },
+        {
+         "kind": "string",
+         "value": "rustdoc"
+        },
+        {
+         "kind": "string",
+         "value": "test"
+        },
+        {
+         "kind": "string",
+         "value": "generate-lockfile"
+        },
+        {
+         "kind": "string",
+         "value": "locate-project"
+        },
+        {
+         "kind": "string",
+         "value": "metadata"
+        },
+        {
+         "kind": "string",
+         "value": "pkgid"
+        },
+        {
+         "kind": "string",
+         "value": "tree"
+        },
+        {
+         "kind": "string",
+         "value": "update"
+        },
+        {
+         "kind": "string",
+         "value": "vendor"
+        },
+        {
+         "kind": "string",
+         "value": "verify-project"
+        },
+        {
+         "kind": "string",
+         "value": "init"
+        },
+        {
+         "kind": "string",
+         "value": "install"
+        },
+        {
+         "kind": "string",
+         "value": "new"
+        },
+        {
+         "kind": "string",
+         "value": "search"
+        },
+        {
+         "kind": "string",
+         "value": "uninstall"
+        },
+        {
+         "kind": "string",
+         "value": "login"
+        },
+        {
+         "kind": "string",
+         "value": "owner"
+        },
+        {
+         "kind": "string",
+         "value": "package"
+        },
+        {
+         "kind": "string",
+         "value": "publish"
+        },
+        {
+         "kind": "string",
+         "value": "yank"
+        },
+        {
+         "kind": "string",
+         "value": "help"
+        },
+        {
+         "kind": "string",
+         "value": "version"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete command name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "b"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bench"
+        },
+        {
+         "kind": "string",
+         "value": "build"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for unknown command",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "frob "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete run args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "run "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "--package"
+        },
+        {
+         "kind": "string",
+         "value": "--bin"
+        },
+        {
+         "kind": "string",
+         "value": "--example"
+        },
+        {
+         "kind": "string",
+         "value": "--features"
+        },
+        {
+         "kind": "string",
+         "value": "--all-features"
+        },
+        {
+         "kind": "string",
+         "value": "--no-default-features"
+        },
+        {
+         "kind": "string",
+         "value": "--target"
+        },
+        {
+         "kind": "string",
+         "value": "--release"
+        },
+        {
+         "kind": "string",
+         "value": "--target-dir"
+        },
+        {
+         "kind": "string",
+         "value": "--verbose"
+        },
+        {
+         "kind": "string",
+         "value": "--quiet"
+        },
+        {
+         "kind": "string",
+         "value": "--color"
+        },
+        {
+         "kind": "string",
+         "value": "--message-format"
+        },
+        {
+         "kind": "string",
+         "value": "--manifest-path"
+        },
+        {
+         "kind": "string",
+         "value": "--frozen"
+        },
+        {
+         "kind": "string",
+         "value": "--locked"
+        },
+        {
+         "kind": "string",
+         "value": "--offline"
+        },
+        {
+         "kind": "string",
+         "value": "--help"
+        },
+        {
+         "kind": "string",
+         "value": "--jobs"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont suggest a flag twice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "run --release --rel"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dont suggest after double dash",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "run -- --rel"
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest package argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "test --package "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo"
+        },
+        {
+         "kind": "string",
+         "value": "quux"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest bin argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "run --bin "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar"
+        },
+        {
+         "kind": "string",
+         "value": "baz"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest manifest path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "run --manifest-path "
+      },
+      {
+       "kind": "code",
+       "text": "listOf(project.cargoProjects.singleProject().manifest.toString())"
+      }
+     ],
+     "defined_in": "CargoCommandCompletionProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test suggest manifest path`() = checkCompletion(\n        \"run --manifest-path \",\n        listOf(project.cargoProjects.singleProject().manifest.toString())\n    )"
+  }
+ ],
+ "helpers": [
+  "private fun checkCompletion(\n        text: String,\n        expectedCompletions: List<String>\n    ) {\n        val actual = complete(text, project.cargoProjects, testWorkspace)\n\n        check(actual == expectedCompletions) {\n            \"\\nExpected:\\n$expectedCompletions\\n\\nActual:\\n$actual\"\n        }\n    }",
+  "fun complete(text: String, cargoProjects: CargoProjectsService, testWorkspace: CargoWorkspace?): List<String> {\n            val provider = CargoCommandCompletionProvider(cargoProjects, testWorkspace)\n            val (ctx, prefix) = provider.splitContextPrefix(text)\n            val matcher = PlainPrefixMatcher(prefix)\n\n            return provider.complete(ctx).filter { matcher.isStartMatch(it) }.map { it.lookupString }\n        }"
+ ],
+ "properties": [
+  "private val testWorkspace: CargoWorkspace = run {\n        fun target(\n            name: String,\n            kind: TargetKind,\n            edition: Edition = DEFAULT_EDITION_FOR_TESTS\n        ): CargoWorkspaceData.Target = CargoWorkspaceData.Target(\n            crateRootUrl = \"/tmp/lib/rs\",\n            name = name,\n            kind = kind,\n            edition = edition,\n            doctest = true,\n            requiredFeatures = emptyList()\n        )\n\n        fun pkg(\n            name: String,\n            isWorkspaceMember: Boolean,\n            targets: List<CargoWorkspaceData.Target>,\n            edition: Edition = DEFAULT_EDITION_FOR_TESTS\n        ): CargoWorkspaceData.Package = CargoWorkspaceData.Package(\n            name = name,\n            id = \"$name 1.0.0\",\n            contentRootUrl = \"/tmp\",\n            version = \"1.0.0\",\n            targets = targets,\n            source = null,\n            origin = if (isWorkspaceMember) PackageOrigin.WORKSPACE else PackageOrigin.DEPENDENCY,\n            edition = edition,\n            features = emptyMap(),\n            enabledFeatures = emptySet(),\n            cfgOptions = CfgOptions.EMPTY,\n            env = emptyMap(),\n            outDirUrl = null\n        )\n\n        val pkgs = listOf(\n            pkg(\"foo\", true, listOf(\n                target(\"foo\", TargetKind.Lib(LibKind.LIB)),\n                target(\"bar\", TargetKind.Bin),\n                target(\"baz\", TargetKind.Bin)\n            )),\n            pkg(\"quux\", false, listOf(target(\"quux\", TargetKind.Lib(LibKind.LIB))))\n        )\n        CargoWorkspace.deserialize(\n            Paths.get(\"/my-crate/Cargo.toml\"),\n            CargoWorkspaceData(\n                pkgs,\n                dependencies = emptyMap(),\n                rawDependencies = emptyMap()\n            ),\n        )\n    }"
+ ]
+}

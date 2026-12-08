@@ -1,0 +1,27 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/console/RsEvcxrTest.kt",
+ "package": "org.rustSlowTests.console",
+ "class": "RsEvcxrTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test process output format",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test process output format`() {\n        val process = createProcess()\n        val scanner = Scanner(process.inputStream)\n        val writer = PrintWriter(process.outputStream)\n\n        try {\n            scanner.nextLine()  // \"Welcome to evcxr. For help, type :help\"\n            expectPrompt(scanner, true, withMarker = false)\n\n            // success command\n            writer.println(\"1 + 2\")\n            writer.flush()\n            assertEquals(scanner.nextLine(), \"3\")\n            expectPrompt(scanner, true)\n\n            // success command\n            writer.println(\"1 + 3\")\n            writer.flush()\n            assertEquals(scanner.nextLine(), \"4\")\n            expectPrompt(scanner, true)\n\n            // fail command\n            writer.println(\"let foo = bar;\")\n            writer.flush()\n            scanner.nextLine()  // \"not found in this scope\"\n            scanner.nextLine()  // \"cannot find value `bar` in this scope\"\n            expectPrompt(scanner, false)\n        } finally {\n            process.destroy()\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        if (Cargo.checkNeedInstallEvcxr(project)) {\n            System.err.println(\"SKIP \\\"$name\\\": Evcxr is not installed\")\n            return\n        }\n        super.runTestRunnable(testRunnable)\n    }",
+  "private fun createProcess(): Process {\n        val workingDirectory = cargoProjectDirectory.pathAsPath.toFile()\n        val commandLine = rustupFixture.toolchain!!.evcxr()!!.createCommandLine(workingDirectory)\n        commandLine.withRedirectErrorStream(true)\n        return commandLine.createProcess()\n    }",
+  "private fun expectPrompt(scanner: Scanner, success: Boolean, withMarker: Boolean = true) {\n        if (withMarker) {\n            val markerExpected = if (success) {\n                RsConsoleCommunication.SUCCESS_EXECUTION_MARKER\n            } else {\n                RsConsoleCommunication.FAILED_EXECUTION_MARKER\n            }\n            val markerReceived = scanner.nextChar().toString()\n            assertEquals(markerExpected, markerReceived)\n        }\n\n        val prompt = \">> \"\n        val promptColored = \"\\u001B[33m$prompt\\u001B[0m\"\n        expectInput(scanner, promptColored)\n    }",
+  "private fun expectInput(scanner: Scanner, string: String) {\n        for (charExpected in string) {\n            val charReceived = scanner.nextChar()\n            assertEquals(charExpected, charReceived)\n        }\n    }",
+  "private fun Scanner.nextChar(): Char {\n        val oldDelimiter = delimiter()\n        useDelimiter(\"\")\n        try {\n            val char = next()\n            check(char.length == 1)\n            return char[0]\n        } finally {\n            useDelimiter(oldDelimiter)\n        }\n    }"
+ ]
+}

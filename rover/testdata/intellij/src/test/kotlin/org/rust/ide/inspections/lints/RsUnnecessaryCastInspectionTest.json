@@ -1,0 +1,645 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnnecessaryCastInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnnecessaryCastInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnnecessaryCastInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test unnecessary literal cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32 /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n            let b = 1f32 /*weak_warning descr=\"Unnecessary cast\"*/as f32/*weak_warning**/;\n            let c = false /*weak_warning descr=\"Unnecessary cast\"*/as bool/*weak_warning**/;\n            let d = true /*weak_warning descr=\"Unnecessary cast\"*/as bool/*weak_warning**/;\n            let e = 1i64 /*weak_warning descr=\"Unnecessary cast\"*/as i64/*weak_warning**/;\n            let f = 1f64 /*weak_warning descr=\"Unnecessary cast\"*/as f64/*weak_warning**/;\n            let g = 1u32 /*weak_warning descr=\"Unnecessary cast\"*/as u32/*weak_warning**/;\n            let h = 1u64 /*weak_warning descr=\"Unnecessary cast\"*/as u64/*weak_warning**/;\n            let i = 1usize /*weak_warning descr=\"Unnecessary cast\"*/as usize/*weak_warning**/;\n            let j = 1isize /*weak_warning descr=\"Unnecessary cast\"*/as isize/*weak_warning**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unnecessary variable cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32;\n            let b = a /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n\n            let c = 1f64;\n            let d = c /*weak_warning descr=\"Unnecessary cast\"*/as f64/*weak_warning**/;\n\n            let e = 1usize;\n            let f = e /*weak_warning descr=\"Unnecessary cast\"*/as usize/*weak_warning**/;\n\n            let g = 1;\n            let h = g /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n\n            let i = 1.0;\n            let j = i /*weak_warning descr=\"Unnecessary cast\"*/as f64/*weak_warning**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unnecessary non-trivial expression cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn returns_i32() -> i32 { 0 }\n        fn returns_i64() -> i64 { 0 }\n        fn returns_f32() -> f32 { 0.0 }\n        fn returns_f64() -> f64 { 0.0 }\n        fn returns_usize() -> usize { 0 }\n        fn returns_isize() -> isize { 0 }\n\n        struct S {\n            v_i32: i32,\n            v_i64: i64,\n            v_f32: f32,\n            v_f64: f64\n        }\n\n        struct Empty {}\n\n        fn foo() {\n            let a = returns_i32() /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n            let b = returns_i64() /*weak_warning descr=\"Unnecessary cast\"*/as i64/*weak_warning**/;\n            let c = returns_f32() /*weak_warning descr=\"Unnecessary cast\"*/as f32/*weak_warning**/;\n            let d = returns_f64() /*weak_warning descr=\"Unnecessary cast\"*/as f64/*weak_warning**/;\n\n            let s = S { v_i32: 0, v_i64: 0, v_f32: 0.0, v_f64: 0.0 };\n            let e = s.v_i32 /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n            let f = s.v_i64 /*weak_warning descr=\"Unnecessary cast\"*/as i64/*weak_warning**/;\n            let g = s.v_f32 /*weak_warning descr=\"Unnecessary cast\"*/as f32/*weak_warning**/;\n            let h = s.v_f64 /*weak_warning descr=\"Unnecessary cast\"*/as f64/*weak_warning**/;\n\n            let i = returns_usize() /*weak_warning descr=\"Unnecessary cast\"*/as usize/*weak_warning**/;\n            let j = returns_isize() /*weak_warning descr=\"Unnecessary cast\"*/as isize/*weak_warning**/;\n\n            let k = (1 + 2 - returns_i32()) /*weak_warning descr=\"Unnecessary cast\"*/as i32/*weak_warning**/;\n            let l = &(S { v_i32: 0, v_i64: 0, v_f32: 0.0, v_f64: 0.0 }) /*weak_warning descr=\"Unnecessary cast\"*/as &S/*weak_warning**/;\n\n            let empty = Empty{} /*weak_warning descr=\"Unnecessary cast\"*/as Empty/*weak_warning**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test necessary cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = i64;\n\n        fn returns_i32() -> i32 { 0 }\n        fn returns_i64() -> i64 { 0 }\n        fn returns_f32() -> f32 { 0.0 }\n\n        fn accepts_i64(a: i64) {}\n\n        fn foo() {\n            let a = 1i32;\n            let b = a as i64;\n            let c = a as f32;\n            let d = b as f64;\n            let e = a as A;\n            let f = a as u32;\n            let g = a as u64;\n\n            returns_i32() as i64;\n            returns_i64() as u64;\n            returns_f32() as f64;\n\n            let h = 1;\n            let i = h as i32;\n            accepts_i64(h);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast in macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! generate_func {\n            ($ a:ident, $ b:ident) => {\n                pub fn $ a() -> $ b {\n                    1i64 as $ b\n                }\n            };\n        }\n\n        macro_rules! bind_var {\n            ($ id:ident, $ e:expr) => {{\n                let $ id = 0usize;\n                let _ = $ e != 0usize;\n                let $ id = 0isize;\n                let _ = $ e != 0usize;\n            }}\n        }\n\n        fn foo() {\n            generate_func!(a, i64);\n            generate_func!(b, i32);\n            bind_var!(x, (x as usize) + 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast as a way to specify type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn accepts_i32(i: i32) {}\n        fn accepts_i64(i: i64) {}\n        fn accepts_f32(f: f32) {}\n        fn accepts_f64(f: f64) {}\n\n        fn foo() {\n            let a = 1 as i64;\n            let b = 1 as i64;\n            accepts_i64(b);\n\n            let c = 1 as i32;\n            let d = 1 as i32;\n            accepts_i32(d);\n\n            let e = 1.0 as f64;\n            let f = 1.0 as f64;\n            accepts_f64(f);\n\n            let g = 1.0 as f32;\n            let h = 1.0 as f32;\n            accepts_f32(h);\n\n            let i = 1 as i32;\n            accepts_i64(i); // doesn't actually compile\n\n            let j = 1i64;\n            let k = &j as *const i64;\n\n            let l = 1i64;\n            let m = &&l as *const *const i64;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast to usize and isize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i16 as usize;\n            let b = 1i32 as usize;\n            let c = 1i64 as usize;\n\n            let d = 1i16 as isize;\n            let e = 1i32 as isize;\n            let f = 1i64 as isize;\n\n            let g = 1u16 as usize;\n            let h = 1u32 as usize;\n            let i = 1u64 as usize;\n\n            let j = 1u16 as isize;\n            let k = 1u32 as isize;\n            let l = 1u64 as isize;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast from usize and isize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1usize as i16;\n            let b = 1usize as i32;\n            let c = 1usize as i64;\n\n            let d = 1isize as i16;\n            let e = 1isize as i32;\n            let f = 1isize as i64;\n\n            let g = 1usize as u8;\n            let h = 1usize as u16;\n            let i = 1usize as u32;\n\n            let j = 1isize as u8;\n            let k = 1isize as u16;\n            let l = 1isize as u32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast to unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = i64;\n\n        fn foo() {\n            let a = 1i64 as UnknownType;\n            let b = 1i64 as A;\n            let c = b as UnknownType;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast user type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = i64;\n        type B = i64;\n        type C = B;\n        fn foo() {\n            let a = 1i64 as A;\n            let b = a as B;\n            let c = b as C;\n            let d = c as B;\n            let e = d as A;\n            let f = e as i64;\n\n            let g = &a as *const A;\n            let h = &a as &i64;\n\n            let i = vec![1i64];\n            let j = i as Vec<A>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast unknowns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = func() as T;\n            let b = &func() as &T;\n            let c = (&(func())) as (*T);\n            let d = func() as Vec<T>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(clippy::unnecessary_cast)]\n        fn foo_1() {\n            let a = 1i32;\n            let b = a as i32;\n        }\n\n        #[allow(clippy::complexity)]\n        fn foo_2() {\n            let a = 1i32;\n            let b = a as i32;\n        }\n\n        #[allow(clippy::all)]\n        fn foo_3() {\n            let a = 1i32;\n            let b = a as i32;\n        }\n\n        #[allow(clippy)]\n        fn foo_4() {\n            let a = 1i32;\n            let b = a as i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove literal cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32 /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fix if cast in necessary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i64`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32 as /*caret*/i64;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 1i32;\n            let a = b /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 1i32;\n            let a = b;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove field access cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i64`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            i: i64\n        }\n\n        fn foo() {\n            let a = S { i: 1 }.i /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i64/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            i: i64\n        }\n\n        fn foo() {\n            let a = S { i: 1 }.i;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove reference cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as &S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n        }\n\n        fn foo() {\n            let a = &S{} /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/&S/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n        }\n\n        fn foo() {\n            let a = &S{};\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function call cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn returns_i32() -> i32 { 0 }\n        fn foo() {\n            let a = returns_i32() /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn returns_i32() -> i32 { 0 }\n        fn foo() {\n            let a = returns_i32();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove cast of complex expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 { 0 }\n        fn foo() {\n            let a = (2 + 3 - f()) /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 { 0 }\n        fn foo() {\n            let a = (2 + 3 - f());\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove cast inside complex expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1 - 2i32 /*weak_warning descr=\"Unnecessary cast\"*/as /*caret*/i32/*weak_warning**/ + 3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1 - 2i32 + 3;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove cast with weird formatting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `as i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32 /*weak_warning descr=\"Unnecessary cast\"*/as    /*caret*/\n        i32/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1i32;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test necessary fn casts",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = foo as fn();\n            a = bar as fn();\n\n            let add = |x, y| x + y;\n            let b = add as fn(i32, i32) -> i32;\n\n            let c = foo;\n            let d = c as fn();\n        }\n\n        fn foo() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unnecessary cast as fn pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = foo;\n            let b: fn() = a /*weak_warning descr=\"Unnecessary cast\"*/as fn()/*weak_warning**/;\n\n            let c: fn() = || {};\n            let d: fn() = c /*weak_warning descr=\"Unnecessary cast\"*/as fn()/*weak_warning**/;\n\n            let a: fn() = foo;\n            let b = a /*weak_warning descr=\"Unnecessary cast\"*/as fn()/*weak_warning**/;\n\n            let c: fn() = || {};\n            let d = c /*weak_warning descr=\"Unnecessary cast\"*/as fn()/*weak_warning**/;\n        }\n\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            enum Foo {\n                Y(u32),\n                Z(u32)\n            }\n\n            let mut a = Foo::Y as fn(u32) -> Foo;\n            a = Foo::Z as fn(u32) -> Foo;\n    }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, u8);\n        fn foo() {\n            let a = S as fn(i32, u8) -> S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct impl cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        impl S {\n            fn new() {\n                let a = Self as fn(i32) -> S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test known false-positive",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "ComparisonFailure::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1;\n            let b = a as i32;\n            let c: i64 = b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

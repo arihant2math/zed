@@ -1,0 +1,1115 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/import/AutoImportFixStdTest.kt",
+ "package": "org.rust.ide.inspections.import",
+ "class": "AutoImportFixStdTest",
+ "kind": "class",
+ "base_classes": [
+  "AutoImportFixTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test import item from std crate",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.AutoInjectedStdCrate::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: <error descr=\"Unresolved reference: `error`\">error/*caret*/</error>::Error>(_: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::error;\n\n        fn foo<T: error/*caret*/::Error>(_: T) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item from not std crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n        //- main.rs\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use dep_lib_target::foo::Bar;\n\n        fn foo(t: Bar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't insert extern crate item it is already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n        //- main.rs\n        extern crate dep_lib_target;\n\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::Bar;\n\n        fn foo(t: Bar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert new extern crate item after existing extern crate items",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n        //- main.rs\n        extern crate std;\n\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        extern crate std;\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::Bar;\n\n        fn foo(t: Bar/*caret*/) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkOptimizeImports",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert extern crate item after inner attributes",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        #![allow(non_snake_case)]\n\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        #![allow(non_snake_case)]\n\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::Bar;\n\n        fn foo(t: Bar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import reexported item from stdlib",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.AutoInjectedStdCrate::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mutex = <error descr=\"Unresolved reference: `Mutex`\">Mutex/*caret*/</error>::new(Vec::new());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::sync::Mutex;\n\n        fn main() {\n            let mutex = Mutex/*caret*/::new(Vec::new());\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            mod bar {\n                pub mod baz {\n                    pub struct FooBar;\n                }\n            }\n\n            pub use self::bar::baz;\n        }\n\n        //- main.rs\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use dep_lib_target::foo::baz::FooBar;\n\n        fn main() {\n            let x = FooBar/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module reexport in stdlib",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.AutoInjectedStdCrate::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: <error descr=\"Unresolved reference: `Hash`\">Hash/*caret*/</error>>(t: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::hash::Hash;\n\n        fn foo<T: Hash/*caret*/>(t: T) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import without std crate 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.AutoInjectedCoreCrate::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n\n        fn foo<T: <error descr=\"Unresolved reference: `Hash`\">Hash/*caret*/</error>>(t: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n\n        use core::hash::Hash;\n\n        fn foo<T: Hash/*caret*/>(t: T) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import without std crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `Rc`\">Rc/*caret*/</error>::new(123);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n\n        extern crate alloc;\n\n        use alloc::rc::Rc;\n\n        fn main() {\n            let x = Rc/*caret*/::new(123);\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert extern crate item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        extern crate dep_lib_target;\n\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        fn bar() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        extern crate dep_lib_target;\n\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        use dep_lib_target::Foo;\n\n        fn bar() {\n            let x = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert extern crate item in crate root",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        fn bar() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        extern crate dep_lib_target;\n\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        use dep_lib_target::Foo;\n\n        fn bar() {\n            let x = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert relative use item 1",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        extern crate dep_lib_target;\n\n        fn bar() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        extern crate dep_lib_target;\n\n        mod bar;\n        fn main() {}\n\n        //- bar.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::Foo;\n\n        fn bar() {\n            let x = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert relative use item 2",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        mod bar;\n        fn main() {}\n\n        //- bar/mod.rs\n        extern crate dep_lib_target;\n\n        mod baz;\n\n        //- bar/baz.rs\n        fn baz() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        extern crate dep_lib_target;\n\n        mod bar;\n        fn main() {}\n\n        //- bar/mod.rs\n        extern crate dep_lib_target;\n\n        mod baz;\n\n        //- bar/baz.rs\n        use dep_lib_target::Foo;\n\n        fn baz() {\n            let x = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not try to highlight primitive types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Zero<N> {\n            fn zero() -> N;\n        }\n        impl Zero<f32> for f32 {\n            fn zero() -> f32 { 0f32 }\n        }\n\n        fn main() {\n            let x = f32/*caret*/::zero();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        extern crate dep_lib_target as dep_lib;\n\n        fn main() {\n            let foo = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        //- main.rs\n        extern crate dep_lib_target as dep_lib;\n\n        use dep_lib::Foo;\n\n        fn main() {\n            let foo = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate trait method reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub trait Foo {\n            fn foo(&self);\n        }\n\n        impl<T> Foo for T {\n            fn foo(&self) {\n                unimplemented!()\n            }\n        }\n\n        //- main.rs\n        fn main() {\n            let x = 123.<error descr=\"Unresolved reference: `foo`\">foo/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use dep_lib_target::Foo;\n\n        fn main() {\n            let x = 123.foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test std trait method reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fs::File;\n\n        fn main() {\n            let mut s = String::new();\n            let mut f = File::open(\"somefile\").unwrap();\n            f.<error descr=\"Unresolved reference: `read_to_string`\">read_to_string/*caret*/</error>(&mut s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fs::File;\n        use std::io::Read;\n\n        fn main() {\n            let mut s = String::new();\n            let mut f = File::open(\"somefile\").unwrap();\n            f.read_to_string/*caret*/(&mut s);\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test std trait method reexported from core",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct S;\n\n        fn main() {\n            S.<error descr=\"Unresolved reference: `fmt`\">fmt/*caret*/</error>(unreachable!());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Debug;\n\n        #[derive(Debug)]\n        struct S;\n\n        fn main() {\n            S.fmt/*caret*/(unreachable!());\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not suggest items from transitive dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib-new/lib.rs\n        pub struct Foo;\n\n        //- dep-lib/lib.rs\n        pub use dep_lib_target::Foo;\n\n        //- main.rs\n        fn main() {\n            let foo = <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use dep_lib_target::Foo;\n\n        fn main() {\n            let foo = Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item from not std crate (edition 2018)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Bar;\n        }\n        //- main.rs\n        fn foo(t: <error descr=\"Unresolved reference: `Bar`\">Bar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use dep_lib_target::foo::Bar;\n\n        fn foo(t: Bar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import HashMap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = <error descr=\"Unresolved reference: `HashMap`\">HashMap</error>/*caret*/::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::HashMap;\n\n        fn main() {\n            let a = HashMap/*caret*/::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import derived trait method UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        pub struct S;\n        fn main() {\n            S::<error descr=\"Unresolved reference: `fmt`\">fmt/*caret*/</error>(&S, panic!(\"\"));\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Debug;\n\n        #[derive(Debug)]\n        pub struct S;\n        fn main() {\n            S::fmt/*caret*/(&S, panic!(\"\"));\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n        //- dep-lib/lib.rs\n        pub extern crate trans_lib;\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::trans_lib::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport in inner module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub extern crate trans_lib;\n        }\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::trans_lib::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport in inner module with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n        //- dep-lib/lib.rs\n        pub mod foo {\n            mod bar {\n                pub extern crate trans_lib;\n            }\n\n            pub use self::bar::*;\n        }\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::trans_lib::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test several pub extern crate reexports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib-2/lib.rs\n        pub struct FooBar;\n        //- trans-lib/lib.rs\n        pub extern crate trans_lib_2;\n        //- dep-lib/lib.rs\n        pub extern crate trans_lib;\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::trans_lib::trans_lib_2::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n        //- dep-lib/lib.rs\n        pub extern crate trans_lib as transitive;\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::transitive::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub extern crate reexport with alias in inner module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub extern crate trans_lib as transitive;\n        }\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        extern crate dep_lib_target;\n\n        use dep_lib_target::foo::transitive::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import struct when accessing derived method UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[derive(Debug)]\n            pub struct Foo;\n        }\n\n        fn main() {\n            <error descr=\"Unresolved reference: `Foo`\">Foo/*caret*/</error>::fmt();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Foo;\n\n        mod foo {\n            #[derive(Debug)]\n            pub struct Foo;\n        }\n\n        fn main() {\n            Foo/*caret*/::fmt();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module re-export with module alias 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub mod foo {\n            pub struct FooBar;\n        }\n        //- dep-lib/lib.rs\n        pub use trans_lib::foo as bar;\n        //- lib.rs\n        fn foo(x: <error descr=\"Unresolved reference: `bar`\">bar/*caret*/</error>::FooBar) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        use dep_lib_target::bar;\n\n        fn foo(x: bar/*caret*/::FooBar) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module re-export with module alias 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub mod foo {\n            pub struct FooBar;\n        }\n        //- dep-lib/lib.rs\n        pub use trans_lib::foo as bar;\n        //- lib.rs\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        use dep_lib_target::bar::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate re-export in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n\n        //- dep-lib/lib.rs\n        pub use trans_lib;\n        //- lib.rs\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        use dep_lib_target::trans_lib::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate re-export in use item with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- trans-lib/lib.rs\n        pub struct FooBar;\n\n        //- dep-lib/lib.rs\n        pub use trans_lib as foo;\n        //- lib.rs\n        fn foo(x: <error descr=\"Unresolved reference: `FooBar`\">FooBar/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        use dep_lib_target::foo::FooBar;\n\n        fn foo(x: FooBar/*caret*/) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item from workspace over std and extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTreeWithMultipleChoice",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Rc<T> {\n                v: T\n            }\n        }\n\n        //- main.rs\n        mod bar {\n            pub struct Rc<T> {\n                v: T\n            }\n        }\n\n        fn foo(t: <error descr=\"Unresolved reference: `Rc`\">Rc/*caret*/</error><usize>) {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "crate::bar::Rc"
+        },
+        {
+         "kind": "string",
+         "value": "std::rc::Rc"
+        },
+        {
+         "kind": "string",
+         "value": "dep_lib_target::foo::Rc"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "crate::bar::Rc"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use crate::bar::Rc;\n\n        mod bar {\n            pub struct Rc<T> {\n                v: T\n            }\n        }\n\n        fn foo(t: Rc/*caret*/<usize>) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item from std over extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTreeWithMultipleChoice",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub struct Rc<T> {\n                v: T\n            }\n        }\n\n        //- main.rs\n        fn foo(t: <error descr=\"Unresolved reference: `Rc`\">Rc/*caret*/</error><usize>) {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "std::rc::Rc"
+        },
+        {
+         "kind": "string",
+         "value": "dep_lib_target::foo::Rc"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "std::rc::Rc"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        use std::rc::Rc;\n\n        fn foo(t: Rc/*caret*/<usize>) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item from proc_macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByFileTreeWithMultipleChoice",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        fn foo(_: <error descr=\"Unresolved reference: `TokenStream`\">TokenStream/*caret*/</error>) {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "proc_macro::TokenStream"
+        },
+        {
+         "kind": "string",
+         "value": "proc_macro::bridge::server::TokenStream"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "proc_macro::TokenStream"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        use proc_macro::TokenStream;\n\n        fn foo(_: TokenStream) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item in core reexported in std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            UnsafeCell/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::cell::UnsafeCell;\n\n        fn main() {\n            UnsafeCell;\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item in core not reexported in std (with no_std)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.51.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAutoImportVariantsByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n        fn main() {\n            SplitInclusive/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "core::slice::SplitInclusive"
+        },
+        {
+         "kind": "string",
+         "value": "core::str::SplitInclusive"
+        }
+       ]
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item from 'test' crate (without extern crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <error descr=\"Unresolved reference: `test_main`\">/*caret*/test_main</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item from 'test' crate (with extern crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate test;\n        fn main() {\n            /*caret*/test_main();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate test;\n\n        use test::test_main;\n\n        fn main() {\n            test_main();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add extern crate for alloc (with no_std)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n        fn main() {\n            Vec/*caret*/::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n        extern crate alloc;\n\n        use alloc::vec::Vec;\n\n        fn main() {\n            Vec::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import method of Borrow trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::cell::RefCell;\n        use std::rc::Rc;\n\n        fn main() {\n            let rc = Rc::new(RefCell::new(0));\n            let option = Some(rc);\n            option.<error>borrow/*caret*/</error>()\n        }\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import Borrow trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(_: impl /*caret*/Borrow<i32>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n\n        fn func(_: impl Borrow<i32>) {}\n    "
+      }
+     ],
+     "defined_in": "AutoImportFixTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

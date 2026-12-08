@@ -1,0 +1,114 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsDowngradeModuleToFileTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsDowngradeModuleToFileTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test works on file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/mod.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        }"
+      }
+     ],
+     "defined_in": "RsDowngradeModuleToFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test works on file`() = checkAvailable(\n        \"foo/mod.rs\",\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        },\n        fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        }\n    )"
+  },
+  {
+   "name": "test works on directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        }"
+      }
+     ],
+     "defined_in": "RsDowngradeModuleToFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test works on directory`() = checkAvailable(\n        \"foo\",\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        },\n        fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        }\n    )"
+  },
+  {
+   "name": "test not available on wrong file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/bar.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n                rust(\"bar.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsDowngradeModuleToFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available on wrong file`() = checkNotAvailable(\n        \"foo/bar.rs\",\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n                rust(\"bar.rs\", \"\")\n            }\n        }\n    )"
+  },
+  {
+   "name": "test not available on full directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/mod.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n                rust(\"bar.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsDowngradeModuleToFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available on full directory`() = checkNotAvailable(\n        \"foo/mod.rs\",\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n                rust(\"bar.rs\", \"\")\n            }\n        }\n    )"
+  }
+ ],
+ "helpers": [
+  "private fun checkAvailable(target: String, before: FileTree, after: FileTree) {\n        val file = before.create().psiFile(target)\n        testActionOnElement(file, shouldBeEnabled = true)\n        after.assertEquals(myFixture.findFileInTempDir(\".\"))\n    }",
+  "private fun checkNotAvailable(target: String, before: FileTree) {\n        val file = before.create().psiFile(target)\n        testActionOnElement(file, shouldBeEnabled = false)\n    }",
+  "private fun testActionOnElement(element: PsiElement, shouldBeEnabled: Boolean) {\n        myFixture.launchAnAction(\n            \"Rust.RsDowngradeModuleToFile\",\n            CommonDataKeys.PSI_ELEMENT to element,\n            shouldBeEnabled = shouldBeEnabled\n        )\n    }"
+ ]
+}

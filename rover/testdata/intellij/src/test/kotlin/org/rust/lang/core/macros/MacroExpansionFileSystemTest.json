@@ -1,0 +1,316 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/MacroExpansionFileSystemTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "MacroExpansionFileSystemTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            createFile(\"/foo/bar.txt\", \"bar content\")\n            createFile(\"/foo/baz.txt\", \"baz content\")\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar content"
+      },
+      {
+       "kind": "code",
+       "text": "VfsUtil.loadText(bar)"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "baz content"
+      },
+      {
+       "kind": "code",
+       "text": "VfsUtil.loadText(baz)"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar.txt"
+      },
+      {
+       "kind": "code",
+       "text": "bar.name"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "bar.parent"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": 2
+      },
+      {
+       "kind": "code",
+       "text": "foo.children.size"
+      }
+     ]
+    },
+    {
+     "callee": "assertContainsElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "foo.children.toList()"
+      },
+      {
+       "kind": "code",
+       "text": "bar"
+      },
+      {
+       "kind": "code",
+       "text": "baz"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findNonNullFileByPath(\"/foo\")"
+      },
+      {
+       "kind": "code",
+       "text": "foo"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findNonNullFileByPath(\"/foo/\")"
+      },
+      {
+       "kind": "code",
+       "text": "foo"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findNonNullFileByPath(\"/\")"
+      },
+      {
+       "kind": "code",
+       "text": "foo.parent"
+      }
+     ]
+    },
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ deleteFile(bar) }"
+      }
+     ]
+    },
+    {
+     "callee": "assertNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findFileByPath(\"/foo/bar.txt\")"
+      }
+     ]
+    },
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findFileByPath(\"/foo/baz.txt\")"
+      }
+     ]
+    },
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ deleteFile(foo) }"
+      }
+     ]
+    },
+    {
+     "callee": "assertNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findFileByPath(\"/foo/baz.txt\")"
+      }
+     ]
+    },
+    {
+     "callee": "assertNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "vfs.findFileByPath(\"/foo\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple`() {\n        batch {\n            createFile(\"/foo/bar.txt\", \"bar content\")\n            createFile(\"/foo/baz.txt\", \"baz content\")\n        }\n        val vfs = MacroExpansionFileSystem.getInstance()\n        val foo = vfs.findNonNullFileByPath(\"/foo\")\n        val bar = vfs.findNonNullFileByPath(\"/foo/bar.txt\")\n        val baz = vfs.findNonNullFileByPath(\"/foo/baz.txt\")\n        assertEquals(\"bar content\", VfsUtil.loadText(bar))\n        assertEquals(\"baz content\", VfsUtil.loadText(baz))\n        assertEquals(\"bar.txt\", bar.name)\n        assertEquals(foo, bar.parent)\n        assertEquals(2, foo.children.size)\n        assertContainsElements(foo.children.toList(), bar, baz)\n        assertEquals(vfs.findNonNullFileByPath(\"/foo\"), foo)\n        assertEquals(vfs.findNonNullFileByPath(\"/foo/\"), foo)\n        assertEquals(vfs.findNonNullFileByPath(\"/\"), foo.parent)\n\n        batch { deleteFile(bar) }\n        assertNull(vfs.findFileByPath(\"/foo/bar.txt\"))\n        assertNotNull(vfs.findFileByPath(\"/foo/baz.txt\"))\n\n        batch { deleteFile(foo) }\n        assertNull(vfs.findFileByPath(\"/foo/baz.txt\"))\n        assertNull(vfs.findFileByPath(\"/foo\"))\n    }"
+  },
+  {
+   "name": "test correct MUST_RELOAD_CONTENT value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "VfsInternals.MUST_RELOAD_CONTENT"
+      },
+      {
+       "kind": "code",
+       "text": "realValue"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test correct MUST_RELOAD_CONTENT value`() {\n        val realValue = persistentFSFlagsHolder.getDeclaredField(\"MUST_RELOAD_CONTENT\")\n            .also { it.isAccessible = true }\n            .getInt(null)\n        assertEquals(VfsInternals.MUST_RELOAD_CONTENT, realValue)\n    }"
+  },
+  {
+   "name": "test vfs hash",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            createFile(\"/foo/bar.txt\", \"bar content\")\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "VfsInternals.calculateContentHash(bar.contentsToByteArray())"
+      },
+      {
+       "kind": "code",
+       "text": "VfsInternals.getContentHashIfStored(bar)"
+      }
+     ]
+    },
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ writeFile(bar, \"new bar content\") }"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "VfsInternals.isMarkedForContentReload(bar)"
+      }
+     ]
+    },
+    {
+     "callee": "VfsInternals.reloadFileIfNeeded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "bar"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "VfsInternals.calculateContentHash(\"new bar content\".toByteArray())"
+      },
+      {
+       "kind": "code",
+       "text": "VfsInternals.getContentHashIfStored(bar)"
+      }
+     ]
+    },
+    {
+     "callee": "batch",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            deleteFile(bar)\n            deleteFile(bar.parent)\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test vfs hash`() {\n        batch {\n            createFile(\"/foo/bar.txt\", \"bar content\")\n        }\n        val vfs = MacroExpansionFileSystem.getInstance()\n        val bar = vfs.findNonNullFileByPath(\"/foo/bar.txt\")\n\n        assertEquals(\n            VfsInternals.calculateContentHash(bar.contentsToByteArray()),\n            VfsInternals.getContentHashIfStored(bar)\n        )\n\n        batch { writeFile(bar, \"new bar content\") }\n\n        assertTrue(VfsInternals.isMarkedForContentReload(bar))\n\n        VfsInternals.reloadFileIfNeeded(bar)\n\n        assertEquals(\n            VfsInternals.calculateContentHash(\"new bar content\".toByteArray()),\n            VfsInternals.getContentHashIfStored(bar)\n        )\n\n        batch {\n            deleteFile(bar)\n            deleteFile(bar.parent)\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun getProjectDescriptor(): LightProjectDescriptor = LightProjectDescriptor.EMPTY_PROJECT_DESCRIPTOR",
+  "override fun tearDown() {\n        super.tearDown()\n        checkMacroExpansionFileSystemAfterTest()\n    }"
+ ],
+ "properties": [
+  "private val persistentFSFlagsHolder: Class<*> get() {\n        return PersistentFS::class.java.declaredClasses.first { it.simpleName == \"Flags\" }\n    }"
+ ],
+ "top_level": [
+  "private fun VirtualFileSystem.findNonNullFileByPath(path: String): VirtualFile =\n    findFileByPath(path) ?: error(\"File not found: $path\")",
+  "private fun batch(action: MacroExpansionVfsBatch.() -> Unit) {\n    val batch = MacroExpansionVfsBatch(\"\")\n    batch.action()\n    batch.applyToVfs(async = false)\n}"
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsRealProjectTestBase.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsRealProjectTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "protected fun openRealProject(info: RealProjectInfo): VirtualFile? {\n        val base = openRealProject(\"testData/${info.path}\", info.exclude)\n        if (base == null) {\n            val name = info.name\n            println(\"SKIP $name: git clone ${info.repository} testData/$name\")\n            return null\n        }\n        return base\n    }",
+  "private fun openRealProject(path: String, exclude: List<String> = emptyList()): VirtualFile? {\n        val projectDir = LocalFileSystem.getInstance().refreshAndFindFileByPath(path)\n            ?: return null\n\n        fun isAppropriate(file: VirtualFile): Boolean {\n            val relativePath = file.path.substring(projectDir.path.length + 1)\n            // 1. Ignore excluded files\n            if (exclude.any { relativePath.startsWith(it) }) return false\n            // 2. Ignore hidden files\n            if (file.name.startsWith(\".\")) return false\n            // 3. Ignore excluded directories in the root of the project\n            if (file.isDirectory &&\n                file.name in EXCLUDED_DIRECTORY_NAMES &&\n                file.parent.findChild(CargoConstants.MANIFEST_FILE) != null) return false\n\n            // Otherwise, analyse it\n            return true\n        }\n\n        runWriteAction {\n            fullyRefreshDirectoryInUnitTests(projectDir)\n            VfsUtil.copyDirectory(this, projectDir, cargoProjectDirectory, ::isAppropriate)\n            fullyRefreshDirectoryInUnitTests(cargoProjectDirectory)\n        }\n\n        refreshWorkspace()\n        UIUtil.dispatchAllInvocationEvents()\n        return cargoProjectDirectory\n    }"
+ ],
+ "properties": [
+  "val RUSTC = RealProjectInfo(\n            name = \"rust\",\n            path = \"rust\",\n            repository = \"https://github.com/rust-lang/rust\",\n            exclude = listOf(\n                \"src/llvm\",\n                \"src/llvm-emscripten\",\n                \"src/binaryen\",\n                \"src/test\",\n                \"src/ci\",\n                \"src/rt\",\n                \"src/compiler-rt\",\n                \"src/jemalloc\",\n                \"build\",\n                \"tmp\"\n            )\n        )",
+  "val CARGO = RealProjectInfo(\"cargo\", \"cargo\", \"https://github.com/rust-lang/cargo\")",
+  "val MYSQL_ASYNC = RealProjectInfo(\"mysql_async\", \"mysql_async\", \"https://github.com/blackbeam/mysql_async\")",
+  "val TOKIO = RealProjectInfo(\"tokio\", \"tokio\", \"https://github.com/tokio-rs/tokio\")",
+  "val BEVY = RealProjectInfo(\"bevy\", \"bevy\", \"https://github.com/bevyengine/bevy\")",
+  "val CLAP = RealProjectInfo(\"clap\", \"clap\", \"https://github.com/clap-rs/clap\")",
+  "val DIESEL = RealProjectInfo(\"diesel\", \"diesel\", \"https://github.com/diesel-rs/diesel\")",
+  "val RUST_ANALYZER = RealProjectInfo(\"rust-analyzer\", \"rust-analyzer\", \"https://github.com/rust-analyzer/rust-analyzer\")",
+  "val XI_EDITOR = RealProjectInfo(\"xi-editor\", \"xi-editor/rust\", \"https://github.com/xi-editor/xi-editor\")",
+  "val JUNIPER = RealProjectInfo(\"juniper\", \"juniper\", \"https://github.com/graphql-rust/juniper\")",
+  "val STDARCH = RealProjectInfo(\"stdarch\", \"stdarch\", \"https://github.com/rust-lang/stdarch\")",
+  "private val EXCLUDED_DIRECTORY_NAMES = setOf(\"target\")"
+ ],
+ "other_classes": [
+  {
+   "class": "RsRealProjectTestBase.RealProjectInfo",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "fun VirtualFile.findDescendants(filter: (VirtualFile) -> Boolean): ArrayList<VirtualFile> {\n    val result = ArrayList<VirtualFile>()\n    VfsUtilCore.visitChildrenRecursively(this,\n        object : VirtualFileVisitor<ArrayList<VirtualFile>>() {\n            override fun visitFile(file: VirtualFile): Boolean {\n                if (!file.isDirectory && filter(file)) result.add(file)\n                return true\n            }\n        })\n    return result\n}",
+  "fun VirtualFile.findDescendantRustFiles(project: Project): List<RsFile> =\n    findDescendants { it.fileType == RsFileType }\n        .mapNotNull { it.toPsiFile(project)?.rustFile }\n        .filter { it.crateRoot != null && it.cargoWorkspace != null }",
+  "fun fullyRefreshDirectoryInUnitTests(directory: VirtualFile) {\n    // It's very weird, but real refresh occurs only if\n    // we touch file names. At least in the test environment\n    VfsUtilCore.iterateChildrenRecursively(directory, null) { it.name; true }\n    fullyRefreshDirectory(directory)\n}"
+ ]
+}

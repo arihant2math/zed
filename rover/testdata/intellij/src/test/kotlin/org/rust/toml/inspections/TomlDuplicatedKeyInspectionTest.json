@@ -1,0 +1,159 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/TomlDuplicatedKeyInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "TomlDuplicatedKeyInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCrateInspectionTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "TomlDuplicatedKeyInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test top-level properties",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"Property redefinition is not allowed\">foo</error> = 1\n        <error descr=\"Property redefinition is not allowed\">foo</error> = 2\n        bar = 3\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test category properties",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [foo]\n        <error descr=\"Property redefinition is not allowed\">foo</error> = 1\n        <error descr=\"Property redefinition is not allowed\">foo</error> = 2\n        bar = 3\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test segments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"Property redefinition is not allowed\">foo.bar</error> = 1\n        <error descr=\"Property redefinition is not allowed\">\"foo\" . 'bar'</error> = 2\n        foobar = 3\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test valid segments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo.\"  \".bar = 1\n        foo.\" \".bar = 2\n        foo.\"\".bar = 3\n        foo.bar = 4\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline array valid",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = [\n            { bar = 1 },\n            { bar = 2 },\n        ]\n        bar = 1\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no errors for arrays",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [foo1]\n        bar = 1\n\n        [foo2]\n        bar = 2\n\n        [[foo]]\n        bar = 1\n\n        [[foo]]\n        bar = 2\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicated key in array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [[foo]]\n        <error descr=\"Property redefinition is not allowed\">bar</error> = 1\n        <error descr=\"Property redefinition is not allowed\">bar</error> = 1\n        baz = 2\n\n        [[foo]]\n        bar = 2\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicated key in inline array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = {\n            <error descr=\"Property redefinition is not allowed\">bar</error> = 1,\n            <error descr=\"Property redefinition is not allowed\">bar</error> = 2,\n            baz = 3\n        }\n\n        [a]\n        bar = [\n            {\n                <error descr=\"Property redefinition is not allowed\">bar</error> = 1,\n                <error descr=\"Property redefinition is not allowed\">bar</error> = 2,\n                baz = 3\n            },\n            {\n                <error descr=\"Property redefinition is not allowed\">bar</error> = 1,\n                <error descr=\"Property redefinition is not allowed\">bar</error> = 2,\n                baz = 3\n            }\n        ]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

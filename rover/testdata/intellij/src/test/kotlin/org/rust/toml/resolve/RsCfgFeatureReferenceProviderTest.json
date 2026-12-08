@@ -1,0 +1,215 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/RsCfgFeatureReferenceProviderTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "RsCfgFeatureReferenceProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test cfg simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cfg simple`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test cfg_attr simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(feature = \"foo\", deny(all))]\n            fn foo() {}         //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cfg_attr simple`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(feature = \"foo\", deny(all))]\n            fn foo() {}         //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test doc cfg simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[doc(cfg(feature = \"foo\"))]\n            fn foo() {}        //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doc cfg simple`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[doc(cfg(feature = \"foo\"))]\n            fn foo() {}        //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test not resolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            bar = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ unresolved\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not resolved`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            bar = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ unresolved\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(not(feature = \"foo\"))]\n            fn foo() {}        //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test nested`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(not(feature = \"foo\"))]\n            fn foo() {}        //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test inner attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            fn foo() {\n                #![cfg(feature = \"foo\")]\n            }                   //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inner attr`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            fn foo() {\n                #![cfg(feature = \"foo\")]\n            }                   //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test optional dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies]\n            foo = { version = \"*\", optional = true }\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test optional dependency`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies]\n            foo = { version = \"*\", optional = true }\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"foo\")]\n            fn foo() {}    //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test cfg in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg(feature = \"foo\"))]\n            fn foo() {}                      //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cfg in cfg_attr`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg(feature = \"foo\"))]\n            fn foo() {}                      //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test cfg_attr in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg_attr(feature = \"foo\", deny(all)))]\n            fn foo() {}                           //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cfg_attr in cfg_attr`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg_attr(feature = \"foo\", deny(all)))]\n            fn foo() {}                           //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test cfg in cfg_attr nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg_attr(foobar, cfg(feature = \"foo\")))]\n            fn foo() {}                                       //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cfg in cfg_attr nested`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, cfg_attr(foobar, cfg(feature = \"foo\")))]\n            fn foo() {}                                       //^ Cargo.toml\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test doc cfg in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, doc(cfg(feature = \"foo\")))]\n            fn foo() {}                          //^ Cargo.toml\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCfgFeatureReferenceProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doc cfg in cfg_attr`() = doResolveTest {\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg_attr(windows, doc(cfg(feature = \"foo\")))]\n            fn foo() {}                          //^ Cargo.toml\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doResolveTest(builder: FileTreeBuilder.() -> Unit) {\n        val fileTree = fileTree(builder)\n        resolveByFileTree<RsLitExpr>(fileTree, resolveFileProducer = this::getActualResolveFile)\n    }"
+ ]
+}

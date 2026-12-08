@@ -1,0 +1,1643 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/ProcMacroAttributeTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "ProcMacroAttributeTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod declaration is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAProcMacroOwner",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        const C: i32 = 0;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        static S: i32 = 0;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        union U {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        enum E {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        trait T {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        trait T = Foo;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        type T = i32;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        impl Foo {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        use foo::bar;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        extern {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        extern crate foo;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro_rules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        macro_rules! foo {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        macro foo() {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        foo!();\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAProcMacroOwner",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        enum E { #[attr_as_is] A }\n    "
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAProcMacroOwner",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        fn foo<#[attr_as_is] T>() {}\n    "
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAProcMacroOwner",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        struct S {\n            #[attr_as_is]\n            field: i32\n        }\n    "
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code block is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAProcMacroOwner",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        fn foo() {\n            #[attr_as_is]\n            {\n\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty attr is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[()]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-in attribute is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow()]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner attribute is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        fn foo() {\n            #![attr_as_is]\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustfmt is not a macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustfmt::foo]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustfmt is not a macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustfmt::foo::bar]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clippy is not a macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[clippy::foo]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clippy is not a macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[clippy::foo::bar]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Foo)]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Derive"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro before derive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        #[derive(Foo)]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr after derive is not a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[derive(Foo)]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "Derive"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 1 built-int attribute before macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[allow()]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 1
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 built-int attribute before macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[allow()]\n        #[allow()]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 2
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test built-int attribute after macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        #[allow()]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test only first attr is actually a macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enabled cfg_attr is accounted 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg_attr(intellij_rust, attr_as_is)]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enabled cfg_attr is accounted 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg_attr(intellij_rust, allow(), attr_as_is)]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 1
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enabled cfg_attr is accounted 3",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg_attr(intellij_rust, allow())]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 1
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled cfg_attr is not accounted 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg_attr(not(intellij_rust), attr_as_is)]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled cfg_attr is not accounted 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg_attr(not(intellij_rust), allow())]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom attribute is not a macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![register_attr(attr_as_is)]\n\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom attribute is not a macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![register_attr(attr_as_is)]\n\n        use test_proc_macros::attr_as_is;\n        use test_proc_macros::attr_as_is as attr_as_is1;\n\n        #[attr_as_is]\n        #[attr_as_is1]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_as_is1"
+        },
+        {
+         "kind": "literal",
+         "value": 1
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom tool is not a macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![register_tool(test_proc_macros)]\n\n        #[test_proc_macros::attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom tool is not a macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![register_tool(attr)]\n\n        #[attr::foo::bar]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded identity macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded identity macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        enum E {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_hardcoded_not_a_macro"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded identity macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        mod m {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_hardcoded_not_a_macro"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 hardcoded identity macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        #[attr_hardcoded_not_a_macro]\n        struct S;\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded identity macro and then a non-hardcoded attr macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        #[attr_hardcoded_not_a_macro]\n        #[attr_as_is]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_hardcoded_not_a_macro"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded identity macro and then a non-hardcoded derive macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        #[attr_hardcoded_not_a_macro]\n        #[derive(DeriveImplForFoo)]\n        struct S;\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Attr",
+       "args": [
+        {
+         "kind": "string",
+         "value": "attr_hardcoded_not_a_macro"
+        },
+        {
+         "kind": "literal",
+         "value": 0
+        }
+       ]
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a macro if proc macro expansion is disabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not a macro if attr macro expansion is disabled 1",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "setExperimentalFeatureEnabled",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      }
+     ]
+    },
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use test_proc_macros::attr_as_is;\n\n            #[attr_as_is]\n            mod foo {}\n        "
+      },
+      {
+       "kind": "symbol",
+       "name": "None"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS)\n    fun `test not a macro if attr macro expansion is disabled 1`() {\n        setExperimentalFeatureEnabled(ATTR_PROC_MACROS, false, testRootDisposable)\n        doTest(\"\"\"\n            use test_proc_macros::attr_as_is;\n\n            #[attr_as_is]\n            mod foo {}\n        \"\"\", None)\n    }"
+  },
+  {
+   "name": "test not a macro if attr macro expansion is disabled 2",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "setExperimentalFeatureEnabled",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      }
+     ]
+    },
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use test_proc_macros::attr_as_is;\n\n            #[attr_as_is]\n            #[derive(Foo)]\n            struct S;\n        "
+      },
+      {
+       "kind": "symbol",
+       "name": "Derive"
+      }
+     ],
+     "defined_in": "ProcMacroAttributeTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS, DERIVE_PROC_MACROS)\n    fun `test not a macro if attr macro expansion is disabled 2`() {\n        setExperimentalFeatureEnabled(ATTR_PROC_MACROS, false, testRootDisposable)\n        doTest(\"\"\"\n            use test_proc_macros::attr_as_is;\n\n            #[attr_as_is]\n            #[derive(Foo)]\n            struct S;\n        \"\"\", Derive)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, expectedAttr: TestProcMacroAttribute) {\n        InlineFile(code)\n        val item = findItemWithAttrs()\n\n        check(item is RsAttrProcMacroOwner) { \"${item.javaClass} must implement `RsAttrProcMacroOwner`\" }\n\n        val actualAttr = (item as? RsAttrProcMacroOwner)?.procMacroAttribute?.toTestValue()\n            ?: None\n\n        assertEquals(expectedAttr, actualAttr)\n\n        @Suppress(\"UNCHECKED_CAST\")\n        val itemElementType = item.elementType as IStubElementType<*, PsiElement>\n        val stub = itemElementType.createStub(item, RsFileStub(null, flags = 0))\n        if (stub is RsAttrProcMacroOwnerStub && actualAttr is Attr) {\n            assertEquals(item.stubbedText, stub.stubbedText)\n            assertEquals(item.startOffset, stub.startOffset)\n            assertEquals(item.endOfAttrsOffset, stub.endOfAttrsOffset)\n        }\n    }",
+  "private fun checkNotAProcMacroOwner(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val item = findItemWithAttrs()\n        check(item !is RsAttrProcMacroOwner) { \"${item.javaClass} must NOT implement `RsAttrProcMacroOwner`\" }\n    }",
+  "private fun findItemWithAttrs(): RsOuterAttributeOwner = (myFixture.file.descendantsOfType<RsOuterAttributeOwner>()\n        .toList()\n        .singleOrFilter { it.rawMetaItems.count() != 0 }\n        .singleOrNull()\n        ?: error(\"The code snippet must contain only one item\"))",
+  "private fun ProcMacroAttribute<RsMetaItem>.toTestValue() =\n        when (this) {\n            is ProcMacroAttribute.Attr -> Attr(attr.path!!.text, index)\n            is ProcMacroAttribute.Derive -> Derive\n            null -> None\n        }"
+ ],
+ "other_classes": [
+  {
+   "class": "ProcMacroAttributeTest.TestProcMacroAttribute",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "ProcMacroAttributeTest.TestProcMacroAttribute.None",
+   "kind": "object",
+   "base_classes": [
+    "ProcMacroAttributeTest.TestProcMacroAttribute"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun toString(): String = \"None\""
+   ]
+  },
+  {
+   "class": "ProcMacroAttributeTest.TestProcMacroAttribute.Derive",
+   "kind": "object",
+   "base_classes": [
+    "ProcMacroAttributeTest.TestProcMacroAttribute"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun toString(): String = \"Derive\""
+   ]
+  },
+  {
+   "class": "ProcMacroAttributeTest.TestProcMacroAttribute.Attr",
+   "kind": "data class",
+   "base_classes": [
+    "ProcMacroAttributeTest.TestProcMacroAttribute"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

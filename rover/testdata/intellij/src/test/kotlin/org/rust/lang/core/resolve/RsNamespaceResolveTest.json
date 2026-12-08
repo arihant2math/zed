@@ -1,0 +1,542 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsNamespaceResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsNamespaceResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test mod and fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod test {\n           //X\n            pub struct Test {\n                pub a: u32,\n            }\n        }\n\n        fn main() {\n            let mut test = test::Test { a: 42 };\n            let test: test::Test = test; // New immutable binding so test is not accidentally modified\n                      //^\n            println!(\"Value: {}\", test.a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod fn inner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m { fn bar() {} }\n                  //X\n\n        fn m() { }\n\n        fn main() { let _ = m::bar(); }\n                              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod fn inner inner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod outer {\n            mod m { fn bar() {} }\n                      //X\n\n            fn m() { }\n        }\n\n        fn main() { let _ = outer::m::bar(); }\n                                     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type and const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T { }\n             //X\n        const T: i32 = 0;\n\n        fn main() {\n            let _: T = T { };\n                 //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct P { }\n             //X\n        fn P() -> P { }\n                //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static is not type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static S: u8  = 0;\n        fn main() {\n            let _: S = unimplemented!();\n                 //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern static is not type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            static Foo: i32;\n        }\n        struct Foo;\n              //X\n\n        fn bar(foo: Foo) {}\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern fn is not type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn Foo();\n        }\n        struct Foo;\n              //X\n\n        fn bar(foo: Foo) {}\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            fn foo() {}\n        }\n\n        fn main() {\n            let _: m::foo = unimplemented!();\n                     //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::foo;\n        mod m {\n            fn foo() {}\n              //X\n            mod foo { fn bar() {} }\n\n        }\n\n        fn main() {\n            foo();\n           //^\n            foo::bar();\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::foo;\n        mod m {\n            fn foo() {}\n\n            mod foo { fn bar() {} }\n               //X\n        }\n\n        fn main() {\n            foo();\n\n            foo::bar();\n           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use mod glob",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::{foo};\n        mod m {\n            fn foo() {}\n\n            mod foo { fn bar() {} }\n               //X\n        }\n\n        fn main() {\n            foo();\n\n            foo::bar();\n           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use fn glob",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::{foo};\n        mod m {\n            fn foo() {}\n              //X\n            mod foo { fn bar() {} }\n\n        }\n\n        fn main() {\n            foo();\n           //^\n            foo::bar();\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 1138",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod inner { pub fn inner() {} }\n                                //X\n            pub use self::inner::inner;\n        }\n\n        mod bar { pub use crate::foo::inner; }\n        use crate::bar::inner;\n\n        fn f() { inner(); }\n                 //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constructor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n              //X\n        fn Foo() -> Foo { Foo {}}\n                         //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc namespaces 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type X;\n               //X\n            const X: Self::X;\n        }\n        fn foo<T: Foo>() {\n            let _: T::X = T::X;\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc namespaces 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type X;\n            const X: Self::X;\n        }       //X\n        fn foo<T: Foo>() {\n            let _: T::X = T::X;\n        }                  //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct pattern namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        enum Bar {\n            Foo(i32)\n        } //X\n        use self::Bar::*;\n        fn main() {\n            let Foo(_) = Foo(1);\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct pattern namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { f: i32 }\n             //X\n        fn Foo() {}\n        fn main() {\n            let Foo { f } = Foo { f: 1 };\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (type alias)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A<const N: usize> =\n                   //X\n            [N; N];\n              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (type alias)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A<const N: usize> = [N; N];\n                                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (enum)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<const N: usize> {\n                   //X\n            V([N; N])\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (enum)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<const N: usize> { V([N; N]) }\n                                  //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>(\n                     //X\n            [N; N]\n              //^\n        );\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>([N; N]);\n                                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<const N: usize> {\n                    //X\n            fn f(x: [N; N]) {}\n                      //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (trait)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<const N: usize> {\n            fn f(x: [N; N]) {}\n                   //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (impl)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl <const N: usize> S {\n                  //X\n            fn f(x: [N; N]) {}\n                      //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (impl)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl <const N: usize> S {\n            fn f(x: [N; N]) {}\n                   //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic type namespace (function)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f<const N: usize>(\n                 //X\n            x: [N; N]\n                 //^\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic value namespace (function)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f<const N: usize>(x: [N; N]) {}\n                               //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,76 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoTomlRenameTest.kt",
+ "package": "org.rust.toml",
+ "class": "CargoTomlRenameTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test rename path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "before"
+      },
+      {
+       "kind": "code",
+       "text": "after"
+      },
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "CargoTomlRenameTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename path 1`() {\n        val before = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [lib]\n                path = \"foo.rs\"\n            \"\"\")\n            rust(\"foo.rs\", \"\")\n        }\n        val after = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [lib]\n                path = \"bar.rs\"\n            \"\"\")\n            rust(\"bar.rs\", \"\")\n        }\n        doTest(before, after, \"foo.rs\", \"bar\")\n    }"
+  },
+  {
+   "name": "test rename path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "before"
+      },
+      {
+       "kind": "code",
+       "text": "after"
+      },
+      {
+       "kind": "string",
+       "value": "foo/bar"
+      },
+      {
+       "kind": "string",
+       "value": "baz"
+      }
+     ],
+     "defined_in": "CargoTomlRenameTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename path 2`() {\n        val before = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [dependencies]\n                bar = { path = '''foo/bar''' }\n            \"\"\")\n            dir(\"foo\") {\n                dir(\"bar\") {}\n            }\n        }\n\n        val after = fileTree {\n            toml(\n                \"Cargo.toml\", \"\"\"\n                [dependencies]\n                bar = { path = '''foo/baz''' }\n            \"\"\"\n            )\n            dir(\"foo\") {\n                dir(\"baz\") {}\n            }\n        }\n        doTest(before, after, \"foo/bar\", \"baz\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(before: FileTree, after: FileTree, elementPath: String, newName: String) {\n        val testProject = before.create()\n        val element = testProject.psiFile(elementPath)\n        myFixture.renameElement(element, newName)\n        after.assertEquals(testProject.root)\n    }"
+ ]
+}

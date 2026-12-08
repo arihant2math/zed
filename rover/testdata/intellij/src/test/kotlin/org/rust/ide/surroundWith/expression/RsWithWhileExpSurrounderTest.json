@@ -1,0 +1,119 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/expression/RsWithWhileExpSurrounderTest.kt",
+ "package": "org.rust.ide.surroundWith.expression",
+ "class": "RsWithWhileExpSurrounderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSurrounderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsWithWhileExpSurrounder",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>true</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while true {<caret>}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            <selection>func()</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> bool {\n            false\n        }\n\n        fn main() {\n            while func() {<caret>}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct post process",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>true</selection>\n            1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while true {<caret>}\n            1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test number",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>1234</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test number call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() -> i32 {\n            1234\n        }\n\n        fn main() {\n            <selection>func()</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

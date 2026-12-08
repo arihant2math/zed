@@ -1,0 +1,217 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ApplySuggestionFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ApplySuggestionFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test rustc suggestion (machine applicable)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn main() {\n            let <weak_warning>x</weak_warning> = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn main() {\n            let _x = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc suggestion (maybe incorrect)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n\n        impl Foo {\n            fn foo(self) -> i32 {\n                <error>this</error>.0\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n\n        impl Foo {\n            fn foo(self) -> i32 {\n                self.0\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc suggestion (has placeholders)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        impl S {\n            fn new() -> Self { <error>Self</error> }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        impl S {\n            fn new() -> Self { Self { /* fields */ } }\n        }\n    "
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc suggestion (unspecified)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(x: &i32, y: &'a i32) -> &'a i32 {\n            if x > y { <error>x</error> } else { y }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(x: &'a i32, y: &'a i32) -> &'a i32 {\n            if x > y { x } else { y }\n        }\n    "
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test clippy suggestion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn main() {\n            <weak_warning>if true { true } else { false }</weak_warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn main() {\n            true;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi-fix suggestion",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.50.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deny(clippy::unnecessary_wraps)]\n        <error>fn foo() -> Option<i32> { Some(1) }</error>\n    "
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multi-primary fix suggestion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deny(clippy::let_and_return)]\n        fn _foo() -> i32 {\n            let x = 42;\n            <error>x</error>\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suppress fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type _SendVec<T: <weak_warning>Send</weak_warning>> = Vec<T>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(type_alias_bounds)]\n        type _SendVec<T: Send> = Vec<T>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Suppress `type_alias_bounds` for type _SendVec"
+      }
+     ],
+     "defined_in": "ApplySuggestionFixTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        project.externalLinterSettings.modifyTemporary(testRootDisposable) { it.runOnTheFly = true }\n    }",
+  "private fun checkFixByText(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        fixName: String? = null,\n        externalLinter: ExternalLinter = ExternalLinter.DEFAULT\n    ) {\n        val action = getQuickFixes(before, fixName, externalLinter).singleOrNull() ?: return // BACKCOMPAT: Rust ???\n        myFixture.launchAction(action)\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }",
+  "private fun checkFixIsUnavailable(\n        @Language(\"Rust\") text: String,\n        externalLinter: ExternalLinter = ExternalLinter.DEFAULT\n    ) {\n        assertEmpty(getQuickFixes(text, null, externalLinter))\n    }",
+  "private fun getQuickFixes(\n        @Language(\"Rust\") text: String,\n        fixName: String?,\n        externalLinter: ExternalLinter\n    ): List<IntentionAction> {\n        project.externalLinterSettings.modifyTemporary(testRootDisposable) { it.tool = externalLinter }\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"lib.rs\", text)\n            }\n        }.create()\n        val filePath = \"src/lib.rs\"\n        myFixture.openFileInEditor(cargoProjectDirectory.findFileByRelativePath(filePath)!!)\n        myFixture.checkHighlighting()\n        return myFixture.getAllQuickFixes(filePath).filter { fix ->\n            if (fixName != null) fix.text == fixName else fix.text.startsWith(\"External Linter: \")\n        }\n    }"
+ ]
+}

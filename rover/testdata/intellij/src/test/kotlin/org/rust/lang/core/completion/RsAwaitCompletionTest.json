@@ -1,0 +1,183 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsAwaitCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsAwaitCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test postfix await 2015 (anon)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "await"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn foo() -> impl Future<Output=i32> { unimplemented!() }\n        fn main() {\n            foo()./*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix await 2015 (adt)",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "await"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        struct S;\n        impl Future for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            foo()./*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix await 2018 (anon)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "await"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn foo() -> impl Future<Output=i32> { unimplemented!() }\n        fn main() {\n            foo()./*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn foo() -> impl Future<Output=i32> { unimplemented!() }\n        fn main() {\n            foo().await/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix await 2018 (adt)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "await"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        struct S;\n        impl Future for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            foo()./*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        struct S;\n        impl Future for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            foo().await/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix await 2018 (into future)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "await"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        #[lang = \"core::future::into_future::IntoFuture\"]\n        trait IntoFuture { type Output; }\n        struct S;\n        impl IntoFuture for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            foo()./*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        #[lang = \"core::future::into_future::IntoFuture\"]\n        trait IntoFuture { type Output; }\n        struct S;\n        impl IntoFuture for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            foo().await/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async fn with stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() { unimplemented!() }\n        fn main() {\n            foo().aw/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() { unimplemented!() }\n        fn main() {\n            foo().await/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

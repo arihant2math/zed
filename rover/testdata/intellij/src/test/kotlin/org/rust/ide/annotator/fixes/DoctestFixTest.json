@@ -1,0 +1,118 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/DoctestFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "DoctestFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test in doctest fix const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add type i32"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const <error descr=\"Missing type for `const` item\">CONST/*caret*/</error> = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const CONST:i32/*caret*/ = 1;\n    "
+      }
+     ],
+     "defined_in": "DoctestFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in doctest add missing fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add missing fields"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let <error descr=\"Struct pattern does not mention field `c` [E0027]\">Foo { a, b, }/*caret*/</error> = foo;\n        }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            a: i32,\n            b: i32,\n            c: i32,\n        }\n        fn main() {\n            let Foo { a, b,c, }/*caret*/ = foo;\n        }\n        "
+      }
+     ],
+     "defined_in": "DoctestFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in doctest add missing tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32);\n        fn main() {\n            let _ = S (2, <error descr=\"This function takes 2 parameters but 1 parameter was supplied [E0061]\">/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32, i32);\n        fn main() {\n            let _ = S (2, 0/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "DoctestFixTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in doctest fill function arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn main() {\n            foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn main() {\n            foo(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "DoctestFixTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> {\n        val annotatorClasses = listOf(RsExpressionAnnotator::class, RsSyntaxErrorsAnnotator::class, RsErrorAnnotator::class)\n        return RsAnnotationTestFixture(this, myFixture, annotatorClasses = annotatorClasses)\n    }",
+  "fun doTest(fixName: String, @Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        val template = { text: String ->\n            \"\"\"\n                //- lib.rs\n                /// Lorem ipsum documentali Rust epmaxle tragi. Funebar\n                /// illi _qutiden_ nekto __ulimami_.\n                ///\n                /// ```\n                %s\n                /// ```\n                ///\n                /// Nor amibal queto [tidi] oureteba.\n                ///\n                /// [tidi]: https://www.example.com\n                struct Foo;\n            \"\"\".trimIndent().format(text.prependIndent(\"/// \"))\n        }\n        myFixture.setCaresAboutInjection(false)\n        checkFixByFileTree(\n            fixName,\n            before = template(before.trimIndent()),\n            after = template(after.trimIndent()),\n            checkWarn = false,\n            checkInfo = false,\n            checkWeakWarn = false,\n            preview = null,\n        )\n    }"
+ ]
+}

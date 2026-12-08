@@ -1,0 +1,363 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsExternalLinterPassTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsExternalLinterPassTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no errors if everything is ok",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { println!(\"Hello, World!\"); }\n    "
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlights type errors",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        struct X; struct Y;\n        fn main() {\n            let _: X = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">Y</error>;\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlights type errors`() = doTest(\"\"\"\n        struct X; struct Y;\n        fn main() {\n            let _: X = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">Y</error>;\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test highlights errors from macro",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.57.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        fn main() {\n            let mut x = 42;\n            let r = &mut x;\n            <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">dbg!(x)</error>;\n            dbg!(r);\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.57.0\")\n    fun `test highlights errors from macro`() = doTest(\"\"\"\n        fn main() {\n            let mut x = 42;\n            let r = &mut x;\n            <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">dbg!(x)</error>;\n            dbg!(r);\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test highlights errors in tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        fn main() {}\n\n        #[test]\n        fn test() {\n            let x: i32 = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">0.0</error>;\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlights errors in tests`() = doTest(\"\"\"\n        fn main() {}\n\n        #[test]\n        fn test() {\n            let x: i32 = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">0.0</error>;\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test highlights clippy errors",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        fn main() {\n            <weak_warning descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">if true { true } else { false }</weak_warning>;\n        }\n    \"\"\""
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlights clippy errors`() = doTest(\"\"\"\n        fn main() {\n            <weak_warning descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">if true { true } else { false }</weak_warning>;\n        }\n    \"\"\", externalLinter = ExternalLinter.CLIPPY)"
+  },
+  {
+   "name": "test workspace features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        fn main() {}\n\n        #[cfg(feature = \"enabled_feature\")]\n        fn foo() {\n            let x: i32 = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">0.0</error>;\n        }\n\n        #[cfg(feature = \"disabled_feature\")]\n        fn foo() {\n            let x: i32 = 0.0;\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace features`() = doTest(\"\"\"\n        fn main() {}\n\n        #[cfg(feature = \"enabled_feature\")]\n        fn foo() {\n            let x: i32 = <error descr=\"${RsExternalLinterUtils.TEST_MESSAGE}\">0.0</error>;\n        }\n\n        #[cfg(feature = \"disabled_feature\")]\n        fn foo() {\n            let x: i32 = 0.0;\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test highlights from other files do not interfere",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.openFileInEditor",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "highlights.isEmpty()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            \"Did not expect any highlights, got:\\n$highlights\"\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test highlights from other files do not interfere`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"mod foo; fn main() {}\")\n                rust(\"foo.rs\", \"\"\"\n                    struct X; struct Y;\n                    fn foo() {\n                        let _: X = Y;\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.openFileInEditor(cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!)\n        val highlights = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING)\n        check(highlights.isEmpty()) {\n            \"Did not expect any highlights, got:\\n$highlights\"\n        }\n    }"
+  },
+  {
+   "name": "test don't try to highlight non project files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.openFileInEditor",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "highlights.isEmpty()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            \"Did not expect any highlights, got:\\n$highlights\"\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't try to highlight non project files`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                rand = \"0.3.15\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    extern crate rand;\n\n                    fn foo() {\n                        let a: i32 = \"\n                        \";\n                    }\n                \"\"\")\n            }\n        }.create()\n\n        val path = project.cargoProjects.singleWorkspace()\n            .findPackageByName(\"rand\")\n            ?.contentRoot\n            ?.findFileByRelativePath(\"src/lib.rs\")\n            ?: error(\"Can't find 'src/lib.rs' in 'rand' library\")\n        myFixture.openFileInEditor(path)\n\n        val highlights = myFixture.doHighlighting(HighlightSeverity.ERROR)\n        check(highlights.isEmpty()) {\n            \"Did not expect any highlights, got:\\n$highlights\"\n        }\n    }"
+  },
+  {
+   "name": "test unique errors",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.openFileInEditor",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "highlights.size == 1"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            \"Expected only one error highlights from `RsExternalLinterPass`, got:\\n$highlights\"\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unique errors`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"main.rs\", \"\"\"\n                    fn main() {\n                        for x in \"xs\" {}\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.openFileInEditor(cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!)\n        val highlights = myFixture.doHighlighting(HighlightSeverity.ERROR)\n            .filter { it.description == RsExternalLinterUtils.TEST_MESSAGE }\n        check(highlights.size == 1) {\n            \"Expected only one error highlights from `RsExternalLinterPass`, got:\\n$highlights\"\n        }\n    }"
+  },
+  {
+   "name": "test add reference to index for compiler errors from index",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTooltip",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: () = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mismatched types [<a href=\"https://doc.rust-lang.org/error-index.html#E0308\">E0308</a>]<br>expected `()`, found integer\n    "
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't add reference to index for compiler errors not from index",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.44.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkTooltip",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unused variable: `x`\n        Note: `#[warn(unused_variables)]` on by default\n        Help: if this is intentional, prefix it with an underscore\n    "
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test handle hyperlinks in errors 1",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.65.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkTooltip",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(clippy::unwrap_used)]\n        fn main() {\n            let x = Some(());\n            x.unwrap()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        used `unwrap()` on `an Option` value\n        Note: the lint level is defined here\n        Help: if you don't want to handle the `None` case gracefully, consider using `expect()` to provide a better panic message\n        Help: for further information visit <a href='https://rust-lang.github.io/rust-clippy/master/index.html#unwrap_used'>https://rust-lang.github.io/rust-clippy/master/index.html#unwrap_used</a>\n    "
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test handle hyperlinks in errors 2",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.67.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkTooltip",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(clippy::unwrap_used)]\n        fn main() {\n            let x = Some(());\n            x.unwrap()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        used `unwrap()` on an `Option` value\n        Help: if you don't want to handle the `None` case gracefully, consider using `expect()` to provide a better panic message\n        Help: for further information visit <a href='https://rust-lang.github.io/rust-clippy/master/index.html#unwrap_used'>https://rust-lang.github.io/rust-clippy/master/index.html#unwrap_used</a>\n        Note: the lint level is defined here\n    "
+      },
+      {
+       "kind": "named",
+       "name": "externalLinter",
+       "value": {
+        "kind": "symbol",
+        "name": "ExternalLinter.CLIPPY"
+       }
+      }
+     ],
+     "defined_in": "RsExternalLinterPassTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        project.externalLinterSettings.modifyTemporary(testRootDisposable) { it.runOnTheFly = true }\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") mainRs: String,\n        externalLinter: ExternalLinter = ExternalLinter.DEFAULT\n    ) {\n        project.externalLinterSettings.modifyTemporary(testRootDisposable) { it.tool = externalLinter }\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                disabled_feature = []\n                enabled_feature = []\n                enabled2_feature = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"main.rs\", mainRs)\n            }\n        }.create()\n        val cargoProject = project.cargoProjects.singleProject()\n        val pkg = cargoProject.workspaceOrFail().packages.single { it.origin == PackageOrigin.WORKSPACE }\n        project.cargoProjects.modifyFeatures(cargoProject, setOf(PackageFeature(pkg, \"disabled_feature\")), FeatureState.Disabled)\n        myFixture.openFileInEditor(cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!)\n        myFixture.checkHighlighting()\n    }",
+  "private fun checkTooltip(\n        @Language(\"Rust\") mainRs: String,\n        tooltip: String,\n        externalLinter: ExternalLinter = ExternalLinter.DEFAULT\n    ) {\n        project.externalLinterSettings.modifyTemporary(testRootDisposable) { it.tool = externalLinter }\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"main.rs\", mainRs)\n            }\n        }.create()\n        myFixture.openFileInEditor(cargoProjectDirectory.findFileByRelativePath(\"src/main.rs\")!!)\n        val highlight = myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING)\n            .single { it.description == RsExternalLinterUtils.TEST_MESSAGE }\n        // Since 2023.2 `highlight.toolTip` is always wrapped into `html` tag\n        val toolTip = highlight.toolTip?.let { XmlStringUtil.stripHtml(it) }\n        assertEquals(tooltip.trimIndent().replace(\"\\n\", \"<br>\"), toolTip)\n    }"
+ ]
+}

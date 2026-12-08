@@ -1,0 +1,204 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsFullMacroArgumentCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsFullMacroArgumentCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n        struct FooBar;\n        foo! {\n            fn bar() {\n                F/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n        struct FooBar;\n        foo! {\n            fn bar() {\n                FooBar/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete struct from the same macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n        foo! {\n            struct FooBar;\n            fn bar() {\n                F/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n        foo! {\n            struct FooBar;\n            fn bar() {\n                FooBar/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item $($ rest:tt)*) => { $ i foo!($($ rest)*); };\n            () => {}\n        }\n        foo! {\n            struct FooBar;\n            fn bar() {\n                F/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item $($ rest:tt)*) => { $ i foo!($($ rest)*); };\n            () => {}\n        }\n        foo! {\n            struct FooBar;\n            fn bar() {\n                FooBar/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr, $ i:ident) => { fn foo() { $ e.$ i(); } };\n        }\n        struct Foo;\n        impl Foo { fn bar(&self) {} }\n        foo!(Foo, b/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr, $ i:ident) => { fn foo() { $ e.$ i(); } };\n        }\n        struct Foo;\n        impl Foo { fn bar(&self) {} }\n        foo!(Foo, bar(/*caret*/));\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method with a caret in the middle if the identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr, $ i:ident) => { fn foo() { $ e.$ i(); } };\n        }\n        struct Foo;\n        impl Foo { fn bar(&self) {} }\n        foo!(Foo, b/*caret*/ar);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ e:expr, $ i:ident) => { fn foo() { $ e.$ i(); } };\n        }\n        struct Foo;\n        impl Foo { fn bar(&self) {} }\n        foo!(Foo, bar(/*caret*/)ar);\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a macro call in type context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        struct FooBar;\n        type T = foo!(F/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        struct FooBar;\n        type T = foo!(FooBar/*caret*/);\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a macro call in statement context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            foo! {\n                fn bar() {\n                    F/*caret*/\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            foo! {\n                fn bar() {\n                    FooBar/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a macro call in expression context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            let a = foo!(\n                F/*caret*/\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            let a = foo!(\n                FooBar/*caret*/\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a macro call in pattern context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            let foo!(F/*caret*/) = FooBar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            struct FooBar;\n            let foo!(FooBar/*caret*/) = FooBar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

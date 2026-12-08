@@ -1,0 +1,307 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/MoveTypeConstraintToParameterListIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "MoveTypeConstraintToParameterListIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MoveTypeConstraintToParameterListIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test lifetimes and traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c, T, U>() /*caret*/where 'b: 'a, 'c:'a, T: Clone, U: Copy {} "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b: 'a, 'c: 'a, T: Clone, U: Copy>/*caret*/() {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics and traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<const N: usize, T, U, const M: usize>() /*caret*/where T: Clone, U: Copy {} "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<const N: usize, T: Clone, U: Copy, const M: usize>/*caret*/() {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c, 'd, T, U>() where /*caret*/'c: 'a + 'b, 'd: 'a + 'b, T: Clone + Copy, U: Copy + Debug {} "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c: 'a + 'b, 'd: 'a + 'b, T: Clone + Copy, U: Copy + Debug>/*caret*/() {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test divided bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c, 'd, T>() where 'd: 'a + 'b, /*caret*/'d: 'c, T: Clone + Copy, T: Debug {} "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c, 'd: 'a + 'b + 'c, T: Clone + Copy + Debug>/*caret*/() {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicate bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c: 'a, T: Clone>() where 'c: 'a + 'b, T: Clone + Copy/*caret*/ {} "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, 'c: 'a + 'b, T: Clone + Copy>/*caret*/() {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " type O<T> /*caret*/where T: Copy = Option<T>; "
+      },
+      {
+       "kind": "string",
+       "value": " type O<T: Copy>/*caret*/ = Option<T>; "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " impl<T> Foo<T> /*caret*/where T: Copy {} "
+      },
+      {
+       "kind": "string",
+       "value": " impl<T: Copy>/*caret*/ Foo<T> {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " trait Foo<T> /*caret*/where T: Copy {} "
+      },
+      {
+       "kind": "string",
+       "value": " trait Foo<T: Copy>/*caret*/ {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " struct Foo<T> /*caret*/where T: Copy { x: T } "
+      },
+      {
+       "kind": "string",
+       "value": " struct Foo<T: Copy>/*caret*/ { x: T } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " struct Foo<T>(T) /*caret*/where T: Copy; "
+      },
+      {
+       "kind": "string",
+       "value": " struct Foo<T: Copy>/*caret*/(T); "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " enum Foo<T> /*caret*/where T: Copy { X(T) } "
+      },
+      {
+       "kind": "string",
+       "value": " enum Foo<T: Copy>/*caret*/ { X(T) } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " struct Foo<T = i32> /*caret*/where T: Copy { x: T } "
+      },
+      {
+       "kind": "string",
+       "value": " struct Foo<T: Copy = i32>/*caret*/ { x: T } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a>() /*caret*/where T: Clone {}"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<T>() /*caret*/where 'b: 'a {}"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

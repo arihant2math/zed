@@ -1,0 +1,50 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsCodeFragmentCompletionTestBase.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsCodeFragmentCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        completionFixture = RsCodeFragmentCompletionTestFixture(myFixture, fragmentConstructor)\n        completionFixture.setUp()\n    }",
+  "override fun tearDown() {\n        completionFixture.tearDown()\n        super.tearDown()\n    }",
+  "protected fun checkContainsCompletion(@Language(\"Rust\") context: String, fragment: String, variant: String) {\n        completionFixture.checkContainsCompletion(Data(context, fragment), listOf(variant))\n    }",
+  "protected fun checkNotContainsCompletion(@Language(\"Rust\") context: String, fragment: String, variant: String) {\n        completionFixture.checkNotContainsCompletion(Data(context, fragment), setOf(variant))\n    }"
+ ],
+ "properties": [
+  "private lateinit var completionFixture: RsCodeFragmentCompletionTestFixture"
+ ],
+ "other_classes": [
+  {
+   "class": "RsCodeFragmentCompletionTestFixture",
+   "kind": "class",
+   "base_classes": [
+    "RsCompletionTestFixtureBase",
+    "BaseFixture"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "fixture"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun prepare(code: Data) {\n        val (context, fragment) = code\n        InlineFile(myFixture, context, \"main.rs\").withCaret()\n        check(\"<caret>\" in fragment) {\n            \"Please, add `<caret>` marker to\\n$fragment\"\n        }\n        val contextElement = myFixture.file.findElementAt(myFixture.caretOffset)?.parentOfType<RsElement>()!!\n        val codeFragment = fragmentConstructor(project, fragment, contextElement)\n        myFixture.configureFromExistingVirtualFile(codeFragment.virtualFile)\n    }"
+   ]
+  },
+  {
+   "class": "RsCodeFragmentCompletionTestFixture.Data",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

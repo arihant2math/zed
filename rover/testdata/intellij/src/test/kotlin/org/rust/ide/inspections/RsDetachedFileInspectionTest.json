@@ -1,0 +1,682 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsDetachedFileInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsDetachedFileInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDetachedFileInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test attached file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod foo;\n        //- foo.rs\n        /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            include!(\"foo.rs\");\n        //- foo.rs\n        /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test included file via macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            macro_rules! generate_include {\n                ($package: tt) => {\n                    include!($package);\n                };\n            }\n\n            generate_include!(\"foo.rs\");\n        //- foo.rs\n        /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix not available if no module is found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to a module"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix not available if module is not attached",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- mod.rs\n            fn test() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix not available if module is not in the same directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            fn test() {}\n        //- a/foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to a local mod file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a/mod.rs\n        //- a/foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a/mod.rs\n            /*caret*/mod foo;\n        //- a/foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to a parent mod file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to a.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a.rs\n        //- a/foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a.rs\n            /*caret*/mod foo;\n        //- a/foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to library root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            fn test() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            /*caret*/mod foo;\n\n            fn test() {}\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to binary root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            /*caret*/mod foo;\n\n            fn main() {}\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to selected module 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixWithMultipleModules",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- lib.rs\n            fn test() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            /*caret*/mod foo;\n\n            fn main() {}\n        //- lib.rs\n            fn test() {}\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "main.rs"
+      }
+     ],
+     "defined_in": "RsDetachedFileInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file to selected module 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixWithMultipleModules",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- lib.rs\n            fn test() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- lib.rs\n            /*caret*/mod foo;\n\n            fn test() {}\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      }
+     ],
+     "defined_in": "RsDetachedFileInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach module file 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixWithMultipleModules",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- lib.rs\n            fn test() {}\n        //- a/mod.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- lib.rs\n            /*caret*/mod a;\n\n            fn test() {}\n        //- a/mod.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      }
+     ],
+     "defined_in": "RsDetachedFileInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach module file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to mod.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a/mod.rs\n            fn foo() {}\n        //- a/b/mod.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- a/mod.rs\n            mod b;\n\n            fn foo() {}\n        //- a/b/mod.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file find existing mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n            mod foo;\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file multiple mod items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n            mod b;\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            mod a;\n            mod b;\n            mod foo;\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file find last existing mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            fn test1() {}\n\n            mod a;\n            mod b;\n\n            mod c;\n\n            fn test2() {}\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            fn test1() {}\n\n            mod a;\n            mod b;\n\n            mod c;\n            mod foo;\n\n            fn test2() {}\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file skip attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            #![allow(dead_code)]\n            #![feature(async_closure)]\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            #![allow(dead_code)]\n            #![feature(async_closure)]\n\n            mod foo;\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file skip attributes with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            //! foo\n            //! bar\n            #![allow(dead_code)]\n            #![feature(async_closure)]\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            //! foo\n            //! bar\n            #![allow(dead_code)]\n            #![feature(async_closure)]\n\n            mod foo;\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file skip comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            //! foo\n            //! bar\n        //- foo.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            //! foo\n            //! bar\n            mod foo;\n        //- foo.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attach file with keywork-like name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Attach file to main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            fn main() {}\n        //- macro.rs\n        <warning descr=\"File is not included in module tree, analysis is not available\"></warning>/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            mod r#macro;\n\n            fn main() {}\n        //- macro.rs\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code insight after attach",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@SkipTestWrapping // Investigate after enabling file-tree with wrapping\n    fun `test code insight after attach`() = checkFixByFileTreeWithoutHighlighting(\"Attach file to lib.rs\", \"\"\"\n    //- lib.rs\n        fn func() {}\n    //- foo.rs\n        fn main() {\n            super::func();\n        }        //^\n    \"\"\", \"\"\"\n    //- lib.rs\n        mod foo;\n\n        fn func() {}\n    //- foo.rs\n        fn main() {\n            super::func();\n        }        //^\n    \"\"\", preview = null).also {\n        val path = findElementInEditor<RsPath>()\n        val target = path.reference?.resolve()\n        check(target is RsFunction)\n        check(path.containingCrate == target.containingCrate)\n        check(myFixture.filterAvailableIntentions(\"Attach file to lib.rs\").isEmpty())\n    }"
+  },
+  {
+   "name": "test reload project fix",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EmptyTargetsDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path in testProject.files"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val file = testProject.file(path)\n            myFixture.testHighlighting(true, true, true, file)\n            myFixture.findSingleIntention(\"Reload project\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(EmptyTargetsDescriptor::class)\n    fun `test reload project fix`() {\n        val testProject = fileTreeFromText(\"\"\"\n        //- src/lib.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn fun() {}</warning>\n        //- src/main.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn main() {}</warning>\n        //- src/bin/additional_binary.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn main() {}</warning>\n        //- tests/test.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn test_fn() {}</warning>\n        //- examples/example.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn main() {}</warning>\n        //- benches/bench.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn bench_fn() {}</warning>\n        //- build.rs\n            <warning descr=\"File is not included in module tree, analysis is not available\">fn main() {}</warning>\n        \"\"\").create(myFixture)\n\n        for (path in testProject.files) {\n            val file = testProject.file(path)\n            myFixture.testHighlighting(true, true, true, file)\n            myFixture.findSingleIntention(\"Reload project\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkFixWithMultipleModules(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        moduleName: String\n    ) {\n        withMockModuleAttachSelector({ _, modules ->\n            modules.find { it.name == moduleName }\n        }) {\n            checkFixByFileTree(\"Attach file to a module\", before, after, preview = null)\n        }\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "EmptyTargetsDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun testCargoPackage(contentRoot: String, name: String): CargoWorkspaceData.Package {\n        return CargoWorkspaceData.Package(\n            id = \"$name 0.0.1\",\n            contentRootUrl = contentRoot,\n            name = name,\n            version = \"0.0.1\",\n            targets = emptyList(),\n            source = null,\n            origin = PackageOrigin.WORKSPACE,\n            edition = DEFAULT_EDITION_FOR_TESTS,\n            features = emptyMap(),\n            enabledFeatures = emptySet(),\n            cfgOptions = CfgOptions.EMPTY,\n            env = emptyMap(),\n            outDirUrl = null\n        )\n    }"
+   ]
+  }
+ ]
+}

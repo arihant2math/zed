@@ -1,0 +1,78 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlDependencyFeaturesReferenceProviderTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlDependencyFeaturesReferenceProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlResolveTestBase",
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test inline dependency feature",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            dep-lib = { version = \"0.1.0\", features = [\"feature_foo\"] }\n                                                       #^ /dep-lib/Cargo.toml\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test inline dependency feature`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            dep-lib = { version = \"0.1.0\", features = [\"feature_foo\"] }\n                                                       #^ /dep-lib/Cargo.toml\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test table dependency feature",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies.dep-lib]\n            version = \"0.1.0\"\n            features = [\"feature_foo\"]\n                        #^ /dep-lib/Cargo.toml\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test table dependency feature`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies.dep-lib]\n            version = \"0.1.0\"\n            features = [\"feature_foo\"]\n                        #^ /dep-lib/Cargo.toml\n        \"\"\")\n        dir(\"dep-lib\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [features]\n                feature_foo = []\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

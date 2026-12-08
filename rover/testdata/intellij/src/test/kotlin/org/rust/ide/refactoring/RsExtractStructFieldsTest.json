@@ -1,0 +1,1020 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsExtractStructFieldsTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsExtractStructFieldsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable on tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A(u32, u32/*caret*/);\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on empty block struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A { /*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32\n        }\n\n        impl A {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32\n        }\n\n        struct A {\n            s1: S1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep existing fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: i32,\n            c: bool\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            b: i32\n        }\n\n        struct A {\n            a: u32,\n            s1: S1,\n            c: bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field with same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "B"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n            a: u32\n        }\n\n        struct A {\n            b0: B,\n            b: u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: i32,\n            c: bool,\n            d: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "b"
+        },
+        {
+         "kind": "string",
+         "value": "c"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            b: i32,\n            c: bool\n        }\n\n        struct A {\n            a: u32,\n            s1: S1,\n            d: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep supported attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        struct A {\n            a: u32/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        struct S1 {\n            a: u32\n        }\n\n        #[derive(Debug, Clone)]\n        #[repr(C)]\n        struct A {\n            s1: S1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A<T, R> {\n            a: T,/*caret*/\n            b: R\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1<T> {\n            a: T\n        }\n\n        struct A<T, R> {\n            s1: S1<T>,\n            b: R\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A<'a, 'b> {\n            a: &'a u32,/*caret*/\n            b: &'b u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1<'a> {\n            a: &'a u32\n        }\n\n        struct A<'a, 'b> {\n            s1: S1<'a>,\n            b: &'b u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<S> {}\n        struct A<T, R> where T: Trait<R> {\n            a: T,/*caret*/\n            b: R\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<S> {}\n\n        struct S1<T, R> where T: Trait<R> {\n            a: T\n        }\n\n        struct A<T, R> where T: Trait<R> {\n            s1: S1<T, R>,\n            b: R\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility pub",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            pub a: u32,/*caret*/\n            pub(crate) b: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            pub a: u32,\n            pub(crate) b: u32\n        }\n\n        struct A {\n            pub s1: S1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility pub(crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            pub(crate) a: u32,/*caret*/\n            b: u32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            pub(crate) a: u32,\n            b: u32\n        }\n\n        struct A {\n            pub(crate) s1: S1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility broadest module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                struct A {\n                    pub(in crate::foo) a: u32,/*caret*/\n                    pub(in crate::foo::bar) b: u32\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                struct S1 {\n                    pub(in crate::foo) a: u32,\n                    pub(in crate::foo::bar) b: u32\n                }\n\n                struct A {\n                    pub(in test_package::foo) s1: S1\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32,\n            d: bool\n        }\n        fn foo() -> A {\n            A { a: 0, b: 1, c: 2, d: true }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "b"
+        },
+        {
+         "kind": "string",
+         "value": "c"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            b: u32,\n            c: u32\n        }\n\n        struct A {\n            a: u32,\n            s1: S1,\n            d: bool\n        }\n        fn foo() -> A {\n            A { a: 0, s1: S1 { b: 1, c: 2 }, d: true }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage last literal field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn foo() -> A {\n            A { a: 0, b: 1 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1\n        }\n        fn foo() -> A {\n            A { s1: S1 { a: 0, b: 1 } }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage with shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32,\n            d: bool\n        }\n        fn foo() -> A {\n            let b = 5;\n            A { a: 0, b, c: 2, d: true }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "b"
+        },
+        {
+         "kind": "string",
+         "value": "c"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            b: u32,\n            c: u32\n        }\n\n        struct A {\n            a: u32,\n            s1: S1,\n            d: bool\n        }\n        fn foo() -> A {\n            let b = 5;\n            A { a: 0, s1: S1 { b, c: 2 }, d: true }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage import new struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct A {\n                pub a: u32,/*caret*/\n            }\n        }\n        fn bar() -> foo::A {\n            foo::A { a: 0 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::S1;\n\n        mod foo {\n            pub struct S1 {\n                pub a: u32\n            }\n\n            pub struct A {\n                pub s1: S1,\n            }\n        }\n        fn bar() -> foo::A {\n            foo::A { s1: S1 { a: 0 } }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage dotdot all fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            A { ..foo() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            let a = foo();\n            A { s1: S1 { a: a.s1.a, b: a.s1.b }, ..a }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage dotdot let decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            let x = A { ..foo() };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            let a = foo();\n            let x = A { s1: S1 { a: a.s1.a, b: a.s1.b }, ..a };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage dotdot subset of fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            A { ..foo() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32\n        }\n\n        struct A {\n            s1: S1,\n            b: u32\n        }\n        fn foo() -> A { unimplemented!() }\n        fn bar() -> A {\n            let a = foo();\n            A { s1: S1 { a: a.s1.a }, ..a }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace literal usage dotdot path expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn bar(a: A) -> A {\n            A { ..a }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32\n        }\n\n        struct A {\n            s1: S1,\n            b: u32\n        }\n        fn bar(a: A) -> A {\n            A { s1: S1 { a: a.s1.a }, ..a }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace pat literal usage all fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32\n        }\n        fn foo(x: A) {\n            let A { a, b } = x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1\n        }\n        fn foo(x: A) {\n            let A { s1: S1 { a, b } } = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace pat literal usage subset of fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { a, b, c } = x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { s1: S1 { a, b }, c } = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace pat literal usage full rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { .. } = x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { s1: S1 { .. }, .. } = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace pat literal usage partial rest pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { a: foo, .. } = x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1,\n            c: u32\n        }\n        fn foo(x: A) {\n            let A { s1: S1 { a: foo, .. }, .. } = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace field usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A {\n            a: u32,/*caret*/\n            b: u32,\n            c: u32\n        }\n        fn foo(a: A) {\n            let x = a.a;\n            let y = a.b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "S1"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            a: u32,\n            b: u32\n        }\n\n        struct A {\n            s1: S1,\n            c: u32\n        }\n        fn foo(a: A) {\n            let x = a.s1.a;\n            let y = a.s1.b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace nested field usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n            x: u32\n        }\n        struct A {\n            a: u32,/*caret*/\n            b: B,\n            c: u32\n        }\n        fn foo(a: A) {\n            let x = a.b.x;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo"
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "b"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct B {\n            x: u32\n        }\n\n        struct Foo {\n            a: u32,\n            b: B\n        }\n\n        struct A {\n            foo: Foo,\n            c: u32\n        }\n        fn foo(a: A) {\n            let x = a.foo.b.x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsExtractStructFieldsTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doAvailableTest(\n        @Language(\"Rust\") before: String,\n        structName: String,\n        selected: List<String>,\n        @Language(\"Rust\") after: String\n    ) {\n        withMockStructMemberChooserUi(object : StructMemberChooserUi {\n            override fun selectMembers(\n                project: Project,\n                all: List<RsStructMemberChooserObject>\n            ): List<RsStructMemberChooserObject> {\n                return all.filter { it.member.argumentIdentifier in selected }\n            }\n        }) {\n            withMockExtractFieldsUi(object : ExtractFieldsUi {\n                override fun selectStructName(project: Project): String = structName\n            }) {\n                checkEditorAction(before, after, \"Rust.RsExtractStructFields\")\n            }\n        }\n    }",
+  "private fun doUnavailableTest(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent()).withCaret()\n        myFixture.launchAnAction(\"Rust.RsExtractStructFields\", shouldBeEnabled = false)\n    }"
+ ]
+}

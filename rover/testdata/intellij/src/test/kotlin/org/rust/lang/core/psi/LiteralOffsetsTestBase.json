@@ -1,0 +1,13 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/LiteralOffsetsTestBase.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "LiteralOffsetsTestBase",
+ "kind": "abstract class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest() {\n        val offsets = constructor(\n            LeafPsiElement(\n                type,\n                text.replace(\"|\", \"\")\n            )\n        )\n        val expected = makeOffsets(text)\n        Assert.assertEquals(expected, offsets)\n    }",
+  "private fun makeOffsets(text: String): LiteralOffsets {\n        val parts = text.split('|')\n        assert(parts.size == 5)\n        val prefixEnd = parts[0].length\n        val openDelimEnd = prefixEnd + parts[1].length\n        val valueEnd = openDelimEnd + parts[2].length\n        val closeDelimEnd = valueEnd + parts[3].length\n        val suffixEnd = closeDelimEnd + parts[4].length\n        return LiteralOffsets.fromEndOffsets(\n            prefixEnd,\n            openDelimEnd,\n            valueEnd,\n            closeDelimEnd,\n            suffixEnd\n        )\n    }"
+ ]
+}

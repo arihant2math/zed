@@ -1,0 +1,205 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/resolve/CargoTomlPathResolveTest.kt",
+ "package": "org.rust.toml.resolve",
+ "class": "CargoTomlPathResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlResolveTestBase",
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test workspace members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [ \"foo\" ]\n                         #^ foo\n        \"\"\")\n        dir(\"foo\") {}\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace members`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [ \"foo\" ]\n                         #^ foo\n        \"\"\")\n        dir(\"foo\") {}\n    }"
+  },
+  {
+   "name": "test default workspace members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            default-members = [ \"foo\" ]\n                                  #^ foo\n        \"\"\")\n        dir(\"foo\") {}\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test default workspace members`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            default-members = [ \"foo\" ]\n                                  #^ foo\n        \"\"\")\n        dir(\"foo\") {}\n    }"
+  },
+  {
+   "name": "test package workspace path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        dir(\"foo\") {}\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                workspace = \"../foo\"\n                                #^ foo\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test package workspace path`() = doResolveTest<TomlLiteral> {\n        dir(\"foo\") {}\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                workspace = \"../foo\"\n                                #^ foo\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [lib]\n            path = \"foo/lib.rs\"\n                          #^ foo/lib.rs\n        \"\"\")\n        dir(\"foo\") {\n            rust(\"lib.rs\", \"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 1`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [lib]\n            path = \"foo/lib.rs\"\n                          #^ foo/lib.rs\n        \"\"\")\n        dir(\"foo\") {\n            rust(\"lib.rs\", \"\")\n        }\n    }"
+  },
+  {
+   "name": "test path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [[bin]]\n            path = \"foo/bar.rs\"\n                          #^ foo/bar.rs\n        \"\"\")\n        dir(\"foo\") {\n            rust(\"bar.rs\", \"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 2`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [[bin]]\n            path = \"foo/bar.rs\"\n                          #^ foo/bar.rs\n        \"\"\")\n        dir(\"foo\") {\n            rust(\"bar.rs\", \"\")\n        }\n    }"
+  },
+  {
+   "name": "test path 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies]\n            bar = { path = \"foo/bar\" }\n                                #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 3`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies]\n            bar = { path = \"foo/bar\" }\n                                #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+  },
+  {
+   "name": "test path 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies.bar]\n            path = \"foo/bar\"\n                       #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 4`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [dependencies.bar]\n            path = \"foo/bar\"\n                       #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+  },
+  {
+   "name": "test path 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [patch.crates-io]\n            bar = { path = 'foo/bar' }\n                                #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path 5`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [patch.crates-io]\n            bar = { path = 'foo/bar' }\n                                #^ foo/bar\n        \"\"\")\n        dir(\"foo\") {\n            dir(\"bar\") {}\n        }\n    }"
+  },
+  {
+   "name": "test build path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doResolveTest",
+     "type_args": [
+      "TomlLiteral"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            build = '''build.rs'''\n                       #^ build.rs\n        \"\"\")\n        rust(\"build.rs\", \"\")\n    }"
+      }
+     ],
+     "defined_in": "CargoTomlResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build path`() = doResolveTest<TomlLiteral> {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            build = '''build.rs'''\n                       #^ build.rs\n        \"\"\")\n        rust(\"build.rs\", \"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

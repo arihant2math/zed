@@ -1,0 +1,58 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoTomlGotoSuperHandlerTest.kt",
+ "package": "org.rust.toml",
+ "class": "CargoTomlGotoSuperHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test go from a crate root to cargo toml",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*caret*/fn main() {}\n\n    //- Cargo.toml\n        [package]\n        name = \"example\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Cargo.toml"
+      }
+     ],
+     "defined_in": "CargoTomlGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test go from package cargo toml to workspace cargo toml",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- Cargo.toml\n        /*caret*/[package]\n        name = \"example\"\n    //- workspace/Cargo.toml\n        [workspace]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "workspace/Cargo.toml"
+      }
+     ],
+     "defined_in": "CargoTomlGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkNavigationInFiles(fileTreeText: String, expectedFilePath: String) {\n        fileTreeFromText(fileTreeText).createAndOpenFileWithCaretMarker()\n        myFixture.performEditorAction(\"GotoSuperMethod\")\n        val file = FileEditorManager.getInstance(project)\n            .selectedTextEditor\n            ?.document\n            ?.virtualFile!!\n        check(file.path.endsWith(expectedFilePath)) { \"Expected `$expectedFilePath`, actual `${file.path}`\" }\n    }"
+ ]
+}

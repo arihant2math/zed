@@ -1,0 +1,729 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsAutoIndentMacrosTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsAutoIndentMacrosTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test macro call argument one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {/*caret*/}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! (/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! (\n            /*caret*/\n        );\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! [/*caret*/];\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! [\n            /*caret*/\n        ];\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument two lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {/*caret*/foo}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            /*caret*/foo}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument tt one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            {/*caret*/}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            {\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument tt one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            (/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            (\n                /*caret*/\n            )\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument tt one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            [/*caret*/]\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            [\n                /*caret*/\n            ]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call argument tt one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            {/*caret*/foo}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            {\n                /*caret*/foo}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition body one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {/*caret*/}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition body one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo (/*caret*/);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo (\n            /*caret*/\n        );\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition body one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo [/*caret*/];\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo [\n            /*caret*/\n        ];\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition body two lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition body one line with extra tokens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {/*caret*/() => {}}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            /*caret*/() => {}}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (/*caret*/) => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                /*caret*/\n            ) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            {/*caret*/} => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            {\n                /*caret*/\n            } => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            [/*caret*/] => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            [\n                /*caret*/\n            ] => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (/*caret*/foo) => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                /*caret*/foo) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {/*caret*/}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => (/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => (\n                /*caret*/\n            )\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => [/*caret*/]\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => [\n                /*caret*/\n            ]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {/*caret*/foo}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                /*caret*/foo}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {/*caret*/}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    /*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                (/*caret*/)\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                (\n                    /*caret*/\n                )\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                [/*caret*/]\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                [\n                    /*caret*/\n                ]\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {/*caret*/foo}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    /*caret*/foo}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt 2 one line braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    {/*caret*/}\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    {\n                        /*caret*/\n                    }\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt 2 one line parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    (/*caret*/)\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    (\n                        /*caret*/\n                    )\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt 2 one line brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    [/*caret*/]\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    [\n                        /*caret*/\n                    ]\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body tt 2 one line with extra token",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    {/*caret*/foo}\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                {\n                    {\n                        /*caret*/foo}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern between tokens 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                foo/*caret*/\n                bar\n            ) => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                foo\n                /*caret*/\n                bar\n            ) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case pattern between tokens 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                foo/*caret*/bar\n                baz\n            ) => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (\n                foo\n                /*caret*/bar\n                baz\n            ) => {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body between tokens 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                foo/*caret*/\n                bar\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                foo\n                /*caret*/\n                bar\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition case body between tokens 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                foo/*caret*/bar\n                baz\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {\n                foo\n                /*caret*/bar\n                baz\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

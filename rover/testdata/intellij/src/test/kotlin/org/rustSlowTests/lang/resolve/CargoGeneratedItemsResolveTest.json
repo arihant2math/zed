@@ -1,0 +1,214 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/lang/resolve/CargoGeneratedItemsResolveTest.kt",
+ "package": "org.rustSlowTests.lang.resolve",
+ "class": "CargoGeneratedItemsResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ExpandMacros"
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test include in workspace project",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include in workspace project`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            rust(\"build.rs\", BUILD_RS)\n            dir(\"src\") {\n                rust(\"main.rs\", MAIN_RS)\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test do not overflow stack 1",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test do not overflow stack 1`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs::File;\n                use std::io::Write;\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let dest_path = Path::new(&out_dir).join(\"main.rs\");\n                    let mut f = File::create(&dest_path).unwrap();\n\n                    f.write_all(b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\",\n                    ).unwrap();\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(env!(\"OUT_DIR\"), \"/main.rs\"));\n\n                    fn main() {\n                        println!(\"{}\", message());\n                                        //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test do not overflow stack 2",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test do not overflow stack 2`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"intellij-rust-test-1\",\n                    \"intellij-rust-test-2\"\n                ]\n            \"\"\")\n            dir(\"intellij-rust-test-1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"intellij-rust-test-1\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                \"\"\")\n                rust(\"build.rs\", \"\"\"\n                    use std::env;\n                    use std::fs::File;\n                    use std::io::Write;\n                    use std::path::Path;\n\n                    fn main() {\n                        let out_dir = env::var(\"OUT_DIR\").unwrap();\n                        let dest_path = Path::new(&out_dir).join(\"lib.rs\");\n                        let mut f = File::create(&dest_path).unwrap();\n\n                        f.write_all(b\"\n                            pub fn message() -> &'static str {\n                                \\\"Hello, World!\\\"\n                            }\",\n                        ).unwrap();\n                    }\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        include!(concat!(env!(\"OUT_DIR\"), \"/lib.rs\"));\n\n                        fn main() {\n                            println!(\"{}\", message());\n                                            //^\n                        }\n                    \"\"\")\n                }\n            }\n            dir(\"intellij-rust-test-2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"intellij-rust-test-2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                rust(\"build.rs\", \"\"\"\n                    use std::env;\n                    use std::fs::File;\n                    use std::path::Path;\n\n                    fn main() {\n                        let out_dir = env::var(\"OUT_DIR\").unwrap();\n                        let dest_path = Path::new(&out_dir).join(\"lib.rs\");\n                        let mut f = File::create(&dest_path).unwrap();\n                    }\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        include!(concat!(env!(\"OUT_DIR\"), \"/lib.rs\"));\n                    \"\"\")\n                }\n            }\n        }.checkReferenceIsResolved<RsPath>(\"intellij-rust-test-1/src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test include in dependency",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include in dependency`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                code-generation-example = \"0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn main() {\n                        println!(\"{}\", code_generation_example::message());\n                                                               //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test include with build script info with invalid code",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "Registry.is",
+       "args": [
+        {
+         "kind": "string",
+         "value": "org.rust.cargo.evaluate.build.scripts.wrapper"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test include with build script info with invalid code`() {\n        assertTrue(Registry.`is`(\"org.rust.cargo.evaluate.build.scripts.wrapper\"))\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                code-generation-example = \"0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn main() {\n                        println!(\"{}\", code_generation_example::message());\n                                                               //^\n                        some syntax errors here\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test generated cfg option",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated cfg option`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(has_generated_feature))]\n                    mod disabled;\n                    #[cfg(has_generated_feature)]\n                    mod enabled;\n\n                    #[cfg(not(has_generated_feature))]\n                    pub use disabled::function_under_cfg;\n                    #[cfg(has_generated_feature)]\n                    pub use enabled::function_under_cfg;\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"'has_generated_feature' is disabled\")\n                    }\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"'has_generated_feature' is enabled\")\n                    }\n                \"\"\")\n            }\n\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-cfg=has_generated_feature\");\n                }\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.path)\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n                    use foo::function_under_cfg;\n                    fn main() {\n                        function_under_cfg();\n                              //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test generated feature",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated feature`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(feature = \"generated_feature\"))]\n                    mod disabled;\n                    #[cfg(feature = \"generated_feature\")]\n                    mod enabled;\n\n                    #[cfg(not(feature = \"generated_feature\"))]\n                    pub use disabled::function_under_feature;\n                    #[cfg(feature = \"generated_feature\")]\n                    pub use enabled::function_under_feature;\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_feature() {\n                        println!(\"'generated_feature' is disabled\")\n                    }\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_feature() {\n                        println!(\"'generated_feature' is enabled\")\n                    }\n                \"\"\")\n            }\n\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-cfg=feature=\\\"generated_feature\\\"\");\n                }\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.path)\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n                    use foo::function_under_feature;\n                    fn main() {\n                        function_under_feature();\n                              //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test custom generated feature",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test custom generated feature`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(generated_feature_key = \"generated_feature_value\"))]\n                    mod disabled;\n                    #[cfg(generated_feature_key = \"generated_feature_value\")]\n                    mod enabled;\n\n                    #[cfg(not(generated_feature_key = \"generated_feature_value\"))]\n                    pub use disabled::function_under_custom_feature;\n                    #[cfg(generated_feature_key = \"generated_feature_value\")]\n                    pub use enabled::function_under_custom_feature;\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_custom_feature() {\n                        println!(\"custom generated feature is disabled\")\n                    }\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_custom_feature() {\n                        println!(\"custom generated feature is enabled\")\n                    }\n                \"\"\")\n            }\n\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-cfg=generated_feature_key=\\\"generated_feature_value\\\"\");\n                }\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.path)\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n                    use foo::function_under_custom_feature;\n                    fn main() {\n                        function_under_custom_feature();\n                              //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test generated cfg option with the same name as compiler one",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated cfg option with the same name as compiler one`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(windows))]\n                    mod disabled;\n                    #[cfg(windows)]\n                    mod enabled;\n\n                    #[cfg(not(windows))]\n                    pub use disabled::function_under_cfg;\n                    #[cfg(windows)]\n                    pub use enabled::function_under_cfg;\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"custom generated cfg option is disabled\")\n                    }\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"custom generated cfg option is enabled\")\n                    }\n                \"\"\")\n            }\n\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-cfg=windows\");\n                }\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.path)\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n                    use foo::function_under_cfg;\n                    fn main() {\n                        function_under_cfg();\n                              //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test generated custom feature with the same name as compiler one",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated custom feature with the same name as compiler one`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(target_family = \"windows\"))]\n                    mod disabled;\n                    #[cfg(target_family = \"windows\")]\n                    mod enabled;\n\n                    #[cfg(not(target_family = \"windows\"))]\n                    pub use disabled::function_under_cfg;\n                    #[cfg(target_family = \"windows\")]\n                    pub use enabled::function_under_cfg;\n                \"\"\")\n                rust(\"disabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"custom generated cfg option is disabled\")\n                    }\n                \"\"\")\n                rust(\"enabled.rs\", \"\"\"\n                    pub fn function_under_cfg() {\n                        println!(\"custom generated cfg option is enabled\")\n                    }\n                \"\"\")\n            }\n\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-cfg=target_family=\\\"windows\\\"\");\n                }\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.path)\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n                    use foo::function_under_cfg;\n                    fn main() {\n                        function_under_cfg();\n                              //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/enabled.rs\")\n    }"
+  },
+  {
+   "name": "test generated environment variables",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated environment variables`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(\"foo/\", env!(\"GENERATED_ENV_DIR\"), \"/hello.rs\"));\n                    fn main() {\n                        hello();\n                         //^\n                    }\n                \"\"\")\n                dir(\"foo\") {\n                    dir(\"bar\") {\n                        rust(\"hello.rs\", \"\"\"\n                            fn hello() {\n                                println!(\"Hello!\");\n                            }\n                        \"\"\")\n                    }\n                }\n            }\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    println!(\"cargo:rustc-env=GENERATED_ENV_DIR=bar\");\n                }\n            \"\"\")\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../foo/bar/hello.rs\")\n    }"
+  },
+  {
+   "name": "test generated environment variables 2",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated environment variables 2`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(env!(\"GENERATED_ENV_DIR\"), \"/hello.rs\"));\n                    fn main() {\n                        println!(\"{}\", message());\n                                       //^\n                    }\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs;\n                use std::fs::File;\n                use std::io::Write;\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let gen_dir = Path::new(&out_dir).join(\"gen\");\n                    if !gen_dir.exists() {\n                        fs::create_dir(&gen_dir).unwrap();\n                    }\n                    let dest_path = gen_dir.join(\"hello.rs\");\n                    generate_file(&dest_path, b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\n                    \");\n                    println!(\"cargo:rustc-env=GENERATED_ENV_DIR={}\", gen_dir.display());\n                }\n\n                fn generate_file<P: AsRef<Path>>(path: P, text: &[u8]) {\n                    let mut f = File::create(path).unwrap();\n                    f.write_all(text).unwrap()\n                }\n            \"\"\")\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../gen/hello.rs\")\n    }"
+  },
+  {
+   "name": "test include without file name in literal",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include without file name in literal`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(env!(\"GENERATED_ENV_FILE\"));\n                    fn main() {\n                        println!(\"{}\", message());\n                                       //^\n                    }\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs;\n                use std::fs::File;\n                use std::io::Write;\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let gen_dir = Path::new(&out_dir).join(\"gen\");\n                    if !gen_dir.exists() {\n                        fs::create_dir(&gen_dir).unwrap();\n                    }\n                    let dest_path = gen_dir.join(\"hello.rs\");\n                    generate_file(&dest_path, b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\n                    \");\n                    println!(\"cargo:rustc-env=GENERATED_ENV_FILE={}\", dest_path.display());\n                }\n\n                fn generate_file<P: AsRef<Path>>(path: P, text: &[u8]) {\n                    let mut f = File::create(path).unwrap();\n                    f.write_all(text).unwrap()\n                }\n            \"\"\")\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../gen/hello.rs\")\n    }"
+  },
+  {
+   "name": "test include without file name in literal 2",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include without file name in literal 2`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(env!(\"OUT_DIR\"), \"/hello\", \".rs\"));\n                    fn main() {\n                        println!(\"{}\", message());\n                                       //^\n                    }\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs::File;\n                use std::io::Write;\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let dest_path = Path::new(&out_dir).join(\"hello.rs\");\n                    let mut f = File::create(&dest_path).unwrap();\n\n                    f.write_all(b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\",\n                    ).unwrap();\n                }\n            \"\"\")\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test do not fail on compilation error",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test do not fail on compilation error`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    pub mod bar;\n                    fn main() {\n                        println!(\"{}\", bar::message());\n                                            //^\n                    }\n                \"\"\")\n                rust(\"bar.rs\", \"\"\"\n                    pub fn message() -> String { } // compilation error\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../src/bar.rs\")\n    }"
+  },
+  {
+   "name": "test panic in workspace build script",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test panic in workspace build script`() {\n        buildProject {\n            dir(\"local_dep\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"local_dep\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                rust(\"build.rs\", BUILD_RS)\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        include!(concat!(env!(\"OUT_DIR\"), \"/hello.rs\"));\n                    \"\"\")\n                }\n            }\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                # Build dependency is used here to commit compilation order\n                # and make cargo compile `local_dep` strictly before `build.rs`\n                [build-dependencies]\n                local_dep = { path = \"local_dep\" }\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    panic!(\"Build script panic {}\", local_dep::message());\n                                                              //^\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"build.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test custom target directory location",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test custom target directory location`() {\n        val customTargetDir = tempDirFixture.getFile(\".\")!!.path\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", MAIN_RS)\n            }\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target-dir = \"$customTargetDir\"\n                \"\"\")\n            }\n            rust(\"build.rs\", BUILD_RS)\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test workspace with package",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test workspace with package`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test-1\"\n                version = \"0.1.0\"\n                authors = []\n\n                [workspace]\n                members = [\"intellij-rust-test-2\"]\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"fn main() {}\")\n            }\n            dir(\"intellij-rust-test-2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"intellij-rust-test-2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", MAIN_RS)\n                }\n                rust(\"build.rs\", BUILD_RS)\n            }\n        }.checkReferenceIsResolved<RsPath>(\"intellij-rust-test-2/src/main.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test generated impl block",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test generated impl block`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(env!(\"OUT_DIR\"), \"/hello.rs\"));\n\n                    fn main() {\n                        Hello.hello();\n                    }          //^\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                use std::{fs, path, env};\n\n                fn main() {\n                    let content = \"\\\n                    pub struct Hello;\n                    impl Hello {\n                        pub fn hello(&self) {\n                            println!(\\\"Hello!\\\");\n                        }\n                    }\n                    \";\n\n                    let out_dir = env::var_os(\"OUT_DIR\").unwrap();\n                    let path = path::Path::new(&out_dir).join(\"hello.rs\");\n                    fs::write(&path, content).unwrap();\n                }\n            \"\"\")\n        }.checkReferenceIsResolved<RsMethodCall>(\"src/main.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test crate with examples only",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test crate with examples only`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"examples\") {\n                rust(\"foo.rs\", MAIN_RS)\n            }\n            rust(\"build.rs\", BUILD_RS)\n        }.checkReferenceIsResolved<RsPath>(\"examples/foo.rs\", toFile = \".../hello.rs\")\n    }"
+  },
+  {
+   "name": "test include large generated file",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include large generated file`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs::File;\n                use std::io::{Seek, Write};\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let dest_path = Path::new(&out_dir).join(\"hello.rs\");\n                    let mut f = File::create(&dest_path).unwrap();\n\n                    let payload = b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\";\n                    f.write_all(payload).unwrap();\n                    let mut size = payload.len();\n                    while size < 4 * 1024 * 1024 {\n                        let garbage = b\"// Some comments that should bloat the file size\\n\";\n                        f.write_all(garbage).unwrap();\n                        size += garbage.len();\n                    }\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", MAIN_RS)\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test include large generated file in a subdirectory",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test include large generated file in a subdirectory`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs::{create_dir, File};\n                use std::io::{Seek, Write};\n                use std::path::Path;\n\n                fn main() {\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let dest_path = Path::new(&out_dir).join(\"foo\").join(\"hello.rs\");\n                    create_dir(dest_path.parent().unwrap()).unwrap();\n                    let mut f = File::create(&dest_path).unwrap();\n\n                    let payload = b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\";\n                    f.write_all(payload).unwrap();\n                    let mut size = payload.len();\n                    while size < 4 * 1024 * 1024 {\n                        let garbage = b\"// Some comments that should bloat the file size\\n\";\n                        f.write_all(garbage).unwrap();\n                        size += garbage.len();\n                    }\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    include!(concat!(env!(\"OUT_DIR\"), \"/foo/hello.rs\"));\n                    fn main() {\n                        println!(\"{}\", message());\n                                       //^\n                    }\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test rustc invoked from a build script is not always succeed during sync",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test rustc invoked from a build script is not always succeed during sync`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            rust(\"build.rs\", \"\"\"\n                use std::env;\n                use std::fs;\n                use std::fs::File;\n                use std::io::Write;\n                use std::path::Path;\n                use std::process::{Command, ExitStatus, Stdio};\n                use std::str;\n\n                const PROBE: &str = r#\"\n                    pub fn foo() { There is a syntax error here. }\n                \"#;\n\n                fn main() {\n                    match compile_probe() {\n                        Some(status) if status.success() => panic!(\"The probe must not succeed\"),\n                        None => panic!(\"Unknown failure\"),\n                        _ => {}\n                    }\n\n                    let out_dir = env::var(\"OUT_DIR\").unwrap();\n                    let dest_path = Path::new(&out_dir).join(\"hello.rs\");\n                    let mut f = File::create(&dest_path).unwrap();\n\n                    f.write_all(b\"\n                        pub fn message() -> &'static str {\n                            \\\"Hello, World!\\\"\n                        }\",\n                    ).unwrap();\n                }\n\n                fn compile_probe() -> Option<ExitStatus> {\n                    let rustc = env::var_os(\"RUSTC\")?;\n                    let out_dir = env::var_os(\"OUT_DIR\")?;\n                    let probefile = Path::new(&out_dir).join(\"probe.rs\");\n                    fs::write(&probefile, PROBE).ok()?;\n\n                    // Make sure to pick up Cargo rustc configuration.\n                    let mut cmd = if let Some(wrapper) = env::var_os(\"RUSTC_WRAPPER\") {\n                        let mut cmd = Command::new(wrapper);\n                        // The wrapper's first argument is supposed to be the path to rustc.\n                        cmd.arg(rustc);\n                        cmd\n                    } else {\n                        Command::new(rustc)\n                    };\n\n                    cmd.stderr(Stdio::null())\n                        .arg(\"--crate-name=probe\")\n                        .arg(\"--crate-type=lib\")\n                        .arg(\"--emit=metadata\")\n                        .arg(\"--out-dir\")\n                        .arg(out_dir)\n                        .arg(probefile);\n\n                    if let Some(target) = env::var_os(\"TARGET\") {\n                        cmd.arg(\"--target\").arg(target);\n                    }\n\n                    // If Cargo wants to set RUSTFLAGS, use that.\n                    if let Ok(rustflags) = env::var(\"CARGO_ENCODED_RUSTFLAGS\") {\n                        if !rustflags.is_empty() {\n                            for arg in rustflags.split('\\x1f') {\n                                cmd.arg(arg);\n                            }\n                        }\n                    }\n\n                    cmd.status().ok()\n                }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", MAIN_RS)\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        tempDirFixture.setUp()\n    }",
+  "override fun tearDown() {\n        tempDirFixture.tearDown()\n        super.tearDown()\n    }",
+  "override fun shouldContainTempFiles(): Boolean = false"
+ ],
+ "properties": [
+  "private val tempDirFixture = TempDirTestFixtureImpl()",
+  "@Language(\"Rust\")\n        private const val MAIN_RS = \"\"\"\n            include!(concat!(env!(\"OUT_DIR\"), \"/hello.rs\"));\n            fn main() {\n                println!(\"{}\", message());\n                               //^\n            }\n        \"\"\"",
+  "@Language(\"Rust\")\n        private const val BUILD_RS = \"\"\"\n            use std::env;\n            use std::fs::File;\n            use std::io::Write;\n            use std::path::Path;\n\n            fn main() {\n                let out_dir = env::var(\"OUT_DIR\").unwrap();\n                let dest_path = Path::new(&out_dir).join(\"hello.rs\");\n                let mut f = File::create(&dest_path).unwrap();\n\n                f.write_all(b\"\n                    pub fn message() -> &'static str {\n                        \\\"Hello, World!\\\"\n                    }\",\n                ).unwrap();\n            }\n        \"\"\""
+ ]
+}

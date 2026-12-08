@@ -1,0 +1,533 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddImportIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddImportIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddImportIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not available in use statements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n        use foo::/*caret*/Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for unresolved paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo::/*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for leaf paths 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n        use foo::Foo;\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available for leaf paths 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            /*caret*/foo::Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test basic import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            foo::/*caret*/Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo<'a, T>(pub &'a T);\n        }\n\n        fn main() {\n            foo::/*caret*/Foo::<'_, u32>(&1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo<'a, T>(pub &'a T);\n        }\n\n        fn main() {\n            /*caret*/Foo::<'_, u32>(&1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep nested type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo<T>(pub T);\n        }\n\n        fn main() {\n            foo::/*caret*/Foo::<foo::Foo<u32>>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo<T>(pub T);\n        }\n\n        fn main() {\n            /*caret*/Foo::<Foo<u32>>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            a::b::c::/*caret*/Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::b::c::Foo;\n\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            a::b::/*caret*/c::Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::b::c;\n\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            /*caret*/c::Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use a::b;\n\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            b::c::/*caret*/Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::b;\n        use b::c::Foo;\n\n        mod a {\n            pub mod b {\n                pub mod c {\n                    pub struct Foo;\n                }\n            }\n        }\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call without an owner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn new() {}\n        }\n\n        fn main() {\n            foo::/*caret*/new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::new;\n\n        mod foo {\n            pub fn new() {}\n        }\n\n        fn main() {\n            /*caret*/new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with an owner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n            impl Foo {\n                pub fn new() -> Self { Foo }\n            }\n        }\n\n        fn main() {\n            foo::Foo::/*caret*/new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo;\n            impl Foo {\n                pub fn new() -> Self { Foo }\n            }\n        }\n\n        fn main() {\n            Foo::/*caret*/new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub mod b {\n                pub mod c {\n\n                }\n            }\n        }\n\n        fn main() {\n            a::b::/*caret*/c;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::b;\n\n        mod a {\n            pub mod b {\n                pub mod c {\n\n                }\n            }\n        }\n\n        fn main() {\n            b::/*caret*/c;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub const CONST: u32 = 0;\n        }\n\n        fn main() {\n            a::/*caret*/CONST;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::CONST;\n\n        mod a {\n            pub const CONST: u32 = 0;\n        }\n\n        fn main() {\n            /*caret*/CONST;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub trait Trait {}\n        }\n\n        fn main() {\n            let _: &a::/*caret*/Trait;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::Trait;\n\n        mod a {\n            pub trait Trait {}\n        }\n\n        fn main() {\n            let _: &/*caret*/Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub type Type = ();\n        }\n\n        fn main() {\n            let _: a::/*caret*/Type;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::Type;\n\n        mod a {\n            pub type Type = ();\n        }\n\n        fn main() {\n            let _: /*caret*/Type;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub enum Enum { V1 }\n        }\n\n        fn main() {\n            let _: a::/*caret*/Enum;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::Enum;\n\n        mod a {\n            pub enum Enum { V1 }\n        }\n\n        fn main() {\n            let _: /*caret*/Enum;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub enum Enum { V1 }\n        }\n\n        fn main() {\n            a::Enum::/*caret*/V1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use a::Enum::V1;\n\n        mod a {\n            pub enum Enum { V1 }\n        }\n\n        fn main() {\n            /*caret*/V1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import if same name exists in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n\n        struct Foo;\n\n        fn main() {\n            foo::/*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shorten path if import already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            foo::/*caret*/Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import if same name exists in a different namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub const Foo: u32 = 0;\n        }\n\n        struct Foo {}\n\n        fn main() {\n            foo::/*caret*/Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub const Foo: u32 = 0;\n        }\n\n        struct Foo {}\n\n        fn main() {\n            /*caret*/Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            foo::/*caret*/Foo;\n            foo::Foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            /*caret*/Foo;\n            Foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage inside module",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub struct Bar;\n            }\n\n            fn f1() {\n                bar::/*caret*/Bar;\n            }\n            fn f2() {\n                bar::Bar;\n            }\n        }\n\n        fn f3() {\n            foo::bar::Bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use bar::Bar;\n\n            pub mod bar {\n                pub struct Bar;\n            }\n\n            fn f1() {\n                /*caret*/Bar;\n            }\n            fn f2() {\n                Bar;\n            }\n        }\n\n        fn f3() {\n            foo::bar::Bar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage different path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar;\n        use foo::bar::baz;\n\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct S;\n                }\n            }\n        }\n\n        fn main() {\n            foo::bar::baz::/*caret*/S;\n            bar::baz::S;\n            baz::S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar;\n        use foo::bar::baz;\n        use foo::bar::baz::S;\n\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct S;\n                }\n            }\n        }\n\n        fn main() {\n            S;\n            S;\n            S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace usage different path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar;\n        use foo::bar::baz;\n\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct S;\n                }\n            }\n        }\n\n        fn main() {\n            foo::bar::/*caret*/baz::S;\n            bar::baz::S;\n            baz::S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar;\n        use foo::bar::baz;\n\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct S;\n                }\n            }\n        }\n\n        fn main() {\n            /*caret*/baz::S;\n            baz::S;\n            baz::S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

@@ -1,0 +1,180 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/producers/ExecutableRunConfigurationProducerTest.kt",
+ "package": "org.rust.cargo.runconfig.producers",
+ "class": "ExecutableRunConfigurationProducerTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationProducerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test executable producer works for bin",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"hello\", \"src/main.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFile"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test executable producer works for bin`() {\n        testProject {\n            bin(\"hello\", \"src/main.rs\").open()\n        }\n        checkOnTopLevel<RsFile>()\n    }"
+  },
+  {
+   "name": "test executable producer works for example",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            example(\"hello\", \"example/hello.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test executable producer works for example`() {\n        testProject {\n            example(\"hello\", \"example/hello.rs\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test executable producer disabled for lib",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            lib(\"hello\", \"src/lib.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnLeaf",
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test executable producer disabled for lib`() {\n        testProject {\n            lib(\"hello\", \"src/lib.rs\").open()\n        }\n        checkOnLeaf()\n    }"
+  },
+  {
+   "name": "test executable producer remembers context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"foo\", \"bin/foo.rs\")\n            bin(\"bar\", \"bin/bar.rs\")\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bin/foo.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "openFileInEditor",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bin/bar.rs"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "doTestRemembersContext",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoExecutableRunConfigurationProducer",
+       "args": []
+      },
+      {
+       "kind": "code",
+       "text": "ctx1"
+      },
+      {
+       "kind": "code",
+       "text": "ctx2"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test executable producer remembers context`() {\n        testProject {\n            bin(\"foo\", \"bin/foo.rs\")\n            bin(\"bar\", \"bin/bar.rs\")\n        }\n\n        openFileInEditor(\"bin/foo.rs\")\n        val ctx1 = myFixture.file\n        openFileInEditor(\"bin/bar.rs\")\n        val ctx2 = myFixture.file\n        doTestRemembersContext(CargoExecutableRunConfigurationProducer(), ctx1, ctx2)\n    }"
+  },
+  {
+   "name": "test executable configuration uses default environment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            bin(\"hello\", \"src/main.rs\").open()\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "modifyTemplateConfiguration",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationProducerTestBase"
+    },
+    {
+     "callee": "checkOnTopLevel",
+     "type_args": [
+      "RsFile"
+     ],
+     "args": [],
+     "defined_in": "RunConfigurationProducerTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test executable configuration uses default environment`() {\n        testProject {\n            bin(\"hello\", \"src/main.rs\").open()\n        }\n\n        modifyTemplateConfiguration {\n            channel = RustChannel.NIGHTLY\n            requiredFeatures = false\n            allFeatures = true\n            emulateTerminal = true\n            withSudo = true\n            buildTarget = BuildTarget.LOCAL\n            isRedirectInput = true\n            backtrace = BacktraceMode.FULL\n            env = EnvironmentVariablesData.create(mapOf(\"FOO\" to \"BAR\"), true)\n        }\n\n        checkOnTopLevel<RsFile>()\n    }"
+  }
+ ],
+ "helpers": []
+}

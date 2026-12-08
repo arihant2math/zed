@@ -1,0 +1,332 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsPathCachingRootTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsPathCachingRootTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test path arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<A, B>(A, B);\n        struct Bar<T>(T);\n        struct Baz;\n        type T = Foo<Bar<Bar<Bar<Baz>>>, Bar<Bar<Bar<Baz>>>>;\n               //X //^ //^ //^ //^     //^ //^ //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct Foo<A, B>(A, B);\n            pub struct Bar<T>(T);\n            pub struct Baz;\n        }\n        type T = inner::Foo<inner::Bar<inner::Bar<inner::Bar<inner::Baz>>>, inner::Bar>;\n                      //X        //^        //^        //^        //^            //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr path arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<A, B>(A, B);\n        struct Bar<T>(T);\n        struct Baz;\n        fn main() {\n            let _ = Foo::<   Bar<Bar<Bar<Baz>>>, Bar<Bar<Bar<Baz>>>>(1, 2);\n                       //X //^ //^ //^ //^     //^ //^ //^ //^\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "testWithStub",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caching root is null for expr path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCachingRootIsNull",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<A, B>(A, B);\n        struct Bar<T>(T);\n        struct Baz;\n        fn main() {\n            let _ = Foo::<Bar<Baz>, Bar<Baz>>(1, 2);\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments in parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = (   Foo<(Foo<(Foo<(Foo<(Bar)>)>)>)>);\n               //X //^  //^  //^  //^  //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = (   Foo<Bar>, Foo<Bar>);\n               //X //^ //^   //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<(Foo<Foo<Foo<(Bar,)>>>, Foo<Foo<Foo<(Bar)>>>)>;\n               //X  //^ //^ //^  //^       //^ //^ //^  //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with refs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<&Foo<&mut Foo<*const Foo<*mut Foo<Bar>>>>>;\n               //X  //^      //^        //^      //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with array and slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<[Foo<[Foo<Foo<Bar>>]>; 1]>;\n               //X  //^  //^ //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with fn pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<fn(Foo<Foo<Foo<Bar>>>, Foo<Bar>) -> Foo<Foo<Foo<Bar>>>>;\n               //X    //^ //^ //^ //^     //^ //^      //^ //^ //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path arguments with trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {}\n        trait Sync {}\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<dyn Trait<Foo<Foo<Foo<Bar>>>> + Sync>;\n               //X      //^  //^ //^ //^ //^       //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn sugar",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n        struct Foo<T>(T);\n        struct Bar;\n        type T = Foo<dyn FnOnce(Foo<Foo<Bar>>) -> Foo<Foo<Bar>>>;\n               //X     //^    //^ //^ //^       //^ //^ //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object with assoc type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item;\n        }\n        trait Sync {}\n        struct Foo<T>(T);\n        struct Bar;\n        type T = dyn Trait<Item = Foo<Foo<Foo<Bar>>>> + Sync;\n               //X //^          //^ //^ //^ //^       //^\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn signature 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<T> {}\n        trait Tr2<T> {}\n        struct Foo<T>(T);\n        struct Bar;\n        fn foo<A: Tr1<B>, B: Tr1<A>>(_: Foo<Bar>, _: Foo<Bar>) -> Foo<Bar>\n            where                     //X //^\n                A: Tr2<B>, B: Tr2<A>,\n        { let a: Bar; todo!() }\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn signature 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<T> {}\n        trait Tr2<T> {}\n        struct Foo<T>(T);\n        struct Bar;\n        fn foo<A: Tr1<B>, B: Tr1<A>>(_: Foo<Bar>, _: Foo<Bar>) -> Foo<Bar>\n            where                                  //X //^\n                A: Tr2<B>, B: Tr2<A>,\n        { let a: Bar; todo!() }\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn signature 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<T> {}\n        trait Tr2<T> {}\n        struct Foo<T>(T);\n        struct Bar;\n        fn foo<A: Tr1<B>, B: Tr1<A>>(_: Foo<Bar>, _: Foo<Bar>) -> Foo<Bar>\n            where                                               //X //^\n                A: Tr2<B>, B: Tr2<A>,\n        { let a: Bar; todo!() }\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl signature 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<T> {}\n        trait Tr2<T> {}\n        struct Foo<T>(T);\n        impl<A: Tr1<B>, B: Tr1<A>> Trait<A> for Foo<Foo<B>>\n            where                //X   //^\n                A: Tr2<B>, B: Tr2<A>,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl signature 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<T> {}\n        trait Tr2<T> {}\n        struct Foo<T>(T);\n        impl<A: Tr1<B>, B: Tr1<A>> Trait<A> for Foo<Foo<B>>\n            where                             //X //^ //^\n                A: Tr2<B>, B: Tr2<A>,\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsPathCachingRootTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, testWithStub: Boolean = true) {\n        val trimmedCode = code.trimIndent()\n        InlineFile(trimmedCode)\n        val paths = findElementsWithDataAndOffsetInEditor<RsPath>().map { it.first }\n        val root = findElementAndDataInEditor<RsElement>(\"X\").first\n        doTestWithRootAndPaths(root, paths)\n\n        if (testWithStub) {\n            checkAstNotLoaded { true }\n            val file = myFixture.createFile(\"lib.rs\", trimmedCode).toPsiFile(project) as RsFile\n            val fileStub = file.stubTree!!\n            val stubPaths = paths.map { fileStub.spine.getStubPsi(PsiAnchor.calcStubIndex(it)) as RsPath }\n            val stubRoot = fileStub.spine.getStubPsi(PsiAnchor.calcStubIndex(root as StubBasedPsiElement<*>))\n                as RsElement\n            doTestWithRootAndPaths(stubRoot, stubPaths)\n        }\n    }",
+  "private fun doTestWithRootAndPaths(rawRoot: RsElement, rawPaths: List<RsPath>) {\n        val paths = rawPaths.toMutableList()\n        val root = if (rawRoot is RsPath && rawRoot.parent is RsPathType) {\n            paths += rawRoot\n            rawRoot.parent as RsElement\n        } else {\n            rawRoot\n        }\n        for (path in paths) {\n            val actualRoot = RsPathReferenceImpl.getRootCachingElement(path)\n            check(root == actualRoot) {\n                \"Unexpected caching root for element `${path.text}`. Expected `${root.text}`, got `${actualRoot?.text}`\"\n            }\n        }\n        val pathSet = paths.toMutableSet()\n        if (root is RsPath && root !in pathSet) {\n            val actualRoot = RsPathReferenceImpl.getRootCachingElement(root)\n            check(root == actualRoot) {\n                \"Unexpected caching root for the root itself. Expected `${root.text}`, got `${actualRoot?.text}`\"\n            }\n            pathSet += root\n        }\n        val collectedPaths = RsPathReferenceImpl.collectNestedPathsFromRoot(root).toSet()\n        if (pathSet != collectedPaths) {\n            assertEquals(pathSet.joinToString(\"\\n\") { it.text }, collectedPaths.joinToString(\"\\n\") { it.text })\n        }\n\n        val collectedPaths2 = root.stubDescendantsOfTypeOrSelf<RsPath>()\n            .filter { RsPathReferenceImpl.getRootCachingElement(it) == root }\n            .toSet()\n        if (pathSet != collectedPaths2) {\n            assertEquals(pathSet.joinToString(\"\\n\") { it.text }, collectedPaths2.joinToString(\"\\n\") { it.text })\n        }\n\n        if (root is RsTypeReference) {\n            root.rawType\n        }\n    }",
+  "private fun checkCachingRootIsNull(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val path = findElementInEditor<RsPath>()\n        assertNull(RsPathReferenceImpl.getRootCachingElement(path))\n    }"
+ ]
+}

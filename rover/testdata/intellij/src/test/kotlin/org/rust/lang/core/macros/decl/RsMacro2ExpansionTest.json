@@ -1,0 +1,139 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/decl/RsMacro2ExpansionTest.kt",
+ "package": "org.rust.lang.core.macros.decl",
+ "class": "RsMacro2ExpansionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function-like body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo ($ i:ident) {\n            fn $ i() {}\n        }\n        foo! { bar }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro_rules-like body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo {\n            ($ i:ident) => {\n                fn $ i() {}\n            }\n        }\n        foo! { bar }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test stmt context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       macro foo {\n            ($ i:ident, $ j:ident) => {\n                struct $ i;\n                let $ j = 0;\n                ($ i, $ j)\n            }\n        }\n\n        fn main() {\n            foo!(S, a);\n        } //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        let a = 0;\n        (S, a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       macro foo {\n            ($ e:expr) => {\n                $ e + 3\n            }\n        }\n\n        fn main() {\n            let _ = foo!(1 + 2);\n        }          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        (1 + 2) + 3\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test std addr_of",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.52.0"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n           let a = 1;\n           let _ = std::ptr::addr_of!(a);\n       }                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        &raw const a\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,255 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsMultiResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsMultiResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, foo: () }\n        fn main() {\n            let _ = S { foo: 1 };\n                       //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, bar: fn() }\n        fn foo() {}\n        fn main() {\n            let bar = 62;\n            let _ = S { bar, foo };\n        }                   //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foo: i32, foo: () }\n        fn f(s: S) {\n            s.foo\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, function and mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use m::foo;\n              //^\n\n        mod m {\n            pub fn foo() {}\n            pub mod foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, duplicated function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub fn foo() {}\n            pub fn foo() {}\n        }\n        use m::foo;\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, duplicated struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub struct Foo {}\n            pub struct Foo {}\n        }\n        use m::Foo;\n        fn main() {\n            let _ = Foo {};\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, duplicated unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub struct Foo;\n            pub struct Foo;\n        }\n        use m::Foo;\n        fn main() {\n            let _ = Foo;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, duplicated enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, A }\n        use E::A;\n        fn main() {\n            let _ = A;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use multi reference, item in duplicated inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub fn foo() {}\n        }\n        mod m {\n            pub fn foo() {}\n        }\n        use m::foo;\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicated inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {}\n        mod m {}\n        fn main() {\n            m::func();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test other mod trait bound method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Trait {\n                fn foo(&self) {}\n                fn foo(&self) {}\n            }\n        }\n        fn bar<T: foo::Trait>(t: T) {\n            t.foo(a);\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn foo(&self){} }\n        impl dyn Foo { fn foo(&self){} }\n        fn foo(a: &dyn Foo){\n            a.foo()\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item vs local item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub fn foo() {}\n        }\n        pub use crate::m::foo;\n        pub fn foo() {}\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import item vs local item (inside expanded mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub fn foo() {}\n        }\n\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* }; }\n        as_is! {\n            mod inner {\n                pub use crate::m::foo;\n                pub fn foo() {}\n            }\n        }\n\n        fn main() {\n            inner::foo();\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsMultiResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n        val element = findElementInEditor<RsReferenceElement>()\n        val reference = element.reference ?: error(\"Failed to get reference for `${element.text}`\")\n        val multiResolved = reference.multiResolve()\n        check(multiResolved.size == 2) {\n            \"Expected 2 variants, got $multiResolved\"\n        }\n\n        for (resolved in multiResolved) {\n            check(reference.isReferenceTo(resolved)) {\n                \"Incorrect `isReferenceTo` implementation in `${reference.javaClass.name}`\"\n            }\n        }\n    }"
+ ]
+}

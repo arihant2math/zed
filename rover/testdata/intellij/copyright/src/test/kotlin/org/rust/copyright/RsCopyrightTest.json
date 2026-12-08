@@ -1,0 +1,62 @@
+{
+ "file": "copyright/src/test/kotlin/org/rust/copyright/RsCopyrightTest.kt",
+ "package": "org.rust.copyright",
+ "class": "RsCopyrightTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test insert copyright",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        /*\n         * Copyright ${year()}\n         * All rights reserved\n         */\n\n        fn main() {}\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsCopyrightTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test insert copyright`() = doTest(\"\"\"\n        fn main() {}\n    \"\"\", \"\"\"\n        /*\n         * Copyright ${year()}\n         * All rights reserved\n         */\n\n        fn main() {}\n    \"\"\")"
+  },
+  {
+   "name": "test update copyright",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*\n         * Copyright 2017\n         * All rights reserved\n         */\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        /*\n         * Copyright ${year()}\n         * All rights reserved\n         */\n\n        fn main() {}\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsCopyrightTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test update copyright`() = doTest(\"\"\"\n        /*\n         * Copyright 2017\n         * All rights reserved\n         */\n\n        fn main() {}\n    \"\"\", \"\"\"\n        /*\n         * Copyright ${year()}\n         * All rights reserved\n         */\n\n        fn main() {}\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        InlineFile(before.trimIndent())\n        updateCopyright()\n        myFixture.checkResult(after.trimIndent())\n    }",
+  "private fun year(): Int = Calendar.getInstance().get(Calendar.YEAR)",
+  "private fun updateCopyright() {\n        val options = CopyrightProfile().apply {\n            notice = \"Copyright \\$today.year\\nAll rights reserved\"\n            keyword = \"Copyright\"\n            allowReplaceRegexp = \"Copyright\"\n        }\n        val updateCopyright = UpdateCopyrightFactory.createUpdateCopyright(myFixture.project, myFixture.module,\n            myFixture.file, options) ?: error(\"Failed to create copyright update\")\n        updateCopyright.prepare()\n        updateCopyright.complete()\n    }"
+ ]
+}

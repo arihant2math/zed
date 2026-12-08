@@ -1,0 +1,19 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/wordSelection/RsSelectionHandlerTestBase.kt",
+ "package": "org.rust.ide.wordSelection",
+ "class": "RsSelectionHandlerTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") vararg after: String) {\n        doTestWithoutMacro(before, after)\n        doTestWithMacro(before, after)\n    }",
+  "private fun doTestWithoutMacro(before: String, after: Array<out String>) =\n        doTestInner(before, after.toList())",
+  "private fun doTestWithMacro(before: String, after: Array<out String>) {\n        val wrap = fun(s: String) = \"\"\"\n           macro_rules! foo { ($ i:item) => { $ i } }\n           foo! {\n           $s\n           }\n        \"\"\".trimIndent()\n        doTestInner(wrap(before), after.map { wrap(it) })\n    }",
+  "private fun doTestInner(before: String, after: List<String>) {\n        myFixture.configureByText(\"main.rs\", before)\n        val action = SelectWordHandler(null)\n        val dataContext = DataManager.getInstance().getDataContext(myFixture.editor.component)\n        for (text in after) {\n            action.execute(myFixture.editor, null, dataContext)\n            myFixture.checkResult(text, false)\n        }\n    }",
+  "fun doTestWithTrimmedMargins(before: String, vararg after: String) {\n        doTest(before.trimMargin(), *after.map { it.trimMargin() }.toTypedArray())\n    }"
+ ]
+}

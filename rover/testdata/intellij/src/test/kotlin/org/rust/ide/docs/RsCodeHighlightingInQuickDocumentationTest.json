@@ -1,0 +1,90 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsCodeHighlightingInQuickDocumentationTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsCodeHighlightingInQuickDocumentationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test code highlighting",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Adds one to the number given.\n        ///\n        /// # Examples\n        ///\n        /// ```\n        /// let five = 5;\n        ///\n        /// assert_eq!(6, add_one(5));\n        /// ```\n        fn add_one(x: i32) -> i32 {\n            x + 1\n        }\n\n        fn main() {\n            add_one(91)\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>add_one</b>(x: i32) -&gt; i32</pre></div>\n        <div class='content'><p>Adds one to the number given.</p><h2>Examples</h2><pre style=\"...\"><span style=\"...\">let </span><span style=\"...\">five = </span><span style=\"...\">5</span><span style=\"...\">;</span>\n\n        <span style=\"...\">assert_eq!(</span><span style=\"...\">6</span><span style=\"...\">, add_one(</span><span style=\"...\">5</span><span style=\"...\">));</span>\n        </pre>\n        </div>\n    "
+      }
+     ],
+     "defined_in": "RsCodeHighlightingInQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue495",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// A cheap, reference-to-reference conversion.\n        ///\n        /// `AsRef` is very similar to, but different than, `Borrow`. See\n        /// [the book][book] for more.\n        ///\n        /// [book]: ../../book/borrow-and-asref.html\n        ///\n        /// **Note: this trait must not fail**. If the conversion can fail, use a dedicated method which\n        /// returns an `Option<T>` or a `Result<T, E>`.\n        ///\n        /// # Examples\n        ///\n        /// Both `String` and `&str` implement `AsRef<str>`:\n        ///\n        /// ```\n        /// fn is_hello<T: AsRef<str>>(s: T) {\n        ///    assert_eq!(\"hello\", s.as_ref());\n        /// }\n        ///\n        /// let s = \"hello\";\n        /// is_hello(s);\n        ///\n        /// let s = \"hello\".to_string();\n        /// is_hello(s);\n        /// ```\n        ///\n        /// # Generic Impls\n        ///\n        /// - `AsRef` auto-dereference if the inner type is a reference or a mutable\n        /// reference (eg: `foo.as_ref()` will work the same if `foo` has type `&mut Foo` or `&&mut Foo`)\n        ///\n        #[stable(feature = \"rust1\", since = \"1.0.0\")]\n        pub trait AsRef<T: ?Sized> {\n            /// Performs the conversion.\n            #[stable(feature = \"rust1\", since = \"1.0.0\")]\n            fn as_ref(&self) -> &T;\n        }\n\n        impl <T> AsRef<T> {}\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub trait <b>AsRef</b>&lt;T: ?<a href=\"psi_element://Sized\">Sized</a>&gt;</pre></div>\n        <div class='content'><p>A cheap, reference-to-reference conversion.</p><p><code>AsRef</code> is very similar to, but different than, <code>Borrow</code>. See\n        <a href=\"psi_element://../book/borrow-and-asref.html\">the book</a> for more.</p><p><strong>Note: this trait must not fail</strong>. If the conversion can fail, use a dedicated method which\n        returns an <code>Option&lt;T&gt;</code> or a <code>Result&lt;T, E&gt;</code>.</p><h2>Examples</h2><p>Both <code>String</code> and <code>&amp;str</code> implement <code>AsRef&lt;str&gt;</code>:</p><pre style=\"...\"><span style=\"...\">fn </span><span style=\"...\">is_hello&lt;T: AsRef&lt;str&gt;&gt;(s: T) {</span>\n           <span style=\"...\">assert_eq!(</span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">, s.as_ref());</span>\n        <span style=\"...\">}</span>\n\n        <span style=\"...\">let </span><span style=\"...\">s = </span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">;</span>\n        <span style=\"...\">is_hello(s);</span>\n\n        <span style=\"...\">let </span><span style=\"...\">s = </span><span style=\"...\">&quot;hello&quot;</span><span style=\"...\">.to_string();</span>\n        <span style=\"...\">is_hello(s);</span>\n        </pre>\n        <h2>Generic Impls</h2><ul><li><code>AsRef</code> auto-dereference if the inner type is a reference or a mutable\n        reference (eg: <code>foo.as_ref()</code> will work the same if <code>foo</code> has type <code>&amp;mut Foo</code> or <code>&amp;&amp;mut Foo</code>)</li></ul></div>\n    "
+      }
+     ],
+     "defined_in": "RsCodeHighlightingInQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test process code lines start with #",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Some doc.\n        ///\n        /// # Example\n        ///\n        /// ```\n        /// #[attr1]\n        /// ##[attr2]\n        ///    ##[attr3]\n        /// #\n        ///   #\n        /// let foo = Foo;\n        /// # let foo2 = Foo;\n        ///    # let foo3 = Foo;\n        ///    let foo4 = Foo;\n        /// ```\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b></pre></div>\n        <div class='content'><p>Some doc.</p><h2>Example</h2><pre style=\"...\"><span style=\"...\">#[attr1]</span>\n        <span style=\"...\">#[attr2]</span>\n        <span style=\"...\">#[attr3]</span>\n        <span style=\"...\">let </span><span style=\"...\">foo = Foo;</span>\n           <span style=\"...\">let </span><span style=\"...\">foo4 = Foo;</span>\n        </pre>\n        </div>\n    "
+      }
+     ],
+     "defined_in": "RsCodeHighlightingInQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Html\") expected: String)\n        = doTest(code, expected) { element, context -> generateDoc(element, context)?.hideSpecificStyles() }"
+ ]
+}

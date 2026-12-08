@@ -1,0 +1,231 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroCallReferenceDelegationTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroCallReferenceDelegationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test item context",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n             //X\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        foo! {\n            type T = X;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statement context",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n             //X\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        fn main () {\n            foo! {\n                type T = X;\n            };         //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression context",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n             //X\n        macro_rules! foo { ($($ i:tt)*) => { $( $ i )* }; }\n        fn main () {\n            let a = foo!(X);\n        }              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type context",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n             //X\n        macro_rules! foo { ($($ i:tt)*) => { $( $ i )* }; }\n        type T = foo!(X);\n                    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern context",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X: i32 = 0;\n            //X\n        macro_rules! foo { ($($ i:tt)*) => { $( $ i )* }; }\n        fn main() {\n            match 0 {\n                foo!(X) => {}\n                   //^\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        struct S<'a>(&'a u8);\n        impl<'a> S<'a> {\n            //X\n            foo! {\n                fn foo(&self) -> &'a u8 {}\n            }                    //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2-segment path 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n          //X\n            pub struct X;\n        }\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        foo! {\n            type T = foo::X;\n        }          //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2-segment path 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.Touched::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct X;\n        }            //X\n        macro_rules! foo { ($($ i:item)*) => { $( $ i )* }; }\n        foo! {\n            type T = foo::X;\n        }               //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

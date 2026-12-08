@@ -1,0 +1,62 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/RsPostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "RsPostfixTemplateTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test template has documentation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkHtmlStyle",
+     "args": [
+      {
+       "kind": "code",
+       "text": "text"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkExampleTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "before.rs.template"
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    },
+    {
+     "callee": "checkExampleTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "after.rs.template"
+      }
+     ],
+     "defined_in": "RsPostfixTemplateTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test template has documentation`() {\n        val description = \"postfixTemplates/${postfixTemplateClass.simpleName}/description.html\"\n        val text = getResourceAsString(description)\n            ?: error(\"No postfix template description for $postfixTemplateClass ($description)\")\n        checkHtmlStyle(text)\n\n        checkExampleTemplate(\"before.rs.template\")\n        checkExampleTemplate(\"after.rs.template\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkExampleTemplate(fileName: String) {\n        val path = \"postfixTemplates/${postfixTemplateClass.simpleName}/$fileName\"\n        val text = getResourceAsString(path)\n            ?: error(\"No `$fileName` for ${postfixTemplateClass.simpleName}\")\n        if (text.isBlank()) {\n            error(\"Please add example text into `$path`\")\n        }\n    }",
+  "protected fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkSyntaxErrors: Boolean = true\n    ) = doTestWithAction(before, after, checkSyntaxErrors)",
+  "protected fun doTestWithLiveTemplate(\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String,\n        checkSyntaxErrors: Boolean = true\n    ) {\n        TemplateManagerImpl.setTemplateTesting(testRootDisposable)\n        doTestWithAction(before, after, checkSyntaxErrors) {\n            assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n            myFixture.type(toType)\n            assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n        }\n    }",
+  "private fun doTestWithAction(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkSyntaxErrors: Boolean = true,\n        action: () -> Unit = {}\n    ) {\n        InlineFile(before.trimIndent()).withCaret()\n        checkApplicability(before.trimIndent(), true)\n        myFixture.type('\\t')\n        action()\n        if (checkSyntaxErrors) myFixture.checkHighlighting(false, false, false)\n\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n    }",
+  "protected fun doTestNotApplicable(@Language(\"Rust\") testCase: String) {\n        InlineFile(testCase).withCaret()\n        checkApplicability(testCase, false)\n    }",
+  "private fun checkApplicability(testCase: String, isApplicable: Boolean) {\n        val template = LanguagePostfixTemplate.LANG_EP.allForLanguage(RsLanguage)\n            .flatMap { it.templates }\n            .first { template ->\n                template.javaClass == postfixTemplateClass &&\n                    (postfixTemplateName == null || postfixTemplateName == template.presentableName)\n            }\n\n        val result = runReadAction {\n            PostfixLiveTemplate.isApplicableTemplate(\n                template.provider ?: error(\"Template provider must not be null. Template: $postfixTemplateClass\"),\n                template.key,\n                myFixture.file,\n                myFixture.editor\n            )\n        }\n\n        check(result == isApplicable) {\n            \"postfixTemplate ${if (isApplicable) \"should\" else \"shouldn't\"} be applicable to given case:\\n\\n$testCase\"\n        }\n    }"
+ ],
+ "properties": [
+  "private val postfixTemplateClass: Class<out PostfixTemplate> = postfixTemplateKClass.java"
+ ]
+}

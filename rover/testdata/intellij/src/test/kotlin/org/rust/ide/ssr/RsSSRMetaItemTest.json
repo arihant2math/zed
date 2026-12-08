@@ -1,0 +1,185 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/ssr/RsSSRMetaItemTest.kt",
+ "package": "org.rust.ide.ssr",
+ "class": "RsSSRMetaItemTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSSRTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test InnerAttribute IDENTIFIER",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/#![id]/*warning**/\n        /*warning*/#![id(lit1)]/*warning**/\n        /*warning*/#![id = \"lit1\"]/*warning**/\n        #![id2(id)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER = LITERAL",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![id]\n        /*warning*/#![id = \"lit1\"]/*warning**/\n        #![id(lit1)]\n        #![id = \"lit2\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id = \"lit1\"]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER ( LITERAL )",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![id()]\n        /*warning*/#![id(y1)]/*warning**/\n        /*warning*/#![id(y1, y2)]/*warning**/\n        /*warning*/#![id(y2, y1)]/*warning**/\n        #![id(y2)]\n        #![id2(y1)]\n        #![id()]\n        #![id = \"y1\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id(y1)]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER ( 1 LITERAL )",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![id()]\n        /*warning*/#![id(lit1)]/*warning**/\n        #![id(lit2, lit1)]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id(lit1, '_{0,0})]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER ( )",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/#![id()]/*warning**/\n        /*warning*/#![id(y1)]/*warning**/\n        /*warning*/#![id(y1, y2)]/*warning**/\n        #![id2(y1)]\n        #![id = \"y1\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id()]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER ( MetaItem )",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![id()]\n        #![id(y1)]\n        /*warning*/#![id(y1(z1))]/*warning**/\n        /*warning*/#![id(y1(z1), y2)]/*warning**/\n        #![id(y1(z2))]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id(y1(z1))]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test InnerAttribute IDENTIFIER ( MetaSeq , MetaItem )",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![id()]\n        #![id(y1)]\n        #![id(y1, y2)]\n        /*warning*/#![id(y1, y2 = \"z1\")]/*warning**/\n        /*warning*/#![id(y2 = \"z1\", y3(), y1)]/*warning**/\n        #![id2(y1)]\n        #![id = \"y1\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#![id(y1, y2 = \"z1\")]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test OuterAttribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/#[id(y1 = \"z1\")]\n        struct A;/*warning**/\n        /*warning*/#[id(y2, y1 = \"z1\")]\n        struct B;/*warning**/\n        #[id(y3)]\n        struct C;\n        #[id(y1(z2))]\n        struct D;\n        #[id(y1 = \"z2\")]\n        struct E;\n        struct F;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#[id(y1 = \"z1\")] struct '_"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

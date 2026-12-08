@@ -1,0 +1,435 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/proc/RsProcMacroErrorTest.kt",
+ "package": "org.rust.lang.core.macros.proc",
+ "class": "RsProcMacroErrorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionErrorTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test macro expansion is disabled",
+   "annotations": [
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        //^ procedural macro expansion is not enabled\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function-like macro expansion is disabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "FN_LIKE_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_as_is;\n\n        function_like_as_is! {}\n        //^ procedural macro expansion is not enabled\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive macro expansion is disabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "FN_LIKE_PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[derive(DeriveImplForFoo)]\n               //^ procedural macro expansion is not enabled\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr macro expansion is disabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "FN_LIKE_PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        //^ procedural macro expansion is not enabled\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expansion is disabled with unsuccessfully compiled proc macro crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrorByTree",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro-unsuccessfully-compiled/lib.rs\n        extern crate proc_macro;\n        use proc_macro::TokenStream;\n\n        #[proc_macro_attribute]\n        pub fn attr_as_is(_attr: TokenStream, item: TokenStream) -> TokenStream {\n           item\n        }\n        compile_error!(\"The crate with the macro is not compiled successfully\");\n    //- main.rs\n        use dep_proc_macro_unsuccessfully_compiled::attr_as_is;\n\n        #[attr_as_is]\n        //^ procedural macro expansion is not enabled\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsuccessfully compiled proc macro crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrorByTree",
+     "type_args": [
+      "GetMacroExpansionError.NoProcMacroArtifact"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro-unsuccessfully-compiled/lib.rs\n        extern crate proc_macro;\n        use proc_macro::TokenStream;\n\n        #[proc_macro_attribute]\n        pub fn attr_as_is(_attr: TokenStream, item: TokenStream) -> TokenStream {\n           item\n        }\n        compile_error!(\"The crate with the macro is not compiled successfully\");\n    //- main.rs\n        use dep_proc_macro_unsuccessfully_compiled::attr_as_is;\n\n        #[attr_as_is]\n        //^ the procedural macro is not compiled successfully\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved function-like macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.Unresolved"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unresolved_macro! {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved attribute macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.Unresolved"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[unresolved_macro]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled function-like macro",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.CfgDisabled"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_as_is;\n\n        #[cfg(not(intellij_rust))]\n        function_like_as_is! {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled attribute macro",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.CfgDisabled"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[cfg(not(intellij_rust))]\n        #[attr_as_is]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded not a macro fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.Skipped"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded function-like macro used as an attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.UnmatchedProcMacroKind"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_as_is;\n\n        #[function_like_as_is]\n        fn foo() {} //^ `FUNCTION_LIKE` proc macro can't be called as `ATTRIBUTE`\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,944 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsFormatterTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsFormatterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsFormatterTestBase",
+  "FormatterTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expressions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test argument indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple alignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call alignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "common()::ALIGN_MULTILINE_CHAINED_METHODS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = moo.boo().goo()\n             .foo().bar()\n                                     .map(|x| x.foo().doo()\n                                       .moo().boo()\n                                                    .bar().baz())\n                      .baz().moo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = moo.boo().goo()\n                         .foo().bar()\n                         .map(|x| x.foo().doo()\n                                   .moo().boo()\n                                   .bar().baz())\n                         .baz().moo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = moo.boo().goo()\n                .foo().bar()\n                .map(|x| x.foo().doo()\n                    .moo().boo()\n                    .bar().baz())\n                .baz().moo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test chain call alignment`() = doTextTest(common()::ALIGN_MULTILINE_CHAINED_METHODS, \"\"\"\n        fn main() {\n            let foo = moo.boo().goo()\n             .foo().bar()\n                                     .map(|x| x.foo().doo()\n                                       .moo().boo()\n                                                    .bar().baz())\n                      .baz().moo();\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let foo = moo.boo().goo()\n                         .foo().bar()\n                         .map(|x| x.foo().doo()\n                                   .moo().boo()\n                                   .bar().baz())\n                         .baz().moo();\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let foo = moo.boo().goo()\n                .foo().bar()\n                .map(|x| x.foo().doo()\n                    .moo().boo()\n                    .bar().baz())\n                .baz().moo();\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test pub",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub ( crate ) struct S1;\n\n        pub ( super ) struct S2;\n\n        pub ( in foo :: bar )struct S3;\n\n        struct S4(pub(i32, i32));\n\n        struct Foo<'a>(pub(crate)     &'a i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) struct S1;\n\n        pub(super) struct S2;\n\n        pub(in foo::bar) struct S3;\n\n        struct S4(pub (i32, i32));\n\n        struct Foo<'a>(pub(crate) &'a i32);\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test align incomplete chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate()\n                .foo()\n            .\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate()\n                .foo()\n                .\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test align params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "common()::ALIGN_MULTILINE_PARAMETERS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32,\n        y: i32,\n                    z: i32) {\n\n        }\n\n        pub fn new<S>(shape: S,\n                            material_idx: usize)\n              -> Primitive\n                        where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n            2,\n                           3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                                    b: i32,\n            c: i32,\n                                ...)\n        -> i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32,\n               y: i32,\n               z: i32) {}\n\n        pub fn new<S>(shape: S,\n                      material_idx: usize)\n                      -> Primitive\n            where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n                   2,\n                   3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                        b: i32,\n                        c: i32,\n                        ...)\n                        -> i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32,\n            y: i32,\n            z: i32) {}\n\n        pub fn new<S>(shape: S,\n            material_idx: usize)\n            -> Primitive\n            where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n                   2,\n                   3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                b: i32,\n                c: i32,\n                ...)\n                -> i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align params`() = doTextTest(common()::ALIGN_MULTILINE_PARAMETERS, \"\"\"\n        fn foo(x: i32,\n        y: i32,\n                    z: i32) {\n\n        }\n\n        pub fn new<S>(shape: S,\n                            material_idx: usize)\n              -> Primitive\n                        where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n            2,\n                           3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                                    b: i32,\n            c: i32,\n                                ...)\n        -> i32;\n        }\n    \"\"\", \"\"\"\n        fn foo(x: i32,\n               y: i32,\n               z: i32) {}\n\n        pub fn new<S>(shape: S,\n                      material_idx: usize)\n                      -> Primitive\n            where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n                   2,\n                   3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                        b: i32,\n                        c: i32,\n                        ...)\n                        -> i32;\n        }\n    \"\"\", \"\"\"\n        fn foo(x: i32,\n            y: i32,\n            z: i32) {}\n\n        pub fn new<S>(shape: S,\n            material_idx: usize)\n            -> Primitive\n            where S: Shape + 'static {}\n\n        fn main() {\n            fooooo(1,\n                   2,\n                   3)\n        }\n\n        extern {\n            fn variadic(a: i32,\n                b: i32,\n                c: i32,\n                ...)\n                -> i32;\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test align params in calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "common()::ALIGN_MULTILINE_PARAMETERS_IN_CALLS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foooo(123,\n                  456,\n                  789);\n\n            write!(123,\n                   456,\n                   789);\n\n            let fooooooo = (123,\n                            456,\n                            789);\n\n            match 1 {\n                FooSome(1234, true,\n                        5678, false,\n                        91011, \"foobar\") => 10\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "afterOff",
+       "value": {
+        "kind": "string",
+        "value": "\n        fn main() {\n            foooo(123,\n                456,\n                789);\n\n            write!(123,\n                456,\n                789);\n\n            let fooooooo = (123,\n                456,\n                789);\n\n            match 1 {\n                FooSome(1234, true,\n                    5678, false,\n                    91011, \"foobar\") => 10\n            }\n        }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align params in calls`() = doTextTest(common()::ALIGN_MULTILINE_PARAMETERS_IN_CALLS, \"\"\"\n        fn main() {\n            foooo(123,\n                  456,\n                  789);\n\n            write!(123,\n                   456,\n                   789);\n\n            let fooooooo = (123,\n                            456,\n                            789);\n\n            match 1 {\n                FooSome(1234, true,\n                        5678, false,\n                        91011, \"foobar\") => 10\n            }\n        }\n    \"\"\", afterOff = \"\"\"\n        fn main() {\n            foooo(123,\n                456,\n                789);\n\n            write!(123,\n                456,\n                789);\n\n            let fooooooo = (123,\n                456,\n                789);\n\n            match 1 {\n                FooSome(1234, true,\n                    5678, false,\n                    91011, \"foobar\") => 10\n            }\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test align return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::ALIGN_RET_TYPE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo1(x: i32, y: String)\n            -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n           -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n                -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String\n        )             -> String {}\n\n        fn foo5<T>(t: T)\n            -> T\n                  where T: Clone {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo1(x: i32, y: String)\n                -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n                -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n            -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String,\n        ) -> String {}\n\n        fn foo5<T>(t: T)\n                   -> T\n            where T: Clone {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo1(x: i32, y: String)\n            -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n            -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n            -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String,\n        ) -> String {}\n\n        fn foo5<T>(t: T)\n            -> T\n            where T: Clone {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align return type`() = doTextTest(custom()::ALIGN_RET_TYPE, \"\"\"\n        fn foo1(x: i32, y: String)\n            -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n           -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n                -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String\n        )             -> String {}\n\n        fn foo5<T>(t: T)\n            -> T\n                  where T: Clone {}\n    \"\"\", \"\"\"\n        fn foo1(x: i32, y: String)\n                -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n                -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n            -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String,\n        ) -> String {}\n\n        fn foo5<T>(t: T)\n                   -> T\n            where T: Clone {}\n    \"\"\", \"\"\"\n        fn foo1(x: i32, y: String)\n            -> String {}\n\n        fn foo2(x: i32,\n                y: String)\n            -> String {}\n\n        fn foo3(\n            x: i32,\n            y: String)\n            -> String {}\n\n        fn foo4(\n            x: i32,\n            y: String,\n        ) -> String {}\n\n        fn foo5<T>(t: T)\n            -> T\n            where T: Clone {}\n    \"\"\")"
+  },
+  {
+   "name": "test align where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::ALIGN_WHERE_CLAUSE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn fooooooooo(a: i32,\n                      b: i32,\n                      c: i32)\n            where T: 'static {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "afterOn",
+       "value": {
+        "kind": "string",
+        "value": "\n        fn fooooooooo(a: i32,\n                      b: i32,\n                      c: i32)\n                      where T: 'static {}\n    "
+       }
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align where`() = doTextTest(custom()::ALIGN_WHERE_CLAUSE, \"\"\"\n        fn fooooooooo(a: i32,\n                      b: i32,\n                      c: i32)\n            where T: 'static {}\n    \"\"\", afterOn = \"\"\"\n        fn fooooooooo(a: i32,\n                      b: i32,\n                      c: i32)\n                      where T: 'static {}\n    \"\"\")"
+  },
+  {
+   "name": "test align where bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::ALIGN_WHERE_BOUNDS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                         I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                      I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                    I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align where bounds`() = doTextTest(custom()::ALIGN_WHERE_BOUNDS, \"\"\"\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                         I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    \"\"\", \"\"\"\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                      I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    \"\"\", \"\"\"\n        impl moo {\n            pub fn with_bindings<R, F, I>(&mut self, bindings: I, f: F) -> R\n                where F: FnOnce(&mut TypeContext<'a>) -> R,\n                    I: IntoIterator<Item=(&'a Ident, Type)> {}\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test indent where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::INDENT_WHERE_CLAUSE"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn do_stuff<T>(&self, item: &T)\n                    where T: ToString {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn do_stuff<T>(&self, item: &T)\n            where T: ToString {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn do_stuff<T>(&self, item: &T)\n        where T: ToString {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test indent where clause`() = doTextTest(custom()::INDENT_WHERE_CLAUSE, \"\"\"\n        pub fn do_stuff<T>(&self, item: &T)\n                    where T: ToString {}\n    \"\"\", \"\"\"\n        pub fn do_stuff<T>(&self, item: &T)\n            where T: ToString {}\n    \"\"\", \"\"\"\n        pub fn do_stuff<T>(&self, item: &T)\n        where T: ToString {}\n    \"\"\")"
+  },
+  {
+   "name": "test align type params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::ALIGN_TYPE_PARAMS"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T: A + B + 'c,\n            K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n            K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n        'b> Fn(i32) -> () {\n        a: T\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T: A + B + 'c,\n                   K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n                   K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n                                   'b> Fn(i32) -> () {\n            a: T,\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T: A + B + 'c,\n            K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n            K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n            'b> Fn(i32) -> () {\n            a: T,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test align type params`() = doTextTest(custom()::ALIGN_TYPE_PARAMS, \"\"\"\n        struct Foo<T: A + B + 'c,\n            K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n            K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n        'b> Fn(i32) -> () {\n        a: T\n        }\n    \"\"\", \"\"\"\n        struct Foo<T: A + B + 'c,\n                   K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n                   K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n                                   'b> Fn(i32) -> () {\n            a: T,\n        }\n    \"\"\", \"\"\"\n        struct Foo<T: A + B + 'c,\n            K: X + Y + 'z> {}\n\n        struct Foo<'x: 'y + 'z,\n            K: X + Y + 'z> {}\n\n        struct Foo<T> where T: for<'a,\n            'b> Fn(i32) -> () {\n            a: T,\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test min number of blank lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test min number of blank lines`() {\n        custom().MIN_NUMBER_OF_BLANKS_BETWEEN_ITEMS = 2\n        doTest()\n    }"
+  },
+  {
+   "name": "test one line match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::ALLOW_ONE_LINE_MATCH"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match func() { Ok(v) => v.unwrap_or(0), Err(_) => ()};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match func() { Ok(v) => v.unwrap_or(0), Err(_) => () };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = match func() {\n                Ok(v) => v.unwrap_or(0),\n                Err(_) => ()\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test one line match`() = doTextTest(custom()::ALLOW_ONE_LINE_MATCH, \"\"\"\n        fn main() {\n            let x = match func() { Ok(v) => v.unwrap_or(0), Err(_) => ()};\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let x = match func() { Ok(v) => v.unwrap_or(0), Err(_) => () };\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let x = match func() {\n                Ok(v) => v.unwrap_or(0),\n                Err(_) => ()\n            };\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test macro use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spacing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue451",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue526",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue569",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue543a",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub type TeraResult<T> = Result<T, TeraError>;\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue543b",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl_rdp! {\n            grammar! {\n                expression = _{ paren ~ expression? }\n                paren      =  { [\"(\"] ~ expression? ~ [\")\"] }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue543c",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if previous_end < token.start {\n                space_tokens.push((\n                    insert_at,\n                    Token::new(Rule::text, previous_end, token.start)\n                ));\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue654",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test special macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            format  ! (\"Hello {}\", 92);\n            vec ! [1, 2, 3];\n            let tests = vec![\n            (\"1.1.1.1\", true),\n            (\"255.0.0.0\", true),\n            ];\n\n            format!(\n            \"Hello, World\"\n            );\n\n            assert_eq!(\n            \"10\",\n            \"20\"\n            );\n\n            dbg!(\n            \"hello!\"\n            );\n\n            include_str!(\n            \"foo/bar.txt\"\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            format!(\"Hello {}\", 92);\n            vec![1, 2, 3];\n            let tests = vec![\n                (\"1.1.1.1\", true),\n                (\"255.0.0.0\", true),\n            ];\n\n            format!(\n                \"Hello, World\"\n            );\n\n            assert_eq!(\n                \"10\",\n                \"20\"\n            );\n\n            dbg!(\n                \"hello!\"\n            );\n\n            include_str!(\n                \"foo/bar.txt\"\n            );\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import glob alignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use piston_window::{Button,\n        Transformed};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use piston_window::{Button,\n                            Transformed};\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals are left intact",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n        (\n        r\"\n        x\n        \"\n        );\n            let foo =\n              \"Hello\n                World\";\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            (\n                r\"\n        x\n        \"\n            );\n            let foo =\n                \"Hello\n                World\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals are left intact in macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn а() {\n            println!(\"{}\",\n        r##\"Some string\n        which continues on this line\n        and also on this one\n        \"##);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn а() {\n            println!(\"{}\",\n                     r##\"Some string\n        which continues on this line\n        and also on this one\n        \"##);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro with two idents",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn а() {\n            foo!bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn а() {\n            foo! bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test indent initializer expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: () =\n        ();\n\n        fn main() {\n            let _ =\n            92;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: () =\n            ();\n\n        fn main() {\n            let _ =\n                92;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fut() -> impl Future<Item = (),Error = ()> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn fut() -> impl Future<Item=(), Error=()> {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where is indented in impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T> Foo<T>\n        where T: bar\n        {\n            fn foo() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl<T> Foo<T>\n            where T: bar\n        {\n            fn foo() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative trait bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T:  ?  Sized> {\n            a: T,\n        }\n\n        impl<T> Foo<T>\n            where T: Bar +  ?  Sized {\n            fn foo<U: Bar +  ?  Sized>(a: &U) {}\n        }\n\n        impl<T:  ?  Sized > Foo<T>\n        {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T: ?Sized> {\n            a: T,\n        }\n\n        impl<T> Foo<T>\n            where T: Bar + ?Sized {\n            fn foo<U: Bar + ?Sized>(a: &U) {}\n        }\n\n        impl<T: ?Sized> Foo<T>\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces in reverse turbofish paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> {\n            X(< T :: BindTransport  as  IntoFuture > :: Future),\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> {\n            X(<T::BindTransport as IntoFuture>::Future),\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unary minus in range patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if let - 10 .. - 1 = - 8 {}\n            if let - 10 ... - 1 = - 8 {}\n            if let - 10 ..= - 1 = - 8 {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if let -10..-1 = -8 {}\n            if let -10...-1 = -8 {}\n            if let -10..=-1 = -8 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ranges",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let r =  ..  ;\n            let r =  ..  1;\n            let r = 0  ..  ;\n            let r = 0  ..  1;\n\n            let r =  ...  1;\n            let r = 0  ...  1;\n\n            let r =  ..=  1;\n            let r = 0  ..=  1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let r = ..;\n            let r = ..1;\n            let r = 0..;\n            let r = 0..1;\n\n            let r = ...1;\n            let r = 0...1;\n\n            let r = ..=1;\n            let r = 0..=1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test preserve punctuation settings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            use foo::{bar};\n\n            fn main() {\n                let _ = S { foo: 1, bar: 2, };\n                match x {\n                    1 => 1,\n                    2 => { 2 },\n                    3 => { 3 }\n                    4 => loop {},\n                    5 => 5,\n                    6 => if true {} else {},\n                    7 => 7\n                }\n                return\n            }\n        "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test preserve punctuation settings`() {\n        custom().PRESERVE_PUNCTUATION = true\n\n        // don't accidentally blow commas away with ctrl+shift+l\n        @Language(\"Text\")\n        val code = \"\"\"\n            use foo::{bar};\n\n            fn main() {\n                let _ = S { foo: 1, bar: 2, };\n                match x {\n                    1 => 1,\n                    2 => { 2 },\n                    3 => { 3 }\n                    4 => loop {},\n                    5 => 5,\n                    6 => if true {} else {},\n                    7 => 7\n                }\n                return\n            }\n        \"\"\"\n        checkNotChanged(code)\n    }"
+  },
+  {
+   "name": "test extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern    {\n            fn  foo (name   : *   const    libc   ::   c_uchar   )   ;\n            fn  bar (a   :  i32,         ...        )       ->      i32     ;\n            fn  baz (b   :  i64,        )       ;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            fn foo(name: *const libc::c_uchar);\n            fn bar(a: i32, ...) -> i32;\n            fn baz(b: i64);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep comments on the first line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n        // should be kept on the first column\n                1 => (),\n           // should be indented properly\n                2 => (),\n                // is already ok\n                3 => (),\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n        // should be kept on the first column\n                1 => (),\n                // should be indented properly\n                2 => (),\n                // is already ok\n                3 => (),\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test space around assoc type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "custom()::SPACE_AROUND_ASSOC_TYPE_BINDING"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, C>(value: T) where T: Trait<Output    =   C> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, C>(value: T) where T: Trait<Output = C> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, C>(value: T) where T: Trait<Output=C> {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test space around assoc type binding`() = doTextTest(custom()::SPACE_AROUND_ASSOC_TYPE_BINDING, \"\"\"\n        fn foo<T, C>(value: T) where T: Trait<Output    =   C> {}\n    \"\"\", \"\"\"\n        fn foo<T, C>(value: T) where T: Trait<Output = C> {}\n    \"\"\", \"\"\"\n        fn foo<T, C>(value: T) where T: Trait<Output=C> {}\n    \"\"\")"
+  },
+  {
+   "name": "test issue 907",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct TestStruct\n        {\n            a: i32,\n            b: i32,\n        }\n\n        impl TestStruct\n        {\n            fn new() -> Self\n            {\n                Self\n                {\n                    a: 0,\n                    b: 0,\n                }\n            }\n        }\n\n        enum TestEnum\n        {\n            A,\n            B,\n        }\n\n        fn main()\n        {\n            for _ in 0..42\n            {\n                let i = 3;\n            }\n            while 1 != 1\n            {\n                let i = 5;\n            }\n            loop\n            {\n                let i = 10;\n            }\n            if 6 == 6\n            {\n                let x = 7;\n            }\n            match 8\n            {\n                9 => Some(()),\n                _ => None,\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block comment indent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /**\n         * foo\n         * bar\n         * baz\n         */\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun common() = getSettings(RsLanguage)",
+  "private fun custom() = settings.rust"
+ ]
+}

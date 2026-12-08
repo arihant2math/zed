@@ -1,0 +1,143 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ChangeRefToMutableFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ChangeRefToMutableFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change reference to mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut u32) {}\n        fn bar() {\n            let mut x: u32 = 5;\n            foo(/*caret*/<error>&x</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut u32) {}\n        fn bar() {\n            let mut x: u32 = 5;\n            foo(&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change reference to mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut u32) {}\n        fn bar() {\n            let x: u32 = 5;\n            foo(/*caret*/<error>&x</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut u32) {}\n        fn bar() {\n            let x: u32 = 5;\n            foo(&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested references",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change reference to mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut &u32) {}\n        fn bar() {\n            let mut x: u32 = 5;\n            foo(/*caret*/<error>&x</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut &u32) {}\n        fn bar() {\n            let mut x: u32 = 5;\n            foo(&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown inner type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change reference to mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn new() -> Self { unreachable!() }\n        }\n\n        fn foo(t: &mut S<u32>) {}\n        fn bar() {\n            let mut x = S::new();\n            foo(/*caret*/<error>&x</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn new() -> Self { unreachable!() }\n        }\n\n        fn foo(t: &mut S<u32>) {}\n        fn bar() {\n            let mut x = S::new();\n            foo(&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on mut reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change reference to mutable"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(t: &mut u32) {}\n        fn bar() {\n            let mut x: u32 = 5;\n            foo(/*caret*/&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

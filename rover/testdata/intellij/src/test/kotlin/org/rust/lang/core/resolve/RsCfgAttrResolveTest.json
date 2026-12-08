@@ -1,0 +1,1648 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsCfgAttrResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsCfgAttrResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        fn foo() {}\n         //X\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            #[cfg(not(intellij_rust))] x: u32,\n            #[cfg(intellij_rust)]      x: i32,\n                                     //X\n        }\n\n        fn t(f: S) {\n            f.x;\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct field with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCodeGeneric",
+     "type_args": [
+      "RsTupleFieldDecl"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(#[cfg(not(intellij_rust))] u32,\n                 #[cfg(intellij_rust)]      i32);\n                                          //X\n        fn t(f: S) {\n            f.0;\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple enum variant with cfg 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            #[cfg(not(intellij_rust))] Variant(u32),\n            #[cfg(intellij_rust)]      Variant(u32),\n                                     //X\n        }\n\n        fn t() {\n            E::Variant(0);\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple enum variant with cfg 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            #[cfg(intellij_rust)]      Variant(u32),\n                                     //X\n            #[cfg(not(intellij_rust))] Variant(u32),\n        }\n\n        use E::Variant;\n        #[cfg(not(intellij_rust))]\n        struct Variant(u32);\n\n        fn t() {\n            Variant(0);\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        mod my {\n            pub fn bar() {}\n                 //X\n        }\n\n        #[cfg(not(intellij_rust))]\n        mod my {\n            pub fn bar() {}\n        }\n\n        fn t() {\n            my::bar();\n              //^\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline mod with cfg 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod my {\n            fn bar() {}\n             //X\n            fn t() {\n                bar();\n            } //^\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import inside inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod my {\n            mod inner {\n                pub fn func() {}\n            }\n            pub use inner::*;\n        }\n        #[cfg(intellij_rust)]\n        mod my {}\n\n        fn t() {\n            my::func();\n              //^ unresolved\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import overrides cfg-disabled item",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::func;\n        mod foo {\n            pub fn func() {}\n        }        //X\n\n        #[cfg(not(intellij_rust))]\n        fn func() {}\n\n        mod inner {\n            use super::func;\n            fn main() {\n                func();\n            } //^\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test atom import of extern crate overrides cfg-disabled item",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n    //- main.rs\n        #[cfg(intellij_rust)]\n        use test_package;\n\n        #[cfg(not(intellij_rust))]\n        mod test_package {\n            pub fn func() {}\n        }\n\n        fn main() {\n            test_package::func();\n        } //^ lib.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve inside inline mod with cfg 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            fn test() {\n                bar();\n            } //^\n            fn bar() {}\n             //X\n        }\n        #[cfg(intellij_rust)]\n        mod foo {\n            fn bar() {}\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve inside inline mod with cfg 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            use crate::bar;\n            fn test() {\n                bar();\n            } //^\n        }\n        fn bar() {}\n         //X\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve inside non-inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(intellij_rust)]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        #[path=\"foo_disabled.rs\"]\n        mod foo;\n    //- foo.rs\n        fn bar() {}\n    //- foo_disabled.rs\n        fn test() {\n            bar();\n        } //^ foo_disabled.rs\n        fn bar() {}\n         //X\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod my {\n            pub fn bar() {}\n                 //X\n            pub fn baz() {}\n        }\n\n        #[cfg(intellij_rust)]\n        use my::bar as quux;\n\n        #[cfg(not(intellij_rust))]\n        use my::baz as quux;\n\n        fn t() {\n            quux();\n          //^\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expansion with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n                 //X\n\n        macro_rules! my_macro {\n            ($ t:ty) => { fn foobar() -> $ t {} };\n        }\n\n        #[cfg(intellij_rust)]\n        my_macro!(S);\n\n\n        #[cfg(not(intellij_rust))]\n        my_macro!(i32);\n\n        fn t() {\n            foobar().x;\n                   //^\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crate with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(intellij_rust)]\n        extern crate test_package;\n\n        fn main() {\n            test_package::hello();\n        }               //^ lib.rs\n\n    //- lib.rs\n        pub fn hello() {}\n             //X\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        #[cfg(intellij_rust)]\n        impl S { fn foo(&self) {} }\n                   //X\n        #[cfg(not(intellij_rust))]\n        impl S { fn foo(&self) {} }\n        fn main() {\n            S.foo()\n        }   //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        #[cfg(intellij_rust)]\n        mod foo {\n            impl super::S { fn foo(&self) {} }\n                             //X\n        }\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            impl super::S { fn foo(&self) {} }\n        }\n        fn main() {\n            S.foo()\n        }   //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in non-inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar.rs\n        impl super::S { pub fn foo(&self) {} }\n    //- baz.rs\n        impl super::S { pub fn foo(&self) {} }\n    //- lib.rs\n        struct S;\n\n        #[cfg(intellij_rust)]\n        #[path = \"bar.rs\"]\n        mod foo;\n\n        #[cfg(not(intellij_rust))]\n        #[path = \"baz.rs\"]\n        mod foo;\n\n        fn main() {\n            S.foo()\n        }   //^ bar.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in non-inline mod with cfg 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar1.rs\n        impl super::super::S { pub fn foo(&self) {} }\n    //- baz1.rs\n        impl super::super::S { pub fn foo(&self) {} }\n    //- bar.rs\n        #[path = \"bar1.rs\"]\n        mod bar1;\n    //- baz.rs\n        #[path = \"baz1.rs\"]\n        mod baz1;\n    //- lib.rs\n        struct S;\n\n        #[cfg(intellij_rust)]\n        #[path = \"bar.rs\"]\n        mod foo;\n\n        #[cfg(not(intellij_rust))]\n        #[path = \"baz.rs\"]\n        mod foo;\n\n        fn main() {\n            S.foo()\n        }   //^ bar1.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in function body with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        #[cfg(intellij_rust)]\n        fn foo() {\n            impl S { fn foo(&self) {} }\n                      //X\n        }\n        #[cfg(not(intellij_rust))]\n        fn foo() {\n            impl S { fn foo(&self) {} }\n        }\n        fn main() {\n            S.foo()\n        }   //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl expanded from macro with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! same {\n            ($ i:item) => { $ i };\n        }\n        struct S;\n        #[cfg(intellij_rust)]\n        same! {\n            impl S { fn foo(&self) {} }\n                      //X\n        }\n        #[cfg(not(intellij_rust))]\n        same! {\n            impl S { fn foo(&self) {} }\n        }\n        fn main() {\n            S.foo()\n        }   //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg inside macros",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ i:item)*) => { $($ i)* } }\n        as_is! {\n            #[cfg(not(intellij_rust))]\n            mod spam { pub fn eggs() {} }\n            #[cfg(not(intellij_rust))]\n            pub use spam::*;\n\n            #[cfg(intellij_rust)]\n            mod spam {\n                pub fn eggs() {}\n            }        //X\n            #[cfg(intellij_rust)]\n            pub use spam::*;\n        }\n        fn main() {\n            eggs();\n        }  //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg on macros inside macros",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ i:item)*) => { $($ i)* } }\n        as_is! {\n            #[cfg(not(intellij_rust))]\n            as_is! {\n                fn foo() {}\n            }\n            #[cfg(intellij_rust)]\n            as_is! {\n                fn foo() {}\n            }    //X\n        }\n        fn main() {\n            foo();\n        }  //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test super mod with mod declaration with cfg",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        use super::bar;\n                 //^ lib.rs\n    //- lib.rs\n        #[cfg(intellij_rust)]\n        mod foo;\n        fn bar() {}\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        fn bar() {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        macro_rules! foo { () -> {} }\n                   //X\n        #[cfg(not(intellij_rust))]\n        macro_rules! foo { () -> {} }\n\n        foo!();\n        //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro in inline mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        #[cfg(intellij_rust)]\n        mod foo {\n            macro_rules! bar { () -> {} }\n        }               //X\n        #[macro_use]\n        #[cfg(not(intellij_rust))]\n        mod foo {\n            macro_rules! bar { () -> {} }\n        }\n        bar!();\n        //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro in extracted mod with cfg",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        macro_rules! foo { () -> {} }\n    //- bar.rs\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        #[macro_use]\n        #[cfg(intellij_rust)]\n        mod foo;\n        #[macro_use]\n        #[cfg(not(intellij_rust))]\n        mod bar;\n        foo!();\n        //^ foo.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exported macro with cfg",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo;\n        mod bar;\n    //- foo.rs\n        #[cfg(intellij_rust)]\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- bar.rs\n        #[cfg(not(intellij_rust))]\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        foo!();\n        //^ foo.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exported macro in mod with cfg",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[cfg(intellij_rust)]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        mod bar;\n    //- foo.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- bar.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        foo!();\n        //^ foo.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro from another crate with cfg",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        #[cfg(not(intellij_rust))]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n        use test_package::foo;\n        foo!();\n        //^ unresolved\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exported macro with cfg on 'extern crate' 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        #[macro_use]\n        #[cfg(intellij_rust)]\n        extern crate test_package as lib;\n        #[macro_use]\n        #[cfg(not(intellij_rust))]\n        extern crate dep_lib_target as lib;\n        foo!();\n        //^ lib.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exported macro with cfg on 'extern crate' 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        #[cfg(intellij_rust)]\n        extern crate test_package as lib;\n        #[cfg(not(intellij_rust))]\n        extern crate dep_lib_target as lib;\n        use lib::foo;\n        foo!();\n        //^ lib.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exported macro with cfg on use item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo { () -> {} }\n    //- main.rs\n        extern crate test_package;\n        extern crate dep_lib_target;\n        #[cfg(intellij_rust)]\n        use test_package::foo;\n        #[cfg(not(intellij_rust))]\n        use dep_lib_target::foo;\n        foo!();\n        //^ lib.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg_attr with path on mod declaration",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar.rs\n        pub fn func() {}\n    //- main.rs\n        #[cfg_attr(intellij_rust, path = \"bar.rs\")]\n        mod foo;\n        use foo::*;\n        fn main() {\n            func();\n        }  //^ bar.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disabled cfg_attr with path on mod declaration",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub fn func() {}\n    //- main.rs\n        #[cfg_attr(not(intellij_rust), path = \"bar.rs\")]\n        mod foo;\n        use foo::*;\n        fn main() {\n            func();\n        }  //^ foo.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled macro call expanded to inline mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            foo::func();\n        }      //^ unresolved\n\n        macro_rules! gen_foo {\n            () => {\n                mod foo {\n                    pub fn func() {}\n                }\n            };\n        }\n\n        #[cfg(not(intellij_rust))]\n        gen_foo!();\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import inside expanded shadowed mod 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* } }\n        as_is! {\n            #[cfg(not(intellij_rust))]\n            mod outer;\n        }\n    //- outer.rs\n        #[cfg(intellij_rust)]\n        mod my {\n            pub mod inner {\n                pub fn func() {}\n            }        //X\n            use inner::func;\n            fn t() {\n                func();\n            } //^ outer.rs\n        }\n        #[cfg(not(intellij_rust))]\n        mod my {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import inside expanded shadowed mod 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* } }\n        as_is! {\n            #[cfg(not(intellij_rust))]\n            mod outer;\n        }\n    //- outer.rs\n        #[cfg(not(intellij_rust))]\n        mod my {}\n        #[cfg(intellij_rust)]\n        mod my {\n            pub mod inner {\n                pub fn func() {}\n            }\n            use inner::func;\n            fn t() {\n                func();\n            } //^ unresolved\n        }\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import to shadowed mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(intellij_rust)]\n        pub mod boxed {\n            pub fn foo() {}\n        }        //X\n        #[cfg(not(intellij_rust))]\n        mod boxed {}\n        use boxed::foo;\n        fn main() {\n            foo();\n        } //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import to mod shadowed by expanded mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod my {\n            pub mod inner {\n                pub fn func() {}\n            }        //X\n        }\n\n        #[cfg(not(intellij_rust))]\n        use inner::func;\n        #[cfg(not(intellij_rust))]\n        use my::inner;\n\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* } }\n        as_is! {\n            #[cfg(not(intellij_rust))]\n            mod my {}\n        }\n\n        fn t() {\n            func();\n        } //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg under cfg_attr 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, cfg(intellij_rust))]\n        fn foo() {}\n         //X\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg under cfg_attr 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(not(intellij_rust), cfg(not(intellij_rust)))]\n        fn foo() {}\n         //X\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg under cfg_attr 3",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, cfg(not(intellij_rust)))]\n        fn foo() {}\n        fn foo() {}\n         //X\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with no_std attribute under enabled cfg_attr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![cfg_attr(intellij_rust, no_std)]\n\n        fn foo(v: Vec) {}\n                 //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with no_std attribute under disabled cfg_attr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![cfg_attr(not(intellij_rust), no_std)]\n\n        fn foo(v: Vec) {}\n                 //^ ...vec/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown cfg options are disabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(unknown_cfg_option)]\n        fn foo() {}\n        #[cfg(not(unknown_cfg_option))]\n        fn foo() {}\n         //X\n\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown cargo features are disabled",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"unknown_cargo_feature\")]\n        fn foo() {}\n        #[cfg(not(feature = \"unknown_cargo_feature\"))]\n        fn foo() {}\n         //X\n\n        fn main() {\n            foo();\n          //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve to 'cfg(not(test))' in external dependencies",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n        #[cfg(test)]\n        #[path = \"test.rs\"]\n        mod foo;\n        #[cfg(not(test))]\n        #[path = \"not_test.rs\"]\n        mod foo;\n    //- dep-lib/test.rs\n        pub fn bar() {}\n    //- dep-lib/not_test.rs\n        pub fn bar() {}\n    //- lib.rs\n        fn main() {\n            dep_lib_target::foo::bar();\n        }                      //^ dep-lib/not_test.rs\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file level cfg attribute 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"foo1.rs\"]\n        mod foo;\n        #[path=\"foo2.rs\"]\n        mod foo;\n        fn main() {\n            foo::func();\n        }      //^ foo1.rs\n    //- foo1.rs\n        #![cfg(intellij_rust)]\n        pub fn func() {}\n    //- foo2.rs\n        #![cfg(not(intellij_rust))]\n        pub fn func() {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file level cfg attribute 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"foo1.rs\"]\n        mod foo;\n        #[path=\"foo2.rs\"]\n        mod foo;\n        fn main() {\n            foo::func();\n        }      //^ foo2.rs\n    //- foo1.rs\n        #![cfg(not(intellij_rust))]\n        pub fn func() {}\n    //- foo2.rs\n        #![cfg(intellij_rust)]\n        pub fn func() {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-enabled glob import overrides cfg-disabled named import",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod mod1 {\n            pub fn func() {}\n        }\n        mod mod2 {\n            pub fn func() {}\n        }        //X\n\n        #[cfg(not(intellij_rust))]\n        use mod1::func;\n        use mod2::*;\n\n        fn main() {\n            func();\n        } //^\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled item is unresolved 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        fn main() {\n            foo::func();\n        } //^ unresolved\n    //- foo.rs\n        pub fn func() {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled item is unresolved 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        fn main() {\n            foo::func();\n        }      //^ unresolved\n    //- foo.rs\n        pub fn func() {}\n     "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled item is resolved from cfg-disabled function 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        fn main() {\n            foo::func();\n        }      //^ foo.rs\n    //- foo.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled mod does not affect cfg-enabled mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(intellij_rust)]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        fn main() {\n            foo::func();\n        }      //^ foo.rs\n    //- foo.rs\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* } }\n        as_is! {\n            pub fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled glob-import does not affect cfg-enabled one 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = Foo;\n        }         //^\n\n        pub use mod1::*;\n        mod mod1 {\n            #[cfg(not(intellij_rust))]\n            pub use mod2::*;\n            #[cfg(intellij_rust)]\n            pub use mod2::*;\n            mod mod2 {\n                macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n                as_is! { pub use mod3::*; }\n                mod mod3 {\n                    pub struct Foo;\n                }            //X\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg-disabled glob-import does not affect cfg-enabled one 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = Foo;\n        }         //^\n\n        pub use mod1::*;\n        mod mod1 {\n            #[cfg(intellij_rust)]\n            pub use mod2::*;\n            #[cfg(not(intellij_rust))]\n            pub use mod2::*;\n            mod mod2 {\n                macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n                as_is! { pub use mod3::*; }\n                mod mod3 {\n                    pub struct Foo;\n                }            //X\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val followMacroExpansions: Boolean get() = true"
+ ]
+}

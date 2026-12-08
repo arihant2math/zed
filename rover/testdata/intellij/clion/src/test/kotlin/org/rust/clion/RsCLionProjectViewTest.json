@@ -1,0 +1,14 @@
+{
+ "file": "clion/src/test/kotlin/org/rust/clion/RsCLionProjectViewTest.kt",
+ "package": "org.rust.clion",
+ "class": "RsCLionProjectViewTest",
+ "kind": "class",
+ "base_classes": [
+  "RsProjectViewTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

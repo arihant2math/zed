@@ -1,0 +1,288 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsBraceMatcherTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsBraceMatcherTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test don't pair parenthesis before identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = <caret>typing }"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = (<caret>typing }"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis before semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = <caret>; }"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = (<caret>); }"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis before brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo<caret>{}"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      },
+      {
+       "kind": "string",
+       "value": "fn foo(<caret>){}"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis deletion simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo(){(<caret>)}"
+      },
+      {
+       "kind": "char",
+       "value": "\b"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo(){<caret>}"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis deletion after bracket",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo(){[];(<caret>)}"
+      },
+      {
+       "kind": "char",
+       "value": "\b"
+      },
+      {
+       "kind": "string",
+       "value": "fn foo(){[];<caret>}"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis before bracket",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = &[foo<caret>]; }"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { let _ = &[foo(<caret>)]; }"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match parenthesis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo<caret>(x: (i32, ()) ) {}"
+      },
+      {
+       "kind": "string",
+       "value": ")"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match square brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo(x: <caret>[i32; 192]) {}"
+      },
+      {
+       "kind": "string",
+       "value": "]"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match angle brackets",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            type R = Result<Foo, /*comment*/ Box<[T; 92]>  b   >;\n\n            fn foo<'a, T: Clone, K: Clone + Debug>(x: Y, y: K) {}\n\n            fn bar<T: IntoFuture<Item=Result<(), ()>>>() {\n                let x = xs.map().collect::<self::foo::Vec<_>>();\n                let x = xs.map().collect::<::Vec<super::Result<&mut String, * const i32>>>();\n                let x:Punctuated<Ident,Token![|]>;\n            }\n        "
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(offset, brace) in text.withIndex()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            if (brace !in \"<>\") continue\n            val parent = myFixture.file.findElementAt(offset)!!.parent!!\n            myFixture.editor.caretModel.moveToOffset(offset)\n            val forward = brace == '<'\n            val coBrace = if (forward) '>' else '<'\n\n            val pairOffset = try {\n                getMatchedBraceOffset(myFixture.editor, forward, myFixture.file)\n            } catch (e: AssertionError) {\n                error(\"Failed to find a pair for `$brace` in `${parent.text}`\")\n            }\n            check(text[pairOffset] == coBrace)\n            val pairParent = myFixture.file.findElementAt(pairOffset)!!.parent\n            check(parent == pairParent) {\n                \"parent of `$brace` is\\n${parent.text}\\nParent of `$coBrace` is\\n${pairParent.text}\"\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test match angle brackets`() {\n        InlineFile(\"\"\"\n            type R = Result<Foo, /*comment*/ Box<[T; 92]>  b   >;\n\n            fn foo<'a, T: Clone, K: Clone + Debug>(x: Y, y: K) {}\n\n            fn bar<T: IntoFuture<Item=Result<(), ()>>>() {\n                let x = xs.map().collect::<self::foo::Vec<_>>();\n                let x = xs.map().collect::<::Vec<super::Result<&mut String, * const i32>>>();\n                let x:Punctuated<Ident,Token![|]>;\n            }\n        \"\"\")\n\n        val text = myFixture.file.text\n        for ((offset, brace) in text.withIndex()) {\n            if (brace !in \"<>\") continue\n            val parent = myFixture.file.findElementAt(offset)!!.parent!!\n            myFixture.editor.caretModel.moveToOffset(offset)\n            val forward = brace == '<'\n            val coBrace = if (forward) '>' else '<'\n\n            val pairOffset = try {\n                getMatchedBraceOffset(myFixture.editor, forward, myFixture.file)\n            } catch (e: AssertionError) {\n                error(\"Failed to find a pair for `$brace` in `${parent.text}`\")\n            }\n            check(text[pairOffset] == coBrace)\n            val pairParent = myFixture.file.findElementAt(pairOffset)!!.parent\n            check(parent == pairParent) {\n                \"parent of `$brace` is\\n${parent.text}\\nParent of `$coBrace` is\\n${pairParent.text}\"\n            }\n        }\n    }"
+  },
+  {
+   "name": "test no match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let a = 4 <caret>< 5 && 2 > 1;"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    },
+    {
+     "callee": "noMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "let a = (2 <caret>< 3 || 3 > 2);"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    },
+    {
+     "callee": "noMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn foo() { let _ = 1 <caret>< 2; let _ = 1 > 2;}"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    },
+    {
+     "callee": "noMatch",
+     "args": [
+      {
+       "kind": "string",
+       "value": "fn a() { 1 <caret>< 2 } fn b() { 1 > 2 }"
+      }
+     ],
+     "defined_in": "RsBraceMatcherTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun noMatch(source: String) {\n        myFixture.configureByText(RsFileType, source)\n        val editorHighlighter = (myFixture.editor as EditorEx).highlighter\n        val iterator = editorHighlighter.createIterator(myFixture.editor.caretModel.offset)\n        val matched = BraceMatchingUtil.matchBrace(myFixture.editor.document.charsSequence, myFixture.file.fileType, iterator, true)\n        check(!matched)\n    }",
+  "private fun doMatch(source: String, coBrace: String) {\n        myFixture.configureByText(RsFileType, source)\n        val expected = source.replace(\"<caret>\", \"\").lastIndexOf(coBrace)\n        check(getMatchedBraceOffset(myFixture.editor, true, myFixture.file) == expected)\n    }",
+  "private fun doTest(before: String, type: Char, after: String) {\n        myFixture.configureByText(RsFileType, before)\n        myFixture.type(type)\n        myFixture.checkResult(after)\n    }"
+ ]
+}

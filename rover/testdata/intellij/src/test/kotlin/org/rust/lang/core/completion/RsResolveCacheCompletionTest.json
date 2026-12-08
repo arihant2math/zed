@@ -1,0 +1,46 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsResolveCacheCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsResolveCacheCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod l1 {\n            pub mod l2 {\n                pub fn foo() {}\n            }\n        }\n        fn main() {\n            l1/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod l1 {\n            pub mod l2 {\n                pub fn foo() {}\n            }\n        }\n        fn main() {\n            l1::l2::foo()/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "::"
+      },
+      {
+       "kind": "string",
+       "value": "::"
+      }
+     ],
+     "defined_in": "RsResolveCacheCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String, vararg toType: String) {\n        InlineFile(before).withCaret()\n\n        toType.forEach {\n            myFixture.type(it)\n            PsiDocumentManager.getInstance(project).commitAllDocuments() // process PSI modification events\n            executeSoloCompletion()\n        }\n\n        myFixture.checkResult(replaceCaretMarker(after))\n    }"
+ ]
+}

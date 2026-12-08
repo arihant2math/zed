@@ -1,0 +1,157 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddFeatureAttributeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddFeatureAttributeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add crate_in_paths feature is unavailable",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    },
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.28.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `crate_in_paths` feature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use <error>crate/*caret*/</error>::foo::Foo;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add crate_in_paths feature",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    },
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.29.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `crate_in_paths` feature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use <error>crate/*caret*/</error>::foo::Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(crate_in_paths)]\n\n        use crate/*caret*/::foo::Foo;\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add feature attr after all feature attributes",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `let_chains` feature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(if_let_guard)]\n\n        fn main() {\n            let x = Some(1);\n            if <error>let Some(_) = x/*caret*/</error> && <error>let Some(_) = x</error> {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(if_let_guard)]\n        #![feature(let_chains)]\n\n        fn main() {\n            let x = Some(1);\n            if let Some(_) = x/*caret*/ && let Some(_) = x {};\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

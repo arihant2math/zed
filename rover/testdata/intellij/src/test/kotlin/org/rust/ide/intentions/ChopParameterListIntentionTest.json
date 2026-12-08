@@ -1,0 +1,219 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ChopParameterListIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ChopParameterListIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ChopParameterListIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/p1: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/p1: i32, p2: i32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32,\n            p2: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has all line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/p1: i32,\n            p2: i32,\n            p3: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(p1: i32, /*caret*/p2: i32,\n               p3: i32\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32,\n            p2: i32,\n            p3: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has some line breaks 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32, p2: i32, p3: i32/*caret*/\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32,\n            p2: i32,\n            p3: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/p1: i32, /* comment */\n            p2: i32,\n            p3: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has comment 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/p1: i32, /*\n                comment\n            */p2: i32,\n            p3: i32\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32, /*\n                comment\n            */\n            p2: i32,\n            p3: i32\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test has single line comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/p1: i32, // comment p1\n               p2: i32, p3: i32 // comment p3\n        ) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32, // comment p1\n            p2: i32,\n            p3: i32 // comment p3\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/p1: i32, p2: i32, p3: i32,) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32,\n            p2: i32,\n            p3: i32,\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trailing comma with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/p1: i32 /* comment 1 */, p2: i32, p3: i32 /* comment 2 */,) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            p1: i32 /* comment 1 */,\n            p2: i32,\n            p3: i32 /* comment 2 */,\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

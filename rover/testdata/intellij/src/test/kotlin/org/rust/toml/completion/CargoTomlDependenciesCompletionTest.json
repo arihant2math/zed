@@ -1,0 +1,747 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlDependenciesCompletionTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlDependenciesCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithoutExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.CRATES_LOCAL_INDEX"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test empty key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0\"<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty key with complex dependency head",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(windows)'.dev-dependencies]\n        <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(windows)'.dev-dependencies]\n        dep = \"1.0\"<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        d<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0\"<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "app"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without '=' and quotes 1_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without quotes 1_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without quotes 1_0_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete inside quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial value complete inside quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete inside quotes without '='",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete after unclosed quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"1.0<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when caret after string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = \"\" <caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when caret after inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { version = \"1.0.0\" } <caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test key completion when caret after inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { ver<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { version = \"1.0\"<caret> }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test key completion with existing value when caret after inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { ver<caret> = \"1.0\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { version<caret> = \"1.0\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when caret inside inline table value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        dep = { version = <caret> }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency header empty key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep<caret>]\n        version = \"1.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency header partial key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.d<caret>]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep<caret>]\n        version = \"1.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "string",
+        "value": "2.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version empty key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "version = \"1.0\""
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.0\"<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version partial key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        ver<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.0\"<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency empty version value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency empty version value with =",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency partial version value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.dep]\n        version = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dep"
+       },
+       "second": {
+        "kind": "string",
+        "value": "1.0"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlDependenciesCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, String>\n    ) {\n        withMockedCrateSearch(crates.map { (name, version) -> CrateDescription(name, version) }) {\n            doSingleCompletion(before.trimIndent(), after.trimIndent())\n        }\n    }",
+  "private fun checkNoCompletion(@Language(\"TOML\") code: String, vararg crates: Pair<String, String>) {\n        withMockedCrateSearch(crates.map { (name, version) -> CrateDescription(name, version) }) {\n            checkNoCompletion(code.trimIndent())\n        }\n    }",
+  "private fun checkCompletion(\n        lookupString: String,\n        @Language(\"TOML\") before: String,\n        @Language(\"TOML\") after: String,\n        vararg crates: Pair<String, String>,\n        completionChar: Char = '\\n'\n    ) {\n        withMockedCrateSearch(crates.map { (name, version) -> CrateDescription(name, version) }) {\n            completionFixture.checkCompletion(lookupString, before, after, completionChar)\n        }\n    }"
+ ]
+}

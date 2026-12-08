@@ -1,0 +1,150 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoFeatureLineMarkerProviderTest.kt",
+ "package": "org.rust.toml",
+ "class": "CargoFeatureLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple features",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "foobar"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [features]\n        foo = []   # - Toggle feature `foo`\n        bar = []   # - Toggle feature `bar`\n        foobar = [\"foo\", \"bar\"]  # - Toggle feature `foobar`\n    "
+      }
+     ],
+     "defined_in": "CargoFeatureLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [dependencies.foo] # - Toggle feature `foo`\n        path = \"foo\"\n        optional = true\n    "
+      }
+     ],
+     "defined_in": "CargoFeatureLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency inline table",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [dependencies]\n        foo = { path = \"foo\", optional = true } # - Toggle feature `foo`\n    "
+      }
+     ],
+     "defined_in": "CargoFeatureLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test optional dependency is not a feature",
+   "annotations": [
+    {
+     "name": "MockCargoFeatures",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doTest(\"foo\", \"\"\"\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [features]\n        foo = [\"dep:foo\"] # - Toggle feature `foo`\n\n        [dependencies.foo]\n        path = \"foo\"\n        optional = true\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockCargoFeatures(\"foo\")\n    fun `test optional dependency is not a feature`() = expect<Throwable> {\n    doTest(\"foo\", \"\"\"\n        [package]\n        name = \"intellij-rust-test\"\n        version = \"0.1.0\"\n        authors = []\n\n        [features]\n        foo = [\"dep:foo\"] # - Toggle feature `foo`\n\n        [dependencies.foo]\n        path = \"foo\"\n        optional = true\n    \"\"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(featureName: FeatureName, @Language(\"Toml\") source: String) {\n        doTestByFileTree(\"Cargo.toml\") {\n            toml(\"Cargo.toml\", source)\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n            dir(\"foo\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"foo\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n        }\n\n        val beforeState = featureState(featureName)\n        @Suppress(\"UNCHECKED_CAST\")\n        val markerInfo = DaemonCodeAnalyzerImpl.getLineMarkers(myFixture.editor.document, project)\n            .first { \"Toggle feature `$featureName`\" in it.lineMarkerTooltip.orEmpty() } as LineMarkerInfo<PsiElement>\n        markerInfo.invokeNavigationHandler(markerInfo.element)\n        val afterState = featureState(featureName)\n\n        assertEquals(!beforeState, afterState)\n    }",
+  "private fun featureState(featureName: FeatureName): FeatureState {\n        val cargoProject = project.cargoProjects.singleProject()\n        val pkg = cargoProject.workspaceOrFail().packages.single { it.origin == PackageOrigin.WORKSPACE }\n        return pkg.featureState.getValue(featureName)\n    }"
+ ]
+}

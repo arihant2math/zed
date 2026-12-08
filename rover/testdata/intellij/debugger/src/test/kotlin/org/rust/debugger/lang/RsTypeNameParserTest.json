@@ -1,0 +1,763 @@
+{
+ "file": "debugger/src/test/kotlin/org/rust/debugger/lang/RsTypeNameParserTest.kt",
+ "package": "org.rust.debugger.lang",
+ "class": "RsTypeNameParserTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test parse msvc str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "str"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcStr str)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc str$",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "str$"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcStrDollar str$)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc never",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "never$"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcNever never$)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tuple$<i32, i32>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcTuple tuple$ < (commaSeparatedList (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i32)))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i32))))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc tuple unit",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tuple$<>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcTuple tuple$ < >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc ptr_const",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_const$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcPtr_const ptr_const$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc ptr_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ptr_mut$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcPtr_mut ptr_mut$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc ref",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcRef ref$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc ref_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "ref_mut$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcRef_mut ref_mut$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc array",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "array$<Foo, 10>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcArray array$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) , 10 >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "slice$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcSlice slice$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc slice2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "slice2$<Foo>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcSlice2 slice2$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc enum",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<MyEnum>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcEnum enum$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment MyEnum)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc enum single",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<SingleVariantEnum, SingleVariant>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcEnum enum$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment SingleVariantEnum)))) , SingleVariant >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc enum niche",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum$<Option<i32>, 2, 16, Some>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcEnum enum$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Option < (commaSeparatedList (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i32))))) >)))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment 2)))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment 16)))) , Some >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse msvc enum2",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "enum2$<MyEnum>"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (msvcTypeName (msvcEnum2 enum2$ < (typeName (commonTypeName (qualifiedName (qualifiedNameSegment MyEnum)))) >)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse str",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&str"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (str & str)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse never",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "!"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (never !)))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "(i8, i16)"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (tuple ( (commaSeparatedList (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i8)))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i16))))) ))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse nested tuple",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "((i8, i16), i32)"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (tuple ( (commaSeparatedList (typeName (commonTypeName (tuple ( (commaSeparatedList (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i8)))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i16))))) )))) , (typeName (commonTypeName (qualifiedName (qualifiedNameSegment i32))))) ))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse tuple unit",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "()"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (tuple ( ))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse ptr_const",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "*const Foo"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (ptrConst * const (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse ptr_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "*mut Foo"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (ptrMut * mut (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse ref",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&Foo"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (ref & (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse ref_mut",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "&mut Foo"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (refMut & mut (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))))))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse array",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[Foo; 10]"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (array [ (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) ; 10 ])))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parse slice",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "[Foo]"
+      },
+      {
+       "kind": "string",
+       "value": "(typeName (commonTypeName (slice [ (typeName (commonTypeName (qualifiedName (qualifiedNameSegment Foo)))) ])))"
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not parsed empty",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not parsed incomplete type",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo::Foo<"
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not parsed unknown type",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkParse",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo<Bar<Baz<Quux>, unknown$>>"
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsTypeNameParserTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkParse(before: String, after: String?) {\n        val actual = RsTypeNameParserFacade.parseToStringTree(before)\n        assertEquals(after, actual)\n    }"
+ ]
+}

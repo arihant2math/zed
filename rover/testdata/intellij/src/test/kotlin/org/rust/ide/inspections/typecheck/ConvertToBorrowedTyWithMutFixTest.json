@@ -1,0 +1,79 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToBorrowedTyWithMutFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToBorrowedTyWithMutFixTest",
+ "kind": "class",
+ "base_classes": [
+  "ConvertToTyUsingTraitMethodFixTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "literal",
+   "value": true
+  },
+  {
+   "kind": "string",
+   "value": "BorrowMut"
+  },
+  {
+   "kind": "string",
+   "value": "borrow_mut"
+  },
+  {
+   "kind": "string",
+   "value": "use std::borrow::BorrowMut;"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test &String to &mut String",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to &mut String using `BorrowMut` trait"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $imports\n\n        fn main() {\n            let mut s = String::from(\"hello\");\n\n            change(<error>&s<caret></error>);\n        }\n\n        fn change(some_string: &mut String) {\n            some_string.push_str(\", world\");\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test &String to &mut String`() = checkFixIsUnavailable(\"Convert to &mut String using `BorrowMut` trait\", \"\"\"\n        $imports\n\n        fn main() {\n            let mut s = String::from(\"hello\");\n\n            change(<error>&s<caret></error>);\n        }\n\n        fn change(some_string: &mut String) {\n            some_string.push_str(\", world\");\n        }\n    \"\"\")"
+  },
+  {
+   "name": "test String to &mut String",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to &mut String using `BorrowMut` trait"
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $imports\n\n        fn main() {\n            let s = String::from(\"hello\");\n\n            change(<error>s<caret></error>);\n        }\n\n        fn change(some_string: &mut String) {\n            some_string.push_str(\", world\");\n        }\n    \"\"\""
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test String to &mut String`() = checkFixIsUnavailable(\"Convert to &mut String using `BorrowMut` trait\", \"\"\"\n        $imports\n\n        fn main() {\n            let s = String::from(\"hello\");\n\n            change(<error>s<caret></error>);\n        }\n\n        fn change(some_string: &mut String) {\n            some_string.push_str(\", world\");\n        }\n    \"\"\")"
+  }
+ ],
+ "helpers": []
+}

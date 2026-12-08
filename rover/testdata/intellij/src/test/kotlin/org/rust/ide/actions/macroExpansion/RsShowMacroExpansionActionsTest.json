@@ -1,0 +1,366 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/macroExpansion/RsShowMacroExpansionActionsTest.kt",
+ "package": "org.rust.ide.actions.macroExpansion",
+ "class": "RsShowMacroExpansionActionsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no expansion available when macro is not under caret",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testNoExpansionHappens",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = /*caret*/boo();\n            foo!();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single level expansion is performed by recursive action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testRecursiveExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { println!(); }\n        }\n        /*caret*/foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        println!();\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single level expansion is performed by single step action",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testSingleStepExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            macro_rules! foo {\n                () => { println!(); }\n            }\n            /*caret*/foo!();\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            println!();\n        "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two leveled expansion is preformed with recursive expansion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testRecursiveExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! boo {\n            () => { println!(); }\n        }\n\n        macro_rules! foo {\n            () => { boo!(); }\n        }\n\n        /*caret*/foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        println!();\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no second level expansion is preformed with single step expansion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testSingleStepExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! boo {\n            () => { println!(); }\n        }\n\n        macro_rules! foo {\n            () => { boo!(); }\n        }\n\n        /*caret*/foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        boo!();\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros correctly recursively expands to itself",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testRecursiveExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { println!(); }\n            ($ i: expr) => { foo!(); }\n        }\n\n        /*caret*/foo!(boo);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        println!();\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dollar crate replacement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testSingleStepExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { $ crate::foobar(); }\n        }\n\n        fn main() { /*caret*/foo!(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        ::test_package::foobar();\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test that recursive expansion of macro without body is just its name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testMacroExpansionFail",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            /*caret*/foo!();\n        "
+      },
+      {
+       "kind": "named",
+       "name": "expandRecursively",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test that single step expansion of macro without body is just its name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testMacroExpansionFail",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/foo!();\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expandRecursively",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive expansion does not expand compile_error!()",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.37.0"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testRecursiveExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            macro_rules! foo {\n                () => { compile_error!(\"\"); }\n            }\n            /*caret*/foo!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        compile_error!(\"\");\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macro",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testSingleStepExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[/*caret*/attr_as_is]\n        #[attr_as_is]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[attr_as_is]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive attribute proc macro",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.46.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testRecursiveExpansion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[/*caret*/attr_as_is]\n        #[attr_as_is]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsShowMacroExpansionActionsTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testNoExpansionHappens(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n\n        val failingAction = object : RsShowMacroExpansionActionBase(expandRecursively = true) {\n            override fun showExpansion(project: Project, editor: Editor, expansionDetails: MacroExpansionViewDetails) {\n                fail(\"No expansion should be showed, but ${expansionDetails.expansion.elements.toText()} was shown!\")\n            }\n        }\n\n        failingAction.performForContext(dataContext)\n    }",
+  "private fun testRecursiveExpansion(@Language(\"Rust\") code: String, @Language(\"Rust\") expectedRaw: String) {\n        testMacroExpansion(code, expectedRaw, expandRecursively = true)\n    }",
+  "private fun testSingleStepExpansion(\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\", prefix = \"fn main(){\", suffix = \";}\") expectedRaw: String\n    ) {\n        testMacroExpansion(code, expectedRaw, expandRecursively = false)\n    }",
+  "private fun testMacroExpansion(\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\") expectedRaw: String,\n        expandRecursively: Boolean\n    ) {\n        InlineFile(code)\n\n        lateinit var expansions: List<RsExpandedElement>\n\n        val action = object : RsShowMacroExpansionActionBase(expandRecursively = expandRecursively) {\n            override fun showExpansion(project: Project, editor: Editor, expansionDetails: MacroExpansionViewDetails) {\n                expansions = expansionDetails.expansion.elements\n            }\n        }\n\n        action.performForContext(dataContext)\n\n        val expandedMacroText = expansions.toText().removeWhitespace()\n        val expected = expectedRaw.removeWhitespace()\n\n        assertEquals(\n            \"${if (expandRecursively) \"Recursive\" else \"Single step\"} expansion went wrong!\",\n            expected,\n            expandedMacroText\n        )\n    }",
+  "private fun testMacroExpansionFail(\n        @Language(\"Rust\") code: String,\n        expandRecursively: Boolean\n    ) {\n        InlineFile(code)\n\n        var failed = false\n\n        val action = object : RsShowMacroExpansionActionBase(expandRecursively = expandRecursively) {\n            override fun showExpansion(project: Project, editor: Editor, expansionDetails: MacroExpansionViewDetails) {\n                error(\"Expected expansion fail, but got expansion: `${expansionDetails.expansion.elements.map { it.text }}`\")\n            }\n\n            override fun showError(editor: Editor, error: GetMacroExpansionError) {\n                failed = true\n            }\n        }\n\n        action.performForContext(dataContext)\n\n        check(failed)\n    }"
+ ],
+ "properties": [
+  "private val dataContext\n        get() = (myFixture.editor as EditorEx).dataContext"
+ ],
+ "top_level": [
+  "private fun List<RsExpandedElement>.toText(): String =\n    joinToString(\"\\n\") { it.text }",
+  "private fun String.removeWhitespace(): String =\n    filter { !it.isWhitespace() }"
+ ]
+}

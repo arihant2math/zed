@@ -1,0 +1,83 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsDocLinkResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsDocLinkResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unqualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [link]: bar\n                  //^\n        fn foo() {}\n        fn bar() {}\n         //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [link]: inner::bar\n                         //^\n        fn foo() {}\n        mod inner {\n            pub fn bar() {}\n        }        //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            /// [link]: crate::bar\n                             //^\n            fn foo() {}\n        }\n        fn bar() {}\n         //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test short links",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// [bar]\n           //^\n        fn foo() {}\n        fn bar() {}\n         //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

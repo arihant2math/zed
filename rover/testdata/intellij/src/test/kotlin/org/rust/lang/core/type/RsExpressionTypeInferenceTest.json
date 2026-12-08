@@ -1,0 +1,3236 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsExpressionTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsExpressionTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn new() -> S { S }\n\n        fn main() {\n            let x = new();\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let x = foo();\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        impl S { fn new() -> T { T } }\n\n        fn main() {\n            let x = S::new();\n            x;\n          //^ T\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo() -> S {}\n        fn main() {\n            let x = { foo() };\n            x;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo() -> S {}\n        fn main() {\n            let x = { foo(); };\n            x\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = {};\n            x\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                if true { break 'a 1u32 }\n                123\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                loop {\n                    if true {\n                        break 1u16;\n                    } else {\n                        break 'a 1u32;\n                    }\n                }\n                123\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn new(t: T) -> S<T> { S(t) }\n        }\n        fn main() {\n            let x = match 123 {\n                1 => 'a: {\n                    if true {\n                        let a = S::new();\n                        break 'a a;\n                               //^ S<u32>\n                    }\n                    S(123)\n                }\n                _ => S::new()\n            }\n            foo(x);\n        }\n        fn foo(s: S<u32>) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                {\n                    break 'a 1u32;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                'b: {\n                    break 'a 1u32;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                'b: {\n                    break 'b 1u32;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                'b: {\n                    break 1u32;\n                }\n            };\n            x;\n          //^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                loop {\n                    break 1u32;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test labeled block expr nested 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 'a: {\n                loop { }\n            };\n            x;\n          //^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try block expr (option)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::option::Option\"]\n        enum Option<T> { None, Some(T) }\n        #[lang = \"core::ops::try_trait::Try\"]\n        trait Try { type Output; type Error; }\n        impl<T> Try for Option<T> { type Output = T; type Error = (); }\n        fn main() {\n            let x: Option<_> = try { 42 };\n            x;\n          //^ Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try block expr transitive (option)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::option::Option\"]\n        enum Option<T> { None, Some(T) }\n        #[lang = \"core::ops::try_trait::Try\"]\n        trait Try { type Output; type Error; }\n        impl<T> Try for Option<T> { type Output = T; type Error = (); }\n        fn main() {\n            let x = try { 42 };\n            let y: Option<_> = x;\n            x;\n          //^ Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try expr custom type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        #[lang = \"core::result::Result\"]\n        enum Result<T, E> { Ok(T), Err(E) }\n\n        #[lang = \"core::ops::try_trait::Try\"]\n        trait Try { type Output; type Error; }\n\n        impl Try for S {\n            type Output = u32;\n            type Residual = u64;\n\n            fn into_result(self) -> Result<Self::Ok, Self::Error> {\n                unimplemented!()\n            }\n\n            fn from_error(v: Self::Error) -> Self {\n                unimplemented!()\n            }\n\n            fn from_ok(v: Self::Ok) -> Self {\n                unimplemented!()\n            }\n        }\n\n        fn foo() -> Result<u32, u64> {\n            let s = S;\n            let y = s?;\n            y;\n          //^ u32\n            Result::Ok(0)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try expr custom generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        #[lang = \"core::result::Result\"]\n        enum Result<T, E> { Ok(T), Err(E) }\n\n        #[lang = \"core::ops::try_trait::Try\"]\n        trait Try { type Output; type Error; }\n\n        impl<T> Try for S<T> {\n            type Output = T;\n            type Residual = u64;\n\n            fn into_result(self) -> Result<Self::Ok, Self::Error> {\n                unimplemented!()\n            }\n\n            fn from_error(v: Self::Error) -> Self {\n                unimplemented!()\n            }\n\n            fn from_ok(v: Self::Ok) -> Self {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: S<u32>) -> Result<u32, u64> {\n            let y = s?;\n            y;\n          //^ u32\n            Result::Ok(0)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generator expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::ops::generator::Generator\"]\n        trait Generator { type Yield; type Return; }\n        fn main() {\n            let x = || {\n                yield 1;\n                return \"foo\"\n            };\n            x;\n          //^ impl Generator<Yield=i32, Return=&str>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            let x = async { 42 };\n            x;\n          //^ impl Future<Output=i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        async fn foo() -> i32 { 42 }\n        fn main() {\n            let x = foo();\n            x;\n          //^ impl Future<Output=i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        struct S;\n        impl S {\n            async fn foo(&self) -> i32 { 42 }\n        }\n        fn main() {\n            let x = S.foo();\n            x;\n          //^ impl Future<Output=i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            let x = async || 42;\n            x;\n          //^ fn() -> impl Future<Output=i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda async expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            let x = || async { 42 };\n            x;\n          //^ fn() -> impl Future<Output=i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async lambda async expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            let x = async || async { 42 };\n            x;\n          //^ fn() -> impl Future<Output=impl Future<Output=i32>>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda try expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::option::Option\"]\n        enum Option<T> { None, Some(T) }\n        #[lang = \"core::ops::try_trait::Try\"]\n        trait Try { type Output; type Error; }\n        impl<T> Try for Option<T> { type Output = T; type Error = (); }\n        fn main() {\n            let x: fn() -> Option<_> = || try { 42 };\n            x;\n          //^ fn() -> Option<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<FOO>(foo: FOO) {\n            let bar = foo;\n            bar\n          //^ FOO\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const N: i32>() {\n            let bar = N;\n            bar;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true {};\n        }    //^ bool\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = if true { 92 };\n            x\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = if true { 92 } else { 62 };\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else with return 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if true { return } else { 1 };\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else with return 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if true { return } else if true { return } else { 1 };\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        fn main() {\n            if let S(i) = S(0) { i; };\n        }                      //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        fn main() {\n            if let S(i) = S(0) && let S(j) = S(0) {};\n        }                        //^ bool\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = match true {\n                true => return,\n                false => 1,\n            };\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop { break; };\n            x;\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test endless loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop { };\n            x;\n          //^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop break value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop { break 7; };\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop break value in not direct child",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v: bool) {\n            let x = loop {\n                if v { break 7; }\n            };\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with several breaks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v: bool) {\n            let x = loop {\n                if v {\n                    break 7;\n                } else {\n                    break 0u32;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with inner loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop {\n                loop { break \"bar\"; }\n                break 7;\n            };\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with inner block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop {\n                { break \"bar\"; }\n            };\n            x;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with inner nested block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop {\n                let _ = { break true; };\n            };\n            x;\n          //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop with inner nested labeled block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = loop {\n                let _ = 'a: { break 'a true; };\n            };\n            x;\n          //^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop labeled break value 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v: bool) {\n            let x = 'outer: loop {\n                if v { break 7; }\n                for n in 1..10 {\n                    if n > 4 {\n                        break 'outer 0u32;\n                    }\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop labeled break value 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v: bool) {\n            let x = 'outer: loop {\n                let y = loop {\n                    if v { break 'outer \"bar\"; }\n                    break 7;\n                };\n                y;\n              //^ i32\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop labeled break value 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v: bool) {\n            let x = 'outer: loop {\n                break loop {\n                    if v { break 'outer 0u32; }\n                    break 7;\n                }\n            };\n            x;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while true {};\n        }       //^ bool\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = while false { 92 };\n            x\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = for _ in 62..92 {};\n            x\n          //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            (false);\n          //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bool true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n                     //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bool false",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = false;\n                      //^ bool\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test char",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'A';\n                   //^ char\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte char",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = b'A';\n                    //^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = b\"ABC\";\n                    //^ &[u8; 3]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte str escape 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = b\"\\x52\"; // R\n                    //^ &[u8; 1]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte str escape 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = b\"\\\\x52\"; // \\x52\n                    //^ &[u8; 4]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte str escape 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = br\"\\x52\"; // \\x52\n                    //^ &[u8; 4]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte str escape 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = br##\"\\x52\"#\"##; // \\x52\"#\n                    //^ &[u8; 6]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"Hello\";\n                       //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test never",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn never() -> ! { unimplemented!() }\n        fn main() {\n            let a = never();\n            a\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unimplemented macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = unimplemented!();\n            a\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unreachable macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = unreachable!();\n            a\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = panic!();\n            a\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await postfix 2018 (anon)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            let x = (async { 42 }).await;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await postfix 2018 (adt)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        struct S;\n        impl Future for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            let x = foo().await;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await postfix 2018 (into future)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n\n        #[lang = \"core::future::into_future::IntoFuture\"]\n        trait IntoFuture { type Output; }\n\n        struct S;\n        impl IntoFuture for S { type Output = i32; }\n        fn foo() -> S { unimplemented!() }\n        fn main() {\n            let x = foo().await;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await postfix 2015",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { await: i32 }\n        fn main() {\n            let x = (S { await: 42 }).await;\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant A",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B { val: bool }, C }\n        fn main() {\n            (E::A(92));\n          //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant B",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B { val: bool }, C }\n        fn main() {\n            (E::B { val: false });\n          //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant C",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A(i32), B { val: bool }, C }\n        fn main() {\n            (E::C);\n          //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        enum E { A(S), B }\n\n        fn foo(e: &E) {\n            let s = match *e {\n                E::A(ref x) => x,\n                E::B => panic!(),\n            };\n            s;\n        } //^ &S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match let chain guard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        fn foo() {\n            match y {\n                _ if let S(i) = S(0) && let S(j) = S(0) => 1,\n                                       //^ bool\n                _ => 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = (i32);\n        fn foo(x: T) { x; }\n                     //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no stack overflow 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct P<T: ?Sized> { ptr: Box<T> }\n\n        #[allow(non_snake_case)]\n        pub fn P<T: 'static>(value: T) -> P<T> {\n            P { ptr: Box::new(value) }\n        }\n\n        fn main() {\n            let x = P(92);\n            x;\n          //^ P<i32>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no stack overflow 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(S: S){\n            let x = S;\n            x.foo()\n              //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usize in array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { let _ = [0u8; 10]; }\n                                //^ usize\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test isize in enum variant discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BAR = 32 }\n                        //^ isize\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test u8 in enum variant discriminant repr()",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u8)]\n        enum Foo { BAR = 32 }\n                        //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test isize in enum variant discriminant unknown repr()",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(unrecognized_future_attribute)]\n        enum Foo { BAR = 32 }\n                        //^ isize\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test u16 in enum variant discriminant duplicate repr()",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u8)]\n        #[repr(i8, u16)]\n        #[repr(C)]\n        #[repr(unrecognized_future_attribute)]\n        enum Foo { BAR = 32 }\n                        //^ u16\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bin operators bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(i, case) in cases.withIndex()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            testExpr(\"\"\"\n                fn main() {\n                    let x = ${case.first};\n                    x;\n                  //^ ${case.second}\n                }\n                \"\"\"\n                ,\n                \"Case number: $i\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bin operators bool`() {\n        val cases = listOf(\n            Pair(\"1 == 2\", \"bool\"),\n            Pair(\"1 != 2\", \"bool\"),\n            Pair(\"1 <= 2\", \"bool\"),\n            Pair(\"1 >= 2\", \"bool\"),\n            Pair(\"1 < 2\", \"bool\"),\n            Pair(\"1 > 2\", \"bool\"),\n            Pair(\"true && false\", \"bool\"),\n            Pair(\"true || false\", \"bool\")\n        )\n\n        for ((i, case) in cases.withIndex()) {\n            testExpr(\"\"\"\n                fn main() {\n                    let x = ${case.first};\n                    x;\n                  //^ ${case.second}\n                }\n                \"\"\"\n                ,\n                \"Case number: $i\")\n        }\n    }"
+  },
+  {
+   "name": "test assign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "op in listOf(\"=\", \"+=\", \"-=\", \"*=\", \"/=\", \"%=\", \"&=\", \"|=\", \"^=\", \"<<=\", \">>=\")"
+      }
+     ]
+    },
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            fn main() {\n                let mut x;\n                let y = (x $op 2);\n                y\n              //^ ()\n            }\n        \"\"\""
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test assign`() {\n        for (op in listOf(\"=\", \"+=\", \"-=\", \"*=\", \"/=\", \"%=\", \"&=\", \"|=\", \"^=\", \"<<=\", \">>=\"))\n            testExpr(\"\"\"\n            fn main() {\n                let mut x;\n                let y = (x $op 2);\n                y\n              //^ ()\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test const pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let y = 42;\n            let x = &y as *const i32;\n            x;\n          //^ *const i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let y = 42;\n            let x = &y as i64;\n            x;\n          //^ i64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cast inner expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1 as u8;\n        }         //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x : *const i32;\n            let y = unsafe { *x };\n            y;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n        struct A;\n        struct B;\n        impl Deref for A { type Target = B; }\n\n        fn foo(a: A) {\n            let b = *a;\n            b;\n        } //^ B\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x : [i32];\n            x;\n          //^ [i32]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x : [i32; 8];\n            x;\n          //^ [i32; 8]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array type2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x : [bool; 8];\n            x;\n          //^ [bool; 8]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array type3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x : [bool; 8usize];\n            x;\n          //^ [bool; 8]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [\"\"];\n            x;\n        } //^ [&str; 1]\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2, 3];\n            x;\n          //^ [i32; 3]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [0; 8];\n            x;\n          //^ [i32; 8]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [0; 8usize];\n            x;\n          //^ [i32; 8]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1, 2u16, 3];\n            x;\n          //^ [u16; 3]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expression type6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: [i32; 0] = [];\n                            //^ [i32; 0]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usize constant as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2;\n        fn main() {\n            let x = [1; COUNT];\n            x;\n          //^ [i32; 2]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array size reference to const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: usize = 2;\n        const COUNT: usize = FOO;\n        fn main() {\n            let x = [1; COUNT];\n            x;\n          //^ [i32; 2]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array size reference to const with add",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: usize = 2;\n        const COUNT: usize = FOO + 1;\n        fn main() {\n            let x = [1; COUNT];\n            x;\n          //^ [i32; 3]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1; UNRESOLVED];\n            x;\n          //^ [i32; <unknown>]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not usize constant as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: i32 = 2;\n        fn main() {\n            let x = [1; COUNT];\n            x;\n          //^ [i32; <unknown>]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expr as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1; 2 + 3];\n            x;\n          //^ [i32; 5]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative binary expr as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = [1; 2 - 3];\n            x;\n          //^ [i32; <unknown>]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex expr as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2;\n        fn main() {\n            let x = [1; (2 * COUNT + 3) << (4 / 2)];\n            x;\n          //^ [i32; 28]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive expr as array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2 + COUNT;\n        fn main() {\n            let x = [1; COUNT];\n            x;\n          //^ [i32; <unknown>]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (1, \"foo\").1;\n            x;\n          //^ &str\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple out of bound field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (1, \"foo\").2;\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple incorrect field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = (1, \"foo\").1departure_code;\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple reference field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: (u32, u32) = (0, 0);\n            let v = &a;\n            let i = v.1;\n            i;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: ((i32, ), )) {\n            let b = a.0.0;\n            b;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated types for impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type Item;\n            fn foo(self) -> Self::Item;\n        }\n        struct S;\n        impl A for S {\n            type Item = S;\n            fn foo(self) -> Self::Item { S }\n        }\n        fn main() {\n            let s = S;\n            let a = s.foo();\n            a;\n        } //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated types for default impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type Item;\n            fn foo(self) -> Self::Item { () }\n        }\n        struct S;\n        impl A for S {\n            type Item = S;\n        }\n        fn main() {\n            let s = S;\n            let a = s.foo();\n            a;\n        } //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type in assoc function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn new() -> Self { unimplemented!() }\n        }\n        fn main() {\n            let x = Foo::new();\n            x;\n          //^ Foo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type in assoc function with complex ret type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn new_pair() -> (Self, Self) { unimplemented!() }\n        }\n        fn main() {\n            let x = Foo::new_pair();\n            x;\n          //^ (Foo, Foo)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn new() {\n                let a = Self {};\n                a;\n            } //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self tuple struct init 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S();\n        impl S {\n            fn new() {\n                let a = Self();\n                a;\n            } //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self tuple struct init 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n        impl S {\n            fn new() {\n                let b = Self;\n                let a = b(1);\n                a;\n            } //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self tuple struct init 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A>(i32);\n        impl<B> S<B> {\n            fn new() {\n                let a = Self(1);\n                a;\n            } //^ S<B>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self unit struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn new() {\n                let a = Self;\n                a;\n            } //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self tuple struct init 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = S; }\n\n        struct S(i32);\n        trait Foo { fn foo(); }\n        impl Foo for <Struct as Trait>::Item {\n            fn foo() {\n                let a = Self(1);\n                a;\n            } //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self as struct field type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct S<'a> {\n            field: &'a Self\n        }\n        fn bar(s: S) {\n            s.field;\n        }   //^ &S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self as enum variant field type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum E<'a> {\n            V { field: &'a Self }\n        }\n        fn bar(s: E) {\n            if let E::V { field } = s {\n                field;\n            } //^ &E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test argument expr of unresolved function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(1);\n        }     //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test excess argument expr of function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {}\n        fn main() {\n            foo(1, 2);\n        }        //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple expr with more types than expected",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: (u8,) = (1, 2);\n        }                    //^ i32\n    "
+      },
+      {
+       "kind": "named",
+       "name": "allowErrors",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test argument expr of unresolved method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            S.foo(1);\n        }       //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field expr of unresolved struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            S { f: 1 }\n        }        //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            S { f: 1 };\n        }        //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolved named field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        fn main() {\n            S { f: 1 };\n        }        //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolved positional field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u8);\n        fn main() {\n            S { 0: 1 };\n        }        //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T1 = S;\n        type T2 = T1;\n        fn main() {\n            T2 { };\n        } //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cyclic type aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = Bar;\n        type Bar = Foo;\n        fn main() {\n            let x = Foo { x: 123 };\n            x;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct update syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f1: u32,\n            f2: u8,\n        }\n        impl S {\n            fn new() -> Self {\n                S { f1: 0, f2: 0 }\n            }\n        }\n        fn main() {\n            let a = S { f1: 1, ..S::new() };\n        }                            //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct update syntax Default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Default {\n            fn default() -> Self;\n        }\n        struct S {\n            f1: u32,\n            f2: u8,\n        }\n        impl Default for S {\n            fn default() -> Self {\n                S { f1: 0, f2: 0 }\n            }\n        }\n        fn main() {\n            let a = S { f1: 1, ..Default::default() };\n        }                                      //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct update syntax Default on unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Default {\n            fn default() -> Self;\n        }\n        fn main() {\n            let a = UnknownStruct { f1: 1, ..Default::default() };\n        }                                                  //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test index expr of unresolved path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            a[1]\n        }   //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return inner expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            return 1;\n        }        //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop break inner expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                break 1;\n            };      //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            return;\n        } //^ !\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop break expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                break 1;\n            };//^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop continue expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                continue;\n            } //^ !\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer explicit lambda parameter type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = |x: u8| x;\n        }                 //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda type with explicit parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = |x: u8| x;\n            a;\n        } //^ fn(u8) -> u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda parameters from type parameter",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test<T:Sync + FnOnce(u8)->u8>(arg:T) {}\n        fn main(){\n            test(|x| x );\n                   //^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda parameters rvalue from lvalue fn pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn(u8) = |x| { x; };\n        }                       //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer excess explicit lambda parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn(u8) = |x, y: u8| y;\n        }                            //^ u8\n    "
+      },
+      {
+       "kind": "named",
+       "name": "allowErrors",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer const inside a function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            const X: i32 = 1;\n        }                //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer complex expr in const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        const X: i32 = (**&&S { f: 0 }).f as i32;\n                                      //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer complex expr in array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        const X: [u8; S { f: 1 }.f as usize] = [0];\n                               //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer complex expr in enum variant discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        enum Foo { BAR = S { f: 1 }.f as isize }\n                                  //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer static inside a function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            static X: i32 = 1;\n        }                 //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown type is more priority than '!' type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = if true { UnknownFoo } else { return };\n            a\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer return expr from fn return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u8 {\n            return 0;\n        }        //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer tail expr from fn return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u8 {\n            0\n        } //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda body typified",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || { 0 };\n        }    //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda without explicit return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = || {};\n            a;\n        } //^ fn()\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer return expr from explicit closure return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || -> u8 {\n                return 0;\n            };       //^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer tail expr from explicit closure return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || -> u8 {\n                0\n            };//^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer return expr from expected closure return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: fn() -> u8 = || {\n                return 0;\n            };       //^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer return expr from another return expr in closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || {\n                if 2 > 1 {\n                    return 0;\n                } else { //^ u8\n                    return 1u8;\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer return expr from inferred-later closure return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = || {\n                return 0;\n            };       //^ u8\n            let b: u8 = a();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test var lateinit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a;\n            a = 0;\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type of ambiguously resolved paths is unknown 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct S;\n        fn main() {\n            let a: S;\n            a;\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type of ambiguously resolved paths is unknown 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct S;\n        fn main() {\n            let a = S;\n            a;\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call expr with callee of struct without fields type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            let b = a();\n            b;\n        } //^ <unknown>\n    "
+      },
+      {
+       "kind": "named",
+       "name": "allowErrors",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call expr with callee of struct without fields type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S();\n            b;\n        } //^ <unknown>\n    "
+      },
+      {
+       "kind": "named",
+       "name": "allowErrors",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call expr with callee of struct without fields type 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S();\n        fn main() {\n            let a = S;\n            let b = a();\n            b;\n        } //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type coercion in tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        struct Foo;\n        struct Bar;\n\n        impl Deref for Foo {\n            type Target = Bar;\n        }\n\n        fn main() {\n            let a: (&Bar, &Bar) = (&Foo, &Foo);\n                                //^ (&Bar, &Bar)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type coercion in array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        struct Foo;\n        struct Bar;\n\n        impl Deref for Foo {\n            type Target = Bar;\n        }\n\n        fn main() {\n            let a: [&Bar; 2] = [&Foo, &Foo];\n                             //^ [&Bar; 2]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type coercion in vec! macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"alloc::vec::Vec\"]\n        struct Vec<T>(T);\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        struct Foo;\n        struct Bar;\n\n        impl Deref for Foo {\n            type Target = Bar;\n        }\n\n        fn main() {\n            let a: Vec<&Bar> = vec![&Foo, &Foo];\n                             //^ Vec<&Bar>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dbg macro call type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = dbg!(123);\n            a;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unclosed paren",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = (;\n            a;\n          //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test negative impl is ignored",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Clone: Sized { fn clone(&self) -> Self { unimplemented!() } }\n        impl Clone for S {}\n        impl !Clone for &mut S {}\n        fn main() {\n            let a = &mut S;\n            let b = a.clone();\n            b;\n          //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro_rules! i32_ty {\n                () => { i32 }\n            }\n            let a: i32_ty!() = unresolved();\n            a;\n        } //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite macro type",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionManager.Testmarks.TooDeepExpansion::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro_rules! infinite {\n                () => { infinite!() }\n            }\n            let a: infinite!() = unresolved();\n            a;\n        } //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &raw const expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            let b = &raw const a;\n            b;\n          //^ *const i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &raw mut expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 123;\n            let b = &raw mut a;\n            b;\n          //^ *mut i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type in function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { type Item; }\n        impl T for S { type Item = (u8, u8); }\n        fn foo((a, b): <S as T>::Item) {\n            a;\n        } //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type in lambda parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { type Item; }\n        impl T for S { type Item = (u8, u8); }\n        fn foo() {\n            let _ = |(a, b): <S as T>::Item| {\n                a;\n            };//^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type in cast expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { type Item; }\n        impl T for S { type Item = u8; }\n        fn main() {\n            let a = (1 as <S as T>::Item);\n                  //^ u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

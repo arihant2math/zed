@@ -1,0 +1,99 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsCompilerSourcesPerfTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsCompilerSourcesPerfTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test parsing standard library sources",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "parseRustFiles",
+     "args": [
+      {
+       "kind": "code",
+       "text": "sources"
+      },
+      {
+       "kind": "named",
+       "name": "ignored",
+       "value": {
+        "kind": "call",
+        "callee": "setOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "test"
+         },
+         {
+          "kind": "string",
+          "value": "doc"
+         },
+         {
+          "kind": "string",
+          "value": "etc"
+         },
+         {
+          "kind": "string",
+          "value": "grammar"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "named",
+       "name": "expectedNumberOfFiles",
+       "value": {
+        "kind": "literal",
+        "value": 500
+       }
+      },
+      {
+       "kind": "named",
+       "name": "checkForErrors",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsCompilerSourcesPerfTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test parsing standard library sources`() {\n        val sources = rustSrcDir()\n        parseRustFiles(\n            sources,\n            ignored = setOf(\"test\", \"doc\", \"etc\", \"grammar\"),\n            expectedNumberOfFiles = 500,\n            checkForErrors = true\n        )\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun parseRustFiles(directory: VirtualFile,\n                               ignored: Collection<String>,\n                               expectedNumberOfFiles: Int,\n                               checkForErrors: Boolean) {\n        val processed = mutableListOf<FileStats>()\n        val errors = mutableListOf<String>()\n        val totalTime = measureTimeMillis {\n            VfsUtilCore.visitChildrenRecursively(directory, object : VirtualFileVisitor<Void>() {\n                override fun visitFileEx(file: VirtualFile): Result {\n                    if (file.isDirectory && file.name in ignored) return SKIP_CHILDREN\n                    if (file.fileType != RsFileType) return CONTINUE\n                    val fileContent = file.loadText()\n\n                    val time = measureTimeMillis {\n                        val psi = PsiFileFactory.getInstance(project).createFileFromText(file.name, file.fileType, fileContent)\n                        val psiString = DebugUtil.psiToString(psi, /* skipWhitespace = */ true)\n\n                        if (checkForErrors) {\n                            if (\"PsiErrorElement\" in psiString) {\n                                errors += file.path\n                            }\n                        }\n                    }\n\n                    val relPath = FileUtil.getRelativePath(directory.path, file.path, '/')!!\n                    processed += FileStats(relPath, time, fileContent.length)\n                    return CONTINUE\n                }\n            })\n        }\n        if (checkForErrors) {\n            check(errors.isEmpty()) {\n                \"Failed to parse:\\n${errors.joinToString(\"\\n\")}\"\n            }\n        }\n        check(processed.size > expectedNumberOfFiles)\n\n        reportTeamCityMetric(\"$name totalTime\", totalTime)\n\n        println(\"\\n$name \" +\n            \"\\nTotal: ${totalTime}ms\" +\n            \"\\nFileTree: ${processed.size}\")\n        val slowest = processed.sortedByDescending { it.time }.take(5)\n        println(\"\\nSlowest files\")\n        for ((path, time, fileLength) in slowest) {\n            println(\"${\"%3d\".format(time)}ms ${\"%3d\".format(fileLength / 1024)}kb: $path\")\n        }\n        println()\n    }",
+  "@Suppress(\"unused\")\n    private fun forAllPsiElements(f: (PsiElement) -> Unit) {\n        VfsUtilCore.visitChildrenRecursively(rustSrcDir(), object : VirtualFileVisitor<Void>() {\n            override fun visitFileEx(file: VirtualFile): Result {\n                if (file.fileType != RsFileType) return CONTINUE\n                val fileContent = file.loadText()\n\n                val psi = PsiFileFactory.getInstance(project).createFileFromText(file.name, file.fileType, fileContent)\n\n                PsiTreeUtil.processElements(psi) {\n                    f(it)\n                    true\n                }\n                return CONTINUE\n            }\n        })\n    }",
+  "private fun rustSrcDir(): VirtualFile = WithStdlibRustProjectDescriptor.stdlib!!",
+  "private fun VirtualFile.loadText(): CharSequence = LoadTextUtil.loadText(this)"
+ ],
+ "other_classes": [
+  {
+   "class": "RsCompilerSourcesPerfTest.FileStats",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

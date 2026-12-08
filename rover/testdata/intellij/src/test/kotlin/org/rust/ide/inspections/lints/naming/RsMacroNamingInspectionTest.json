@@ -1,0 +1,147 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsMacroNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsMacroNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsMacroNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! macro_ok { () => {}; }\n        macro_rules! <warning descr=\"Macro `MacroFoo` should have a snake case name such as `macro_foo`\">MacroFoo</warning> { () => {}; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        macro_rules! MacroFoo { () => {}; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `macro_foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! <warning descr=\"Macro `MacroFoo` should have a snake case name such as `macro_foo`\">Macro<caret>Foo</warning> { () => {}; }\n        MacroFoo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! macro_foo { () => {}; }\n        macro_foo!();\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros with raw identifier",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `macro_foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! <warning descr=\"Macro `MacroFoo` should have a snake case name such as `macro_foo`\">r#Macro/*caret*/Foo</warning> { () => {}; }\n        r#MacroFoo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! macro_foo { () => {}; }\n        macro_foo!();\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! 宏 { () => {}; }\n        宏!();\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

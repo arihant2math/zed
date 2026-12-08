@@ -1,0 +1,84 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/producers/RunConfigurationProducerTestBase.kt",
+ "package": "org.rust.cargo.runconfig.producers",
+ "class": "RunConfigurationProducerTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun getProjectDescriptor(): LightProjectDescriptor = ProjectDescriptor()",
+  "protected fun modifyTemplateConfiguration(f: CargoCommandConfiguration.() -> Unit) {\n        val configurationType = CargoCommandConfigurationType.getInstance()\n        val factory = configurationType.factory\n        val template = RunManager.getInstance(project).getConfigurationTemplate(factory).configuration as CargoCommandConfiguration\n        template.f()\n    }",
+  "protected fun checkOnLeaf() = checkOnElement<PsiElement>()",
+  "protected inline fun <reified T : PsiElement> checkOnTopLevel() {\n        checkOnElement<T>()\n        checkOnElement<PsiElement>()\n    }",
+  "protected fun checkOnFiles(vararg files: PsiElement) {\n        TestApplicationManager.getInstance().setDataProvider(object : TestDataProvider(project) {\n            override fun getData(dataId: String): Any? =\n                if (PSI_ELEMENT_ARRAY.`is`(dataId)) files else super.getData(dataId)\n        }, testRootDisposable)\n\n        val dataContext = DataManager.getInstance().getDataContext(myFixture.editor.component)\n        val configurationContext = ConfigurationContext.getFromContext(dataContext, ActionPlaces.UNKNOWN)\n        check(configurationContext)\n    }",
+  "protected inline fun <reified T : PsiElement> checkOnElement() {\n        val element = myFixture.file.findElementAt(myFixture.caretOffset)\n            ?.ancestorOrSelf<T>()\n            ?: error(\"Failed to find element of `${T::class.simpleName}` class at caret\")\n        val configurationContext = ConfigurationContext(element)\n        check(configurationContext)\n    }",
+  "protected fun check(configurationContext: ConfigurationContext) {\n        val configurations = configurationContext.configurationsFromContext.orEmpty().map { it.configurationSettings }\n\n        val root = Element(\"configurations\")\n        configurations.forEach {\n            val content = (it as RunnerAndConfigurationSettingsImpl).writeScheme()\n            root.addContent(content)\n        }\n\n        assertSameLinesWithFile(\"$testDataPath/${getTestName(true)}.xml\", root.toXmlString())\n    }",
+  "protected fun doTestRemembersContext(\n        producer: RunConfigurationProducer<CargoCommandConfiguration>,\n        ctx1: PsiElement,\n        ctx2: PsiElement\n    ) {\n        val contexts = listOf(ConfigurationContext(ctx1), ConfigurationContext(ctx2))\n        val configsFromContext = contexts.map { it.configurationsFromContext!!.single() }\n        configsFromContext.forEach { check(it.isProducedBy(producer.javaClass)) }\n        val configs = configsFromContext.map { it.configuration as CargoCommandConfiguration }\n        for (i in 0..1) {\n            check(producer.isConfigurationFromContext(configs[i], contexts[i])) {\n                \"Configuration created from context does not believe it\"\n            }\n\n            check(!producer.isConfigurationFromContext(configs[i], contexts[1 - i])) {\n                \"Configuration wrongly believes it is from another context\"\n            }\n        }\n    }",
+  "protected fun testProject(description: TestProjectBuilder.() -> Unit) {\n        val testProject = TestProjectBuilder()\n        testProject.description()\n        testProject.build()\n    }"
+ ],
+ "properties": [
+  "override val dataPath: String = \"org/rust/cargo/runconfig/producers/fixtures\""
+ ],
+ "other_classes": [
+  {
+   "class": "RunConfigurationProducerTestBase.TestProjectBuilder",
+   "kind": "inner class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun bin(name: String, path: String, @Language(\"Rust\") code: String = helloWorld): TestProjectBuilder {\n            addTarget(name, TargetKind.Bin, DEFAULT_EDITION_FOR_TESTS, path, code)\n            return this\n        }",
+    "fun example(name: String, path: String, @Language(\"Rust\") code: String = helloWorld): TestProjectBuilder {\n            addTarget(name, TargetKind.ExampleBin, DEFAULT_EDITION_FOR_TESTS, path, code)\n            return this\n        }",
+    "fun test(name: String, path: String, @Language(\"Rust\") code: String = simpleTest): TestProjectBuilder {\n            addTarget(name, TargetKind.Test, DEFAULT_EDITION_FOR_TESTS, path, code)\n            return this\n        }",
+    "fun bench(name: String, path: String, @Language(\"Rust\") code: String = simpleBench): TestProjectBuilder {\n            addTarget(name, TargetKind.Bench, DEFAULT_EDITION_FOR_TESTS, path, code)\n            return this\n        }",
+    "fun lib(name: String, path: String, @Language(\"Rust\") code: String = hello): TestProjectBuilder {\n            addTarget(name, TargetKind.Lib(LibKind.LIB), DEFAULT_EDITION_FOR_TESTS, path, code)\n            return this\n        }",
+    "fun file(path: String, @Language(\"Rust\") code: String): TestProjectBuilder {\n            addFile(path, code)\n            return this\n        }",
+    "fun open(): TestProjectBuilder {\n            require(toOpen == null)\n            toOpen = files.last()\n            return this\n        }",
+    "fun build() {\n            myFixture.addFileToProject(\"Cargo.toml\", \"\"\"\n                [project]\n                name = \"test\"\n                version = 0.0.1\n            \"\"\")\n            files.forEach { myFixture.addFileToProject(it.path, it.code) }\n            toOpen?.let { toOpen ->\n                openFileInEditor(toOpen.path)\n                if (toOpen.caretOffset != null) {\n                    myFixture.editor.caretModel.moveToOffset(toOpen.caretOffset)\n                }\n            }\n\n            val contentRootUrl = myFixture.tempDirFixture.getFile(\".\")!!.url\n            val projectDescription = CargoWorkspace.deserialize(\n                Paths.get(\"/my-crate/Cargo.toml\"),\n                CargoWorkspaceData(\n                    packages = listOf(\n                        CargoWorkspaceData.Package(\n                            id = \"test-package 0.0.1\",\n                            contentRootUrl = contentRootUrl,\n                            name = \"test-package\",\n                            version = \"0.0.1\",\n                            targets = targets.map {\n                                CargoWorkspaceData.Target(\n                                    myFixture.tempDirFixture.getFile(it.file.path)!!.url,\n                                    it.name,\n                                    it.kind,\n                                    it.edition,\n                                    doctest = true,\n                                    requiredFeatures = emptyList()\n                                )\n                            },\n                            source = null,\n                            origin = PackageOrigin.WORKSPACE,\n                            edition = DEFAULT_EDITION_FOR_TESTS,\n                            features = emptyMap(),\n                            enabledFeatures = emptySet(),\n                            cfgOptions = CfgOptions.EMPTY,\n                            env = emptyMap(),\n                            outDirUrl = null\n                        )\n                    ),\n                    dependencies = emptyMap(),\n                    rawDependencies = emptyMap(),\n                    workspaceRootUrl = contentRootUrl\n                ),\n            )\n\n            project.testCargoProjects.createTestProject(myFixture.findFileInTempDir(\".\"), projectDescription)\n        }",
+    "private fun addTarget(\n            name: String,\n            kind: TargetKind,\n            edition: Edition,\n            path: String,\n            code: String\n        ) {\n            val file = addFile(path, code)\n            targets.add(Target(name, file, kind, edition))\n        }",
+    "private fun addFile(path: String, code: String): File {\n            val caret = code.indexOf(\"/*caret*/\")\n            val offset = if (caret == -1) null else caret\n            val cleanedCode = code.replace(\"/*caret*/\", \"\")\n            return File(path, cleanedCode, offset).also { files.add(it) }\n        }"
+   ],
+   "properties": [
+    "private var targets = arrayListOf<Target>()",
+    "private var files = arrayListOf<File>()",
+    "private var toOpen: File? = null",
+    "private val helloWorld = \"\"\"fn main() { println!(\"Hello, World!\") }\"\"\"",
+    "private val simpleTest = \"\"\"#[test] fn test_simple() { assert_eq!(2 + 2, 5) }\"\"\"",
+    "private val simpleBench = \"\"\"#[bench] fn bench_simple() {}\"\"\"",
+    "private val hello = \"\"\"pub fn hello() -> String { return \"Hello, World!\".to_string(); }\"\"\""
+   ]
+  },
+  {
+   "class": "RunConfigurationProducerTestBase.TestProjectBuilder.File",
+   "kind": "inner class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RunConfigurationProducerTestBase.TestProjectBuilder.Target",
+   "kind": "inner class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RunConfigurationProducerTestBase.ProjectDescriptor",
+   "kind": "class",
+   "base_classes": [
+    "LightProjectDescriptor"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "@Throws(Exception::class)\n        override fun setUpProject(project: Project, handler: SetupHandler) {\n            val setupHandler = object : SetupHandler  {\n\n                private lateinit var module: Module\n\n                override fun moduleCreated(module: Module) {\n                    handler.moduleCreated(module)\n                    this.module = module\n                }\n\n                override fun sourceRootCreated(sourceRoot: VirtualFile) {\n                    handler.sourceRootCreated(sourceRoot)\n                    val sourceRoots = CargoConstants.ProjectLayout.sources + CargoConstants.ProjectLayout.tests\n                    sourceRoots\n                        .map { sourceRoot.createChildDirectory(this, it) }\n                        .forEach { createContentEntry(module, it) }\n                }\n            }\n\n            super.setUpProject(project, setupHandler)\n        }"
+   ]
+  }
+ ]
+}

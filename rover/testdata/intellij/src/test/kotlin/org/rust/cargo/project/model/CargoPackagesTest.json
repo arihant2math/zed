@@ -1,0 +1,340 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/CargoPackagesTest.kt",
+ "package": "org.rust.cargo.project.model",
+ "class": "CargoPackagesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test target specific dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(unix)'.dependencies]\n                unix_package = { path = \"unix_package\" }\n\n                [target.'cfg(windows)'.dependencies]\n                windows_package = { path = \"windows_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"unix_package\")\n            dependencyPackage(\"windows_package\")\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "common_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unix_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "symbol",
+        "name": "SystemInfo.isUnix"
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "windows_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "symbol",
+        "name": "SystemInfo.isWindows"
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test target specific dependencies`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(unix)'.dependencies]\n                unix_package = { path = \"unix_package\" }\n\n                [target.'cfg(windows)'.dependencies]\n                windows_package = { path = \"windows_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"unix_package\")\n            dependencyPackage(\"windows_package\")\n        }\n\n        val workspace = project.cargoProjects.singleProject().workspaceOrFail()\n\n        workspace.checkPackage(\"common_package\", shouldExist = true)\n        workspace.checkPackage(\"unix_package\", shouldExist = SystemInfo.isUnix)\n        workspace.checkPackage(\"windows_package\", shouldExist = SystemInfo.isWindows)\n    }"
+  },
+  {
+   "name": "test target specific dependencies with build target",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.53.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = \"x86_64-pc-windows-msvc\"\n                \"\"\")\n            }\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(unix)'.dependencies]\n                unix_package = { path = \"unix_package\" }\n\n                [target.'cfg(windows)'.dependencies]\n                windows_package = { path = \"windows_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"unix_package\")\n            dependencyPackage(\"windows_package\")\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "common_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "unix_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "windows_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.53.0\")\n    fun `test target specific dependencies with build target`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = \"x86_64-pc-windows-msvc\"\n                \"\"\")\n            }\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(unix)'.dependencies]\n                unix_package = { path = \"unix_package\" }\n\n                [target.'cfg(windows)'.dependencies]\n                windows_package = { path = \"windows_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"unix_package\")\n            dependencyPackage(\"windows_package\")\n        }\n\n        val workspace = project.cargoProjects.singleProject().workspaceOrFail()\n\n        workspace.checkPackage(\"common_package\", shouldExist = true)\n        workspace.checkPackage(\"unix_package\", shouldExist = false)\n        workspace.checkPackage(\"windows_package\", shouldExist = true)\n    }"
+  },
+  {
+   "name": "test target specific dependencies with multiple build targets",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.64.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = [\"x86_64-pc-windows-msvc\", \"i686-pc-windows-msvc\"]\n                \"\"\")\n            }\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(target_arch = \"x86_64\")'.dependencies]\n                x86_64_package = { path = \"x86_64_package\" }\n\n                [target.'cfg(target_arch = \"x86\")'.dependencies]\n                i686_package = { path = \"i686_package\" }\n\n                [target.'cfg(target_arch = \"aarch64\")'.dependencies]\n                aarch64_package = { path = \"aarch64_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"x86_64_package\")\n            dependencyPackage(\"i686_package\")\n            dependencyPackage(\"aarch64_package\")\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "common_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "x86_64_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "i686_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "aarch64_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.64.0\")\n    fun `test target specific dependencies with multiple build targets`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config.toml\", \"\"\"\n                    [build]\n                    target = [\"x86_64-pc-windows-msvc\", \"i686-pc-windows-msvc\"]\n                \"\"\")\n            }\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(target_arch = \"x86_64\")'.dependencies]\n                x86_64_package = { path = \"x86_64_package\" }\n\n                [target.'cfg(target_arch = \"x86\")'.dependencies]\n                i686_package = { path = \"i686_package\" }\n\n                [target.'cfg(target_arch = \"aarch64\")'.dependencies]\n                aarch64_package = { path = \"aarch64_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"x86_64_package\")\n            dependencyPackage(\"i686_package\")\n            dependencyPackage(\"aarch64_package\")\n        }\n\n        val workspace = project.cargoProjects.singleProject().workspaceOrFail()\n\n        workspace.checkPackage(\"common_package\", shouldExist = true)\n        workspace.checkPackage(\"x86_64_package\", shouldExist = true)\n        workspace.checkPackage(\"i686_package\", shouldExist = true)\n        workspace.checkPackage(\"aarch64_package\", shouldExist = false)\n    }"
+  },
+  {
+   "name": "test target specific dependencies with custom build target",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.53.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(target_arch = \"aarch64\")'.dependencies]\n                arm_package = { path = \"arm_package\" }\n\n                [target.'cfg(target_arch = \"x86_64\")'.dependencies]\n                x86_package = { path = \"x86_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"arm_package\")\n            dependencyPackage(\"x86_package\")\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "common_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "arm_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "workspace.checkPackage",
+     "args": [
+      {
+       "kind": "string",
+       "value": "x86_package"
+      },
+      {
+       "kind": "named",
+       "name": "shouldExist",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.53.0\")\n    fun `test target specific dependencies with custom build target`() {\n        buildProject {\n            dir(\".cargo\") {\n                toml(\"config\", \"\"\"\n                    [build]\n                    target = \"custom-target.json\"\n                \"\"\")\n            }\n            file(\"custom-target.json\", \"\"\"\n                {\n                    \"llvm-target\": \"aarch64-unknown-none\",\n                    \"data-layout\": \"e-m:e-i64:64-f80:128-n8:16:32:64-S128\",\n                    \"arch\": \"aarch64\",\n                    \"target-endian\": \"little\",\n                    \"target-pointer-width\": \"64\",\n                    \"target-c-int-width\": \"32\",\n                    \"os\": \"none\",\n                    \"executables\": true,\n                    \"linker-flavor\": \"ld.lld\",\n                    \"linker\": \"rust-lld\",\n                    \"panic-strategy\": \"abort\",\n                    \"disable-redzone\": true,\n                    \"features\": \"-mmx,-sse,+soft-float\"\n                }\n            \"\"\")\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_package = { path = \"common_package\" }\n\n                [target.'cfg(target_arch = \"aarch64\")'.dependencies]\n                arm_package = { path = \"arm_package\" }\n\n                [target.'cfg(target_arch = \"x86_64\")'.dependencies]\n                x86_package = { path = \"x86_package\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dependencyPackage(\"common_package\")\n            dependencyPackage(\"arm_package\")\n            dependencyPackage(\"x86_package\")\n        }\n\n        val workspace = project.cargoProjects.singleProject().workspaceOrFail()\n\n        workspace.checkPackage(\"common_package\", shouldExist = true)\n        workspace.checkPackage(\"arm_package\", shouldExist = true)\n        workspace.checkPackage(\"x86_package\", shouldExist = false)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun FileTreeBuilder.dependencyPackage(name: String) {\n        dir(name) {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"$name\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n    }",
+  "private fun CargoWorkspace.checkPackage(name: String, shouldExist: Boolean) {\n        val pkg = packages.find { it.name == name }\n        if (shouldExist) {\n            assertNotNull(\"Can't find `$name` in workspace\", pkg)\n        } else {\n            assertNull(\"Workspace shouldn't contain `$name` package\", pkg)\n        }\n    }"
+ ]
+}

@@ -1,0 +1,377 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/ext/RsPsiStructureTest.kt",
+ "package": "org.rust.lang.core.ext",
+ "class": "RsPsiStructureTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function role free",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFunctionOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Free }"
+      },
+      {
+       "kind": "string",
+       "value": "fn main() {}"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function role free`() = checkFunctionOwner({ it is RsAbstractableOwner.Free }, \"fn main() {}\")"
+  },
+  {
+   "name": "test function role foreign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFunctionOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Foreign }"
+      },
+      {
+       "kind": "string",
+       "value": "extern { fn foo(); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function role foreign`() = checkFunctionOwner({ it is RsAbstractableOwner.Foreign }, \"extern { fn foo(); }\")"
+  },
+  {
+   "name": "test function role trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFunctionOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Trait }"
+      },
+      {
+       "kind": "string",
+       "value": "trait S { fn foo() {} }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function role trait method`() = checkFunctionOwner({ it is RsAbstractableOwner.Trait }, \"trait S { fn foo() {} }\")"
+  },
+  {
+   "name": "test function role inherent impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFunctionOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Impl && it.isInherentImpl }"
+      },
+      {
+       "kind": "string",
+       "value": "impl S { fn foo() {} }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function role inherent impl method`() =\n        checkFunctionOwner({ it is RsAbstractableOwner.Impl && it.isInherentImpl }, \"impl S { fn foo() {} }\")"
+  },
+  {
+   "name": "test function role trait impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFunctionOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Impl && it.isTraitImpl }"
+      },
+      {
+       "kind": "string",
+       "value": "impl S for T { fn foo() {} }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test function role trait impl method`() =\n        checkFunctionOwner({ it is RsAbstractableOwner.Impl && it.isTraitImpl }, \"impl S for T { fn foo() {} }\")"
+  },
+  {
+   "name": "test type alias role free 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTypeAliasOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Free }"
+      },
+      {
+       "kind": "string",
+       "value": "type T = ();"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type alias role free 1`() = checkTypeAliasOwner({ it is RsAbstractableOwner.Free }, \"type T = ();\")"
+  },
+  {
+   "name": "test type alias role free 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTypeAliasOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Free }"
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { type T = (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type alias role free 2`() = checkTypeAliasOwner({ it is RsAbstractableOwner.Free }, \"fn main() { type T = (); }\")"
+  },
+  {
+   "name": "test type alias role impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTypeAliasOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Impl }"
+      },
+      {
+       "kind": "string",
+       "value": "impl S for X { type T = (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type alias role impl method`() = checkTypeAliasOwner({ it is RsAbstractableOwner.Impl }, \"impl S for X { type T = (); }\")"
+  },
+  {
+   "name": "test type alias role trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTypeAliasOwner",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Trait }"
+      },
+      {
+       "kind": "string",
+       "value": "trait S { type T; }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test type alias role trait method`() = checkTypeAliasOwner({ it is RsAbstractableOwner.Trait }, \"trait S { type T; }\")"
+  },
+  {
+   "name": "test constant role free 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConstantRole",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Free }"
+      },
+      {
+       "kind": "string",
+       "value": "const C: () = ();"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test constant role free 1`() = checkConstantRole({ it is RsAbstractableOwner.Free }, \"const C: () = ();\")"
+  },
+  {
+   "name": "test constant role free 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConstantRole",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Free }"
+      },
+      {
+       "kind": "string",
+       "value": "fn main() { const C: () = (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test constant role free 2`() = checkConstantRole({ it is RsAbstractableOwner.Free }, \"fn main() { const C: () = (); }\")"
+  },
+  {
+   "name": "test constant role foreign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConstantRole",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Foreign }"
+      },
+      {
+       "kind": "string",
+       "value": "extern { static C: (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test constant role foreign`() = checkConstantRole({ it is RsAbstractableOwner.Foreign }, \"extern { static C: (); }\")"
+  },
+  {
+   "name": "test constant role impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConstantRole",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Impl }"
+      },
+      {
+       "kind": "string",
+       "value": "impl S for X { const C: () = (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test constant role impl method`() = checkConstantRole({ it is RsAbstractableOwner.Impl }, \"impl S for X { const C: () = (); }\")"
+  },
+  {
+   "name": "test constant role trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConstantRole",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ it is RsAbstractableOwner.Trait }"
+      },
+      {
+       "kind": "string",
+       "value": "trait S { const C: () = (); }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test constant role trait method`() = checkConstantRole({ it is RsAbstractableOwner.Trait }, \"trait S { const C: () = (); }\")"
+  },
+  {
+   "name": "test trait implementation info",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkElement",
+     "type_args": [
+      "RsImplItem"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn optional_fn() { }\n            fn required_fn();\n            fn another_required_fn();\n            type RequiredType;\n            type same_name;\n            const same_name: i32;\n        }\n\n        struct S;\n\n        impl T for S {\n            fn another_required_fn() { }\n            type same_name = ();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ impl ->\n        val trait = impl.traitRef!!.resolveToTrait()!!\n        val implInfo = TraitImplementationInfo.create(trait, impl)!!\n        check(implInfo.declared.map { it.name } == listOf(\n            \"optional_fn\", \"required_fn\", \"another_required_fn\", \"RequiredType\", \"same_name\", \"same_name\"\n        ))\n\n        check(implInfo.missingImplementations.map { it.name } == listOf(\n            \"required_fn\", \"RequiredType\", \"same_name\"\n        ))\n    }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test trait implementation info`() = checkElement<RsImplItem>(\"\"\"\n        trait T {\n            fn optional_fn() { }\n            fn required_fn();\n            fn another_required_fn();\n            type RequiredType;\n            type same_name;\n            const same_name: i32;\n        }\n\n        struct S;\n\n        impl T for S {\n            fn another_required_fn() { }\n            type same_name = ();\n        }\n    \"\"\") { impl ->\n        val trait = impl.traitRef!!.resolveToTrait()!!\n        val implInfo = TraitImplementationInfo.create(trait, impl)!!\n        check(implInfo.declared.map { it.name } == listOf(\n            \"optional_fn\", \"required_fn\", \"another_required_fn\", \"RequiredType\", \"same_name\", \"same_name\"\n        ))\n\n        check(implInfo.missingImplementations.map { it.name } == listOf(\n            \"required_fn\", \"RequiredType\", \"same_name\"\n        ))\n    }"
+  },
+  {
+   "name": "test extern crate presentation info",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkElement",
+     "type_args": [
+      "RsExternCrateItem"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        #[macro_reexport(vec, format)]\n        extern crate collections as core_collections;\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val info = it.presentationInfo!!.signatureText\n        check(info == \"extern crate <b>collections</b>\")\n    }"
+      }
+     ],
+     "defined_in": "RsPsiStructureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test extern crate presentation info`() = checkElement<RsExternCrateItem>(\"\"\"\n        #[macro_use]\n        #[macro_reexport(vec, format)]\n        extern crate collections as core_collections;\n    \"\"\") {\n        val info = it.presentationInfo!!.signatureText\n        check(info == \"extern crate <b>collections</b>\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkFunctionOwner(cond: (RsAbstractableOwner) -> Boolean, @Language(\"Rust\") code: String) =\n        checkElement<RsFunction>(code) { check(cond(it.owner)) }",
+  "private fun checkTypeAliasOwner(cond: (RsAbstractableOwner) -> Boolean, @Language(\"Rust\") code: String) =\n        checkElement<RsTypeAlias>(code) { check(cond(it.owner)) }",
+  "private fun checkConstantRole(cond: (RsAbstractableOwner) -> Boolean, @Language(\"Rust\") code: String) =\n        checkElement<RsConstant>(code) { check(cond(it.owner)) }",
+  "private inline fun <reified E : RsElement> checkElement(@Language(\"Rust\") code: String, callback: (E) -> Unit) {\n        val element = PsiFileFactory.getInstance(project)\n            .createFileFromText(\"main.rs\", RsFileType, code)\n            .descendantOfTypeStrict<E>() ?: error(\"No ${E::class.java} in\\n$code\")\n\n        callback(element)\n    }"
+ ]
+}

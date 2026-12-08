@@ -1,0 +1,47 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/parser/RsParsingTestCaseBase.kt",
+ "package": "org.rust.lang.core.parser",
+ "class": "RsParsingTestCaseBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "ParsingTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "\"org/rust/lang/core/parser/fixtures/$dataPath\""
+  },
+  {
+   "kind": "string",
+   "value": "rs"
+  },
+  {
+   "kind": "literal",
+   "value": true
+  },
+  {
+   "kind": "call",
+   "callee": "RustParserDefinition",
+   "args": []
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        addExplicitExtension(LanguageBraceMatching.INSTANCE, RsLanguage, RsBraceMatcher())\n        project.registerService(InjectedLanguageManager::class.java, CoreInjectedLanguageManager::class.java)\n    }",
+  "override fun getTestDataPath(): String = \"src/test/resources\"",
+  "override fun getTestName(lowercaseFirstLetter: Boolean): String {\n        val camelCase = super.getTestName(lowercaseFirstLetter)\n        return TestCase.camelOrWordsToSnake(camelCase)\n    }",
+  "protected fun hasError(file: PsiFile): Boolean {\n        var hasErrors = false\n        file.accept(object : PsiElementVisitor() {\n            override fun visitElement(element: PsiElement) {\n                if (element is PsiErrorElement) {\n                    hasErrors = true\n                    return\n                }\n                element.acceptChildren(this)\n            }\n        })\n        return hasErrors\n    }",
+  "protected fun checkFileParsed() {\n        val name = testName\n        parseFile(name, loadFile(\"$name.$myFileExt\"));\n    }"
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionTestFixtureBase.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionTestFixtureBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "BaseFixture"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun executeSoloCompletion() {\n        val lookups = myFixture.completeBasic()\n\n        if (lookups != null) {\n            if (lookups.size == 1) {\n                // for cases like `frob/*caret*/nicate()`,\n                // completion won't be selected automatically.\n                myFixture.type('\\n')\n                return\n            }\n            fun LookupElement.debug(): String = \"$lookupString ($psiElement)\"\n            error(\"Expected a single completion, but got ${lookups.size}\\n\"\n                + lookups.joinToString(\"\\n\") { it.debug() })\n        }\n    }",
+  "fun doFirstCompletion(code: IN, after: String) {\n        check(hasCaretMarker(after))\n        checkByText(code, after.trimIndent()) {\n            val variants = myFixture.completeBasic()\n            if (variants != null) {\n                myFixture.type('\\n')\n            }\n        }\n    }",
+  "fun doSingleCompletion(code: IN, after: String) {\n        check(hasCaretMarker(after))\n        checkByText(code, after.trimIndent()) { executeSoloCompletion() }\n    }",
+  "fun checkCompletion(\n        lookupString: String,\n        before: IN,\n        @Language(\"Rust\") after: String,\n        completionChar: Char,\n    ) {\n        checkByText(before, after.trimIndent()) {\n            val items = myFixture.completeBasic()\n                ?: return@checkByText // single completion was inserted\n            val lookupItem = items.find { it.lookupString == lookupString } ?: error(\"Lookup string $lookupString not found\")\n            myFixture.lookup.currentItem = lookupItem\n            myFixture.type(completionChar)\n        }\n    }",
+  "fun checkCompletion(\n        lookupString: String,\n        tailText: String,\n        before: IN,\n        @Language(\"Rust\") after: String,\n        completionChar: Char,\n    ) {\n        checkByText(before, after.trimIndent()) {\n            val items = myFixture.completeBasic()\n                ?: return@checkByText // single completion was inserted\n            val lookupItem = items\n                .find { it.lookupString == lookupString && it.presentation.tailText == tailText }\n                ?: error(\"Lookup string $lookupString not found\")\n            myFixture.lookup.currentItem = lookupItem\n            myFixture.type(completionChar)\n        }\n    }",
+  "fun checkNoCompletion(code: IN) {\n        prepare(code)\n        noCompletionCheck()\n    }",
+  "protected fun noCompletionCheck() {\n        val lookups = myFixture.completeBasic()\n        checkNotNull(lookups) {\n            val element = myFixture.file.findElementAt(myFixture.caretOffset - 1)\n            \"Expected zero completions, but one completion was auto inserted: `${element?.text}`.\"\n        }\n        check(lookups.isEmpty()) {\n            \"Expected zero completions, got ${lookups.size}.\"\n        }\n    }",
+  "private fun withNoInsertCompletion(action: () -> Unit) {\n        val oldAutocomplete = CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION\n        CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = false\n        try {\n            action()\n        } finally {\n            CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = oldAutocomplete\n        }\n    }",
+  "fun checkContainsCompletion(\n        code: IN,\n        variants: Iterable<String>,\n        render: LookupElement.() -> String = { lookupString }\n    ) {\n        prepare(code)\n        doContainsCompletion(variants.toSet(), render)\n    }",
+  "fun doContainsCompletion(variants: Set<String>, render: LookupElement.() -> String) = withNoInsertCompletion {\n        val lookups = myFixture.completeBasic()\n\n        checkNotNull(lookups) {\n            \"Expected completions that contain $variants, but no completions found\"\n        }\n        val renderedLookups = lookups.map { it.render() }\n        for (variant in variants) {\n            if (variant !in renderedLookups) {\n                error(\"Expected completions that contain $variant, but got ${lookups.map { it.render() }}\")\n            }\n        }\n    }",
+  "fun checkNotContainsCompletion(\n        code: IN,\n        variants: Set<String>,\n        render: LookupElement.() -> String = { lookupString }\n    ) = withNoInsertCompletion {\n        prepare(code)\n        val lookups = myFixture.completeBasic()\n        checkNotNull(lookups) {\n            \"Expected completions that don't contain $variants, but got single variant\"\n        }\n        if (lookups.any { it.render() in variants }) {\n            error(\"Expected completions that don't contain $variants, but got ${lookups.map { it.render() }}\")\n        }\n    }",
+  "fun checkContainsCompletionPrefixes(code: IN, prefixes: List<String>) = withNoInsertCompletion {\n        prepare(code)\n        val lookups = myFixture.completeBasic()\n\n        checkNotNull(lookups) {\n            \"Expected completions that start with $prefixes, but no completions found\"\n        }\n        for (prefix in prefixes) {\n            if (lookups.all { it.lookupString.startsWith(prefix) }) {\n                error(\"Expected completions that start with $prefix, but got ${lookups.map { it.lookupString }}\")\n            }\n        }\n    }",
+  "protected fun checkByText(code: IN, after: String, action: () -> Unit) {\n        prepare(code)\n        action()\n        myFixture.checkResult(replaceCaretMarker(after))\n    }",
+  "protected abstract fun prepare(code: IN)"
+ ],
+ "properties": [
+  "protected val project: Project get() = myFixture.project"
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsUnificationTableTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsUnificationTableTest",
+ "kind": "class",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unifyVarValue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDifferentSnapshotStates",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ a ->\n        table.unifyVarValue(a, Value)\n    }"
+      }
+     ],
+     "defined_in": "RsUnificationTableTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unifyVarValue`() = checkDifferentSnapshotStates { a ->\n        table.unifyVarValue(a, Value)\n    }"
+  },
+  {
+   "name": "test unifyVarVar first",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDifferentSnapshotStates",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ a ->\n        val b = TyInfer.IntVar()\n        table.unifyVarVar(a, b)\n        table.unifyVarValue(b, Value)\n    }"
+      }
+     ],
+     "defined_in": "RsUnificationTableTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unifyVarVar first`() = checkDifferentSnapshotStates { a ->\n        val b = TyInfer.IntVar()\n        table.unifyVarVar(a, b)\n        table.unifyVarValue(b, Value)\n    }"
+  },
+  {
+   "name": "test unifyVarVar last",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDifferentSnapshotStates",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ a ->\n        val b = TyInfer.IntVar()\n        table.unifyVarValue(b, Value)\n        table.unifyVarVar(a, b)\n    }"
+      }
+     ],
+     "defined_in": "RsUnificationTableTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unifyVarVar last`() = checkDifferentSnapshotStates { a ->\n        val b = TyInfer.IntVar()\n        table.unifyVarValue(b, Value)\n        table.unifyVarVar(a, b)\n    }"
+  },
+  {
+   "name": "test 3 vars",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDifferentSnapshotStates",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ a ->\n        val (b, c) = vars(2)\n        table.unifyVarVar(a, b)\n        table.unifyVarVar(b, c)\n        table.unifyVarValue(c, Value)\n    }"
+      }
+     ],
+     "defined_in": "RsUnificationTableTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test 3 vars`() = checkDifferentSnapshotStates { a ->\n        val (b, c) = vars(2)\n        table.unifyVarVar(a, b)\n        table.unifyVarVar(b, c)\n        table.unifyVarValue(c, Value)\n    }"
+  },
+  {
+   "name": "test clusters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDifferentSnapshotStates",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ a ->\n        val (b, c, d) = vars(3)\n\n        table.unifyVarVar(a, b)\n        table.unifyVarVar(c, d)\n        table.unifyVarValue(d, Value)\n\n        table.unifyVarVar(b, c)\n    }"
+      }
+     ],
+     "defined_in": "RsUnificationTableTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test clusters`() = checkDifferentSnapshotStates { a ->\n        val (b, c, d) = vars(3)\n\n        table.unifyVarVar(a, b)\n        table.unifyVarVar(c, d)\n        table.unifyVarValue(d, Value)\n\n        table.unifyVarVar(b, c)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkDifferentSnapshotStates(action: (TyInfer.IntVar) -> Unit) {\n        fun checkWithoutSnapshot(action: (TyInfer.IntVar) -> Unit): TyInfer.IntVar {\n            val ty = TyInfer.IntVar()\n            action(ty)\n            check(table.findValue(ty) == Value)\n            return ty\n        }\n\n        fun checkSnapshotCommit(action: () -> TyInfer.IntVar) {\n            val snapshot = table.startSnapshot()\n            val ty = action()\n            snapshot.commit()\n            check(table.findValue(ty) == Value)\n        }\n\n        fun checkSnapshotRollback(action: () -> TyInfer.IntVar) {\n            val snapshot = table.startSnapshot()\n            val ty = action()\n            snapshot.rollback()\n            check(table.findValue(ty) == null)\n        }\n\n        checkWithoutSnapshot(action)\n        checkSnapshotCommit { checkWithoutSnapshot(action) }\n        checkSnapshotRollback { checkWithoutSnapshot(action) }\n\n        checkSnapshotCommit { // snapshot-snapshot-commit-commit\n            checkWithoutSnapshot { ty ->\n                table.unifyVarValue(ty, Value)\n                checkSnapshotCommit { checkWithoutSnapshot(action) }\n            }\n        }\n\n        checkSnapshotCommit { // snapshot-snapshot-rollback-commit\n            checkWithoutSnapshot { ty ->\n                table.unifyVarValue(ty, Value)\n                checkSnapshotRollback { checkWithoutSnapshot(action) }\n            }\n        }\n\n        checkSnapshotRollback { // snapshot-snapshot-commit-rollback\n            checkWithoutSnapshot { ty ->\n                table.unifyVarValue(ty, Value)\n                checkSnapshotCommit { checkWithoutSnapshot(action) }\n            }\n        }\n\n        checkSnapshotRollback { // snapshot-snapshot-rollback-rollback\n            checkWithoutSnapshot { ty ->\n                table.unifyVarValue(ty, Value)\n                checkSnapshotRollback { checkWithoutSnapshot(action) }\n            }\n        }\n    }",
+  "private fun vars(num: Int): List<TyInfer.IntVar> =\n        generateSequence { TyInfer.IntVar() }.take(num).toList()"
+ ],
+ "properties": [
+  "val table: UnificationTable<TyInfer.IntVar, Value> = UnificationTable()"
+ ],
+ "other_classes": [
+  {
+   "class": "RsUnificationTableTest.Value",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

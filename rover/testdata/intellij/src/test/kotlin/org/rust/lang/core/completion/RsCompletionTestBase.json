@@ -1,0 +1,54 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionTestBase.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        completionFixture = RsCompletionTestFixture(myFixture, defaultFileName)\n        completionFixture.setUp()\n    }",
+  "override fun tearDown() {\n        completionFixture.tearDown()\n        super.tearDown()\n    }",
+  "@Deprecated(\n        \"Use doSingleCompletion, because it's simpler and checks caret position as well\",\n        replaceWith = ReplaceWith(\"doSingleCompletion(code, code)\")\n    )\n    protected fun checkSingleCompletion(target: String, @Language(\"Rust\") code: String) {\n        InlineFile(code).withCaret()\n        executeSoloCompletion()\n\n        val normName = target\n            .substringBeforeLast(\"()\")\n            .substringBeforeLast(\" {}\")\n            .substringAfterLast(\"::\")\n            .substringAfterLast(\".\")\n\n        val shift = when {\n            target.endsWith(\"()\") || target.endsWith(\"::\") -> 3\n            target.endsWith(\" {}\") -> 4\n            else -> 2\n        }\n        val element = myFixture.file.findElementAt(myFixture.caretOffset - shift)!!\n        val skipTextCheck = normName.isEmpty() || normName.contains(' ')\n        check((skipTextCheck || element.text == normName) && (element.fitsHierarchically(target) || element.fitsLinearly(target))) {\n            \"Wrong completion, expected `$target`, but got\\n${myFixture.file.text}\"\n        }\n    }",
+  "protected fun doFirstCompletion(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = completionFixture.doFirstCompletion(before, after)",
+  "protected fun doSingleCompletion(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = completionFixture.doSingleCompletion(before, after)",
+  "protected fun doSingleCompletionByFileTree(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = completionFixture.doSingleCompletionByFileTree(before, after)",
+  "protected fun doSingleCompletionWithLiveTemplate(\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String\n    ) = checkByTextWithLiveTemplate(before, after, toType) {\n        executeSoloCompletion()\n    }",
+  "protected fun checkContainsCompletion(\n        variant: String,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkContainsCompletion(code, listOf(variant), render)",
+  "protected fun checkContainsCompletion(\n        variants: List<String>,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkContainsCompletion(code, variants, render)",
+  "protected fun checkContainsCompletionByFileTree(\n        variant: String,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkContainsCompletionByFileTree(code, listOf(variant), render)",
+  "protected fun checkContainsCompletionByFileTree(\n        variants: List<String>,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkContainsCompletionByFileTree(code, variants, render)",
+  "protected fun checkContainsCompletionPrefixes(\n        prefixes: List<String>,\n        @Language(\"Rust\") code: String\n    ) = completionFixture.checkContainsCompletionPrefixes(code, prefixes)",
+  "protected fun checkCompletion(\n        lookupString: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        completionChar: Char = '\\n'\n    ) = completionFixture.checkCompletion(lookupString, before, after, completionChar)",
+  "protected fun checkCompletion(\n        lookupString: String,\n        tailText: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        completionChar: Char = '\\n'\n    ) = completionFixture.checkCompletion(lookupString, tailText, before, after, completionChar)",
+  "fun checkCompletionWithLiveTemplate(\n        lookupString: String,\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String\n    ) {\n        checkByTextWithLiveTemplate(before.trimIndent(), after.trimIndent(), toType) {\n            val items = myFixture.completeBasic()!!\n            val lookupItem = items.find {\n                it.presentation.itemText == lookupString\n            } ?: error(\"Lookup string $lookupString not found\")\n            myFixture.lookup.currentItem = lookupItem\n            myFixture.type('\\n')\n        }\n    }",
+  "protected fun checkNotContainsCompletion(\n        variant: String,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkNotContainsCompletion(code, setOf(variant), render)",
+  "protected fun checkNotContainsCompletion(\n        variants: Set<String>,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) = completionFixture.checkNotContainsCompletion(code, variants, render)",
+  "protected fun checkNotContainsCompletion(\n        variants: List<String>,\n        @Language(\"Rust\") code: String,\n        render: LookupElement.() -> String = { lookupString }\n    ) {\n        completionFixture.checkNotContainsCompletion(code, variants.toSet(), render)\n    }",
+  "protected open fun checkNoCompletion(@Language(\"Rust\") code: String) = completionFixture.checkNoCompletion(code)",
+  "protected fun checkNoCompletionByFileTree(@Language(\"Rust\") code: String) =\n        completionFixture.checkNoCompletionByFileTree(code)",
+  "protected fun executeSoloCompletion() = completionFixture.executeSoloCompletion()",
+  "private fun PsiElement.fitsHierarchically(target: String): Boolean = when {\n        text == target -> true\n        text.length > target.length -> false\n        parent != null -> parent.fitsHierarchically(target)\n        else -> false\n    }",
+  "private fun PsiElement.fitsLinearly(target: String) =\n        checkLinearly(target, Direction.LEFT) || checkLinearly(target, Direction.RIGHT)",
+  "private fun PsiElement.checkLinearly(target: String, direction: Direction): Boolean {\n        var el = this\n        var text = \"\"\n        while (text.length < target.length) {\n            text = if (direction == Direction.LEFT) el.text + text else text + el.text\n            if (text == target) return true\n            el = (if (direction == Direction.LEFT) PsiTreeUtil.prevVisibleLeaf(el) else PsiTreeUtil.nextVisibleLeaf(el)) ?: break\n        }\n        return false\n    }"
+ ],
+ "properties": [
+  "protected lateinit var completionFixture: RsCompletionTestFixture"
+ ],
+ "other_classes": [
+  {
+   "class": "RsCompletionTestBase.Direction",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "val LookupElement.presentation: LookupElementPresentation\n    get() = LookupElementPresentation().also { renderElement(it) }"
+ ]
+}

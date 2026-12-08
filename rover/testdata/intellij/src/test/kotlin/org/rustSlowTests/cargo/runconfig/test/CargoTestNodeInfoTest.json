@@ -1,0 +1,857 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/test/CargoTestNodeInfoTest.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.test",
+ "class": "CargoTestNodeInfoTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTestRunnerTestBase",
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test int diff (old)",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.72.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(1, 2);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion failed: `(left == right)`\n          left: `1`,\n         right: `2`\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test int diff (new)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.73.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(1, 2);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion `left == right` failed\n          left: 1\n         right: 2\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test char diff (old)",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.72.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!('a', 'c');\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion failed: `(left == right)`\n          left: `'a'`,\n         right: `'c'`\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "c"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test char diff (new)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.73.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!('a', 'c');\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion `left == right` failed\n          left: 'a'\n         right: 'c'\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        },
+        {
+         "kind": "string",
+         "value": "c"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string diff (old)",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.72.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(\"aaa\", \"bbb\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion failed: `(left == right)`\n          left: `\"aaa\"`,\n         right: `\"bbb\"`\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "aaa"
+        },
+        {
+         "kind": "string",
+         "value": "bbb"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string diff (new)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.73.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(\"aaa\", \"bbb\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion `left == right` failed\n          left: \"aaa\"\n         right: \"bbb\"\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "aaa"
+        },
+        {
+         "kind": "string",
+         "value": "bbb"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline string diff (old)",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.72.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(\"a\\naa\", \"bbb\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion failed: `(left == right)`\n          left: `\"a\\naa\"`,\n         right: `\"bbb\"`\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a\naa"
+        },
+        {
+         "kind": "string",
+         "value": "bbb"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline string diff (new)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.73.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(\"a\\naa\", \"bbb\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion `left == right` failed\n          left: \"a\\naa\"\n         right: \"bbb\"\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a\naa"
+        },
+        {
+         "kind": "string",
+         "value": "bbb"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_eq with message",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(1, 2, \"`1` != `2`\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "`1` != `2`"
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "2"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no diff",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert!(1 != 1);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "assertion failed: 1 != 1"
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert with message",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert!(\"aaa\" != \"aaa\", \"message\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "message"
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_ne (old)",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.72.1"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_ne!(123, 123);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion failed: `(left != right)`\n          left: `123`,\n         right: `123`\n    "
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_ne (new)",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.73.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_ne!(123, 123);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        assertion `left != right` failed\n          left: 123\n         right: 123\n    "
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_ne with message",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_ne!(123, 123, \"123 == 123\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "123 == 123"
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unescape error messages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        assert_eq!(\"a\\\\\\\\b\", \"a\\\\b\", \"`a\\\\\\\\b` != `a\\\\b`\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "`a\\\\b` != `a\\b`"
+      },
+      {
+       "kind": "call",
+       "callee": "Diff",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a\\\\b"
+        },
+        {
+         "kind": "string",
+         "value": "a\\b"
+        }
+       ]
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unescape test output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOutput",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        println!(\"a\\\\\\\\b\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a\\\\b\n"
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test successful output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOutput",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        println!(\"\n                  aaa - bbb\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n          aaa - bbb\n    "
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test failed output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOutput",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        println!(\"\n                  aaa - bbb\");\n        panic!(\"\n                  ccc - ddd\");\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n          aaa - bbb\n\n\n          ccc - ddd\n    "
+      },
+      {
+       "kind": "named",
+       "name": "shouldPass",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "CargoTestNodeInfoTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test root output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Testing started\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"warning: unused variable: `x`\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Finished\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Running\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"error: Unrecognized option: 'unknown'\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Process finished\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertFalse",
+     "args": [
+      {
+       "kind": "code",
+       "text": "root.isTestsReporterAttached"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test root output`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test() {\n                        /*caret*/\n                        let x = 42;\n                    }\n                \"\"\")\n            }\n        }\n\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        val configuration = createTestRunConfigurationFromContext()\n        configuration.command += \" --unknown\"\n        val root = executeAndGetTestRoot(configuration)\n        assertTrue(\"Testing started\" in root.output)\n        assertTrue(\"warning: unused variable: `x`\" in root.output)\n        assertTrue(\"Finished\" in root.output)\n        assertTrue(\"Running\" in root.output)\n        assertTrue(\"error: Unrecognized option: 'unknown'\" in root.output)\n        assertTrue(\"Process finished\" in root.output)\n        assertFalse(root.isTestsReporterAttached)\n    }"
+  },
+  {
+   "name": "test root output (no tests)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Testing started\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertFalse",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"warning: unused variable: `x`\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Finished\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Running\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Process finished\" in root.output"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "root.isTestsReporterAttached"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test root output (no tests)`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(tests)] // typo\n                    mod tests {\n                        #[test]\n                        fn test() {\n                            /*caret*/\n                            let x = 42;\n                        }\n                    }\n                \"\"\")\n            }\n        }\n\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        val configuration = createTestRunConfigurationFromContext()\n        val root = executeAndGetTestRoot(configuration)\n        assertTrue(\"Testing started\" in root.output)\n        assertFalse(\"warning: unused variable: `x`\" in root.output)\n        assertTrue(\"Finished\" in root.output)\n        assertTrue(\"Running\" in root.output)\n        assertTrue(\"Process finished\" in root.output)\n        assertTrue(root.isTestsReporterAttached)\n    }"
+  },
+  {
+   "name": "test bench output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "0 ns/iter (+/- 0)\n"
+      },
+      {
+       "kind": "code",
+       "text": "testNode.output"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench output`() {\n        if (channel != RustChannel.NIGHTLY) return\n\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #![feature(test)]\n\n                    extern crate test;\n\n                    use test::Bencher;\n\n                    #[bench]\n                    fn bench(b: &mut Bencher) {\n                        /*caret*/\n                    }\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        val configuration = createBenchRunConfigurationFromContext()\n        val testNode = executeAndGetTestRoot(configuration).findTestByName(\"sandbox::bench\")\n        assertEquals(\"0 ns/iter (+/- 0)\\n\", testNode.output)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkErrors(\n        @Language(\"Rust\") testFnText: String,\n        message: String,\n        diff: Diff? = null,\n        shouldPass: Boolean = false\n    ) {\n        val testNode = getTestNode(testFnText, shouldPass)\n        assertEquals(message.trimIndent(), testNode.errorMessage?.trimEnd())\n        if (diff != null) {\n            val diffProvider = testNode.diffViewerProvider ?: error(\"Diff should be not null\")\n            assertEquals(diff.actual, diffProvider.left)\n            assertEquals(diff.expected, diffProvider.right)\n        }\n    }",
+  "private fun checkOutput(@Language(\"Rust\") testFnText: String, output: String, shouldPass: Boolean = true) {\n        val testNode = getTestNode(testFnText, shouldPass)\n        assertEquals(output.trimIndent(), testNode.output.trimIndent())\n    }",
+  "private fun getTestNode(testFnText: String, shouldPass: Boolean): SMTestProxy {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #[test]\n                    fn test() {/*caret*/\n                        $testFnText\n                    }\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        val configuration = createTestRunConfigurationFromContext()\n        val testNode = executeAndGetTestRoot(configuration).findTestByName(\"sandbox::test\")\n        assertEquals(\"Test should ${if (shouldPass) \"pass\" else \"fail\"}\", shouldPass, testNode.isPassed)\n        return testNode\n    }"
+ ],
+ "properties": [
+  "private val AbstractTestProxy.output: String\n            get() {\n                val printer = MockPrinter()\n                printOn(printer)\n                return printer.output\n            }"
+ ],
+ "other_classes": [
+  {
+   "class": "CargoTestNodeInfoTest.Diff",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "MockPrinter",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun print(text: String, contentType: ConsoleViewContentType) {\n        _output.append(text)\n    }",
+    "override fun printHyperlink(text: String, info: HyperlinkInfo) {}",
+    "override fun onNewAvailable(printable: Printable) {\n        printable.printOn(this)\n    }",
+    "override fun mark() {}"
+   ],
+   "properties": [
+    "private val _output: StringBuilder = StringBuilder()",
+    "val output: String get() = _output.toString().substringBefore(\"thread\")"
+   ]
+  }
+ ]
+}

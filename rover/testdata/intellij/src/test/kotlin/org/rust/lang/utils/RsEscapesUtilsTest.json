@@ -1,0 +1,171 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/utils/RsEscapesUtilsTest.kt",
+ "package": "org.rust.lang.utils",
+ "class": "UnescapeRsTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expected"
+      },
+      {
+       "kind": "code",
+       "text": "input.unescapeRust(unicode, eol, extendedByte)"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() = assertEquals(expected, input.unescapeRust(unicode, eol, extendedByte))"
+  }
+ ],
+ "helpers": [
+  "@Parameters(name = \"{index}: \\\"{0}\\\" → \\\"{1}\\\" U:{2} E:{3}\")\n        @JvmStatic fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(\"aaa\", \"aaa\", true, true, false),\n            arrayOf(\"aaa\", \"aaa\", false, false, false),\n            arrayOf(\"a\\\\na\", \"a\\na\", true, true, false),\n            arrayOf(\"a\\\\ra\", \"a\\ra\", true, true, false),\n            arrayOf(\"a\\\\ta\", \"a\\ta\", true, true, false),\n            arrayOf(\"a\\\\0a\", \"a\\u0000a\", true, true, false),\n            arrayOf(\"a\\\\'a\", \"a'a\", true, true, false),\n            arrayOf(\"a\\\\\\\"a\", \"a\\\"a\", true, true, false),\n            arrayOf(\"a\\\\\\\\a\", \"a\\\\a\", true, true, false),\n            arrayOf(\"a\\\\x20a\", \"a a\", true, true, false),\n            arrayOf(\"a\\\\x0aa\", \"a\\na\", true, true, false),\n            arrayOf(\"a\\\\x0Aa\", \"a\\na\", true, true, false),\n            arrayOf(\"foo\\\\\\n    bar\", \"foobar\", true, true, false),\n            arrayOf(\"foo\\\\\\r\\n    bar\", \"foobar\", true, true, false),\n            arrayOf(\"foo\\\\\\r\\n    bar\", \"foo\\\\\\r\\n    bar\", true, false, false),\n            arrayOf(\"foo\\\\r\\\\nbar\", \"foo\\r\\nbar\", true, true, false),\n            arrayOf(\"\\\\u{0119}dw\\\\u{0105}rd\", \"\\u0119dw\\u0105rd\", true, true, false),\n            arrayOf(\"\\\\u{0119}dw\\\\u{0105}rd\", \"\\\\u{0119}dw\\\\u{0105}rd\", false, true, false),\n            arrayOf(\"\\\\u{0}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{00}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{000}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{0000}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{00000}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{000000}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{0000000}\", \"\\\\u{0000000}\", true, true, false),\n            arrayOf(\"\\\\u{00000000}\", \"\\\\u{00000000}\", true, true, false),\n            arrayOf(\"\\\\u{_0}\", \"\\\\u{_0}\", true, true, false),\n            arrayOf(\"\\\\u{0_0}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{0___0___0}\", \"\\u0000\", true, true, false),\n            arrayOf(\"\\\\u{}\", \"\\\\u{}\", true, true, false),\n            arrayOf(\"\\\\u{\", \"\\\\u{\", true, true, false),\n            arrayOf(\"\\\\u\", \"\\\\u\", true, true, false),\n            arrayOf(\"\\\\u{zzzz}\", \"\\\\u{zzzz}\", true, true, false),\n            arrayOf(\"\\\\xff\", \"\\\\xff\", true, true, false),\n            arrayOf(\"\\\\xff\", \"\\u00ff\", true, true, true)\n        )"
+ ],
+ "other_classes": [
+  {
+   "class": "UnescapeRsWithOffsetsTest",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [
+    {
+     "name": "RunWith",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Parameterized::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test",
+     "annotations": [
+      {
+       "name": "Test"
+      }
+     ],
+     "calls": [
+      {
+       "callee": "assertEquals",
+       "args": [
+        {
+         "kind": "code",
+         "text": "this.decoded"
+        },
+        {
+         "kind": "code",
+         "text": "decoded.toString()"
+        }
+       ]
+      },
+      {
+       "callee": "assertArrayEquals",
+       "args": [
+        {
+         "kind": "code",
+         "text": "this.offsets.copyOf(offsets.size)"
+        },
+        {
+         "kind": "code",
+         "text": "offsets"
+        }
+       ]
+      },
+      {
+       "callee": "assertEquals",
+       "args": [
+        {
+         "kind": "code",
+         "text": "this.success"
+        },
+        {
+         "kind": "code",
+         "text": "success"
+        }
+       ]
+      }
+     ],
+     "fully_literal": false,
+     "body": "@Test\n    fun test() {\n        val (decoded, offsets, success) = parseRustStringCharacters(str)\n\n        assertEquals(this.decoded, decoded.toString())\n        assertArrayEquals(this.offsets.copyOf(offsets.size), offsets)\n        assertEquals(this.success, success)\n    }"
+    }
+   ],
+   "helpers": [
+    "@Parameters(name = \"{index}: \\\"{0}\\\" → \\\"{1}\\\" S:{3}\")\n        @JvmStatic\n        fun data(): Collection<Array<out Any>> = listOf(\n            arrayOf(\"\", \"\", intArrayOf(), true),\n            arrayOf(\"foo\", \"foo\", intArrayOf(0,1,2,3), true),\n            arrayOf(\"\"\"a\\\"b\"\"\", \"a\\\"b\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\'b\"\"\", \"a\\'b\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\tb\"\"\", \"a\\tb\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\nb\"\"\", \"a\\nb\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\rb\"\"\", \"a\\rb\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\0b\"\"\", \"a\\u0000b\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\\\b\"\"\", \"a\\\\b\", intArrayOf(0,1,3,4), true),\n            arrayOf(\"\"\"a\\x01b\"\"\", \"a\\u0001b\", intArrayOf(0,1,5,6), true),\n            arrayOf(\"\"\"a\\x7Fb\"\"\", \"a\\u007Fb\", intArrayOf(0,1,5,6), true),\n            // We should fail on `\\x80` because it's not ASCII char, but currently we successfully parse it.\n//            arrayOf(\"\"\"a\\x80b\"\"\", \"a\", intArrayOf(0,1,2), false),\n            arrayOf(\"\"\"a\\x+1b\"\"\", \"a\", intArrayOf(0,1,2), false),\n            arrayOf(\"\"\"a\\x-1b\"\"\", \"a\", intArrayOf(0,1,2), false),\n            arrayOf(\"\"\"a\\u{0}b\"\"\", \"a\\u0000b\", intArrayOf(0,1,6,7), true),\n            arrayOf(\"\"\"a\\u{001234}b\"\"\", \"a\\u1234b\", intArrayOf(0,1,11,12), true),\n            arrayOf(\"\"\"a\\u{00_12__34}b\"\"\", \"a\\u1234b\", intArrayOf(0,1,14,15), true),\n            arrayOf(\"\"\"a\\u{00_12__34_5}b\"\"\", \"a\", intArrayOf(0,1,2), false),\n            arrayOf(\"\"\"a\\u{_00}b\"\"\", \"a\", intArrayOf(0,1,2), false),\n            arrayOf(\"\"\"a\\ab\"\"\", \"a\", intArrayOf(0,1,2), false)\n        )"
+   ]
+  },
+  {
+   "class": "EscapeRsTest",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [
+    {
+     "name": "RunWith",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Parameterized::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test",
+     "annotations": [
+      {
+       "name": "Test"
+      }
+     ],
+     "calls": [
+      {
+       "callee": "assertEquals",
+       "args": [
+        {
+         "kind": "code",
+         "text": "expected"
+        },
+        {
+         "kind": "code",
+         "text": "input.escapeRust(escapeNonPrintable)"
+        }
+       ]
+      }
+     ],
+     "fully_literal": false,
+     "body": "@Test\n    fun test() = assertEquals(expected, input.escapeRust(escapeNonPrintable))"
+    }
+   ],
+   "helpers": [
+    "@Parameters(name = \"{index}: \\\"{0}\\\" → \\\"{1}\\\" P:{2}\")\n        @JvmStatic fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(\"aaa\", \"aaa\", true),\n            arrayOf(\"aaa\", \"aaa\", false),\n            arrayOf(\"\\\"\", \"\\\\\\\"\", true),\n            arrayOf(\"\\'\", \"\\\\\\'\", true),\n            arrayOf(\"\\n\", \"\\\\n\", true),\n            arrayOf(\"\\r\", \"\\\\r\", true),\n            arrayOf(\"\\t\", \"\\\\t\", true),\n            arrayOf(\"\\u0000\", \"\\\\0\", true),\n            arrayOf(STX, \"\\\\u{2}\", true),\n            arrayOf(STX, STX, false),\n        )"
+   ],
+   "properties": [
+    "private const val STX = 2.toChar().toString()"
+   ]
+  }
+ ]
+}

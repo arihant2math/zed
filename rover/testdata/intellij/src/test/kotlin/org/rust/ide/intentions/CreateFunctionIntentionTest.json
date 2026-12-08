@@ -1,0 +1,1272 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/CreateFunctionIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "CreateFunctionIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CreateFunctionIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>foo</selection>(bar::baz);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo(s: S) {\n            s.<selection>foo</selection>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on resolved function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            /*caret*/foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(1/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on path argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(bar::baz/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create function unavailable on std",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            std::foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method unavailable on std",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v: Vec<u32> = Vec::new();\n            v.foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method unavailable if multi-resolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n            fn foo(&self) {}\n        }\n        fn main() {\n            S.foo/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on trait associated function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        fn foo() {\n            Trait::baz/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo();\n        }\n\n        fn foo() {\n            todo!()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create function in an existing module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) fn bar() {\n                todo!()/*caret*/\n            }\n        }\n\n        fn main() {\n            foo::bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create function in an existing file",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithFileTreeComplete",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            mod foo;\n\n            fn main() {\n                foo::bar/*caret*/();\n            }\n        //- foo.rs\n            fn test() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            mod foo;\n\n            fn main() {\n                foo::bar();\n            }\n        //- foo.rs\n            fn test() {}\n\n            pub(crate) fn bar() {\n                todo!()\n            }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create function in an existing file in other crate",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithFileTreeComplete",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            test_package::foo/*caret*/();\n        }\n    //- lib.rs\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            test_package::foo();\n        }\n    //- lib.rs\n        pub fn foo() {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved function call in a missing module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved function call in a nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo() {\n                /*caret*/bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            fn foo() {\n                bar();\n            }\n            fn bar() {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved function call inside a module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            fn main() {\n                /*caret*/bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            fn main() {\n                bar();\n            }\n\n            fn bar() {\n                todo!()/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            foo/*caret*/(1, \"hello\", &a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            foo(1, \"hello\", &a);\n        }\n\n        fn foo(p0: i32, p1: &str, p2: &i32) {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n\n        fn foo<T, X, R: Trait1>(t1: T, t2: T, r: R) where T: Trait2 {\n            bar/*caret*/(r, t1, t2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n\n        fn foo<T, X, R: Trait1>(t1: T, t2: T, r: R) where T: Trait2 {\n            bar(r, t1, t2);\n        }\n\n        fn bar<T, R: Trait1>(p0: R, p1: T, p2: T) where T: Trait2 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex generic constraints inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        trait Trait {}\n        trait Trait2 {}\n\n        impl<'a, 'b, T: 'a> S<T> where for<'c> T: Trait + Fn(&'c i32) {\n            fn foo<R>(t: T, r: &R) where T: Trait2 + Trait, R: Trait + for<'d> Fn(&'d i32) {\n                bar/*caret*/(t, r);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        trait Trait {}\n        trait Trait2 {}\n\n        impl<'a, 'b, T: 'a> S<T> where for<'c> T: Trait + Fn(&'c i32) {\n            fn foo<R>(t: T, r: &R) where T: Trait2 + Trait, R: Trait + for<'d> Fn(&'d i32) {\n                bar(t, r);\n            }\n        }\n\n        fn bar<'a, R, T: 'a>(p0: T, p1: &R) where R: Trait + for<'d> Fn(&'d i32), T: Trait + Trait2, for<'c> T: Fn(&'c i32) + Trait {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested function generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() where T: Foo {\n            fn bar<T>(t: T) where T: Bar {\n                baz/*caret*/(t);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() where T: Foo {\n            fn bar<T>(t: T) where T: Bar {\n                baz(t);\n            }\n            fn baz<T>(p0: T) where T: Bar {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type let decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: u32 = bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: u32 = bar();\n        }\n\n        fn bar() -> u32 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: S = bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x: S = bar();\n        }\n\n        fn bar() -> _/*caret*/ {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type empty let decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = bar();\n        }\n\n        fn bar() -> _/*caret*/ {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut x: u32 = 0;\n            x = bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut x: u32 = 0;\n            x = bar();\n        }\n\n        fn bar() -> u32 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar(x: u32) {}\n        fn foo() {\n            bar(baz/*caret*/());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar(x: u32) {}\n        fn foo() {\n            bar(baz());\n        }\n\n        fn baz() -> u32 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self, x: u32) {}\n        }\n        fn foo(s: S) {\n            s.bar(baz/*caret*/());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self, x: u32) {}\n        }\n        fn foo(s: S) {\n            s.bar(baz());\n        }\n\n        fn baz() -> u32 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        fn foo() {\n            S {\n                a: baz/*caret*/()\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        fn foo() {\n            S {\n                a: baz()\n            };\n        }\n\n        fn baz() -> u32 {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n        fn foo() {\n            S::bar(baz/*caret*/());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n        fn foo() {\n            S::bar(baz());\n        }\n\n        fn baz() -> &S {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess return type generic parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() {\n            let x: T = bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() {\n            let x: T = bar();\n        }\n\n        fn bar<T>() -> T {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test navigate to created function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar();\n        }\n\n        fn bar() {\n            todo!()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method create impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct S<T>(T) where T: Trait;\n\n        fn foo(s: S<u32>) {\n            s.foo/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct S<T>(T) where T: Trait;\n\n        impl<T> S<T> where T: Trait {\n            pub(crate) fn foo(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo(s: S<u32>) {\n            s.foo(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method no arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo(s: S) {\n            s.foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn foo(&self) {\n                todo!()\n            }\n        }\n\n        fn foo(s: S) {\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create generic method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo<R>(s: S, r: R) {\n            s.foo/*caret*/(r);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn foo<R>(&self, p0: R) {\n                todo!()\n            }\n        }\n\n        fn foo<R>(s: S, r: R) {\n            s.foo(r);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                self.bar/*caret*/(0);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                self.bar(0);\n            }\n            fn bar(&self, p0: i32) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method inside generic impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo(&self, t: T) {\n                self.bar/*caret*/(t);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo(&self, t: T) {\n                self.bar(t);\n            }\n            fn bar(&self, p0: T) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method inside generic impl with where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct S<T>(T);\n        impl<T> S<T> where T: Trait {\n            fn foo(&self, t: T) {\n                self.bar/*caret*/(t);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct S<T>(T);\n        impl<T> S<T> where T: Trait {\n            fn foo(&self, t: T) {\n                self.bar(t);\n            }\n            fn bar(&self, p0: T) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create associated method inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                Self::bar/*caret*/();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                Self::bar();\n            }\n            fn bar() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create associated method inside complex impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T<A> {}\n        impl<A> T<A> for (S, A) {\n            fn foo() {\n                Self::bar/*caret*/();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T<A> {}\n        impl<A> T<A> for (S, A) {\n            fn foo() {\n                Self::bar();\n            }\n            fn bar() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable inside method arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(s: S) {\n            s.bar(1, /*caret*/2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available inside method name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(s: S) {\n            s.b/*caret*/ar(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo(s: S) {\n            s.bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available after method name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(s: S) {\n            s.bar/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo(s: S) {\n            s.bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test guess method return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo(s: S) {\n            let a: u32 = s.bar/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self, p0: i32, p1: i32) -> u32 {\n                todo!()\n            }\n        }\n\n        fn foo(s: S) {\n            let a: u32 = s.bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method inside trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n        struct S;\n        impl Trait for S {\n            fn foo(&self) {\n                self.bar/*caret*/();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self) {\n                todo!()\n            }\n        }\n\n        impl Trait for S {\n            fn foo(&self) {\n                self.bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method inside different impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        impl T {\n            fn foo(&self, s: S) {\n                s.bar/*caret*/();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self) {\n                todo!()\n            }\n        }\n\n        struct T;\n        impl T {\n            fn foo(&self, s: S) {\n                s.bar();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create method for struct in other crate",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithFileTreeComplete",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main(s: test_package::S) {\n            s.foo/*caret*/();\n        }\n    //- lib.rs\n        pub struct S;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main(s: test_package::S) {\n            s.foo();\n        }\n    //- lib.rs\n        pub struct S;\n\n        impl S {\n            pub fn foo(&self) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create associated function for struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo() {\n            S::bar/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn bar(p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo() {\n            S::bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create associated function for enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum S {\n            V1\n        }\n        fn foo() {\n            S::bar/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum S {\n            V1\n        }\n\n        impl S {\n            fn bar(p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo() {\n            S::bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create associated function for generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        fn foo() {\n            S::<u32>::bar/*caret*/(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl<T> S<T> {\n            fn bar(p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n\n        fn foo() {\n            S::<u32>::bar(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call type to create async function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            /*caret*/bar().await;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            bar().await;\n        }\n\n        async fn bar() {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call type create async function in blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            async {\n                /*caret*/bar().await\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            async {\n                bar().await\n            };\n        }\n\n        async fn bar() {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call type create async function in nested blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            async {\n                {\n                    /*caret*/bar().await\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            async {\n                {\n                    bar().await\n                }\n            };\n        }\n\n        async fn bar() {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call type create async function in nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            async fn foo() {\n                /*caret*/bar().await;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            async fn foo() {\n                bar().await;\n            }\n            async fn bar() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call type to create async function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            async fn foo(&self) {\n                self./*caret*/bar(1, 2).await;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            async fn foo(&self) {\n                self.bar(1, 2).await;\n            }\n            async fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call type create async function in blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async {\n                    self./*caret*/bar(1, 2).await;\n                };\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async {\n                    self.bar(1, 2).await;\n                };\n            }\n            async fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call type create async function in nested blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async {\n                    {\n                        self./*caret*/bar(1, 2).await;\n                    }\n                };\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async {\n                    {\n                        self.bar(1, 2).await;\n                    }\n                };\n            }\n            async fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call type create async function in nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async fn foo_a(s: &S) {\n                    s./*caret*/bar(1, 2).await;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo(&self) {\n                async fn foo_a(s: &S) {\n                    s.bar(1, 2).await;\n                }\n            }\n            async fn bar(&self, p0: i32, p1: i32) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call type create in the async function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            baz(/*caret*/bar()).await;\n        }\n        async fn baz(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            baz(bar()).await;\n        }\n\n        fn bar() -> u32 {\n            todo!()\n        }\n\n        async fn baz(a: u32) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call type create in the async function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        async fn foo(s: S) {\n            baz(s./*caret*/bar()).await;\n        }\n        async fn baz(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            pub(crate) fn bar(&self) -> u32 {\n                todo!()\n            }\n        }\n\n        async fn foo(s: S) {\n            baz(s.bar()).await;\n        }\n        async fn baz(a: u32) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased argument type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Alias = (u32, u32);\n\n        fn foo(a: Alias) {\n            bar/*caret*/(a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Alias = (u32, u32);\n\n        fn foo(a: Alias) {\n            bar(a);\n        }\n\n        fn bar(p0: Alias) {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import argument and return types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n            pub struct T;\n            pub fn get_s() -> S { S }\n        }\n\n        fn foo() -> bar::T {\n            baz/*caret*/(bar::get_s())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::bar::{S, T};\n\n        mod bar {\n            pub struct S;\n            pub struct T;\n            pub fn get_s() -> S { S }\n        }\n\n        fn foo() -> bar::T {\n            baz(bar::get_s())\n        }\n\n        fn baz(p0: S) -> T {\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

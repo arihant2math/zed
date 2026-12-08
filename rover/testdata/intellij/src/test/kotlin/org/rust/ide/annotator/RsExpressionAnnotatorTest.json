@@ -1,0 +1,77 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsExpressionAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsExpressionAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test unnecessary parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n\n        struct S { f: i32 }\n\n        fn test() {\n            if <weak_warning descr=\"Predicate expression has unnecessary parentheses\">(true)</weak_warning> {\n                let _ = 1;\n            }\n\n            for x in <weak_warning descr=\"For loop expression has unnecessary parentheses\">(0..10)</weak_warning> {\n                let _ = 1;\n            }\n\n            match <weak_warning descr=\"Match expression has unnecessary parentheses\">(x)</weak_warning> {\n                _ => println!(\"Hello world\")\n            }\n\n            if <weak_warning descr=\"Predicate expression has unnecessary parentheses\">(pred)</weak_warning> {\n                return <weak_warning descr=\"Return expression has unnecessary parentheses\">(true)</weak_warning>;\n            }\n\n            while <weak_warning descr=\"Predicate expression has unnecessary parentheses\">(true)</weak_warning> {\n                let _ = 1;\n            }\n\n            let e = (<weak_warning descr=\"Redundant parentheses in expression\">(4 + 3)</weak_warning>);\n            let _ = match <weak_warning descr=\"Match expression has unnecessary parentheses\">(1)</weak_warning> { _ => 0 };\n            let _ = match (S { f: 0 }) { _ => 0 };\n\n            if (S { f: 0 } == S { f: 1 }) {\n                let _ = 1;\n            }\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let _ = (<weak_warning descr=\"Redundant parentheses in expression\">((((4 + 3))))</weak_warning>);\n        }\n        "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n\n        #[derive(Default)]\n        struct S {\n            foo: i32,\n            bar: i32\n        }\n\n        #[derive(Default)]\n        struct T(i32, i32);\n\n        struct Empty {}\n\n        enum E {\n            V {\n                foo: i32\n            }\n        }\n\n        fn main() {\n            let _ = S {\n                foo: 92,\n                <error descr=\"No such field\">baz</error>: 62,\n                bar: 11,\n            };\n\n            let _ = T {\n                0: 92,\n                1: 11,\n                <error descr=\"No such field\">2</error>: 62,\n            };\n\n            let _ = S {\n                foo: 92,\n                ..S::default()\n            };\n\n            let _ = T {\n                0: 92,\n                ..T::default()\n            };\n\n            let foo = 42;\n            let bar = 24;\n\n            let _ = S {\n                foo,\n                bar\n            };\n\n            let _ = <error descr=\"Some fields are missing\">S</error> {\n                foo: 92,\n            };\n\n            let _ = <error descr=\"Some fields are missing\">T</error> {\n                0: 92,\n            };\n\n            let _ = <error descr=\"Some fields are missing\">S</error> {\n                foo: 1,\n                <error descr=\"Duplicate field\">foo</error>: 2,\n            };\n\n            let _ = <error descr=\"Some fields are missing\">T</error> {\n                0: 1,\n                <error descr=\"Duplicate field\">0</error>: 2,\n            };\n\n            let _ = S {\n                foo: 1,\n                <error descr=\"Duplicate field\">foo</error>: 2,\n                ..S::default()\n            };\n\n            let _ = T {\n                0: 1,\n                <error descr=\"Duplicate field\">0</error>: 2,\n                ..T::default()\n            };\n\n            let _ = Empty { };\n\n            let _ = <error descr=\"Some fields are missing\">E::V</error> {\n                <error descr=\"No such field\">bar</error>: 92\n            };\n        }\n\n        struct Win {\n            foo: i32,\n            #[cfg(windows)] bar: i32,\n        }\n\n        #[cfg(unix)]\n        fn unix_only() {\n            let w = Win { foo: 92 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

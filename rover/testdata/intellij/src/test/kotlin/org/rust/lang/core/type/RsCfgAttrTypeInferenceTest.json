@@ -1,0 +1,131 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsCfgAttrTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsCfgAttrTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function parameter under cfg 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            #[cfg(intellij_rust)]      a: u8,\n            #[cfg(not(intellij_rust))] a: i8,\n        ) {}\n        fn main() {\n            let a = 0;\n            foo(a);\n            a;\n        } //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter under cfg 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            #[cfg(intellij_rust)]      a: u8,\n            #[cfg(not(intellij_rust))] a: i8,\n        ) {}\n        fn main() {\n            let a = 0;\n            foo(a);\n            a;\n        } //^ i8\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer type of derivable trait method call 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg_attr(intellij_rust, derive(Clone))]\n        struct Foo;\n\n        fn bar(foo: Foo) {\n            let foo2 = foo.clone();\n            foo2;\n           //^ Foo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer type of derivable trait method call 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyTypeInfer",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg_attr(not(intellij_rust), derive(Clone))]\n        struct Foo;\n\n        fn bar(foo: Foo) {\n            let foo2 = foo.clone();\n            foo2;\n           //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

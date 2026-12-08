@@ -1,0 +1,227 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsModuleNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsModuleNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsModuleNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test modules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod module_ok {}\n        mod <warning descr=\"Module `moduleA` should have a snake case name such as `module_a`\">moduleA</warning> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modules suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        mod moduleA {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modules suppression bad style 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(bad_style)]\n        mod moduleA {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modules suppression bad style 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![allow(bad_style)]\n\n        mod x;\n    //- x.rs\n        mod moduleA/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modules suppression nonstandard style",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(nonstandard_style)]\n        mod moduleA {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test modules fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `mod_foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod <warning descr=\"Module `modFoo` should have a snake case name such as `mod_foo`\">modF<caret>oo</warning> {\n            pub const ONE: u32 = 1;\n        }\n        fn use_mod() {\n            let a = modFoo::ONE;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod_foo {\n            pub const ONE: u32 = 1;\n        }\n        fn use_mod() {\n            let a = mod_foo::ONE;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod 模块名 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTreeWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            Foo::func();\n        }\n        mod Foo/*caret*/;\n    //- Foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            foo::func();\n        }\n        mod foo/*caret*/;\n    //- foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTreeWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            Foo::func();\n        }\n        mod Foo/*caret*/;\n    //- Foo/mod.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            foo::func();\n        }\n        mod foo/*caret*/;\n    //- foo/mod.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,123 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsUnionExprWithWrongFieldCountTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsUnionExprWithWrongFieldCountTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0784 union literal ok",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = U { a: 0 };\n            _ = U { b: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0784 union literal with wrong fields count",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U {}/*error**/;\n            _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U { a: 0, b: 1 }/*error**/;\n            _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U { a: 0, b: 1, c: 2 }/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0784 union literal with struct update instead of fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n             _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U { ..u }/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0784 fix by removing first field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `a: 0`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U { a: 0, b: 1 }/*caret*//*error**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = U { b: 1 }/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0784 fix by removing last field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `b: 1`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = /*error descr=\"Union expressions should have exactly one field [E0784]\"*/U { a: 0, b: 1 }/*caret*//*error**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        union U { a: u8, b: u16 }\n        fn main() {\n            _ = U { a: 0 }/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,146 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsBuildScriptCargoInstructionCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsBuildScriptCargoInstructionCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete cargo instruction prefix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        fn main() {\n            println!(\"ca/*caret*/\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"cargo:/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion outside macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        const C: &str = \"ca/*caret*/\";\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion outside println macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        fn main() {\n            format!(\"ca/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion not in first position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        fn main() {\n            println!(\"{}\", \"ca/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion not in build script",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            println!(\"ca/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete cargo instruction",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        fn main() {\n            println!(\"cargo:rustc-fla/*caret*/\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"cargo:rustc-flags=/*caret*/\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not add extra =",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- build.rs\n        fn main() {\n            println!(r#\"cargo:rustc-link-sear/*caret*/=\"#);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(r#\"cargo:rustc-link-search/*caret*/=\"#);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

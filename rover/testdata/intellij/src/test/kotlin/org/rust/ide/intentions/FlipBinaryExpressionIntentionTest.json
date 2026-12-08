@@ -1,0 +1,47 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/FlipBinaryExpressionIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "FlipBinaryExpressionIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "FlipBinaryExpressionIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test(x: i32, y: i32) {\n            x <selection><</selection> y;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test all available operators",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test all available operators`() {\n        val operators = FlipBinaryExpressionIntention.COMMUNICATIVE_OPERATORS +\n            FlipBinaryExpressionIntention.CHANGE_SEMANTICS_OPERATORS +\n            FlipBinaryExpressionIntention.COMPARISON_OPERATORS\n        operators.map {\n            when (it) {\n                GTGT -> \">>\"\n                GTEQ -> \">=\"\n                LTLT -> \"<<\"\n                LTEQ -> \"<=\"\n                OROR -> \"||\"\n                else -> it.toString()\n            }\n        }.forEach {\n            doTest(it)\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "fun doTest(op: String) {\n        val flippedOp = FlipBinaryExpressionIntention.flippedOp(op)\n        doAvailableTest(\"\"\"\n            fn test(x: i32, y: i32) {\n                x /*caret*/$op y;\n            }\n        \"\"\", \"\"\"\n            fn test(x: i32, y: i32) {\n                y /*caret*/$flippedOp x;\n            }\n        \"\"\")\n    }"
+ ]
+}

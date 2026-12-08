@@ -1,0 +1,370 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/MoveTypeConstraintToWhereClauseIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "MoveTypeConstraintToWhereClauseIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "MoveTypeConstraintToWhereClauseIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function with return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<T: Send,/*caret*/ F: Sync>(t: T, f: F) -> i32 { 0 } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<T, F>(t: T, f: F) -> i32 where T: Send, F: Sync/*caret*/ { 0 } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetimes and traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b: 'a, T: Send,/*caret*/ F: Sync>(t: &'a T, f: &'b F) { } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b, T, F>(t: &'a T, f: &'b F) where 'b: 'a, T: Send, F: Sync/*caret*/ { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics and traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<const N: usize, T: Send,/*caret*/ F: Sync, const M: usize>(t: T, f: F) { } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<const N: usize, T, F, const M: usize>(t: T, f: F) where T: Send, F: Sync/*caret*/ { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<T: /*caret*/Send + Sync>(t: T, f: F) { } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<T>(t: T, f: F) where T: Send + Sync/*caret*/ { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, /*caret*/'b: 'a>(t: &'a i32, f: &'b i32) { } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<'a, 'b>(t: &'a i32, f: &'b i32) where 'b: 'a/*caret*/ { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<T: Send,/*caret*/ F: Sync>(t: T, f: F) { } "
+      },
+      {
+       "kind": "string",
+       "value": " fn foo<T, F>(t: T, f: F) where T: Send, F: Sync/*caret*/ { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " type O<T: /*caret*/Copy> = Option<T>; "
+      },
+      {
+       "kind": "string",
+       "value": " type O<T> where T: Copy/*caret*/ = Option<T>; "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " impl<T: /*caret*/Copy> Foo<T> {} "
+      },
+      {
+       "kind": "string",
+       "value": " impl<T> Foo<T> where T: Copy/*caret*/ {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " trait Foo<T:/*caret*/ Copy> {} "
+      },
+      {
+       "kind": "string",
+       "value": " trait Foo<T> where T: Copy/*caret*/ {} "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " struct Foo<T:/*caret*/ Copy> { x: T } "
+      },
+      {
+       "kind": "string",
+       "value": " struct Foo<T> where T: Copy/*caret*/ { x: T } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " struct Foo<T:/*caret*/ Copy>(T); "
+      },
+      {
+       "kind": "string",
+       "value": " struct Foo<T>(T) where T: Copy/*caret*/; "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum item element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " enum Foo<T:/*caret*/ Copy> { X(T) } "
+      },
+      {
+       "kind": "string",
+       "value": " enum Foo<T> where T: Copy/*caret*/ { X(T) } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial where clause exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<Fut, Req, Func:/*caret*/ Fn(Req) -> Fut, Resp, Err> Service for ServiceFn<Func>\n        where\n            Fut: IntoFuture<Item=Resp, Error=Err>,\n        {\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl<Fut, Req, Func, Resp, Err> Service for ServiceFn<Func>\n        where\n            Fut: IntoFuture<Item=Resp, Error=Err>, Func: Fn(Req) -> Fut\n        {\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial where clause exists adds comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Spam<Foo, Bar: /*caret*/Future> where Foo: Iterator { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Spam<Foo, Bar> where Foo: Iterator, Bar: Future { }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with defaults",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Spam<Foo:Debug = String, Bar: /*caret*/Debug>{ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Spam<Foo = String, Bar> where Foo: Debug, Bar: Debug { }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no lifetime bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<'a, /*caret*/'b>(t: &'a i32, f: &'b i32) { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no trait bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": " fn foo<T, /*caret*/F>(t: T, f: F) { } "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

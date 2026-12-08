@@ -1,0 +1,373 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/SyncToolWindowTest.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": "SyncToolWindowTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test non-existing project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "project.cargoProjects.attachCargoProject",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "Path.of",
+       "args": [
+        {
+         "kind": "string",
+         "value": "/non-existing-project/Cargo.toml"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            -\n             -failed\n              -Sync non-existing-project project\n               Project directory does not exist\n        "
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking hello v0.1.0\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single project`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking hello v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test several cargo projects 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "attachCargoProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "project.file(\"crate2\")"
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    },
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            -\n             -finished\n              -Sync crate1 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate1 v0.1.0\n               Getting Rust stdlib\n              -Sync crate2 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate2 v0.1.0\n               Getting Rust stdlib\n        "
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test several cargo projects 1`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"crate1\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            dir(\"crate2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"crate2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n            }\n        }\n\n        attachCargoProject(project.file(\"crate2\"))\n\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync crate1 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate1 v0.1.0\n               Getting Rust stdlib\n              -Sync crate2 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate2 v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test several cargo projects 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "attachCargoProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "project.file(\"crate1\")"
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    },
+    {
+     "callee": "attachCargoProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "project.file(\"crate2\")"
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    },
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            -\n             -finished\n              -Sync crate1 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate1 v0.1.0\n               Getting Rust stdlib\n              -Sync crate2 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate2 v0.1.0\n               Getting Rust stdlib\n        "
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test several cargo projects 2`() {\n        val project = buildProject {\n            dir(\"crate1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"crate1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n            }\n            dir(\"crate2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"crate2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n            }\n        }\n        attachCargoProject(project.file(\"crate1\"))\n        attachCargoProject(project.file(\"crate2\"))\n\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync crate1 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate1 v0.1.0\n               Getting Rust stdlib\n              -Sync crate2 project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate2 v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test with error in manifest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -failed\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                Failed to run Cargo\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test with error in manifest`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -failed\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                Failed to run Cargo\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test no projects",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "attachCargoProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "crateRoot"
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    },
+    {
+     "callee": "detachCargoProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoProject"
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    },
+    {
+     "callee": "project.testCargoProjects.refreshAllProjectsSync",
+     "args": []
+    },
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            -\n             -finished\n              -Sync crate project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate v0.1.0\n               Getting Rust stdlib\n        "
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no projects`() {\n        val testProject = fileTree {\n            dir(\"crate\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"crate\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n            }\n        }.create(project, cargoProjectDirectory)\n        val crateRoot = testProject.file(\"crate\")\n        attachCargoProject(crateRoot)\n        val cargoProject = project.testCargoProjects.refreshAllProjectsSync().single()\n        detachCargoProject(cargoProject)\n\n        // This refresh shouldn't change Sync view since there isn't any Cargo project\n        project.testCargoProjects.refreshAllProjectsSync()\n\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync crate project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking crate v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test with build script evaluation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test with build script evaluation`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test with compile error in build script",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 -Compiling hello v0.1.0\n                  -build.rs\n                   Mismatched types\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test with compile error in build script`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    let a: i32 = \"\";\n                }\n            \"\"\")\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 -Compiling hello v0.1.0\n                  -build.rs\n                   Mismatched types\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test with panic in build script",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n                 -${project.root.name}\n                  Failed to run custom build command for `hello v0.1.0 (${FileUtil.toSystemDependentName(project.root.path)})`\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test with panic in build script`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                fn main() {\n                    panic!(\"I'm panic!\");\n                }\n            \"\"\")\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n                 -${project.root.name}\n                  Failed to run custom build command for `hello v0.1.0 (${FileUtil.toSystemDependentName(project.root.path)})`\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test Cargo continues build script evaluation after a compilation error in an independent crate",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.62.0"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling with-build-script v0.1.0\n                 -Compiling with-proc-macro v0.1.0\n                  -lib.rs\n                   Cannot find value `bar` in this scope\n                 -${project.root.name}\n                  Failed to run custom build command for `with-build-script v0.1.0 (${FileUtil.toSystemDependentName(project.root.path)}/with-build-script)`\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.62.0\")\n    @WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS)\n    fun `test Cargo continues build script evaluation after a compilation error in an independent crate`() {\n        if (SystemInfo.isWindows) return // It looks like error messages are a bit different on Windows\n                                         // TODO test it on windows using different expected output\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"with-build-script\",\n                    \"with-proc-macro\"\n                ]\n            \"\"\")\n\n            dir(\"with-build-script\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"with-build-script\"\n                    version = \"0.1.0\"\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n                rust(\"build.rs\", \"\"\"\n                    fn main() { panic!(\"Foo!\"); }\n                \"\"\")\n            }\n\n            dir(\"with-proc-macro\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"with-proc-macro\"\n                    version = \"0.1.0\"\n\n                    [lib]\n                    proc-macro = true\n                    path = \"src/lib.rs\"\n\n                    [[bin]]\n                    path = \"src/main.rs\"\n                    name = \"with-proc-macro-bin\"\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                    rust(\"lib.rs\", \"\"\"\n                        fn foobar() { bar } // Compile error\n                    \"\"\")\n                }\n            }\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling with-build-script v0.1.0\n                 -Compiling with-proc-macro v0.1.0\n                  -lib.rs\n                   Cannot find value `bar` in this scope\n                 -${project.root.name}\n                  Failed to run custom build command for `with-build-script v0.1.0 (${FileUtil.toSystemDependentName(project.root.path)}/with-build-script)`\n                Build scripts evaluation failed\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test build script evaluation without build script wrapper",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "setRegistryOptionEnabled",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Cargo.USE_BUILD_SCRIPT_WRAPPER"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      }
+     ]
+    },
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking hello v0.1.0\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS)\n    fun `test build script evaluation without build script wrapper`() {\n        setRegistryOptionEnabled(Cargo.USE_BUILD_SCRIPT_WRAPPER, false, testRootDisposable)\n\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Checking hello v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test build script evaluation",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkSyncViewTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n               Getting Rust stdlib\n        \"\"\""
+      }
+     ],
+     "defined_in": "SyncToolWindowTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS)\n    fun `test build script evaluation`() {\n        val project = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            rust(\"build.rs\", \"\"\"\n                const RUSTC_BOOTSTRAP: Option<&str> = option_env!(\"RUSTC_BOOTSTRAP\");\n\n                fn main() {\n                    if let Some(value) = RUSTC_BOOTSTRAP {\n                        if value == \"1\" {\n                            panic!(\"Unexpected `RUSTC_BOOTSTRAP=1` env during compilation\")\n                        }\n                    }\n                }\n            \"\"\")\n        }\n        checkSyncViewTree(\"\"\"\n            -\n             -finished\n              -Sync ${project.root.name} project\n               Getting toolchain version\n               -Updating workspace info\n                -Build scripts evaluation\n                 Compiling hello v0.1.0\n               Getting Rust stdlib\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        buildViewTestFixture = BuildViewTestFixture(project)\n        buildViewTestFixture.setUp()\n    }",
+  "override fun tearDown() {\n        buildViewTestFixture.tearDown()\n        super.tearDown()\n    }",
+  "private fun attachCargoProject(cargoProjectRoot: VirtualFile) {\n        myFixture.launchAnAction(\"Cargo.AttachCargoProject\", PlatformDataKeys.VIRTUAL_FILE to cargoProjectRoot)\n    }",
+  "private fun detachCargoProject(cargoProject: CargoProject) {\n        myFixture.launchAnAction(\"Cargo.DetachCargoProject\", CargoToolWindow.SELECTED_CARGO_PROJECT to cargoProject)\n    }",
+  "private fun checkSyncViewTree(expected: String) {\n        project.testCargoProjects.discoverAndRefreshSync()\n        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()\n        buildViewTestFixture.assertSyncViewTreeEquals(expected.trimIndent())\n    }"
+ ],
+ "properties": [
+  "private lateinit var buildViewTestFixture: BuildViewTestFixture"
+ ]
+}

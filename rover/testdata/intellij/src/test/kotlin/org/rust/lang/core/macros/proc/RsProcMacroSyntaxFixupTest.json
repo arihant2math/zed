@@ -1,0 +1,216 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/proc/RsProcMacroSyntaxFixupTest.kt",
+ "package": "org.rust.lang.core.macros.proc",
+ "class": "RsProcMacroSyntaxFixupTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test add semicolon to let stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add semicolon to expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            123\n            321;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            123;\n            321;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix dot expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo.\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo.__ij__fixup\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix dot expr and add semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo.\n            let _ = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo.__ij__fixup;\n            let _ = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove expressions with errors 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            a + ;\n            let c = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            __ij__fixup;\n            let c = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove expressions with errors 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a + ;\n            let c = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = __ij__fixup;\n            let c = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove expressions with errors 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a + (a + );\n            let c = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a + (__ij__fixup);\n            let c = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no extra semicolon for if statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSyntaxFixup",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            if true { 1; } else { 2; }\n            let c = 2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            if true { 1; } else { 2; }\n            let c = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsProcMacroSyntaxFixupTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkSyntaxFixup(input: String, @Language(\"Rust\") expectedOutput: String) {\n        InlineFile(\"\"\"\n            |use test_proc_macros::attr_as_is;\n            |\n            |#[attr_as_is]\n            |${input.trimIndent()}\n        \"\"\".trimMargin())\n\n        val macro = myFixture.file\n            .descendantsOfType<RsPossibleMacroCall>()\n            .single { it.isMacroCall }\n\n        val output = macro.expansion?.file?.text\n\n        if (!StringUtil.equalsIgnoreWhitespaces(expectedOutput.trimIndent(), output)) {\n            assertEquals(expectedOutput.trimIndent(), output)\n        }\n    }"
+ ]
+}

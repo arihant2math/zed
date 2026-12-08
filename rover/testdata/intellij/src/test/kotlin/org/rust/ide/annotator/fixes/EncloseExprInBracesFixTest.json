@@ -1,0 +1,203 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/EncloseExprInBracesFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "EncloseExprInBracesFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test const generic default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize = <error>/*caret*/1 + 1</error>>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize = { 1 + 1 }>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic default unavailable 1",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize = /*caret*/1>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic default unavailable 2",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize = /*caret*/{ 1 + 1 }>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        fn main() {\n            S::<<error>/*caret*/1 + 1</error>>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        fn main() {\n            S::<{ 1 + 1 }>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic argument unavailable 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        fn main() {\n            S::</*caret*/1>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic argument unavailable 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        fn main() {\n            S::</*caret*/{ 1 + 1 }>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generic all expressions",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(min_const_generics)]\n        #![feature(adt_const_params)]\n        #![feature(const_generics_defaults)]\n\n        use std::ops::Neg;\n\n        #[derive(PartialEq, Eq)]\n        struct S1;\n        impl Neg for S1 {\n            type Output = Self;\n            fn neg(self) -> Self::Output { self }\n        }\n\n        #[derive(PartialEq, Eq)]\n        struct S2 { x: usize }\n\n        #[derive(PartialEq, Eq)]\n        struct S3(usize);\n        const C: S3 = S3(1);\n\n        mod a { pub struct S4; }\n\n        const fn foo(x: usize) -> usize { x }\n\n        struct F0<const N: S1 = S1>();\n        struct F1<const N: m::S4 = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">m::S4</error>>();\n        struct F2<const N: usize = 1>();\n        struct F3<const N: usize = { 1 + 1 }>();\n        struct F4<const N: usize = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">1 + 1</error>>();\n        struct F5<const N: [usize; 1] = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">[1]</error>>();\n        struct F6<const N: usize = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">1 as usize</error>>();\n        struct F7<const N: usize = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">foo(42)</error>>();\n        struct F8<const N: S2 = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">S2 { x: 1 }</error>>();\n        struct F9<const N: usize = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">C.0</error>>();\n        struct F10<const N: isize = -1>();\n        struct F11<const N: S1 = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">-S1</error>>();\n        struct F12<const N: bool = <error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">!true</error>>();\n\n        fn main() {\n            // F0::<S1>();\n            // F1::<m::S4>();\n            F2::<1>();\n            F3::<{ 1 + 1 }>();\n            F4::<<error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">1 + 1</error>>();\n            // F5::<[1]>();\n            F6::<<error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">1 as usize</error>>();\n            // F7::<foo(42)();\n            // F8::<S2 { x: 1 }>();\n            // F9::<C.0>();\n             F10::<-1>();\n             F11::<<error descr=\"Expressions must be enclosed in braces to be used as const generic arguments\">-S1</error>>();\n            // F12::<!true>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

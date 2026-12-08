@@ -1,0 +1,59 @@
+{
+ "file": "debugger/src/test/kotlin/org/rust/debugger/RsDebuggerToolchainServiceTest.kt",
+ "package": "org.rust.debugger",
+ "class": "RsDebuggerToolchainServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test lldb loading and update",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDebuggerLoadingAndUpdate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DebuggerKind.LLDB"
+      }
+     ],
+     "defined_in": "RsDebuggerToolchainServiceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test gdb loading and update",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDebuggerLoadingAndUpdate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "DebuggerKind.GDB"
+      }
+     ],
+     "defined_in": "RsDebuggerToolchainServiceTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test gdb loading and update`() {\n        if (SystemInfo.isMac) return\n        checkDebuggerLoadingAndUpdate(DebuggerKind.GDB)\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        @Suppress(\"UnstableApiUsage\")\n        if (PlatformUtils.isIdeaUltimate()) {\n            super.runTestRunnable(testRunnable)\n        }\n    }",
+  "override fun setUp() {\n        super.setUp()\n        setRegistryOptionEnabled(Registry.get(\"org.rust.debugger.gdb.setup.v2\"), true, testRootDisposable)\n    }",
+  "override fun tearDown() {\n        debuggerDir?.toFile()?.deleteRecursively()\n        debuggerDir = null\n        super.tearDown()\n    }",
+  "private fun checkDebuggerLoadingAndUpdate(kind: DebuggerKind) {\n        val toolchainService = RsDebuggerToolchainService.getInstance()\n        assertEquals(DebuggerAvailability.NeedToDownload, toolchainService.debuggerAvailability(kind))\n\n        downloadDebugger(kind)\n\n        // Emulate an outdated version\n        val version = toolchainService.loadDebuggerVersions(kind)\n        val propertyName = version.stringPropertyNames().first()\n        val value = version.getProperty(propertyName)\n        version[propertyName] = \"$value!\"\n        toolchainService.saveDebuggerVersions(kind, version)\n\n        assertEquals(DebuggerAvailability.NeedToUpdate, toolchainService.debuggerAvailability(kind))\n\n        downloadDebugger(kind)\n    }",
+  "private fun downloadDebugger(kind: DebuggerKind) {\n        val result = RsDebuggerToolchainService.getInstance().downloadDebugger(null, kind)\n        check(result is RsDebuggerToolchainService.DownloadResult.Ok) {\n            val message = (result as? RsDebuggerToolchainService.DownloadResult.Failed)?.message.orEmpty()\n            \"Failed to load debugger\\n$message\"\n        }\n        debuggerDir = result.baseDir\n        checkAvailability(kind)\n    }",
+  "private fun checkAvailability(kind: DebuggerKind) {\n        val availability = RsDebuggerToolchainService.getInstance().debuggerAvailability(kind)\n        check(availability is DebuggerAvailability.Binaries) {\n            \"Unexpected ${kind.name.lowercase()} availability after downloading: $availability\"\n        }\n\n        val binaries = availability.binaries\n        val expectedFiles = when (kind) {\n            DebuggerKind.LLDB -> listOf((binaries as LLDBBinaries).frameworkFile, binaries.frontendFile)\n            DebuggerKind.GDB -> listOf((binaries as GDBBinaries).gdbFile)\n        }\n\n        fun Path.checkExistence() {\n            check(exists()) { \"Failed to find `${absolutePathString()}`\" }\n        }\n\n        for (expectedFile in expectedFiles) {\n            expectedFile.checkExistence()\n        }\n    }"
+ ],
+ "properties": [
+  "private var debuggerDir: Path? = null"
+ ]
+}

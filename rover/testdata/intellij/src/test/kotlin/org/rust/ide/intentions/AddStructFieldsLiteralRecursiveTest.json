@@ -1,0 +1,84 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddStructFieldsLiteralRecursiveTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddStructFieldsLiteralRecursiveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddStructFieldsLiteralRecursiveIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct literal with inner struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar { spam: i32 }\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar { spam: 2} };\n            let bar = Foo { bar: 2, ./*caret*/.foo };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar { spam: i32 }\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar { spam: 2} };\n            let bar = Foo { bar: 2, baz: 0/*caret*/, quux: Bar { spam: 0 } };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal with inner tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar(i32);\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar(2) };\n            let bar = Foo { bar: 2, ./*caret*/.foo };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar(i32);\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar(2) };\n            let bar = Foo { bar: 2, baz: 0/*caret*/, quux: Bar(0) };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal with double inner tuple structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar(Baz, i32);\n\n        struct Baz(i32, f64);\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar(Baz(1, 3.14), 2) };\n            let bar = Foo { bar: 2, ./*caret*/.foo };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: i32, baz: i32, quux: Bar }\n\n        struct Bar(Baz, i32);\n\n        struct Baz(i32, f64);\n\n        fn f() {\n            let foo = Foo { bar: 0, baz: 1, quux: Bar(Baz(1, 3.14), 2) };\n            let bar = Foo { bar: 2, baz: 0/*caret*/, quux: Bar(Baz(0, 0.0), 0) };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

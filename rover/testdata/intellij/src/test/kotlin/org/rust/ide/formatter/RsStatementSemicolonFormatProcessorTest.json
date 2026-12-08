@@ -1,0 +1,115 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsStatementSemicolonFormatProcessorTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsStatementSemicolonFormatProcessorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsFormatterTestBase",
+  "FormatterTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test adds semicolon after return statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                return\n            }\n\n            fn foo() {\n                return /* comment */\n            }\n\n            fn bar() {\n                let mut vector = match iterator.next() {\n                    None => return Vec::new(),\n                    Some(element) => {}\n                };\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main() {\n                return;\n            }\n\n            fn foo() {\n                return; /* comment */\n            }\n\n            fn bar() {\n                let mut vector = match iterator.next() {\n                    None => return Vec::new(),\n                    Some(element) => {}\n                };\n            }\n        "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test adds semicolon after return statement with value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn foo() -> i32 {\n                if true {\n                    return 92\n                }\n                62\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn foo() -> i32 {\n                if true {\n                    return 92;\n                }\n                62\n            }\n        "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test adds semicolon after break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn foo(cond: bool) {\n                loop {\n                    if cond {\n                        break\n                    }\n                }\n                loop {\n                    if cond {\n                        break;\n                    }\n                }\n                'label: loop {\n                    if cond {\n                        break 'label\n                    }\n                }\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn foo(cond: bool) {\n                loop {\n                    if cond {\n                        break;\n                    }\n                }\n                loop {\n                    if cond {\n                        break;\n                    }\n                }\n                'label: loop {\n                    if cond {\n                        break 'label;\n                    }\n                }\n            }\n        "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test adds semicolon after continue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn foo(cond: bool) {\n                loop {\n                    if cond {\n                        continue\n                    }\n                }\n                loop {\n                    if cond {\n                        continue;\n                    }\n                }\n                'label: loop {\n                    if cond {\n                        continue 'label\n                    }\n                }\n            }\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn foo(cond: bool) {\n                loop {\n                    if cond {\n                        continue;\n                    }\n                }\n                loop {\n                    if cond {\n                        continue;\n                    }\n                }\n                'label: loop {\n                    if cond {\n                        continue 'label;\n                    }\n                }\n            }\n        "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test does not add redundant semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                match Some(0) {\n                    Some(v) => break Some(v),\n                    None => break Some(0)\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

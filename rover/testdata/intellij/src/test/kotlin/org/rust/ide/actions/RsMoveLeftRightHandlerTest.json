@@ -1,0 +1,564 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/RsMoveLeftRightHandlerTest.kt",
+ "package": "org.rust.ide.actions",
+ "class": "RsMoveLeftRightHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(\"12/*caret*/3\", 123);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(123, \"12/*caret*/3\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(str: /*caret*/String, int: i32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(int: i32, str: /*caret*/String) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't move self parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl S {\n            fn foo(&/*caret*/self, str: String) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl S {\n            fn foo(&/*caret*/self, str: String) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T1/*caret*/, T2>(p1: T1, p2: T2) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T2, T1/*caret*/>(p1: T1, p2: T2) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a/*caret*/, 'b>(p1: &'a str, p2: &'b str) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'b, 'a/*caret*/>(p1: &'a str, p2: &'b str) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const C1/*caret*/: i32, const C2: usize>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const C2: usize, const C1/*caret*/: i32>() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameters 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a/*caret*/, T, const C: usize>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, 'a/*caret*/, const C: usize>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameters 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, 'a/*caret*/, const C: usize>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, const C: usize, 'a/*caret*/>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameters 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, T/*caret*/, const C: usize>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, const C: usize, T/*caret*/>(p1: &'a str, p2: T, p3: [T; C]) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type param bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Ord/*caret*/ + Hash>(p: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Hash + Ord/*caret*/>(p: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime param bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b, 'c>(i: &'a i32) where 'a: 'c/*caret*/ + 'b {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b, 'c>(i: &'a i32) where 'a: 'b + 'c/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expr 1 ",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [1, 2/*caret*/, 3];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [1, 3, 2/*caret*/];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [0/*caret*/; 2];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = [0/*caret*/; 2];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec macro 1 ",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = vec![1, 2/*caret*/, 3];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = vec![1, 3, 2/*caret*/];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = vec![0/*caret*/; 2];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = vec![0/*caret*/; 2];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = (1, \"foo\"/*caret*/, 3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = (1, 3, \"foo\"/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> (i32/*caret*/, String) { !unimplemented() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> (String, i32/*caret*/) { !unimplemented() }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32/*caret*/, String);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(String, i32/*caret*/);\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy/*caret*/, Clone)]\n        struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone, Copy/*caret*/)]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(note = /*caret*/\"...\", since = \"0.10.0\")]\n        struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[deprecated(since = \"0.10.0\", note = /*caret*/\"...\")]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::{HashMap/*caret*/, BinaryHeap};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::{BinaryHeap, HashMap/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "macros in listOf(\"println\", \"info\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            doRightLeftTest(\"\"\"\n                fn main() {\n                    !$macros(\"{} {}\", 123/*caret*/, \"foo\");\n                }\n            \"\"\", \"\"\"\n                fn main() {\n                    !$macros(\"{} {}\", \"foo\", 123/*caret*/);\n                }\n            \"\"\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test format macros`() {\n        for (macros in listOf(\"println\", \"info\")) {\n            doRightLeftTest(\"\"\"\n                fn main() {\n                    !$macros(\"{} {}\", 123/*caret*/, \"foo\");\n                }\n            \"\"\", \"\"\"\n                fn main() {\n                    !$macros(\"{} {}\", \"foo\", 123/*caret*/);\n                }\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test don't move target in log macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doMoveRightTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            warn!(target: /*caret*/\"foo\", \"warn log\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            warn!(target: /*caret*/\"foo\", \"warn log\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &(Read/*caret*/ + Sync)) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &(Sync + Read/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> impl Read/*caret*/ + Sync {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> impl Sync + Read/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test where clause predicates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doRightLeftTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        fn foo<A, B>(a: A, b: B)\n            where /*caret*/A: Trait1,\n                  B: Trait2\n        {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        fn foo<A, B>(a: A, b: B)\n            where B: Trait2,\n                  A: Trait1\n        {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveLeftRightHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doRightLeftTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        doMoveRightTest(before, after)\n        doMoveLeftTest(after, before)\n    }",
+  "private fun doMoveLeftTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkEditorAction(before, after, IdeActions.MOVE_ELEMENT_LEFT)",
+  "private fun doMoveRightTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkEditorAction(before, after, IdeActions.MOVE_ELEMENT_RIGHT)"
+ ]
+}

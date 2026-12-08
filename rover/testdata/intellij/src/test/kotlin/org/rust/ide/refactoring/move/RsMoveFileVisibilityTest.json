@@ -1,0 +1,471 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileVisibilityTest.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveFileVisibilityTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMoveFileTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test outside reference to private item in old parent module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            mod foo;\n            mod bar;  // private\n        //- mod2/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {\n                super::bar::bar_func();\n            }\n        //- mod1/bar.rs\n            pub fn bar_func() {}\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test outside reference to private item in old parent module`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            mod foo;\n            mod bar;  // private\n        //- mod2/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {\n                super::bar::bar_func();\n            }\n        //- mod1/bar.rs\n            pub fn bar_func() {}\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test outside reference to item which has pub(in old_parent_mod) visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            pub mod foo;\n            pub mod bar;\n        //- mod2/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {\n                super::bar::bar_func();\n            }\n        //- mod1/bar.rs\n            pub(super) fn bar_func() {}  // private for mod2\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test outside reference to item which has pub(in old_parent_mod) visibility`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            pub mod foo;\n            pub mod bar;\n        //- mod2/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {\n                super::bar::bar_func();\n            }\n        //- mod1/bar.rs\n            pub(super) fn bar_func() {}  // private for mod2\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test outside reference to item in parent module, when parent module is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/mod1_inner/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                mod mod1_inner {\n                    pub fn mod1_inner_func() {}\n                    mod foo;\n                }\n            }\n            mod mod2 {}\n        //- mod1/mod1_inner/foo.rs\n            use super::*;\n\n            pub fn func() {\n                mod1_inner_func();\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test outside reference to item in parent module, when parent module is private`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/mod1_inner/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                mod mod1_inner {\n                    pub fn mod1_inner_func() {}\n                    mod foo;\n                }\n            }\n            mod mod2 {}\n        //- mod1/mod1_inner/foo.rs\n            use super::*;\n\n            pub fn func() {\n                mod1_inner_func();\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test outside reference to item in parent module, when grandparent module is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"inner1/inner2/mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod inner1 {\n                mod inner2 {  // private\n                    pub mod mod1 {\n                        pub mod foo;\n                        pub fn mod1_func() {}\n                    }\n                }\n            }\n            mod mod2 {}\n        //- inner1/inner2/mod1/foo.rs\n            pub fn func() {\n                super::mod1_func();\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test outside reference to item in parent module, when grandparent module is private`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"inner1/inner2/mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod inner1 {\n                mod inner2 {  // private\n                    pub mod mod1 {\n                        pub mod foo;\n                        pub fn mod1_func() {}\n                    }\n                }\n            }\n            mod mod2 {}\n        //- inner1/inner2/mod1/foo.rs\n            pub fn func() {\n                super::mod1_func();\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test outside reference to item in grandparent module, when parent module is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/mod1_inner/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod mod1_inner;  // private\n        pub fn mod1_func() {}\n    //- mod1/mod1_inner/mod.rs\n        mod foo;\n    //- mod2/mod.rs\n    //- mod1/mod1_inner/foo.rs\n        fn func() {\n            super::super::mod1_func();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod mod1_inner;  // private\n        pub fn mod1_func() {}\n    //- mod1/mod1_inner/mod.rs\n    //- mod2/mod.rs\n        mod foo;\n    //- mod2/foo.rs\n        use crate::mod1;\n\n        fn func() {\n            mod1::mod1_func();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test access private field of struct in old parent module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub struct A { field: i32 }\n                pub mod foo;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(a: crate::mod1::A) {\n                a.field;\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test access private field of struct in old parent module`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub struct A { field: i32 }\n                pub mod foo;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(a: crate::mod1::A) {\n                a.field;\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test construct struct with private field from old parent module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct A { field: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let _ = crate::mod1::A { field: 0 };\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test construct struct with private field from old parent module`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct A { field: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let _ = crate::mod1::A { field: 0 };\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test construct struct with private field from old parent module using shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct A { field: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let field = 1;\n                let _ = crate::mod1::A { field };\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test construct struct with private field from old parent module using shorthand`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct A { field: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let field = 1;\n                let _ = crate::mod1::A { field };\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test construct struct with public field from old parent module using shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "arrayOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mod1/foo.rs"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2 {}\n    //- mod1/mod.rs\n        pub struct A { pub field: i32 }\n        mod foo;\n    //- mod1/foo.rs\n        pub fn func() {\n            let field = 1;\n            let _ = crate::mod1::A { field };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2 { mod foo; }\n    //- mod1/mod.rs\n        pub struct A { pub field: i32 }\n    //- mod2/foo.rs\n        pub fn func() {\n            let field = 1;\n            let _ = crate::mod1::A { field };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test construct struct with private field from old parent module using type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Bar { field: i32 }\n                pub type BarAlias = Bar;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let _ = crate::mod1::BarAlias { field: 0 };\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test construct struct with private field from old parent module using type alias`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Bar { field: i32 }\n                pub type BarAlias = Bar;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func() {\n                let _ = crate::mod1::BarAlias { field: 0 };\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test destructuring struct with private field 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo { x: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Foo) {\n                let crate::mod1::Foo { x } = foo;\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test destructuring struct with private field 1`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo { x: i32 }\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Foo) {\n                let crate::mod1::Foo { x } = foo;\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test destructuring struct with private field 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub mod foo;\n        pub struct Foo {\n            pub field1: i32,\n            field2: i32,\n        }\n    //- mod2/mod.rs\n    //- mod1/foo.rs\n        pub fn func(foo: crate::mod1::Foo) {\n            let crate::mod1::Foo { field1, .. } = foo;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub struct Foo {\n            pub field1: i32,\n            field2: i32,\n        }\n    //- mod2/mod.rs\n        pub mod foo;\n    //- mod2/foo.rs\n        pub fn func(foo: crate::mod1::Foo) {\n            let crate::mod1::Foo { field1, .. } = foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructuring struct with private field using type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo { x: i32 }\n                pub type Bar = Foo;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Bar) {\n                let crate::mod1::Bar { x } = foo;\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test destructuring struct with private field using type alias`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo { x: i32 }\n                pub type Bar = Foo;\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Bar) {\n                let crate::mod1::Bar { x } = foo;\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test destructuring tuple struct with private field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo(i32);  // private field\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Foo) {\n                let crate::mod1::Foo(x) = foo;\n            }\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test destructuring tuple struct with private field`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2\",\n            \"\"\"\n        //- main.rs\n            mod mod1 {\n                pub mod foo;\n                pub struct Foo(i32);  // private field\n            }\n            mod mod2 {}\n        //- mod1/foo.rs\n            pub fn func(foo: crate::mod1::Foo) {\n                let crate::mod1::Foo(x) = foo;\n            }\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test inside reference, when new parent module is private",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expectConflicts",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2/mod2_inner\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            mod foo;\n            use foo::func;\n        //- mod2/mod.rs\n            mod mod2_inner;  // private\n        //- mod2/mod2_inner/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {}\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsMoveFileVisibilityTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inside reference, when new parent module is private`() = expectConflicts {\n        doTestExpectError(\n            arrayOf(\"mod1/foo.rs\"),\n            \"mod2/mod2_inner\",\n            \"\"\"\n        //- main.rs\n            mod mod1;\n            mod mod2;\n        //- mod1/mod.rs\n            mod foo;\n            use foo::func;\n        //- mod2/mod.rs\n            mod mod2_inner;  // private\n        //- mod2/mod2_inner/mod.rs\n        //- mod1/foo.rs\n            pub fn func() {}\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test add pub to moved file mod-declaration if necessary 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo;\n        mod bar {\n            use super::foo;\n\n            fn baz(_: foo::S) {}\n        }\n    //- mod2/mod.rs\n    //- mod1/foo.rs\n        fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod bar {\n            use crate::mod2::foo;\n\n            fn baz(_: foo::S) {}\n        }\n    //- mod2/mod.rs\n        pub mod foo;\n    //- mod2/foo.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add pub to moved file mod-declaration if necessary 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "."
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n    //- mod1/mod.rs\n        mod foo;\n        mod bar {\n            use super::foo;\n\n            fn baz(_: foo::S) {}\n        }\n    //- mod1/foo.rs\n        fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod foo;\n    //- mod1/mod.rs\n        mod bar {\n            use crate::foo;\n\n            fn baz(_: foo::S) {}\n        }\n    //- foo.rs\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change scope for pub(in) visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner1/inner2/inner3/mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "inner1/inner2/mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner1 {\n            mod inner2 {\n                mod inner3 {\n                    mod mod1;\n                }\n                mod mod2;\n            }\n        }\n    //- inner1/inner2/inner3/mod1/mod.rs\n        pub(super) mod foo;\n    //- inner1/inner2/mod2/mod.rs\n    //- inner1/inner2/inner3/mod1/foo.rs\n        pub(crate) fn func1() {}\n        pub(self) fn func2() {}\n        pub(super) fn func3() {}\n        pub(in super::super) fn func4() {}\n        pub(in crate::inner1) fn func5() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner1 {\n            mod inner2 {\n                mod inner3 {\n                    mod mod1;\n                }\n                mod mod2;\n            }\n        }\n    //- inner1/inner2/inner3/mod1/mod.rs\n    //- inner1/inner2/mod2/mod.rs\n        pub(in crate::inner1::inner2) mod foo;\n    //- inner1/inner2/mod2/foo.rs\n        pub(crate) fn func1() {}\n        pub(self) fn func2() {}\n        pub(in crate::inner1::inner2) fn func3() {}\n        pub(in crate::inner1::inner2) fn func4() {}\n        pub(in crate::inner1) fn func5() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no visibility conflicts when move to inner directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod2;\n        mod foo;\n    //- mod2/mod.rs\n    //- foo.rs\n        struct A { field: u32 }\n\n        pub fn func() {\n            let a = A { field: 1 };\n            let x = a.field;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod2;\n    //- mod2/mod.rs\n        mod foo;\n    //- mod2/foo.rs\n        struct A { field: u32 }\n\n        pub fn func() {\n            let a = A { field: 1 };\n            let x = a.field;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no visibility conflicts when moved file use self items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo;\n    //- mod2/mod.rs\n    //- mod1/foo.rs\n        struct Foo1(u32);\n        struct Foo2 { field: u32 }\n        fn func() {}\n\n        fn test() {\n            func();\n            let foo1 = Foo1(0);\n            let Foo1(x) = foo1;\n            let foo2 = Foo2 { field: 0 };\n            let Foo2 { field } = foo2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n    //- mod2/mod.rs\n        mod foo;\n    //- mod2/foo.rs\n        struct Foo1(u32);\n        struct Foo2 { field: u32 }\n        fn func() {}\n\n        fn test() {\n            func();\n            let foo1 = Foo1(0);\n            let Foo1(x) = foo1;\n            let foo2 = Foo2 { field: 0 };\n            let Foo2 { field } = foo2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun expectConflicts(action: () -> Unit) {\n        expect<BaseRefactoringProcessor.ConflictsInTestsException>(action)\n    }"
+ ]
+}

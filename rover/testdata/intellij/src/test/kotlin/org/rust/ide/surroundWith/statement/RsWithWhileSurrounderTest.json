@@ -1,0 +1,247 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/surroundWith/statement/RsWithWhileSurrounderTest.kt",
+ "package": "org.rust.ide.surroundWith.statement",
+ "class": "RsWithWhileSurrounderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSurrounderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsWithWhileSurrounder",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test not applicable 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut server <selection>= Nickel::new();\n            server.get(\"**\", hello_world);\n            server.listen(\"127.0.0.1:6767\").unwrap();</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>#![cfg(test)]\n            let mut server = Nickel::new();\n            server.get(\"**\", hello_world);\n            server.listen(\"127.0.0.1:6767\").unwrap();</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applicable 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotApplicable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop<selection> {\n                for 1 in 1..10 {\n                    println!(\"Hello, world!\");\n                }\n            }</selection>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test applicable comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>// comment\n            let mut server = Nickel::new();\n            server.get(\"**\", hello_world);\n            server.listen(\"127.0.0.1:6767\").unwrap(); // comment</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while <caret> {\n                // comment\n                let mut server = Nickel::new();\n                server.get(\"**\", hello_world);\n                server.listen(\"127.0.0.1:6767\").unwrap(); // comment\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>let mut server = Nickel::new();\n            server.get(\"**\", hello_world);\n            server.listen(\"127.0.0.1:6767\").unwrap();</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while <caret> {\n                let mut server = Nickel::new();\n                server.get(\"**\", hello_world);\n                server.listen(\"127.0.0.1:6767\").unwrap();\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut server = Nickel::new();<selection>\n            server.get(\"**\", hello_world);\n            server.listen(\"127.0.0.1:6767\").unwrap();</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut server = Nickel::new();\n            while <caret> {\n                server.get(\"**\", hello_world);\n                server.listen(\"127.0.0.1:6767\").unwrap();\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>let mut server = Nickel::new();\n            server.get(\"**\", hello_world);</selection>\n            server.listen(\"127.0.0.1:6767\").unwrap();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while <caret> {\n                let mut server = Nickel::new();\n                server.get(\"**\", hello_world);\n            }\n            server.listen(\"127.0.0.1:6767\").unwrap();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut server = Nickel::new();\n            server.get(\"**\", hello_world)<caret>;\n            server.listen(\"127.0.0.1:6767\").unwrap();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut server = Nickel::new();\n            while <caret> {\n                server.get(\"**\", hello_world);\n            }\n            server.listen(\"127.0.0.1:6767\").unwrap();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>loop {\n                println!(\"Hello\");\n            }</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while <caret> {\n                loop {\n                    println!(\"Hello\");\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkSyntaxErrors",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsSurrounderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,90 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWrongGenericParametersNumberInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWrongGenericParametersNumberInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWrongGenericParametersNumberInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type Ty<A, B>;\n            fn foo<A>();\n            fn bar<A>();\n        }\n        impl T for S {\n            type Ty<error descr=\"Type `Ty` has 1 type parameter but its trait declaration has 2 type parameters [E0049]\"><A></error> = ();\n            fn foo<error descr=\"Method `foo` has 2 type parameters but its trait declaration has 1 type parameter [E0049]\"><A, B></error>() {}\n            fn <error descr=\"Method `bar` has 0 type parameters but its trait declaration has 1 type parameter [E0049]\">bar</error>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type Ty<const A: usize, const B: usize>;\n            fn foo<const A: usize>();\n        }\n        impl T for S {\n            type Ty<error descr=\"Type `Ty` has 1 const parameter but its trait declaration has 2 const parameters [E0049]\"><const A: usize></error> = ();\n            fn foo<error descr=\"Method `foo` has 2 const parameters but its trait declaration has 1 const parameter [E0049]\"><const A: usize, const B: usize></error>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type and const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type Ty<A, B, const C: usize>;\n            fn foo<A, const B: usize, const C: usize>();\n        }\n        impl T for S {\n            type Ty<error descr=\"Type `Ty` has 1 type parameter but its trait declaration has 2 type parameters [E0049]\"><error descr=\"Type `Ty` has 2 const parameters but its trait declaration has 1 const parameter [E0049]\"><A, const B: usize, const C: usize></error></error> = ();\n            fn foo<error descr=\"Method `foo` has 1 const parameter but its trait declaration has 2 const parameters [E0049]\"><error descr=\"Method `foo` has 2 type parameters but its trait declaration has 1 type parameter [E0049]\"><A, B, const C: usize></error></error>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parameters naming and ordering",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            type Ty<A1, const B1: usize>;\n            fn foo<const A1: usize, B1>();\n        }\n        impl T for S {\n            type Ty<const A2: usize, B2> = ();\n            fn foo<A2, const B2: usize>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

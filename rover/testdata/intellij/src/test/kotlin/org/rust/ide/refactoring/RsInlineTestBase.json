@@ -1,0 +1,17 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsInlineTestBase.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsInlineTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        check(hasCaretMarker(before))\n        checkByText(before.trimIndent(), after.trimIndent()) {\n            myFixture.performEditorAction(\"Inline\")\n        }\n    }",
+  "protected fun doUnavailableTest(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent()).withCaret()\n        myFixture.launchAnAction(\"Inline\", shouldBeEnabled = false)\n    }",
+  "protected inline fun <reified T : Throwable> expectError(code: String) {\n        check(hasCaretMarker(code))\n        InlineFile(code)\n        expect<T> { myFixture.performEditorAction(\"Inline\") }\n    }"
+ ]
+}

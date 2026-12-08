@@ -1,0 +1,365 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsErrorAnnotatorE0277Test.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsErrorAnnotatorE0277Test",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function args should implement Sized trait E0277",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        fn foo1(bar: <error descr=\"the trait bound `[u8]: std::marker::Sized` is not satisfied [E0277]\">[u8]</error>) {}\n        fn foo2(bar: i32) {}\n\n        trait Trait { type Item; }\n        struct StructSized;\n        impl Trait for StructSized { type Item = i32; }\n        struct StructUnsized;\n        impl Trait for StructUnsized { type Item = [i32]; }\n\n        fn foo3(bar: <error><StructUnsized as Trait>::Item</error>) {}\n        fn foo4(bar: <StructSized as Trait>::Item) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function return type should implement Sized trait E0277",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        fn foo1() -> <error descr=\"the trait bound `[u8]: std::marker::Sized` is not satisfied [E0277]\">[u8]</error> { unimplemented!() }\n        fn foo2() -> i32 { unimplemented!() }\n\n        trait Trait { type Item; }\n        struct StructSized;\n        impl Trait for StructSized { type Item = i32; }\n        struct StructUnsized;\n        impl Trait for StructUnsized { type Item = [i32]; }\n\n        fn foo3() -> <error><StructUnsized as Trait>::Item</error> { unimplemented!() }\n        fn foo4() -> <StructSized as Trait>::Item { unimplemented!() }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with Sized bound on member function is Sized E0277",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        struct Foo<T>(T);\n        impl<T: ?Sized> Foo<T> {\n            fn foo() -> T where T: Sized { unimplemented!() }\n        }\n        impl<T: ?Sized> Foo<T> {\n            fn foo() -> T where T: Sized { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method without body can have arg with 'qSized' type E0277",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        trait Foo {\n            fn foo(x: Self);\n            fn bar(x: <error>Self</error>) {}\n            fn foobar() -> Self;\n            fn baz() -> <error>Self</error> { unimplemented!() }\n            fn spam<T: ?Sized>(a: T);\n            fn eggs<T: ?Sized>(a: <error>T</error>) {}\n            fn quux<T>(a: [T]);\n            fn quuux<T>(a: <error>[T]</error>) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type inside trait is sized if have Sized bound E0277",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        trait Foo: Sized {\n            fn foo() -> (Self, Self) { unimplemented!() }\n        }\n        trait Bar where Self: Sized {\n            fn foo() -> (Self, Self) { unimplemented!() }\n        }\n        trait Baz {\n            fn foo() -> (Self, Self) where Self: Sized { unimplemented!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic associated type is sized E0277",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        pub trait Deref { type Target: ?Sized; }\n        pub struct Rc<T>(T);\n        impl<T> Deref for Rc<T> { type Target = T; }\n\n        trait PointerFamily {\n            type Pointer<T>: Deref<Target = T>;\n        }\n        struct RcFamily;\n        impl PointerFamily for RcFamily {\n            type Pointer<T> = Rc<T>;\n        }\n        fn foo<T: PointerFamily>() -> T::Pointer<i32> { // No error here\n            todo!()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 simple trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B: A {}\n\n        struct S;\n\n        impl <error descr=\"the trait bound `S: A` is not satisfied [E0277]\">B</error> for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 multiple traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {}\n        trait B {}\n\n        trait C: A + B {}\n\n        struct S;\n\n        impl <error descr=\"the trait bound `S: A` is not satisfied [E0277]\"><error descr=\"the trait bound `S: B` is not satisfied [E0277]\">C</error></error> for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 generic supertrait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B: A<u32> {}\n        trait C<T>: A<T> {}\n\n        struct S1;\n        impl <error descr=\"the trait bound `S1: A<u32>` is not satisfied [E0277]\">B</error> for S1 {}\n\n        struct S2;\n        impl A<bool> for S2 {}\n        impl <error descr=\"the trait bound `S2: A<u32>` is not satisfied [E0277]\">B</error> for S2 {}\n\n        struct S3;\n        impl A<bool> for S3 {}\n        impl A<u32> for S3 {}\n        impl B for S3 {}\n\n        struct S4;\n        impl<T> <error descr=\"the trait bound `S4: A<T>` is not satisfied [E0277]\">C<T></error> for S4 {}\n\n        struct S5;\n        impl A<u32> for S5 {}\n        impl<T> <error descr=\"the trait bound `S5: A<T>` is not satisfied [E0277]\">C<T></error> for S5 {}\n\n        struct S6;\n        impl<T> A<T> for S6 {}\n        impl<T> C<T> for S6 {}\n\n        struct S7<T>(T);\n        impl<T> A<T> for S7<T> {}\n        impl<T> C<T> for S7<T> {}\n\n        struct S8;\n        impl A<bool> for S8 {}\n        impl <error descr=\"the trait bound `S8: A<u32>` is not satisfied [E0277]\">C<u32></error> for S8 {}\n\n        struct S9;\n        impl A<u32> for S9 {}\n        impl C<u32> for S9 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 ignore unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A<T> {}\n        trait B<T>: A<T> {}\n\n        struct S;\n        impl B<Foo> for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 self substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr1<A=Self> {}\n        trait Tr2<A=Self> : Tr1<A> {}\n\n        struct S;\n        impl Tr1 for S {}\n        impl Tr2 for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 self substitution 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<Rhs: ?Sized = Self> {}\n        trait Trait2: Trait<Self> {}\n\n        struct X<T>(T);\n\n        impl <T> Trait for X<T> where T: Trait {}\n        impl <T> Trait2 for X<T> where T: Trait<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 self substitution 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<Rhs: ?Sized = Self> {}\n        trait Trait2: Trait<Self> {}\n\n        struct X<T>(T);\n\n        impl <T: Trait> Trait for X<T> {}\n        impl <T> Trait2 for X<T> where T: Trait<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test supertrait is not implemented E0277 self substitution 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        trait Baz: Foo {}\n\n        impl<T> Foo for T {}\n        impl<T> Baz for T {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0277 for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        trait Bar: Foo {}\n\n        impl Bar for S {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0277 for not fully known type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        trait Bar: Foo {}\n        struct S<T>(T);\n        impl <T: Foo> Foo for S<T> {}\n        impl Bar for S<Q> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0277 with PartialEq and Eq impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Box<T>(T);\n        trait PartialEq<Rhs = Self> {}\n        trait Eq: PartialEq<Self> {}\n\n        impl<T: PartialEq> PartialEq for Box<T> {}\n        impl<T: Eq> Eq for Box<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0277 with PartialEq derives and PartialEq impls with generics",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(PartialEq)]\n        struct House;\n\n        #[derive(PartialEq)]\n        struct Village;\n\n        impl PartialEq<Village> for House {\n            fn eq(&self, other: &Village) -> bool { todo!() }\n        }\n\n        impl PartialEq<House> for Village {\n            fn eq(&self, other: &House) -> bool { todo!() }\n        }\n\n        impl PartialOrd<Village> for House {\n            fn partial_cmp(&self, other: &Village) -> Option<std::cmp::Ordering> { todo!() }\n        }\n\n        impl PartialOrd<House> for Village {\n            fn partial_cmp(&self, other: &House) -> Option<std::cmp::Ordering> { todo!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0277 when Self-related associated type is mentioned in the parent trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Foo<T> {}\n        impl Foo<S> for S {}\n        trait Bar: Foo<Self::Foo> {\n            type Foo;\n        }\n        impl Bar for S {\n            type Foo = S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

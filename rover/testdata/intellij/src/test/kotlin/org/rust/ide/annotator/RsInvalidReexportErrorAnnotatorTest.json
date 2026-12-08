@@ -1,0 +1,412 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsInvalidReexportErrorAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsInvalidReexportErrorAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test reexport of public item from accessible module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub struct Foo;\n                pub mod foo {}\n            }\n            pub use bar::Foo;\n            pub use bar::foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0603 reexport of public item from inaccessible module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                mod baz {}\n            }\n            pub use bar::<error descr=\"Module `baz` is private [E0603]\">baz</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0365 reexport of private module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            pub use <error descr=\"`bar` is private, and cannot be re-exported [E0365]\">bar</error> as baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0365 star reexport of private module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            pub use bar::*;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0364 reexport of private item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            struct Foo;\n            pub use <error descr=\"`Foo` is private, and cannot be re-exported [E0364]\">Foo</error> as Bar;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0364 reexport of private item from parent module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            fn foo() {}\n\n            mod bar {\n                pub use super::<error descr=\"`foo` is private, and cannot be re-exported [E0364]\">foo</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport item with duplicated name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct <error descr=\"The name `A` is defined multiple times [E0428]\">A</error> { a: u32 }\n            struct <error descr=\"The name `A` is defined multiple times [E0428]\">A</error>;\n            pub use A as B;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport multiple namespaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct A { a: u32 }\n            const A: u32 = 0;\n\n            pub use A as B;\n        }\n        mod bar {\n            struct A { a: u32 }\n            pub const A: u32 = 0;\n\n            pub use A as B;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport module path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub(in crate) struct Foo;\n            }\n            mod baz {\n                pub(in super) use super::bar::Foo;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport module path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub(in super) struct Foo;\n            }\n            mod baz {\n                pub(in super) use super::bar::Foo;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport module path 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub struct Foo;\n            }\n            mod baz {\n                pub(in super) use super::bar::Foo;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0364 reexport module path 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub(in super) struct Foo;\n            }\n            mod baz {\n                pub(in crate) use super::bar::<error descr=\"`Foo` is private, and cannot be re-exported [E0364]\">Foo</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0364 reexport module path 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub(in crate) struct Foo;\n            }\n            mod baz {\n                pub use super::bar::<error descr=\"`Foo` is private, and cannot be re-exported [E0364]\">Foo</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0365 self reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            pub use bar::{<error descr=\"`bar` is private, and cannot be re-exported [E0365]\">self</error> as baz};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0365 group reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub mod foo {}\n                pub(in super) mod baz {}\n            }\n            pub use bar::{foo, <error descr=\"`baz` is private, and cannot be re-exported [E0365]\">baz</error>};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0365 reexport parent",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub use super::{<error descr=\"`foo` is private, and cannot be re-exported [E0365]\">foo</error>};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport of private item into the same module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            pub(in crate::foo) use bar as baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport of private item into child module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub(in crate::foo::bar) use crate::foo::bar as qwe;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reexport of private item into sibling child module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            mod baz {\n                pub(in crate::foo::baz) use crate::foo::bar as qwe;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rename of private item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {}\n            use bar as baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make public fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            mod bar {}\n            pub use <error>bar/*caret*/</error> as baz;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub mod bar {}\n            pub use bar/*caret*/ as baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make public fix for item with restricted visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(crate) mod bar {}\n            pub use <error>bar/*caret*/</error> as baz;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub mod bar {}\n            pub use bar/*caret*/ as baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

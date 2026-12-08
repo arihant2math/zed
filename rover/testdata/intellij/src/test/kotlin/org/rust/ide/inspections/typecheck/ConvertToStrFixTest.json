@@ -1,0 +1,82 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToStrFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToStrFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test String to &str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to &str using `as_str` method"
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main () {\n                let _: &str = <error>String::from(\"Hello World!\")<caret></error>;\n            }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main () {\n                let _: &str = String::from(\"Hello World!\").as_str();\n            }\n            "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test String to &mut str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Convert to &mut str using `as_mut_str` method"
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main () {\n                let _: &mut str = <error>String::from(\"Hello World!\")<caret></error>;\n            }\n            "
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn main () {\n                let _: &mut str = String::from(\"Hello World!\").as_mut_str();\n            }\n            "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

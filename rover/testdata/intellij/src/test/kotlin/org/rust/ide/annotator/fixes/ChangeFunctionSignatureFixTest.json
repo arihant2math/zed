@@ -1,0 +1,1138 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ChangeFunctionSignatureFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ChangeFunctionSignatureFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no parameters add one parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">1/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32) {}\n\n        fn main() {\n            foo(1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no parameters add multiple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>i32</b>, <b>bool</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo(<error descr=\"This function takes 0 parameters but 2 parameters were supplied [E0061]\">1/*caret*/, false</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32, x: bool) {}\n\n        fn main() {\n            foo(1, false);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add additional parameter same type forward",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {}\n\n        fn main() {\n            foo(0, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">1/*caret*/</error>);\n            foo(5);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32, a: i32) {}\n\n        fn main() {\n            foo(0, 1);\n            foo(, 5);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add additional parameter same type backward",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `2nd` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {}\n\n        fn main() {\n            foo(0, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">1/*caret*/</error>);\n            foo(5,);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, i: i32) {}\n\n        fn main() {\n            foo(0, 1);\n            foo(5, );\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add additional parameter different type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `bool` as `2nd` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {}\n\n        fn main() {\n            foo(0, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">false/*caret*/</error>);\n            foo(5);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, x: bool) {}\n\n        fn main() {\n            foo(0, false);\n            foo(5, );\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add multiple additional parameters forward",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(i32, <b>bool</b>, i32, <b>i32</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {}\n\n        fn main() {\n            foo(0, false, <error descr=\"This function takes 2 parameters but 4 parameters were supplied [E0061]\">3/*caret*/, 4</error>);\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b0: bool, b: i32, i: i32) {}\n\n        fn main() {\n            foo(0, false, 3, 4);\n            foo(0, , 1, );\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add multiple additional parameters backward",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>i32</b>, <b>bool</b>, i32, i32)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {}\n\n        fn main() {\n            foo(0, false, <error descr=\"This function takes 2 parameters but 4 parameters were supplied [E0061]\">3/*caret*/, 4</error>);\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32, b0: bool, a: i32, b: i32) {}\n\n        fn main() {\n            foo(0, false, 3, 4);\n            foo(, , 0, 1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change signature total type mismatch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>bool</b>, <b>bool</b>, <b>bool</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {}\n\n        fn main() {\n            foo(true, true, <error>true/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool, b: bool, x: bool) {}\n\n        fn main() {\n            foo(true, true, true);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer add parameter fix if argument count would not match 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>bool</b>, <b>bool</b>, <b>bool</b>, i32, i32)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {}\n\n        fn main() {\n            foo(true, false, <error>true/*caret*/</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer add parameter fix if argument count would not match 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(i32, i32, <b>bool</b>, <b>bool</b>, <b>bool</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {}\n\n        fn main() {\n            foo(true, false, <error>true/*caret*/</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add parameter to method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `1st` parameter to method `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn bar(s: S) {\n            s.foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">0/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, i: i32) {}\n        }\n\n        fn bar(s: S) {\n            s.foo(0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `_` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">Unknown/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: _) {}\n\n        fn main() {\n            foo(Unknown);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `Foo` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        type Foo = u32;\n\n        fn bar(f: Foo) {\n            foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">f/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: Foo) {}\n\n        type Foo = u32;\n\n        fn bar(f: Foo) {\n            foo(f);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add type with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `Foo` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        struct Foo<T = u32>(T);\n\n        fn bar(f: Foo) {\n            foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">f/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: Foo) {}\n\n        struct Foo<T = u32>(T);\n\n        fn bar(f: Foo) {\n            foo(f);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import added argument type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `S` as `1st` parameter to function `bar`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar() {}\n        }\n\n        pub struct S;\n\n        fn main() {\n            let s = S;\n            foo::bar(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">s/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::S;\n\n            pub fn bar(s: S) {}\n        }\n\n        pub struct S;\n\n        fn main() {\n            let s = S;\n            foo::bar(s);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import changed argument type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of parameter `a` of function `bar` to `S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar(a: u32) {}\n        }\n\n        pub struct S;\n\n        fn main() {\n            let s = S;\n            foo::bar<error>(s/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            use crate::S;\n\n            pub fn bar(a: S) {}\n        }\n\n        pub struct S;\n\n        fn main() {\n            let s = S;\n            foo::bar(s);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer on tuple struct constructors",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32);\n\n        fn main() {\n            let s = S(0, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">1/*caret*/</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test suggest parameter name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `1st` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn main() {\n            let x = 5;\n            foo(<error descr=\"This function takes 0 parameters but 1 parameter was supplied [E0061]\">x/*caret*/</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {}\n\n        fn main() {\n            let x = 5;\n            foo(x);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test skip existing parameter name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32` as `2nd` parameter to function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32) {}\n\n        fn main() {\n            foo(1/*caret*/, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">2</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32, i0: i32) {}\n\n        fn main() {\n            foo(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on correct method UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(1/*caret*/, 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable with disabled parameter 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, #[cfg(foo)] b: u32, c: u32) {}\n        fn bar() {\n            foo(1, true/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable with disabled parameter 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `i32`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32, #[cfg(foo)] b: u32) {}\n\n        fn main() {\n            foo(1/*caret*/, <error descr=\"This function takes 1 parameter but 2 parameters were supplied [E0061]\">2</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change type simple binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of parameter `a` of function `foo` to `bool`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo<error>(true/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {}\n        fn bar() {\n            foo(true);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change type complex binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `1st` parameter of function `foo` to `bool`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo((a, b): (u32, u32)) {}\n        fn bar() {\n            foo<error>(true/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo((a, b): bool) {}\n        fn bar() {\n            foo(true);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change multiple parameter types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>bool</b>, <b>&str</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo<error>(true/*caret*/, \"foo\")</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool, b: &str) {}\n        fn bar() {\n            foo(true/*caret*/, \"foo\");\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change type parameter in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `2nd` parameter of function `foo` to `bool`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32, (a, b): (u32, u32), c: u32) {}\n        fn bar() {\n            foo<error>(0, true/*caret*/, 1)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32, (a, b): bool, c: u32) {}\n        fn bar() {\n            foo(0, true, 1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove parameter simple binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `b` from function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(0/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove parameter complex binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `2nd` parameter from function `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32, (a, b): (u32, u32)) {}\n        fn bar() {\n            foo(0/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove multiple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo()</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change type and remove parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(<b>bool</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(true/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: bool) {}\n        fn bar() {\n            foo(true);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove parameters change usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo()</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(/*caret*/<error>)</error>;\n            foo(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            foo();\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change method type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of parameter `a` of method `foo` to `&str`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n\n        fn bar(s: S) {\n            s.foo<error>(\"\"/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: &str) {}\n        }\n\n        fn bar(s: S) {\n            s.foo(\"\");\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change method parameter type UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of parameter `a` of method `foo` to `&str`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n\n        fn bar(s: S) {\n            S::foo<error>(&s, \"\"/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: &str) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(&s, \"\");\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove method parameter type UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a` from method `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(&s/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(&s);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add method parameter UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `bool` as `1st` parameter to method `foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, a: i32) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(&s/*caret*/, true, <error>1</error>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        impl S {\n            fn foo(&self, x: bool, a: i32) {}\n        }\n\n        fn bar(s: S) {\n            S::foo(&s, true, 1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add multiple additional parameters forward with normalizable associated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<html>Change signature to foo(i32, <b>bool</b>, i32, <b>i32</b>)</html>"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        fn foo(a: <Struct as Trait>::Item, b: <Struct as Trait>::Item) {}\n\n        fn main() {\n            foo(0, false, <error descr=\"This function takes 2 parameters but 4 parameters were supplied [E0061]\">3/*caret*/, 4</error>);\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct;\n        trait Trait { type Item; }\n        impl Trait for Struct { type Item = i32; }\n\n        fn foo(a: <Struct as Trait>::Item, b0: bool, b: <Struct as Trait>::Item, i: i32) {}\n\n        fn main() {\n            foo(0, false, 3, 4);\n            foo(0, , 1, );\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

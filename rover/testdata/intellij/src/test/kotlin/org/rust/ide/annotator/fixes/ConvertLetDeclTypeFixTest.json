@@ -1,0 +1,231 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ConvertLetDeclTypeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ConvertLetDeclTypeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable on variable write",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut  a = 5;\n            a = <error>/*caret*/\"asd\"</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on variable without type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = /*caret*/\"asd\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on complex pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = /*caret*/\"asd\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on type that cannot be used for decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n\n        fn foo(x: &impl T) {\n            let y: i32 = <error>/*caret*/x</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `a` to `&str`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: u32 = <error>/*caret*/\"asd\"</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: &str = \"asd\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `a` to `&str`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ref a: u32 = <error>/*caret*/\"asd\"</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let ref a: &str = \"asd\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `a` to `&str`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a: u32 = <error>/*caret*/\"asd\"</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a: &str = \"asd\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `a` to `T`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T = S;\n\n        fn bar() -> T { unimplemented!(); }\n        fn foo() {\n            let a: u32 = <error>/*caret*/bar()</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T = S;\n\n        fn bar() -> T { unimplemented!(); }\n        fn foo() {\n            let a: T = bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numeric type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change type of `a` to `u64`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a: u32 = <error>/*caret*/0u64</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a: u64 = 0u64;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

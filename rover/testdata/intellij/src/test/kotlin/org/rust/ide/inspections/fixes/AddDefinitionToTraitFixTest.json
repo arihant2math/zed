@@ -1,0 +1,239 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/fixes/AddDefinitionToTraitFixTest.kt",
+ "package": "org.rust.ide.inspections.fixes",
+ "class": "AddDefinitionToTraitFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTraitImplementationInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {}\n        impl Trait for Struct {\n            fn /*error descr=\"Method `func` is not a member of trait `Trait` [E0407]\"*//*caret*/func/*error**/() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn func();\n        }\n        impl Trait for Struct {\n            fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple assoc constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {}\n        impl Trait for Struct {\n            const /*error descr=\"Const `FOO` is not a member of trait `Trait` [E0438]\"*//*caret*/FOO/*error**/: i32 = 0;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            const FOO: i32;\n        }\n        impl Trait for Struct {\n            const FOO: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {}\n        impl Trait for Struct {\n            type /*error descr=\"Type `T` is not a member of trait `Trait` [E0437]\"*//*caret*/T/*error**/ = i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            type T;\n        }\n        impl Trait for Struct {\n            type T = i32;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert at correct position if members are in order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn a();\n            fn b();\n        }\n        impl Trait for Struct {\n            fn a() {}\n            fn /*error descr=\"Method `c` is not a member of trait `Trait` [E0407]\"*//*caret*/c/*error**/() {}\n            fn b() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn a();\n            fn c();\n            fn b();\n        }\n        impl Trait for Struct {\n            fn a() {}\n            fn c() {}\n            fn b() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert at the end if members are out of order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn a();\n            fn b();\n        }\n        impl Trait for Struct {\n            fn b() {}\n            fn /*error descr=\"Method `c` is not a member of trait `Trait` [E0407]\"*//*caret*/c/*error**/() {}\n            fn a() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn a();\n            fn b();\n            fn c();\n        }\n        impl Trait for Struct {\n            fn b() {}\n            fn c() {}\n            fn a() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait<A> {}\n        impl<A> Trait<A> for Struct {\n            type /*error descr=\"Type `T` is not a member of trait `Trait` [E0437]\"*//*caret*/T/*error**/ = A;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait<A> {\n            type T;\n        }\n        impl<A> Trait<A> for Struct {\n            type T = A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available if member contains generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait<A, B> {}\n        impl<C> Trait<C, C> for Struct {\n            // Can't substitute back from C - is it A or B?\n            const /*error descr=\"Const `FOO` is not a member of trait `Trait` [E0438]\"*//*caret*/FOO/*error**/: C = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not available when implement trait with substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait<A> {\n            // const FOO: A;\n        }\n        impl Trait<i32> for Struct {\n            // Can't substitute back from i32 to A\n            const /*error descr=\"Const `FOO` is not a member of trait `Trait` [E0438]\"*//*caret*/FOO/*error**/: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add definition to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a, A, const CA: i32> { field: &'a A }\n        trait Trait<'b, B, const CB: i32> {}\n        impl<'c, C, const CC: i32> Trait<'c, C, CC> for Struct<'c, C, CC> {\n            fn /*error descr=\"Method `func` is not a member of trait `Trait` [E0407]\"*//*caret*/func/*error**/() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a, A, const CA: i32> { field: &'a A }\n        trait Trait<'b, B, const CB: i32> {\n            fn func();\n        }\n        impl<'c, C, const CC: i32> Trait<'c, C, CC> for Struct<'c, C, CC> {\n            fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

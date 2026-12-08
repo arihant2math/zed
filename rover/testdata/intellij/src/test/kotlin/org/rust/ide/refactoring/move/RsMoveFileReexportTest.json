@@ -1,0 +1,213 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileReexportTest.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveFileReexportTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMoveFileTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test grandparent module under reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner1/inner2/inner3/mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "inner1/inner2/inner3/mod2"
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside reference to reexported item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub use mod1_inner::mod1_func;\n        mod mod1_inner {  // private\n            pub fn mod1_func() {}\n        }\n\n        mod foo;\n    //- mod2/mod.rs\n    //- mod1/foo.rs\n        fn func() {\n            super::mod1_func();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub use mod1_inner::mod1_func;\n        mod mod1_inner {  // private\n            pub fn mod1_func() {}\n        }\n    //- mod2/mod.rs\n        mod foo;\n    //- mod2/foo.rs\n        use crate::mod1;\n\n        fn func() {\n            mod1::mod1_func();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test moved file under reexport before move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner/mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "inner/mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            mod mod1;  // private\n            pub mod mod2;\n            pub use mod1::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner::foo::func();\n            }\n        }\n    //- inner/mod1/mod.rs\n        pub mod foo;\n    //- inner/mod2/mod.rs\n    //- inner/mod1/foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            mod mod1;  // private\n            pub mod mod2;\n            pub use mod1::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner::mod2::foo::func();\n            }\n        }\n    //- inner/mod1/mod.rs\n    //- inner/mod2/mod.rs\n        pub mod foo;\n    //- inner/mod2/foo.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test moved file under reexport after move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner/mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "inner/mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            pub mod mod1;\n            mod mod2;  // private\n            pub use mod2::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner::mod1::foo::func();\n            }\n        }\n    //- inner/mod1/mod.rs\n        pub mod foo;\n    //- inner/mod2/mod.rs\n        pub fn mod2_func() {}\n    //- inner/mod1/foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            pub mod mod1;\n            mod mod2;  // private\n            pub use mod2::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner::foo::func();\n            }\n        }\n    //- inner/mod1/mod.rs\n    //- inner/mod2/mod.rs\n        pub mod foo;\n\n        pub fn mod2_func() {}\n    //- inner/mod2/foo.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test both parent modules under reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "inner1/inner2/mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "inner1/inner2/mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner1 {\n            mod inner2 {\n                pub mod mod1;\n                pub mod mod2;\n            }\n            pub use inner2::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner1::mod1::foo::func();\n            }\n        }\n    //- inner1/inner2/mod1/mod.rs\n        pub mod foo;\n    //- inner1/inner2/mod2/mod.rs\n    //- inner1/inner2/mod1/foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner1 {\n            mod inner2 {\n                pub mod mod1;\n                pub mod mod2;\n            }\n            pub use inner2::*;\n        }\n        mod usages {\n            fn test() {\n                crate::inner1::mod2::foo::func();\n            }\n        }\n    //- inner1/inner2/mod1/mod.rs\n    //- inner1/inner2/mod2/mod.rs\n        pub mod foo;\n    //- inner1/inner2/mod2/foo.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to item in old parent mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub mod inner1 {\n            pub use inner2::*;\n            mod inner2 {\n                pub fn inner2_func() {}\n            }\n            pub fn inner1_func() {}\n        }\n        mod foo;\n\n        pub fn mod1_func() {}\n    //- mod2/mod.rs\n    //- mod1/foo.rs\n        mod test1 {\n            fn func() {\n                super::super::mod1_func();\n                super::super::inner1::inner1_func();\n                super::super::inner1::inner2_func();\n            }\n        }\n        fn test2() {\n            use super::inner1::inner2_func;\n            inner2_func();\n        }\n        fn test3() {\n            use super::inner1::*;\n            inner2_func();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        pub mod inner1 {\n            pub use inner2::*;\n            mod inner2 {\n                pub fn inner2_func() {}\n            }\n            pub fn inner1_func() {}\n        }\n\n        pub fn mod1_func() {}\n    //- mod2/mod.rs\n        mod foo;\n    //- mod2/foo.rs\n        mod test1 {\n            use crate::mod1;\n            use crate::mod1::inner1;\n\n            fn func() {\n                mod1::mod1_func();\n                inner1::inner1_func();\n                inner1::inner2_func();\n            }\n        }\n        fn test2() {\n            use crate::mod1::inner1::inner2_func;\n            inner2_func();\n        }\n        fn test3() {\n            use crate::mod1::inner1::*;\n            inner2_func();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outside references to item in new parent mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod1/foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "mod2"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n        mod foo;\n    //- mod2/mod.rs\n        pub mod inner1 {\n            use inner2::*;\n            mod inner2 {\n                pub fn inner2_func() {}\n            }\n            pub fn inner1_func() {}\n        }\n        pub fn mod2_func() {}\n    //- mod1/foo.rs\n        fn func() {\n            crate::mod2::mod2_func();\n            crate::mod2::inner1::inner1_func();\n            crate::mod2::inner1::inner2_func();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod mod1;\n        mod mod2;\n    //- mod1/mod.rs\n    //- mod2/mod.rs\n        mod foo;\n\n        pub mod inner1 {\n            use inner2::*;\n            mod inner2 {\n                pub fn inner2_func() {}\n            }\n            pub fn inner1_func() {}\n        }\n        pub fn mod2_func() {}\n    //- mod2/foo.rs\n        fn func() {\n            crate::mod2::mod2_func();\n            crate::mod2::inner1::inner1_func();\n            crate::mod2::inner1::inner2_func();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMoveFileTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val dataPath = \"org/rust/ide/refactoring/move/fixtures/\""
+ ]
+}

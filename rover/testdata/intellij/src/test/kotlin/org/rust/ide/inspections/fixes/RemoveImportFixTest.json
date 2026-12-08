@@ -1,0 +1,172 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/fixes/RemoveImportFixTest.kt",
+ "package": "org.rust.ide.inspections.fixes",
+ "class": "RemoveImportFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedImportInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test remove use item in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::FOO;\n            <warning>use crate::A/*caret*/;</warning>\n            use crate::BAR;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::FOO;\n            use crate::BAR;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove use speck at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{<warning>A/*caret*/</warning>, FOO, BAR};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, BAR};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove use speck in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, <warning>A/*caret*/</warning>, BAR};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, BAR};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove use speck at the end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, BAR, <warning>A/*caret*/</warning>};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, BAR};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test collapse parent group with single item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::{FOO, <warning>A/*caret*/</warning>};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n\n        mod foo {\n            use crate::FOO;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test collapse parent group with single qualified item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unused import"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        mod inner {\n            pub struct B;\n        }\n\n        mod foo {\n            use crate::{<warning>A/*caret*/</warning>, inner::B};\n\n            fn foo(b: B) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        mod inner {\n            pub struct B;\n        }\n\n        mod foo {\n            use crate::inner::B;\n\n            fn foo(b: B) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

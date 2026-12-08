@@ -1,0 +1,92 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/RsIntentionTestBase.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "RsIntentionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner::class"
+    }
+   ]
+  },
+  {
+   "name": "Parameterized.UseParametersRunnerFactory",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters.Factory::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test intention has documentation",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHtmlStyle",
+     "args": [
+      {
+       "kind": "code",
+       "text": "description"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "checkFileExists",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"$directory/before.rs.template\""
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    },
+    {
+     "callee": "checkFileExists",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"$directory/after.rs.template\""
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@SkipTestWrapping\n    fun `test intention has documentation`() {\n        if (!intentionClass.isSubclassOf(RsElementBaseIntentionAction::class)) return\n\n        val directory = \"intentionDescriptions/${intentionClass.simpleName}\"\n        val description = checkFileExists(\"$directory/description.html\")\n        checkHtmlStyle(description)\n\n        checkFileExists(\"$directory/before.rs.template\")\n        checkFileExists(\"$directory/after.rs.template\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkFileExists(path: String): String = getResourceAsString(path)\n        ?: error(\"No ${PathUtil.getFileName(path)} found for $intentionClass ($path)\")",
+  "protected fun doAvailableTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        @Language(\"Rust\") preview: String? = null,\n        fileName: String = \"main.rs\"\n    ) {\n        InlineFile(before.trimIndent(), fileName).withCaret()\n        val previewChecker = launchAction(preview)\n        this.testWrappingUnwrapper?.unwrap()\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n        previewChecker.checkPreview()\n    }",
+  "protected fun doAvailableSymmetricTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n    ) {\n        doAvailableTest(before, after.replace(\"/*caret*/\", \"\"))\n        doAvailableTest(after, before.replace(\"/*caret*/\", \"\"))\n    }",
+  "protected fun doAvailableTestWithLiveTemplate(\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String,\n        fileName: String = \"main.rs\"\n    ) {\n        TemplateManagerImpl.setTemplateTesting(testRootDisposable)\n        InlineFile(before.trimIndent(), fileName).withCaret()\n        val previewChecker = launchAction()\n        assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n        myFixture.type(toType)\n        assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n        this.testWrappingUnwrapper?.unwrap()\n        myFixture.checkResult(replaceCaretMarker(after.trimIndent()))\n        previewChecker.checkPreview()\n    }",
+  "@Suppress(\"unused\")\n    protected fun doAvailableTestWithFileTree(\n        @Language(\"Rust\") fileStructureBefore: String,\n        @Language(\"Rust\") openedFileAfter: String\n    ) {\n        fileTreeFromText(fileStructureBefore).createAndOpenFileWithCaretMarker()\n        val previewChecker = launchAction()\n        this.testWrappingUnwrapper?.unwrap()\n        myFixture.checkResult(replaceCaretMarker(openedFileAfter.trimIndent()))\n        previewChecker.checkPreview()\n    }",
+  "protected fun doAvailableTestWithFileTreeComplete(\n        @Language(\"Rust\") fileStructureBefore: String,\n        @Language(\"Rust\") fileStructureAfter: String\n    ) {\n        fileTreeFromText(fileStructureBefore).createAndOpenFileWithCaretMarker()\n        val previewChecker = launchAction()\n        testWrappingUnwrapper?.unwrap()\n        fileTreeFromText(replaceCaretMarker(fileStructureAfter)).check(myFixture)\n        previewChecker.checkPreview()\n    }",
+  "protected fun launchAction(@Language(\"Rust\") preview: String? = null): DeferredPreviewCheck {\n        UIUtil.dispatchAllInvocationEvents()\n        // Check preview only for intentions from Rust plugin\n        return if (intentionClass.isSubclassOf(RsElementBaseIntentionAction::class)) {\n            if (previewExpected) {\n                val isWrappingActive = testWrappingUnwrapper != null\n                myFixture.checkPreviewAndLaunchAction(intention, preview, isWrappingActive)\n            } else {\n                val previewChecker = myFixture.checkNoPreview(intention)\n                myFixture.launchAction(intention)\n                previewChecker\n            }\n        } else {\n            myFixture.launchAction(intention)\n            DeferredPreviewCheck.IgnorePreview\n        }\n    }",
+  "protected fun doUnavailableTest(@Language(\"Rust\") before: String, fileName: String = \"main.rs\") {\n        InlineFile(before, fileName).withCaret()\n        val intention = findIntention()\n        check(intention == null) {\n            \"\\\"${intentionClass.simpleName}\\\" should not be available\"\n        }\n    }",
+  "private fun findIntention(): IntentionAction? {\n        return IntentionManager.getInstance().intentionActions.firstOrNull {\n            val originalIntention = IntentionActionDelegate.unwrap(it)\n            intentionClass == originalIntention::class\n        }?.takeIf { it.isAvailable(project, myFixture.editor, myFixture.file) }\n    }",
+  "protected fun checkAvailableInSelectionOnly(@Language(\"Rust\") code: String, fileName: String = \"main.rs\") {\n        InlineFile(code.replace(\"<selection>\", \"<selection><caret>\"), fileName)\n        val selections = myFixture.editor.selectionModel.let { model ->\n            model.blockSelectionStarts.zip(model.blockSelectionEnds)\n                .map { TextRange(it.first, it.second + 1) }\n        }\n        val intention = IntentionManager.getInstance().intentionActions.find {\n            IntentionActionDelegate.unwrap(it).javaClass == intentionClass.java\n        } ?: error(\"Intention action with class $intentionClass is not registered\")\n        for (pos in myFixture.file.text.indices) {\n            myFixture.editor.caretModel.moveToOffset(pos)\n            val expectAvailable = selections.any { it.contains(pos) }\n            val isAvailable = intention.isAvailable(project, myFixture.editor, myFixture.file)\n            check(isAvailable == expectAvailable) {\n                \"Expect ${if (expectAvailable) \"available\" else \"unavailable\"}, \" +\n                    \"actually ${if (isAvailable) \"available\" else \"unavailable\"} \" +\n                    \"at `${StringBuilder(myFixture.file.text).insert(pos, \"/*caret*/\")}`\"\n            }\n        }\n    }",
+  "@Parameterized.Parameters(name = \"{index}: {0}\")\n        @JvmStatic fun data(): Iterable<TestWrapping> = listOf(\n            TestWrapping.NONE,\n            TestWrapping.ATTR_MACRO_AS_IS_AT_CARET,\n        )"
+ ],
+ "properties": [
+  "@field:Parameterized.Parameter(0)\n    override lateinit var testWrapping: TestWrapping",
+  "protected val intention: IntentionAction\n        get() = findIntention() ?: error(\"Failed to find `${intentionClass.simpleName}` intention\")",
+  "protected open val previewExpected: Boolean get() = intention.startInWriteAction()"
+ ]
+}

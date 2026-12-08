@@ -1,0 +1,828 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsIntroduceParameterTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsIntroduceParameterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test method no params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            foo(5 + /*caret*/10);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        },
+        {
+         "kind": "string",
+         "value": "foo(5 + 10)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(/*caret*/i: i32) {\n            foo(5 + i);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-extractable type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            foo(5 + /*caret*/10);\n        }\n        fn foo(_: i32) {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(/*caret*/i: i32) {\n            foo(5 + i);\n        }\n        fn foo(_: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method with params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello(param: i32) {\n            let result = param + /*caret*/10;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "param + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(param: i32, /*caret*/i: i32) {\n            let result = param + i;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function with a cfg disabled params",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello(#[cfg(not(intellij_rust))] param: i32) {\n            foo(5 + /*caret*/10);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        },
+        {
+         "kind": "string",
+         "value": "foo(5 + 10)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(#[cfg(not(intellij_rust))] param: i32, /*caret*/i: i32) {\n            foo(5 + i);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner method chosen",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn outer() {\n            fn inner() {\n                let k = /*caret*/5.0 + 2.5;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5.0"
+        },
+        {
+         "kind": "string",
+         "value": "5.0 + 2.5"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn outer() {\n            fn inner(/*caret*/x: f64) {\n                let k = x + 2.5;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test outer method chosen",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn outer() {\n            fn inner() {\n                let k = 5.0 + /*caret*/2.5;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "2.5"
+        },
+        {
+         "kind": "string",
+         "value": "5.0 + 2.5"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn outer(/*caret*/x: f64) {\n            fn inner() {\n                let k = 5.0 + x;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace all occurrences",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            let a = /*caret*/5 + 10;\n            let b = 5 + 5 + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(/*caret*/i: i32) {\n            let a = i + 10;\n            let b = i + i + i;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace current occurrence only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            let a = 5 + 10;\n            let b = 5 + /*caret*/5 + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 5 + 5"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello(/*caret*/i: i32) {\n            let a = 5 + 10;\n            let b = 5 + i + 5;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method usages modified",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello() {\n                5 + /*caret*/10;\n            }\n            hello();\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello(/*caret*/i: i32) {\n                5 + i;\n            }\n            hello(10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method usages modified when complicated call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello(a: i32) {\n                5 + /*caret*/10;\n            }\n            (hello)(5);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello(a: i32, /*caret*/i: i32) {\n                5 + i;\n            }\n            (hello)(5, 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method usages modified for method params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello(k: i32) {\n                k + /*caret*/10;\n            }\n            hello(42);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "k + 10"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            fn hello(k: i32, /*caret*/i: i32) {\n                k + i;\n            }\n            hello(42, 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call method with self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         impl Camel {\n            fn drink(&self) {\n                let some_val = 1 + 2/*caret*/;\n            }\n            fn test(&self) {\n                self.drink();\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "2"
+        },
+        {
+         "kind": "string",
+         "value": "1 + 2"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         impl Camel {\n            fn drink(&self, /*caret*/i: i32) {\n                let some_val = 1 + i;\n            }\n            fn test(&self) {\n                self.drink(2);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change signature of trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self);\n         }\n         impl Animal for Camel {\n            fn run(&self) {\n                let c = /*caret*/5 + 6;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 6"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self, i: i32);\n         }\n         impl Animal for Camel {\n            fn run(&self, /*caret*/i: i32) {\n                let c = i + 6;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change signature of trait with two impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n        struct Hare { name: &'static str }\n        trait Animal {\n            fn run(&self);\n        }\n        impl Animal for Camel {\n            fn run(&self) {\n                let c = /*caret*/5 + 6;\n            }\n        }\n        impl Animal for Hare {\n            fn run(&self) { }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 6"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n        struct Hare { name: &'static str }\n        trait Animal {\n            fn run(&self, i: i32);\n        }\n        impl Animal for Camel {\n            fn run(&self, /*caret*/i: i32) {\n                let c = i + 6;\n            }\n        }\n        impl Animal for Hare {\n            fn run(&self, i: i32) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usages change when change signature of trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self);\n             fn action(&self) { }\n        }\n         impl Animal for Camel {\n            fn run(&self) {\n                let c = /*caret*/5 + 6;\n            }\n            fn action(&self) {\n                self.run();\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 6"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self, i: i32);\n             fn action(&self) { }\n        }\n         impl Animal for Camel {\n            fn run(&self, /*caret*/i: i32) {\n                let c = i + 6;\n            }\n            fn action(&self) {\n                self.run(5);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self) {\n                let c = /*caret*/5 + 6;\n            }\n        }\n        impl Animal for Camel {\n            fn run(&self) {\n                let c = 12;\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 6"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Camel { name: &'static str }\n         trait Animal {\n            fn run(&self, /*caret*/i: i32) {\n                let c = i + 6;\n            }\n        }\n        impl Animal for Camel {\n            fn run(&self, i: i32) {\n                let c = 12;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = u32;\n\n        fn bar() -> Foo { 0 }\n\n        fn hello() {\n            foo(/*caret*/bar());\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar()"
+        },
+        {
+         "kind": "string",
+         "value": "foo(bar())"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = u32;\n\n        fn bar() -> Foo { 0 }\n\n        fn hello(/*caret*/i: Foo) {\n            foo(i);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type with default type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn bar() -> S { S(0) }\n\n        fn hello() {\n            foo(/*caret*/bar());\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar()"
+        },
+        {
+         "kind": "string",
+         "value": "foo(bar())"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn bar() -> S { S(0) }\n\n        fn hello(/*caret*/s: S) {\n            foo(s);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceParameterTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        expressions: List<String>,\n        exprTarget: Int,\n        methodTarget: Int,\n        @Language(\"Rust\") after: String,\n        replaceAll: Boolean = false\n    ) {\n        var shownTargetChooser = false\n        withMockTargetExpressionChooser(object : ExtractExpressionUi {\n            override fun chooseTarget(exprs: List<RsExpr>): RsExpr {\n                shownTargetChooser = true\n                assertEquals(expressions, exprs.map { it.text })\n                return exprs[exprTarget]\n            }\n\n            override fun chooseOccurrences(expr: RsExpr, occurrences: List<RsExpr>): List<RsExpr> =\n                if (replaceAll) occurrences else listOf(expr)\n\n            override fun chooseMethod(methods: List<RsFunction>): RsFunction {\n                return methods[methodTarget]\n            }\n        }) {\n\n            checkEditorAction(before, after, \"IntroduceParameter\")\n            check(expressions.isEmpty() || shownTargetChooser) {\n                \"Chooser isn't shown\"\n            }\n        }\n    }"
+ ]
+}

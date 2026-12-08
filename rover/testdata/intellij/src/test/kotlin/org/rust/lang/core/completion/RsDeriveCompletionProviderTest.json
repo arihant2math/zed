@@ -1,0 +1,416 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsDeriveCompletionProviderTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsDeriveCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test complete on struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debu/*caret*/)]\n        struct Test {\n            foo: u8\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug/*caret*/)]\n        struct Test {\n            foo: u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debu/*caret*/)]\n        enum Test {\n            Something\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug/*caret*/)]\n        enum Test {\n            Something\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with dependencies",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test complete with dependencies`() {\n        KnownDerivableTrait.values()\n            .filter { it.isStd && it.dependencies.isNotEmpty() }\n            .forEach {\n                checkContainsCompletion(it.withDependencies.joinToString(\", \"), \"\"\"\n                    #[derive(${it.name.dropLast(1)}/*caret*/)]\n                    struct Foo;\n                \"\"\")\n            }\n    }"
+  },
+  {
+   "name": "test complete with partially implemented dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Ord, Eq, PartialEq"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(PartialOrd, Or/*caret*/)]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with manually implemented dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Cop/*caret*/)]\n        enum Foo { Something }\n\n        impl Clone for Foo {\n            fn clone(&self) -> Foo { Foo::Something }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy/*caret*/)]\n        enum Foo { Something }\n\n        impl Clone for Foo {\n            fn clone(&self) -> Foo { Foo::Something }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesnt complete on fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo(PartialE/*caret*/)]\n        fn foo() { }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesnt complete on mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo(PartialE/*caret*/)]\n        mod foo { }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesnt complete non derive attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[foo(PartialE/*caret*/)]\n        enum Test { Something }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesnt complete inner attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            #![derive(PartialE/*caret*/)]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesnt complete already derived",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug, Debu/*caret*/)]\n        enum Test { Something }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doesn't complete already derived",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clon/*caret*/)]\n        enum Foo { Something }\n\n        impl Clone for Foo {\n            fn clone(&self) -> Foo { Foo::Something }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no serde Serialize completion if no serde traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Serialize {}\n        #[derive(Ser/*caret*/)]\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion in non primitive path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(std::marker::Clo/*caret*/)]\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, derive(Debu/*caret*/))]\n        struct Test {\n            foo: u8\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(windows, derive(Debug/*caret*/))]\n        struct Test {\n            foo: u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion if already derived under cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, derive(Debug))]\n        #[cfg_attr(intellij_rust, derive(Debu/*caret*/))]\n        struct Test {\n            foo: u8\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive proc macro (unqualified)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(DeriveEmpty)]\n        pub fn derive_empty(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::DeriveEmpty;\n        #[derive(Derive/*caret*/)]\n        struct Test {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use dep_proc_macro::DeriveEmpty;\n        #[derive(DeriveEmpty/*caret*/)]\n        struct Test {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive proc macro (out of scope)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(DeriveEmpty)]\n        pub fn derive_empty(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        #[derive(Derive/*caret*/)]\n        struct Test {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use dep_proc_macro::DeriveEmpty;\n\n        #[derive(DeriveEmpty/*caret*/)]\n        struct Test {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no function like proc macro (unqualified)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn function_like_as_is(input: TokenStream) -> TokenStream { return input; }\n    //- lib.rs\n        use dep_proc_macro::function_like_as_is;\n        #[derive(function_like_/*caret*/)]\n        struct Test {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no function like proc macro (out of scope)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn function_like_as_is(input: TokenStream) -> TokenStream { return input; }\n    //- lib.rs\n        #[derive(function_like_/*caret*/)]\n        struct Test {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

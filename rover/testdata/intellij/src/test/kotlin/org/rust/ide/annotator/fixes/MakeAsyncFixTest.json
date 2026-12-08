@@ -1,0 +1,156 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/MakeAsyncFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "MakeAsyncFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test await inside non-async function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make function async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn func() {\n            x.<error descr=\"`await` is only allowed inside `async` functions and blocks [E0728]\">await/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub async fn func() {\n            x.await;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await inside non-async lambda",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make lambda async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            || {\n                x.<error descr=\"`await` is only allowed inside `async` functions and blocks [E0728]\">await/*caret*/</error>;\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            async || {\n                x.await;\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await inside async function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make function async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn func() {\n            x.await/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await inside async lambda",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make lambda async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            async || {\n                x.await/*caret*/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await inside async block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make function async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            async {\n                x.await/*caret*/;\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await inside function returns impl Future",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make function async"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        async fn get() {}\n        fn func() -> impl Future<Output = ()> {\n            get().<error descr=\"`await` is only allowed inside `async` functions and blocks [E0728]\">await</error>;\n            async {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

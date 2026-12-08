@@ -1,0 +1,15 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/RsDefMapUpdateTestBase.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "RsDefMapUpdateTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(action: () -> Unit, shouldChange: Boolean) {\n        val crateRoot = myFixture.findFileInTempDir(\"main.rs\").toPsiFile(myFixture.project) as RsFile\n        // Note: crate can change after `action`\n        val getTimestamp = {\n            val crateId = crateRoot.crate.id!!\n            val defMap = project.defMapService.getOrUpdateIfNeeded(crateId)!!\n            defMap.timestamp\n        }\n        val oldStamp = getTimestamp()\n        action()\n        val newStamp = getTimestamp()\n        val changed = newStamp != oldStamp\n        check(changed == shouldChange) { \"DefMap should ${if (shouldChange) \"\" else \"not \"}rebuilt\" }\n    }"
+ ]
+}

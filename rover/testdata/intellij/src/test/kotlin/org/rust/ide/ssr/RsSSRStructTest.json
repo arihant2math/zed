@@ -1,0 +1,206 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/ssr/RsSSRStructTest.kt",
+ "package": "org.rust.ide.ssr",
+ "class": "RsSSRStructTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSSRTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        /*warning*/struct SS;/*warning**/\n        /*warning*/struct SSS;/*warning**/\n        union UU;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_:[regex( \\w{2,3} )]"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct block fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1 {\n            a: u32,\n            b: i32\n        }/*warning**/\n\n        struct S2 {\n            b: u32\n        }\n\n        struct S3 {\n            a: i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    struct '_ {\n        '_\\: u32,\n        '_\\: i32\n    }"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct block fields visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1 { pub a: u32 }/*warning**/\n        struct S2 { a: u32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    struct '_ {\n        pub '_\\: u32\n    }"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct block fields attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1 { #[foo] a: u32 }/*warning**/\n        /*warning*/struct S2 { #[a1] #[foo] #[a2] a: u32 }/*warning**/\n        struct S3 { a: u32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    struct '_ {\n        #[foo] '_\\: '_\n    }"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1(u32);/*warning**/\n        struct S2(i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(u32)"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct tuple field visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1(u32);\n        /*warning*/struct S2(pub i32);/*warning**/\n        /*warning*/struct S3(pub u32);/*warning**/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_(pub '_)"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct tuple field count filter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1(u32);\n        /*warning*/struct S2(i32, u32);/*warning**/\n        /*warning*/struct S3(i32, u32, bool);/*warning**/\n        struct S4(i32, u32, bool, bool);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_('_{2,3})"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/struct S1<T1>(u32);/*warning**/\n        struct S2<T>(u32);\n        struct S3(u32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "struct '_<'_:[regex( \\w{2,3} )]>(u32)"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/union U1 { pub a: u32, pub b: i32 }/*warning**/\n        struct S1 { pub a: u32, pub b: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    union '_ {\n        '_\\: u32,\n        '_\\: i32,\n    }"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

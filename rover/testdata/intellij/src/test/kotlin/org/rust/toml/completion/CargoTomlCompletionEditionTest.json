@@ -1,0 +1,201 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/CargoTomlCompletionEditionTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "CargoTomlCompletionEditionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "key completion",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edi<caret>\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition<caret>\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `key completion`() = doSingleCompletion(\"\"\"\n        $sectionName\n        edi<caret>\n    \"\"\", \"\"\"\n        $sectionName\n        edition<caret>\n    \"\"\")"
+  },
+  {
+   "name": "value 2018 completion without quotes",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = 8<caret>\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"2018<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `value 2018 completion without quotes`() = doSingleCompletion(\"\"\"\n        $sectionName\n        edition = 8<caret>\n    \"\"\", \"\"\"\n        $sectionName\n        edition = \"2018<caret>\"\n    \"\"\")"
+  },
+  {
+   "name": "value 2018 completion with quotes",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"8<caret>\"\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"2018<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `value 2018 completion with quotes`() = doSingleCompletion(\"\"\"\n        $sectionName\n        edition = \"8<caret>\"\n    \"\"\", \"\"\"\n        $sectionName\n        edition = \"2018<caret>\"\n    \"\"\")"
+  },
+  {
+   "name": "value 2015 completion without quotes",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = 5<caret>\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"2015<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `value 2015 completion without quotes`() = doSingleCompletion(\"\"\"\n        $sectionName\n        edition = 5<caret>\n    \"\"\", \"\"\"\n        $sectionName\n        edition = \"2015<caret>\"\n    \"\"\")"
+  },
+  {
+   "name": "value 2015 completion with quotes",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"5<caret>\"\n    \"\"\""
+      },
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"2015<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `value 2015 completion with quotes`() = doSingleCompletion(\"\"\"\n        $sectionName\n        edition = \"5<caret>\"\n    \"\"\", \"\"\"\n        $sectionName\n        edition = \"2015<caret>\"\n    \"\"\")"
+  },
+  {
+   "name": "other values are not completed",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edition = \"3<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `other values are not completed`() = checkNoCompletion(\"\"\"\n        $sectionName\n        edition = \"3<caret>\"\n    \"\"\")"
+  },
+  {
+   "name": "values for different keys are not completed",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n        $sectionName\n        edidition = \"8<caret>\"\n    \"\"\""
+      }
+     ],
+     "defined_in": "CargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `values for different keys are not completed`() = checkNoCompletion(\"\"\"\n        $sectionName\n        edidition = \"8<caret>\"\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: 'edition' completion in \\\"{0}\\\" cargo toml section\")\n        @JvmStatic\n        fun data() = listOf(\n            arrayOf(\"[package]\"),\n            arrayOf(\"[lib]\"),\n            arrayOf(\"[[bench]]\"),\n            arrayOf(\"[[test]]\"),\n            arrayOf(\"[[bin]]\"),\n            arrayOf(\"[[example]]\")\n        )"
+ ]
+}

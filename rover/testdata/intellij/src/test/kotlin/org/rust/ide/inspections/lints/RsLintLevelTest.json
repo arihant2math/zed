@@ -1,0 +1,401 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsLintLevelTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsLintLevelStructTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsStructNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test direct allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types)]\n        struct foo;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test direct allow bad style",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(bad_style)]\n        struct foo;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test direct warn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[warn(non_camel_case_types)]\n        struct <warning>foo</warning>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test direct deny",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deny(non_camel_case_types)]\n        struct <error>foo</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module outer allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types)]\n        mod space {\n            struct planet;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module inner allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_camel_case_types)]\n        struct planet;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test grand parent allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types)]\n        mod space {\n            mod planet {\n                struct inhabitant;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test grand parent allow bad style",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(bad_style)]\n        mod space {\n            mod planet {\n                struct inhabitant;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test last takes precedence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[warn(non_camel_case_types)]\n        #[allow(non_camel_case_types)]\n        mod space {\n            struct planet;\n        }\n        #[allow(non_camel_case_types)]\n        #[warn(non_camel_case_types)]\n        mod science {\n            struct <warning>section</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner takes precedence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[warn(non_camel_case_types)]\n        mod space {\n            #![allow(non_camel_case_types)]\n            struct planet;\n        }\n        #[allow(non_camel_case_types)]\n        mod science {\n            #![warn(non_camel_case_types)]\n            struct <warning>section</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner takes precedence 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[warn(non_camel_case_types)]\n        fn space() {\n            #![allow(non_camel_case_types)]\n            struct planet;\n        }\n        #[allow(non_camel_case_types)]\n        fn science() {\n            #![warn(non_camel_case_types)]\n            struct <warning>section</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignores other items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        struct <warning>foo</warning>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple meta items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]\n        struct foo;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types, non_upper_case_globals)]\n        mod space {\n            #[allow(non_snake_case)]\n            mod planet {\n                #![warn(non_snake_case, non_upper_case_globals)]\n                struct inhabitant;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test works with non level attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_camel_case_types)]\n        #[derive(Debug)]\n        struct inhabitant;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test direct forbid",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[forbid(non_camel_case_types)]\n        struct <error>inhabitant</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parent indirectly forbid",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[forbid(non_camel_case_types)]\n        pub mod m1 {\n            struct <error>inhabitant</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "RsLintLevelFieldTest",
+   "kind": "class",
+   "base_classes": [
+    "RsInspectionsTestBase",
+    "RsAnnotationTestBase",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "RsFieldNamingInspection::class"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "test parent allow",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "checkByText",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n        #[allow(non_snake_case)]\n        struct Foo {\n            Bar: u32\n        }\n    "
+        }
+       ],
+       "defined_in": "RsAnnotationTestBase"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "test parent warn",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "checkByText",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n        #[warn(non_snake_case)]\n        struct Foo {\n            <warning>Bar</warning>: u32\n        }\n    "
+        }
+       ],
+       "defined_in": "RsAnnotationTestBase"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "test parent deny",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "checkByText",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n        #[deny(non_snake_case)]\n        struct Foo {\n            <error>Bar</error>: u32\n        }\n    "
+        }
+       ],
+       "defined_in": "RsAnnotationTestBase"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "test parent forbid",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "checkByText",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n        #[forbid(non_snake_case)]\n        struct Foo {\n            <error>Bar</error>: u32\n        }\n    "
+        }
+       ],
+       "defined_in": "RsAnnotationTestBase"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": []
+  }
+ ]
+}

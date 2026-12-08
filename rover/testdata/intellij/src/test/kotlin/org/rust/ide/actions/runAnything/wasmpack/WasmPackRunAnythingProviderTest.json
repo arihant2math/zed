@@ -1,0 +1,210 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/runAnything/wasmpack/WasmPackRunAnythingProviderTest.kt",
+ "package": "org.rust.ide.actions.runAnything.wasmpack",
+ "class": "WasmPackRunAnythingProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test do not provide values no rust project linked",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EmptyDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEmpty",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack \")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(EmptyDescriptor::class)\n    fun `test do not provide values no rust project linked`() {\n        assertEmpty(provider.getValues(dataContext, \"wasm-pack \"))\n    }"
+  },
+  {
+   "name": "test do not provide values for unrelated to wasm-pack patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEmpty",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not provide values for unrelated to wasm-pack patterns`() {\n        assertEmpty(provider.getValues(dataContext, \"\"))\n    }"
+  },
+  {
+   "name": "test command completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack \")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack bui\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build\")"
+      },
+      {
+       "kind": "code",
+       "text": "commands"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test command completion`() {\n        val commands = listOf(\"build\", \"publish\", \"new\", \"pack\", \"test\").map { \"wasm-pack $it\" }\n\n        assertSameElements(provider.getValues(dataContext, \"wasm-\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack \"), commands)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack bui\"), commands)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build\"), commands)\n    }"
+  },
+  {
+   "name": "test options completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build \")"
+      },
+      {
+       "kind": "code",
+       "text": "buildOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build -\")"
+      },
+      {
+       "kind": "code",
+       "text": "buildOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build --\")"
+      },
+      {
+       "kind": "code",
+       "text": "buildOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build --feat\")"
+      },
+      {
+       "kind": "code",
+       "text": "buildOptions"
+      }
+     ]
+    },
+    {
+     "callee": "assertSameElements",
+     "args": [
+      {
+       "kind": "code",
+       "text": "provider.getValues(dataContext, \"wasm-pack build feat\")"
+      },
+      {
+       "kind": "code",
+       "text": "buildOptions"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test options completion`() {\n        val buildOptions = listOf(\n            \"--release\", \"--out-dir\", \"--profiling\", \"--out-name\", \"--target\", \"--dev\", \"--scope\"\n        ).map { \"wasm-pack build $it\" }\n\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build \"), buildOptions)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build -\"), buildOptions)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build --\"), buildOptions)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build --feat\"), buildOptions)\n        assertSameElements(provider.getValues(dataContext, \"wasm-pack build feat\"), buildOptions)\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        dataContext = SimpleDataContext.getProjectContext(project)\n    }"
+ ],
+ "properties": [
+  "private val provider: WasmPackRunAnythingProvider = WasmPackRunAnythingProvider()",
+  "private lateinit var dataContext: DataContext"
+ ]
+}

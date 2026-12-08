@@ -1,0 +1,15 @@
+{
+ "file": "src/test/kotlin/org/rust/test/util/RsTestJsonPrettyPrinter.kt",
+ "package": "org.rust.test.util",
+ "class": "RsTestJsonPrettyPrinter",
+ "kind": "class",
+ "base_classes": [
+  "DefaultPrettyPrinter"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "properties": [
+  "private val UNIX_LINE_FEED_INSTANCE = DefaultIndenter(\"  \", \"\\n\")"
+ ]
+}

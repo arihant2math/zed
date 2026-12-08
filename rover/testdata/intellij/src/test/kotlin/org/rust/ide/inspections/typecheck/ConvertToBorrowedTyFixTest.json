@@ -1,0 +1,34 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ConvertToBorrowedTyFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ConvertToBorrowedTyFixTest",
+ "kind": "class",
+ "base_classes": [
+  "ConvertToTyUsingTraitMethodFixTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "literal",
+   "value": false
+  },
+  {
+   "kind": "string",
+   "value": "Borrow"
+  },
+  {
+   "kind": "string",
+   "value": "borrow"
+  },
+  {
+   "kind": "string",
+   "value": "use std::borrow::Borrow;"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": []
+}

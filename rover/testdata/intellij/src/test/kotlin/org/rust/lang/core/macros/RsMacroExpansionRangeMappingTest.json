@@ -1,0 +1,368 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroExpansionRangeMappingTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroExpansionRangeMappingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        foo! {\n            struct /*caret*/Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name from nested macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        foo! {\n            foo! { pub struct /*caret*/Foo; }\n        }\n        type T = Foo;\n               //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name from nested macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        foo! {\n            mod a {\n                foo! { pub struct /*caret*/Foo; }\n            }\n        }\n        type T = a::Foo;\n                  //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name from nested macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        macro_rules! bar {\n            ($ i:item) => { mod a { $ i } };\n        }\n        bar! {\n            foo! { pub struct /*caret*/Foo; }\n        }\n        type T = a::Foo;\n                  //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name passed via tt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:tt)*) => { $($ i)* };\n        }\n        foo! {\n            struct /*caret*/Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        foo! {\n            /*caret*/struct Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct passed via tt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:tt)*) => { $($ i)* };\n        }\n        foo! {\n            /*caret*/struct Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field passed via tt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:tt)*) => { $($ i)* };\n        }\n        foo! {\n            struct Foo {\n                /*caret*/bar: i32\n            }\n        }\n        fn foo(foo: Foo) {\n            foo.bar;\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen_foo {\n            ($ e:expr) => { fn foo() { $ e; } };\n        }\n        gen_foo! {\n            /*caret*/2 + 2\n        }\n        use self::foo;\n                //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ it.descendantOfTypeStrict<RsBinaryExpr>()!! }"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test expression`() = checkOffset(\"\"\"\n        macro_rules! gen_foo {\n            ($ e:expr) => { fn foo() { $ e; } };\n        }\n        gen_foo! {\n            /*caret*/2 + 2\n        }\n        use self::foo;\n                //^\n    \"\"\") { it.descendantOfTypeStrict<RsBinaryExpr>()!! }"
+  },
+  {
+   "name": "test not found when expanded from macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotFound",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        macro_rules! bar {\n            () => { foo! { struct Foo; } };\n        }\n        bar!();\n        type T = Foo;\n               //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not found when expanded from nested macro definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotFound",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { struct Foo; };\n        }\n        foo!();\n        type T = Foo;\n               //^\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name with docs in macro call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i };\n        }\n        foo! {\n            /// docs\n            struct /*caret*/Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name with docs in macro call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (#[$ m:meta] $ t:tt $ n:ident;) => { #[$ m] $ t $ n; };\n        }\n        foo! {\n            /// docs\n            struct /*caret*/Foo;\n        }\n        type T = Foo;\n               //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct name with docs in macro call 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkOffset",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ i:item)*) => { $($ i)* };\n        }\n        foo! {\n            /// docs\n            fn foo() {}\n            /// docs\n            mod foo {\n                /// docs\n                pub struct /*caret*/Foo;\n            }\n        }\n        type T = foo::Foo;\n                    //^\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "SELECT_NAME"
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro body is fully mapped attr_as_is",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFullyMapped",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_as_is]\n        /*<selection>*/fn foo() {\n            let a: ((f64,), f64) = {((1.,), 2.2)};\n        }/*</selection>*/\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro body is fully mapped attr_as_is_discard_punct_spans",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFullyMapped",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_as_is_discard_punct_spans]\n        /*<selection>*/fn foo() {\n            let a: ((f64,), f64) = {((1.,), 2.2)};\n        }/*</selection>*/\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionRangeMappingTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkOffset(@Language(\"Rust\") code: String, refiner: (RsElement) -> PsiElement = { it }) {\n        InlineFile(code).withCaret()\n        val ref = findElementInEditor<RsReferenceElement>(\"^\")\n        val resolved = ref.reference?.resolve() ?: error(\"Failed to resolve ${ref.text}\")\n        val elementInExpansion = refiner(resolved)\n        check(elementInExpansion.isExpandedFromMacro) { \"Must resolve to macro expansion\" }\n        val elementInCallBody = elementInExpansion.findElementExpandedFrom()\n            ?: error(\"Failed to find element expanded from\")\n        assertEquals(myFixture.editor.caretModel.currentCaret.offset, elementInCallBody.startOffset)\n\n        // do reverse translation of offsets and check that they are equal to original\n        val recoveredElementsInExpansion = elementInCallBody.findExpansionElements()\n            ?: error(\"recoveredElementsInExpansion must not be null\")\n        check(recoveredElementsInExpansion.size == 1) { \"Expected list of 1 element, got: $recoveredElementsInExpansion\" }\n        val recoveredElementInExpansion = recoveredElementsInExpansion.single()\n        assertEquals(elementInExpansion.startOffset, recoveredElementInExpansion.startOffset)\n        check(recoveredElementInExpansion is LeafPsiElement)\n    }",
+  "private fun checkNotFound(@Language(\"Rust\") code: String, refiner: (RsElement) -> PsiElement = { it }) {\n        InlineFile(code)\n        val ref = findElementInEditor<RsReferenceElement>(\"^\")\n        val resolved = ref.reference?.resolve() ?: error(\"Failed to resolve ${ref.text}\")\n        val elementInExpansion = refiner(resolved)\n        check(elementInExpansion.isExpandedFromMacro) { \"Must resolve to macro expansion\" }\n        val elementInCallBody = elementInExpansion.findElementExpandedFrom()\n        assertNull(elementInCallBody)\n    }",
+  "private fun checkFullyMapped(@Language(\"Rust\") code: String) {\n        val preparedCode = code.trimIndent()\n            .replace(\"/*<selection>*/\", \"<selection><caret>\")\n            .replace(\"/*</selection>*/\", \"</selection>\")\n        InlineFile(preparedCode)\n        val macroCall = myFixture.file\n            .descendantsOfType<RsAttrProcMacroOwner>()\n            .mapNotNull { it.procMacroAttribute?.attr }\n            .single()\n        val expansion = macroCall.expansionResult.unwrap()\n        val ranges = expansion.ranges.ranges\n        if (ranges.size != 1) {\n            fail(\"Expected `1` mappable range, found `${ranges.size}` ranges\")\n        }\n\n        val mappedSourceRange = ranges.first().srcRange.shiftRight(macroCall.bodyTextRange!!.startOffset)\n        myFixture.editor.selectionModel.setSelection(mappedSourceRange.startOffset, mappedSourceRange.endOffset)\n        myFixture.checkResult(preparedCode)\n    }"
+ ],
+ "properties": [
+  "private val SELECT_NAME = { e: RsElement -> (e as RsNameIdentifierOwner).nameIdentifier!! }"
+ ]
+}

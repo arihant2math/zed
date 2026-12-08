@@ -1,0 +1,85 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/decl/RsMacroErrorTest.kt",
+ "package": "org.rust.lang.core.macros.decl",
+ "class": "RsMacroErrorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionErrorTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty group definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($()* $ i:tt) => {  }\n        }\n        foo! { bar baz }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cfg disabled top level macro call",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.CfgDisabled"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { fn foo() {} }\n        }\n        #[cfg(not(intellij_rust))]\n        foo! {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro inside an impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "type_args": [
+      "GetMacroExpansionError.ExpansionError"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (bar) => { fn foo() {} };\n        }\n\n        struct S;\n        impl S {\n            foo! {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionErrorTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

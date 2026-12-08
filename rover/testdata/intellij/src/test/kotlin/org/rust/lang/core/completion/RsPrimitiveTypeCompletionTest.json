@@ -1,0 +1,51 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsPrimitiveTypeCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsPrimitiveTypeCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v: Vec</*caret*/> = Vec::new();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") text: String) {\n        val primitiveTypes = TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyStr.INSTANCE + TyChar.INSTANCE\n        val primitiveTypeNames = primitiveTypes.map { it.name }\n        checkContainsCompletion(primitiveTypeNames, text)\n    }"
+ ]
+}

@@ -1,0 +1,2504 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsExtractFunctionTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsExtractFunctionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*selection*/println!();/*selection**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            test();\n        }\n\n        fn test() {\n            println!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function without parameters and a return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>println!(\"test\");\n            println!(\"test2\");</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            test();\n        }\n\n        fn test() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a complex function as example",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn parse_test(call: Call) -> JsResult<JsValue> {\n            <selection>let scope = call.scope;\n            let test = call.arguments.require(scope, 0)?.check::<JsInteger>()?.value() as usize;\n            let callback = call.arguments.require(scope, 1)?.check::<JsFunction>()?;\n            let file = FILE.lock().unwrap();\n            let file = get_file_or_return_null!(file).clone();</selection>\n\n            struct RenderTask(Arc<File>, usize);\n            impl Task for RenderTask {\n                type Output = String;\n                type Error = ();\n                type JsEvent = JsString;\n\n                fn perform(&self) -> Result<String, ()> {\n                    let mut renderer = renderer();\n                    let tree = renderer.render_one(&self.0, self.1);\n                    Ok(tree)\n                }\n\n                fn complete<'a, T: Scope<'a>>(self, scope: &'a mut T, result: Result<String, ()>) -> JsResult<JsString> {\n                    Ok(JsString::new(scope, &result.unwrap()).unwrap())\n                }\n            }\n\n            RenderTask(file, test).schedule(callback);\n            Ok(JsNull::new().upcast())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn parse_test(call: Call) -> JsResult<JsValue> {\n            let (test, callback, file) = foo(call);\n\n            struct RenderTask(Arc<File>, usize);\n            impl Task for RenderTask {\n                type Output = String;\n                type Error = ();\n                type JsEvent = JsString;\n\n                fn perform(&self) -> Result<String, ()> {\n                    let mut renderer = renderer();\n                    let tree = renderer.render_one(&self.0, self.1);\n                    Ok(tree)\n                }\n\n                fn complete<'a, T: Scope<'a>>(self, scope: &'a mut T, result: Result<String, ()>) -> JsResult<JsString> {\n                    Ok(JsString::new(scope, &result.unwrap()).unwrap())\n                }\n            }\n\n            RenderTask(file, test).schedule(callback);\n            Ok(JsNull::new().upcast())\n        }\n\n        fn foo(call: _) -> (usize, _, _) {\n            let scope = call.scope;\n            let test = call.arguments.require(scope, 0)?.check::<JsInteger>()?.value() as usize;\n            let callback = call.arguments.require(scope, 1)?.check::<JsFunction>()?;\n            let file = FILE.lock().unwrap();\n            let file = get_file_or_return_null!(file).clone();\n            (test, callback, file)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract basic input parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            <selection>println!(\"{}\", bar);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            foo(bar);\n        }\n\n        fn foo(bar: i32) {\n            println!(\"{}\", bar);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract input parameter from method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {\n            <selection>println!(\"{}\", a);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {\n            bar(a);\n        }\n\n        fn bar(a: i32) {\n            println!(\"{}\", a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract input parameter with mutability",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut vec = vec![1, 2, 3];\n            <selection>vec.push(1);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut vec = vec![1, 2, 3];\n            foo(&mut vec);\n        }\n\n        fn foo(vec: &mut Vec<i32>) {\n            vec.push(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract two input parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let test = 10i32;\n            <selection>println!(\"{} {}\", bar, test);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let test = 10i32;\n            foo(bar, test);\n        }\n\n        fn foo(bar: i32, test: i32) {\n            println!(\"{} {}\", bar, test);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract ignore unused bindings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let test = 10i32;\n            <selection>println!(\"{}\", test);</selection>\n            println!(\"{}\", bar);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bar = 10i32;\n            let test = 10i32;\n            foo(test);\n            println!(\"{}\", bar);\n        }\n\n        fn foo(test: i32) {\n            println!(\"{}\", test);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract ignore unused bindings only before",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            foo(a);\n            let v = 2;\n            <selection>println!(\"{:?}\", v);</selection>\n        }\n\n        fn foo(a: i32) {\n            println!(\"{}\", a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            foo(a);\n            let v = 2;\n            test(v);\n        }\n\n        fn test(v: i32) {\n            println!(\"{:?}\", v);\n        }\n\n        fn foo(a: i32) {\n            println!(\"{}\", a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with a return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>let test = 10i32;</selection>\n            println!(\"{}\", test);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let test = test();\n            println!(\"{}\", test);\n        }\n\n        fn test() -> i32 {\n            let test = 10i32;\n            test\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract return tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>let test2 = 10i32;\n            let test = 10i32;</selection>\n            println!(\"{}\", test);\n            println!(\"{}\", test2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (test2, test) = test();\n            println!(\"{}\", test);\n            println!(\"{}\", test2);\n        }\n\n        fn test() -> (i32, i32) {\n            let test2 = 10i32;\n            let test = 10i32;\n            (test2, test)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract return parameter expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() -> (i32, i32) {\n            let test2 = 10i32;\n            <selection>let test = 10i32;\n            (test2, test)</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() -> (i32, i32) {\n            let test2 = 10i32;\n            test2(test2)\n        }\n\n        fn test2(test2: i32) -> (i32, i32) {\n            let test = 10i32;\n            (test2, test)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test2"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with public visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>println!(\"test\");\n            println!(\"test2\");</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            test();\n        }\n\n        pub fn test() {\n            println!(\"test\");\n            println!(\"test2\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      },
+      {
+       "kind": "named",
+       "name": "pub",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                <selection>println!(\"test\");\n                println!(\"test2\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                Self::bar();\n            }\n\n            fn bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in impl for generic types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo() {\n                <selection>println!(\"Hello!\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn foo() {\n                Self::bar();\n            }\n\n            fn bar() {\n                println!(\"Hello!\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with the parameter self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                <selection>println!(\"test\");\n                println!(\"test2\");\n                self.test();</selection>\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                self.bar();\n            }\n\n            fn bar(self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with the parameter ref self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                <selection>println!(\"test\");\n                println!(\"test2\");\n                self.test();</selection>\n            }\n\n            fn test(&self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {\n                self.bar();\n            }\n\n            fn bar(&self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with the parameter ref mut self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {\n                <selection>println!(\"test\");\n                println!(\"test2\");\n                self.test();</selection>\n            }\n\n            fn test(&mut self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self) {\n                self.bar();\n            }\n\n            fn bar(&mut self) {\n                println!(\"test\");\n                println!(\"test2\");\n                self.test();\n            }\n\n            fn test(&mut self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with the parameter self and other parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                <selection>println!(\"{}\", test);\n                self.test();</selection>\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                self.bar(test);\n            }\n\n            fn bar(self, test: i32) {\n                println!(\"{}\", test);\n                self.test();\n            }\n\n            fn test(self) {\n                println!(\"bla\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function without self because it is not used",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                <selection>println!(\"test {}\", test);\n                println!(\"test2\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self) {\n                let test = 10i32;\n                Self::bar(test);\n            }\n\n            fn bar(test: i32) {\n                println!(\"test {}\", test);\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in an impl with public visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                <selection>println!(\"test\");\n                println!(\"test2\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {\n                Self::bar();\n            }\n\n            pub fn bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "named",
+       "name": "pub",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                <selection>println!(\"test\");\n                println!(\"test2\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                Self::bar();\n            }\n        }\n\n        impl S {\n            fn bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a impl trait (choose existing impl)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                <selection>println!(\"test\");\n                println!(\"test2\");</selection>\n            }\n        }\n\n        impl S {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Bar {\n            fn foo();\n        }\n\n        impl Bar for S {\n            fn foo() {\n                Self::bar();\n            }\n        }\n\n        impl S {\n            fn bar() {\n                println!(\"test\");\n                println!(\"test2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a impl trait (choose existing impl with same generic parameters)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                <selection>self.foo();</selection>\n            }\n        }\n\n        impl Foo<S1> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                self.bar();\n            }\n        }\n\n        impl Foo<S1> {\n            fn bar(&self) {\n                self.foo();\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a impl trait (don't choose existing impl with different generic parameters)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                <selection>self.foo();</selection>\n            }\n        }\n\n        impl Foo<S2> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                self.bar();\n            }\n        }\n\n        impl Foo<S1> {\n            fn bar(&self) {\n                self.foo();\n            }\n        }\n\n        impl Foo<S2> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a impl trait (don't choose existing cfg-disabled impl)",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                <selection>self.foo();</selection>\n            }\n        }\n\n        #[cfg(not(intellij_rust))]\n        impl Foo<S1> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct Foo<T> { t: T }\n\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl Trait for Foo<S1> {\n            fn foo(&self) {\n                self.bar();\n            }\n        }\n\n        impl Foo<S1> {\n            fn bar(&self) {\n                self.foo();\n            }\n        }\n\n        #[cfg(not(intellij_rust))]\n        impl Foo<S1> {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {\n                let b = 1;\n                <selection>println!(\"{}\", b);</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {\n                let b = 1;\n                Self::bar(b);\n            }\n\n            fn bar(b: i32) {\n                println!(\"{}\", b);\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with generic parameters",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) {\n            <selection>a;\n            b;\n            c;\n            d;\n            println!(\"test\")</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) {\n            bar(a, b, c, d);\n        }\n\n        fn bar<A, B, C, D>(a: A, b: B, c: Option<C>, d: Option<D>) {\n            a;\n            b;\n            c;\n            d;\n            println!(\"test\")\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with generic parameters and a return generic value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> T {\n            <selection>T::default()</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> T {\n            bar()\n        }\n\n        fn bar<T: Default>() -> T {\n            T::default()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with generic parameters and a return generic option value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> Option<T> {\n            <selection>Some(T::default())</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Default>() -> Option<T> {\n            bar()\n        }\n\n        fn bar<T: Default>() -> Option<T> {\n            Some(T::default())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with generic parameters and where clauses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        trait Trait3 {}\n        fn foo<T, U>(t: T, u: U) where T: Trait1 + Trait2, U: Trait3 {\n            <selection>t;\n            u;\n            println!(\"test\")</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n        trait Trait3 {}\n        fn foo<T, U>(t: T, u: U) where T: Trait1 + Trait2, U: Trait3 {\n            bar(t, u);\n        }\n\n        fn bar<T, U>(t: T, u: U) where T: Trait1 + Trait2, U: Trait3 {\n            t;\n            u;\n            println!(\"test\")\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with bounded generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            <selection>b;</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            bar(b);\n        }\n\n        fn bar<T, F: Foo<T>, B: Bar<Baz<F>>>(b: B) {\n            b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with bounded generic parameters and where clauses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {}\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T: T1, U, F: Foo<T>, B>(b: B, u: U) where T: T2, B: Bar<F> + Baz<F> {\n            <selection>b;</selection>\n            u;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T1 {}\n        trait T2 {}\n        trait Foo<T> {}\n        trait Bar<T> {}\n        trait Baz<T> {}\n        fn foo<T: T1, U, F: Foo<T>, B>(b: B, u: U) where T: T2, B: Bar<F> + Baz<F> {\n            bar(b);\n            u;\n        }\n\n        fn bar<T: T1, F: Foo<T>, B>(b: B) where T: T2, B: Bar<F> + Baz<F> {\n            b;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing primitive",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let i = 1;\n            let f = 1.1;\n            let b = true;\n            let c = 'c';\n\n            <selection>println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);</selection>\n\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let i = 1;\n            let f = 1.1;\n            let b = true;\n            let c = 'c';\n\n            bar(i, f, b, c);\n\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n\n        fn bar(i: i32, f: f64, b: bool, c: char) {\n            println!(\"{}\", i);\n            println!(\"{}\", f);\n            println!(\"{}\", b);\n            println!(\"{}\", c);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let s = \"str\";\n            <selection>println!(\"{}\", s);</selection>\n            println!(\"{}\", s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let s = \"str\";\n            bar(s);\n            println!(\"{}\", s);\n        }\n\n        fn bar(s: &str) {\n            println!(\"{}\", s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing copy trait",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy, Clone, Debug)]\n        struct Copyable;\n\n        fn foo() {\n            let copy = Copyable;\n            <selection>println!(\"{:?}\", copy);</selection>\n            println!(\"{:?}\", copy);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy, Clone, Debug)]\n        struct Copyable;\n\n        fn foo() {\n            let copy = Copyable;\n            bar(copy);\n            println!(\"{:?}\", copy);\n        }\n\n        fn bar(copy: Copyable) {\n            println!(\"{:?}\", copy);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing by &",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(a: &Vec<i32>) {}\n\n        fn foo() {\n            let vec = vec![1, 2, 3];\n            let vec2 = vec![1, 2, 3];\n            let vec3 = vec![1, 2, 3];\n\n            <selection>println!(\"{}\", vec.len());\n            println!(\"{}\", vec2.len());\n            f(&vec3);</selection>\n\n            println!(\"{}\", vec.len());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(a: &Vec<i32>) {}\n\n        fn foo() {\n            let vec = vec![1, 2, 3];\n            let vec2 = vec![1, 2, 3];\n            let vec3 = vec![1, 2, 3];\n\n            bar(&vec, vec2, &vec3);\n\n            println!(\"{}\", vec.len());\n        }\n\n        fn bar(vec: &Vec<i32>, vec2: Vec<i32>, vec3: &Vec<i32>) {\n            println!(\"{}\", vec.len());\n            println!(\"{}\", vec2.len());\n            f(&vec3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing by &mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut vec = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            <selection>vec.push(123);\n            vec2.push(123);</selection>\n\n            println!(\"{}\", vec.len());\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut vec = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            bar(&mut vec, &mut vec2);\n\n            println!(\"{}\", vec.len());\n        }\n\n        fn bar(vec: &mut Vec<i32>, vec2: &mut Vec<i32>) {\n            vec.push(123);\n            vec2.push(123);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with passing by mut",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test(mut v: Vec<i32>) {}\n        fn test2(v: &mut Vec<i32>) {}\n\n        fn foo() {\n            let mut vec = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            <selection>test(vec);\n            test2(&mut vec2);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(mut v: Vec<i32>) {}\n        fn test2(v: &mut Vec<i32>) {}\n\n        fn foo() {\n            let mut vec = vec![1, 2, 3];\n            let mut vec2 = vec![1, 2, 3];\n\n            bar(vec, &mut vec2);\n        }\n\n        fn bar(mut vec: Vec<i32>, mut vec2: &mut Vec<i32>) {\n            test(vec);\n            test2(&mut vec2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract literal expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = <selection>42</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();\n        }\n\n        fn bar() -> i32 {\n            42\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = <selection>{ 42 }</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();\n        }\n\n        fn bar() -> i32 { 42 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract select arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::sync::Arc;\n\n        struct Test {\n            i: i32\n        }\n\n        fn main() {\n            let r = 1;\n            let s = 2;\n            let a = Test { i: 12 };\n            let b = { 12 };\n\n            <selection>Arc::new(r);\n            Arc::new(s);\n            Arc::new(a);\n            Arc::new(b);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::sync::Arc;\n\n        struct Test {\n            i: i32\n        }\n\n        fn main() {\n            let r = 1;\n            let s = 2;\n            let a = Test { i: 12 };\n            let b = { 12 };\n\n            bar(r, s, b);\n        }\n\n        fn bar(r: i32, s: i32, b: i32) {\n            let a: Test;\n\n            Arc::new(r);\n            Arc::new(s);\n            Arc::new(a);\n            Arc::new(b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "named",
+       "name": "noSelected",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "a"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract expr with trailing semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = <selection>42;</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();\n        }\n\n        fn bar() -> i32 {\n            42\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract expr with trailing semicolon and whitespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = <selection>42; </selection> //\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = bar();  //\n        }\n\n        fn bar() -> i32 {\n            42\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract expr with trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = S {\n                a: <selection>42,</selection>\n                b: 0,\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = S {\n                a: bar(),\n                b: 0,\n            };\n        }\n\n        fn bar() -> i32 {\n            42\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract async function with await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n\n        async fn foo() {\n            <selection>async { () }.await</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n\n        async fn foo() {\n            bar().await;\n        }\n\n        async fn bar() {\n            async { () }.await\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract async function with nested await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n\n        struct S;\n        struct W(S);\n        impl S {\n            async fn foo(&self) -> (u32, u32) { (0, 0) }\n        }\n\n        async fn foo() -> u32 {\n            let w = W(S);\n            <selection>w.0.foo().await.0</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n\n        struct S;\n        struct W(S);\n        impl S {\n            async fn foo(&self) -> (u32, u32) { (0, 0) }\n        }\n\n        async fn foo() -> u32 {\n            let w = W(S);\n            bar(w).await\n        }\n\n        async fn bar(w: W) -> u32 {\n            w.0.foo().await.0\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract sync function with await inside block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            <selection>async { async { () }.await };</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {\n            bar();\n        }\n\n        fn bar() {\n            async { async { () }.await };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract sync function with await inside closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(async_closure)]\n        async fn foo() {\n            let x = <selection>async || foo().await</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(async_closure)]\n        async fn foo() {\n            let x = bar();\n        }\n\n        fn bar() -> fn() -> _ {\n            async || foo().await\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract with empty lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <selection>println!(\"a\");\n\n\n            // comment\n            println!(\"b\");</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo();\n        }\n\n        fn foo() {\n            println!(\"a\");\n\n\n            // comment\n            println!(\"b\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with unset default type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32> = S(1u32, 2u32);\n            <selection>s</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32> = S(1u32, 2u32);\n            foo(s);\n        }\n\n        fn foo(s: S<u32>) -> S<u32> {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with unset default const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize, const M: usize = 1>([i32; M]);\n\n        fn main() {\n            let s: S<0> = S::<0>([1, 2, 3]);\n            <selection>s</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize, const M: usize = 1>([i32; M]);\n\n        fn main() {\n            let s: S<0> = S::<0>([1, 2, 3]);\n            foo(s);\n        }\n\n        fn foo(s: S<0>) -> S<0> {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with set default type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32, bool> = S(1u32, true);\n            <selection>s</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32, bool> = S(1u32, true);\n            foo(s);\n        }\n\n        fn foo(s: S<u32, bool>) -> S<u32, bool> {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function can't skip default type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<R=u32, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32, i32> = S(1u32, 2i32);\n            <selection>s</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<R=u32, T=u32>(R, T);\n\n        fn main() {\n            let s: S<u32, i32> = S(1u32, 2i32);\n            foo(s);\n        }\n\n        fn foo(s: S<u32, i32>) -> S<u32, i32> {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function with unset default type parameters and const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct S<\n            'a,\n            'b,\n            'c,\n            const A: usize,\n            R,\n            const B: usize,\n            T=u32, // it's not allowed\n            const C: usize,\n            U=u32\n        >(&'a [R; A], &'b [T; B], &'c [U; C]);\n\n        fn main() {\n            let s = S(&[1u32], &[2i32], &[3u32]);\n            <selection>s</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n\n        struct S<\n            'a,\n            'b,\n            'c,\n            const A: usize,\n            R,\n            const B: usize,\n            T=u32, // it's not allowed\n            const C: usize,\n            U=u32\n        >(&'a [R; A], &'b [T; B], &'c [U; C]);\n\n        fn main() {\n            let s = S(&[1u32], &[2i32], &[3u32]);\n            foo(s);\n        }\n\n        fn foo(s: S<1, u32, 1, i32, 1>) -> S<1, u32, 1, i32, 1> {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import parameter types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct A;\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            let s = foo();\n            <selection>s;</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, foo};\n\n        mod a {\n            pub struct A;\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            let s = foo();\n            bar(s);\n        }\n\n        fn bar(s: A) {\n            s;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct A;\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            <selection>foo()</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, foo};\n\n        mod a {\n            pub struct A;\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            bar();\n        }\n\n        fn bar() -> A {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not import default types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S;\n            pub struct A<T = S>(T);\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            <selection>foo()</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, foo};\n\n        mod a {\n            pub struct S;\n            pub struct A<T = S>(T);\n            pub fn foo() -> A { unimplemented!() }\n        }\n\n        fn main() {\n            bar();\n        }\n\n        fn bar() -> A {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import non default types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct S1;\n            pub struct S2;\n            pub struct A<T = S1>(T);\n            pub fn foo() -> A<S2> { unimplemented!() }\n        }\n\n        fn main() {\n            <selection>foo()</selection>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{A, foo, S2};\n\n        mod a {\n            pub struct S1;\n            pub struct S2;\n            pub struct A<T = S1>(T);\n            pub fn foo() -> A<S2> { unimplemented!() }\n        }\n\n        fn main() {\n            bar();\n        }\n\n        fn bar() -> A<S2> {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::foo;\n\n        mod a {\n            pub struct A;\n            pub type Foo = A;\n            pub fn foo() -> Foo { unimplemented!() }\n        }\n\n        fn bar() -> a::Foo {\n            let s = foo();\n            <selection>s</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{foo, Foo};\n\n        mod a {\n            pub struct A;\n            pub type Foo = A;\n            pub fn foo() -> Foo { unimplemented!() }\n        }\n\n        fn bar() -> a::Foo {\n            let s = foo();\n            bar(s)\n        }\n\n        fn bar(s: Foo) -> Foo {\n            s\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract set value to mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1u32;\n            <selection>println!(a);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1u32;\n            foo(a);\n        }\n\n        fn foo(mut a: u32) {\n            println!(a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "mutabilityOverride",
+       "value": {
+        "kind": "call",
+        "callee": "mapOf",
+        "args": [
+         {
+          "kind": "pair",
+          "first": {
+           "kind": "string",
+           "value": "a"
+          },
+          "second": {
+           "kind": "literal",
+           "value": true
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function set reference to immutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 1u32;\n            <selection>a = 5;</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 1u32;\n            foo(&a);\n        }\n\n        fn foo(a: &u32) {\n            a = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "mutabilityOverride",
+       "value": {
+        "kind": "call",
+        "callee": "mapOf",
+        "args": [
+         {
+          "kind": "pair",
+          "first": {
+           "kind": "string",
+           "value": "a"
+          },
+          "second": {
+           "kind": "literal",
+           "value": false
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function set reference to mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test(x: &u32) {}\n\n        fn main() {\n            let a = 1u32;\n            <selection>test(&a);</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test(x: &u32) {}\n\n        fn main() {\n            let a = 1u32;\n            foo(&mut a);\n        }\n\n        fn foo(a: &mut u32) {\n            test(&a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "named",
+       "name": "mutabilityOverride",
+       "value": {
+        "kind": "call",
+        "callee": "mapOf",
+        "args": [
+         {
+          "kind": "pair",
+          "first": {
+           "kind": "string",
+           "value": "a"
+          },
+          "second": {
+           "kind": "literal",
+           "value": true
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract unsafe function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn bar(ptr: *const u32) -> u32 {\n            <selection>*ptr</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn bar(ptr: *const u32) -> u32 {\n            foo(ptr)\n        }\n\n        unsafe fn foo(ptr: *const u32) -> u32 {\n            *ptr\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selection inside a block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            {\n                <selection>let a = 1;\n                let b = 2;</selection>\n\n                let c = a + b;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            {\n                let (a, b) = bar();\n\n                let c = a + b;\n            }\n        }\n\n        fn bar() -> (i32, i32) {\n            let a = 1;\n            let b = 2;\n            (a, b)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test selection inside a block statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            {\n                <selection>let a = 1;\n                let b = 2;</selection>\n                let c = a + b;\n                ()\n            }\n\n            ()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            {\n                let (a, b) = bar();\n                let c = a + b;\n                ()\n            }\n\n            ()\n        }\n\n        fn bar() -> (i32, i32) {\n            let a = 1;\n            let b = 2;\n            (a, b)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test respect aliases in extracted function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct R<T>(T);\n\n        type Type1 = S;\n        type Type2 = u32;\n        type Type3 = R<u32>;\n\n        fn foo() -> Type3 {\n            let a: Type1 = S;\n            let b: Type3 = R(0);\n            let e: Type2 = 0;\n\n            <selection>let c = a;\n            let d = b;\n            (d, e)</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct R<T>(T);\n\n        type Type1 = S;\n        type Type2 = u32;\n        type Type3 = R<u32>;\n\n        fn foo() -> Type3 {\n            let a: Type1 = S;\n            let b: Type3 = R(0);\n            let e: Type2 = 0;\n\n            bar(a, b, e)\n        }\n\n        fn bar(a: Type1, b: Type3, e: Type2) -> (Type3, Type2) {\n            let c = a;\n            let d = b;\n            (d, e)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type with default type argument in extracted function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn foo() -> S<u32> {\n            let a = S(0u32);\n\n            <selection>let b = a;\n            b</selection>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = u32>(T);\n\n        fn foo() -> S<u32> {\n            let a = S(0u32);\n\n            bar(a)\n        }\n\n        fn bar(a: S) -> S {\n            let b = a;\n            b\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a generic impl trait with multiple type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn fn_bar() {}\n        }\n\n        trait Trait2 {\n            fn fn_bar() {}\n        }\n\n        enum Result<T, E> {\n            Ok(T),\n            Err(E),\n        }\n\n        impl<T, E> Trait for Result<T, E> where (T, E): Trait2 {\n            fn fn_bar() {\n                <selection>println!(\"hello\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn fn_bar() {}\n        }\n\n        trait Trait2 {\n            fn fn_bar() {}\n        }\n\n        enum Result<T, E> {\n            Ok(T),\n            Err(E),\n        }\n\n        impl<T, E> Trait for Result<T, E> where (T, E): Trait2 {\n            fn fn_bar() {\n                Self::bar();\n            }\n        }\n\n        impl<T, E> Result<T, E> where (T, E): Trait2 {\n            fn bar() {\n                println!(\"hello\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in a generic impl trait with where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait2 {}\n\n        struct Foo<T> where T: Trait2 { t: T }\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl<T> Trait for Foo<T> where T: Trait2 {\n            fn foo(&self) {\n                <selection>println!(\"test\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait2 {}\n\n        struct Foo<T> where T: Trait2 { t: T }\n        trait Trait {\n            fn foo(&self);\n        }\n\n        impl<T> Trait for Foo<T> where T: Trait2 {\n            fn foo(&self) {\n                Self::bar();\n            }\n        }\n\n        impl<T> Foo<T> where T: Trait2 {\n            fn bar() {\n                println!(\"test\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract a function in impl trait with lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a, T>(&'a T);\n        trait Trait {\n            fn foo(&self);\n        }\n        trait Trait2<'a> {}\n\n        impl<'a, T> Trait for Foo<'a, T> where T: Trait2<'a> {\n            fn foo(&self) {\n                <selection>println!(\"test\");</selection>\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a, T>(&'a T);\n        trait Trait {\n            fn foo(&self);\n        }\n        trait Trait2<'a> {}\n\n        impl<'a, T> Trait for Foo<'a, T> where T: Trait2<'a> {\n            fn foo(&self) {\n                Self::bar();\n            }\n        }\n\n        impl<'a, T> Foo<'a, T> where T: Trait2<'a> {\n            fn bar() {\n                println!(\"test\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract println! argument expression",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"{}\", <selection>1 + 2</selection>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"{}\", bar());\n        }\n\n        fn bar() -> i32 {\n            1 + 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract vec! argument expression",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            vec![<selection>1 + 2</selection>];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            vec![bar()];\n        }\n\n        fn bar() -> i32 {\n            1 + 2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "bar"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return without value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            /*selection*/if f { return; }/*selection**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            if test(f) { return; }\n        }\n\n        fn test(f: bool) -> bool {\n            if f { return true; }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return with value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            /*selection*/if f { return 1; }/*selection**/\n            2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            if let Some(value) = test(f) {\n                return value;\n            }\n            2\n        }\n\n        fn test(f: bool) -> Option<i32> {\n            if f { return Some(1); }\n            None\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return with value inside lambda",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            |f: bool| {\n                /*selection*/if f { return 1; }/*selection**/\n                2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            |f: bool| {\n                if let Some(value) = test(f) {\n                    return value;\n                }\n                2\n            };\n        }\n\n        fn test(f: bool) -> Option<i32> {\n            if f { return Some(1); }\n            None\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return without value (expr)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            let x = /*selection*/if f { return; } else { 'c' }/*selection**/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            let x = match test(f) {\n                Some(value) => value,\n                None => return,\n            };\n        }\n\n        fn test(f: bool) -> Option<char> {\n            Some(if f { return None; } else { 'c' })\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return with value (expr)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            let x = /*selection*/if f { return 1; } else { 'c' }/*selection**/;\n            2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) -> i32 {\n            let x = match test(f) {\n                Ok(value) => value,\n                Err(value) => return value,\n            };\n            2\n        }\n\n        fn test(f: bool) -> Result<char, i32> {\n            Ok(if f { return Err(1); } else { 'c' })\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                /*selection*/if f { continue; }/*selection**/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                if test(f) { continue; }\n            }\n        }\n\n        fn test(f: bool) -> bool {\n            if f { return true; }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                /*selection*/if f { break; }/*selection**/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                if test(f) { break; }\n            }\n        }\n\n        fn test(f: bool) -> bool {\n            if f { return true; }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break with label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            'outer: loop {\n                loop {\n                    /*selection*/if f { break 'outer; }/*selection**/\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            'outer: loop {\n                loop {\n                    if test(f) { break 'outer; }\n                }\n            }\n        }\n\n        fn test(f: bool) -> bool {\n            if f { return true; }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break with value inside labeled block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            let x = 'label: {\n                /*selection*/if f { break 'label 1; }/*selection**/\n                2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            let x = 'label: {\n                if let Some(value) = test(f) {\n                    break 'label value;\n                }\n                2\n            };\n        }\n\n        fn test(f: bool) -> Option<i32> {\n            if f { return Some(1); }\n            None\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break inside nested loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                /*selection*/loop { break; }\n                if f { continue; }/*selection**/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                if test(f) { continue; }\n            }\n        }\n\n        fn test(f: bool) -> bool {\n            loop { break; }\n            if f { return true; }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return inside nested function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                /*selection*/if f {\n                    fn inner() -> i32 { return 0; }\n                    continue;\n                }/*selection**/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func(f: bool) {\n            loop {\n                if test(f) { continue; }\n            }\n        }\n\n        fn test(f: bool) -> bool {\n            if f {\n                fn inner() -> i32 { return 0; }\n                return true;\n            }\n            false\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try option",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { None }\n        fn func() -> Option<i32> {\n            /*selection*/foo()?;/*selection**/\n            None\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { None }\n        fn func() -> Option<i32> {\n            test()?;\n            None\n        }\n\n        fn test() -> Option<()> {\n            foo()?;\n            Some(())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try option (expr)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { None }\n        fn func() -> Option<bool> {\n            let x = /*selection*/foo()?/*selection**/;\n            Some(x == 0)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { None }\n        fn func() -> Option<bool> {\n            let x = test()?;\n            Some(x == 0)\n        }\n\n        fn test() -> Option<i32> {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try result",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<i32, &str> { Ok(0) }\n        fn func() -> Result<i32, &str> {\n            /*selection*/foo()?;/*selection**/\n            Ok(0)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<i32, &str> { Ok(0) }\n        fn func() -> Result<i32, &str> {\n            test()?;\n            Ok(0)\n        }\n\n        fn test() -> Result<(), &str> {\n            foo()?;\n            Ok(())\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try result (expr)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<i32, &str> { Ok(0) }\n        fn func() -> Result<bool, &str> {\n            let x = /*selection*/foo()?/*selection**/;\n            Ok(x == 0)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<i32, &str> { Ok(0) }\n        fn func() -> Result<bool, &str> {\n            let x = test()?;\n            Ok(x == 0)\n        }\n\n        fn test() -> Result<i32, &str> {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try result (out variables)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<(), &str> { Ok(()) }\n        fn func() -> Result<bool, &str> {\n            /*selection*/foo()?;\n            let x = 0;/*selection**/\n            Ok(x == 0)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Result<(), &str> { Ok(()) }\n        fn func() -> Result<bool, &str> {\n            let x = test()?;\n            Ok(x == 0)\n        }\n\n        fn test() -> Result<i32, &str> {\n            foo()?;\n            let x = 0;\n            Ok(x)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test"
+      }
+     ],
+     "defined_in": "RsExtractFunctionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\") excepted: String,\n        name: String,\n        pub: Boolean = false,\n        noSelected: List<String> = emptyList(),\n        mutabilityOverride: Map<String, Boolean> = emptyMap()\n    ) {\n        withMockExtractFunctionUi(object : ExtractFunctionUi {\n            override fun extract(config: RsExtractFunctionConfig, callback: () -> Unit) {\n                config.name = name\n                config.visibilityLevelPublic = pub\n                noSelected.forEach { n -> config.parameters.filter { n == it.name }[0].isSelected = false }\n                mutabilityOverride.forEach { (key, mutable) ->\n                    config.parameters.filter { key == it.name }[0].isMutable = mutable\n                }\n                callback()\n            }\n        }) {\n            checkEditorAction(replaceSelectionMarker(code), excepted, \"ExtractMethod\", trimIndent = false)\n        }\n    }"
+ ]
+}

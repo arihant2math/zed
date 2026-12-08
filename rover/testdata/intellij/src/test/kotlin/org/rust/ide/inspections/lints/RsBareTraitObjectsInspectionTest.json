@@ -1,0 +1,249 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsBareTraitObjectsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsBareTraitObjectsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBareTraitObjectsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple trait object in edition 2021",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2021"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add 'dyn' keyword to trait object"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &<error descr=\"Trait objects must include the `dyn` keyword [E0782]\">Trait<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &dyn Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple trait object in edition 2018",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add 'dyn' keyword to trait object"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &<warning descr=\"Trait objects must include the `dyn` keyword [E0782]This is accepted in the current edition (Rust 2018) but is a hard error in Rust 2021!\">Trait<caret></warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &dyn Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with multiple bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add 'dyn' keyword to trait object"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &<error descr=\"Trait objects must include the `dyn` keyword [E0782]\">Trait + Sync<caret></error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &dyn Trait + Sync;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       trait Trait {}\n       fn test(a: Box<<error>Trait</error>>) -> Box<<error>Trait</error>> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error on trait in bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test<X>(a: X) where X : Trait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no error on Self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Y where Self: Foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow bare_trait_objects",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        #[allow(bare_trait_objects)]\n        fn main() {\n            let a: Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow rust_2018_idioms",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        #[allow(rust_2018_idioms)]\n        fn main() {\n            let a: Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple trait object in edition 2015",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn main() {\n            let a: &Trait;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

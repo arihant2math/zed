@@ -1,0 +1,203 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddSelfToFunctionDeclarationTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddSelfToFunctionDeclarationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTraitImplementationInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add self reference to function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(&self);\n        }\n\n        impl T for S {\n            fn foo/*error*/(/*caret*/)/*error**/ {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(&self);\n        }\n\n        impl T for S {\n            fn foo(/*caret*/&self) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add self reference to trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*error*/&self/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(&self);\n        }\n\n        impl T for S {\n            fn foo(&self/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add self to trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*error*/self/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(self);\n        }\n\n        impl T for S {\n            fn foo(self/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add self mut reference to trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*error*/&mut self/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(&mut self);\n        }\n\n        impl T for S {\n            fn foo(&mut self/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add self reference like type to trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn foo();\n        }\n        impl T for S {\n            fn foo(/*error*/self: &mut Arc<Self>/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn foo(self: &mut Arc<Self>);\n        }\n        impl T for S {\n            fn foo(self: &mut Arc<Self>/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add deeply nested self to trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn foo();\n        }\n        impl T for S {\n            fn foo(/*error*/self: Pin<Arc<Rc<Box<Self>>>>/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T {\n            fn foo(self: Pin<Arc<Rc<Box<Self>>>>);\n        }\n        impl T for S {\n            fn foo(self: Pin<Arc<Rc<Box<Self>>>>/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add self not available if trait is in another crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add self to trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-trait/lib.rs\n        pub trait T {\n            fn foo();\n        }\n\n        //- main.rs\n        extern crate dep_trait;\n        use dep_trait::T;\n\n        struct S;\n        impl T for S {\n            fn foo(self: Pin<Arc<Rc<Box<Self>>>>/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

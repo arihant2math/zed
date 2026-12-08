@@ -1,0 +1,772 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/assist/RsSmartEnterProcessorTest.kt",
+ "package": "org.rust.ide.typing.assist",
+ "class": "RsSmartEnterProcessorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix simple method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 {\n            /*caret*/f(\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 {\n            f();/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix nested method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n        /*caret*/double(double(x\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn double(x: i32) -> i32 {\n            double(double(x));/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix method call with string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) -> String {\n            f(f(f(\"((\")/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) -> String {\n            f(f(f(\"((\")));/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix method call multiple lines",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) -> String {\n            f(\"\");\n            f(\n                f(\"((\"/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) -> String {\n            f(\"\");\n            f(\n                f(\"((\"));/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix whitespace and semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(x: i32) -> i32 {\n            f(f(x))/*caret*/  ;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(x: i32) -> i32 {\n            f(f(x));/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix semicolon after declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: i32,\n            y: i32,\n        }\n\n        fn main() {\n            let origin = Point { x: 0, y: 0 }/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Point {\n            x: i32,\n            y: i32,\n        }\n\n        fn main() {\n            let origin = Point { x: 0, y: 0 };/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix declaration with call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 {\n            return 42;\n        }\n\n        fn main() {\n            let x = f(/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> i32 {\n            return 42;\n        }\n\n        fn main() {\n            let x = f();/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix match in let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let version_req = match version {\n                Some(v) => try!(VersionReq::parse(v)),\n                None => VersionReq::any()\n            }/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let version_req = match version {\n                Some(v) => try!(VersionReq::parse(v)),\n                None => VersionReq::any()\n            };/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix call in stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) {\n            /*caret*/f(\n            let x = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f(s: String) {\n            f();/*caret*/\n            let x = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix current line call only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                1\n            };\n\n            println!()\n\n            println!()/*caret*/\n\n            let b = {\n                1\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                1\n            };\n\n            println!()\n\n            println!();/*caret*/\n\n            let b = {\n                1\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix on left brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                1\n            }/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                1\n            };/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix on right brace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = /*caret*/{\n                1\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = {\n                1\n            };/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true =>/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true =>,/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test() {}\n\n        fn main() {\n            let a = true;\n            match a {\n                true => test()/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {}\n\n        fn main() {\n            let a = true;\n            match a {\n                true => test(),/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dot expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => \"test\".as_bytes()/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => \"test\".as_bytes(),/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => ()/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => (),/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => println!(\"test\")/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => println!(\"test\"),/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block expression in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => {}/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => {}\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix function with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32/*caret*/)\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32, b: i32) {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix function with return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix function with parameters and return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) -> i32/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) -> i32 {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct s/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct s {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union u/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        union u {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix nested function definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn bar(/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn bar() {\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 123;\n            \n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = /*caret*/i32\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level type alias with semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = /*caret*/i32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;\n        /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level trait alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo = /*caret*/Bar\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo = Bar;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias inside trait (no default value)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type /*caret*/Foo\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias inside trait (with default value)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo = /*caret*/i32\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Foo = i32;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias inside trait (with where clause)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Iterable {\n            type Iter<'a> where /*caret*/Self: 'a\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Iterable {\n            type Iter<'a> where Self: 'a;/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = /*caret*/0\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = 0;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level constant (with block expr) 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = /*caret*/{ 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = { 0 };/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level constant (with block expr) 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = { 0/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: i32 = { 0;/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate /*caret*/std\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate std;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsSmartEnterProcessorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkEditorAction(before, after, IdeActions.ACTION_EDITOR_COMPLETE_STATEMENT)"
+ ]
+}

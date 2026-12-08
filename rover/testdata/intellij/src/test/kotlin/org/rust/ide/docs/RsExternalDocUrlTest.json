@@ -1,0 +1,579 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsExternalDocUrlTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsExternalDocUrlTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test not stdlib item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/struct.Foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n\n        impl Foo {\n            pub const BAR: i32 = 123;\n                     //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/struct.Foo.html#associatedconstant.BAR"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub enum Foo {\n            Bar {\n                baz: i32\n            }  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/enum.Foo.html#variant.Bar.field.baz"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub union Foo { x: i32, y: f32 }\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/union.Foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub trait Foo {}\n        pub trait Bar {}\n        pub trait FooBar = Foo + Bar;\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/traitalias.FooBar.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item with restricted visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub(crate) enum Foo { V1, V2 }\n                      //^\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub item in private module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        mod foo {\n            pub struct Foo;\n                       //^\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method in private trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        trait Foo {\n            fn foo(&self);\n              //^\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test public method in private module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub struct Foo;\n        mod bar {\n            impl crate::Foo {\n                pub fn foo(&self) {}\n                      //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/struct.Foo.html#method.foo"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc hidden",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.DocHidden::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[doc(hidden)]\n        pub fn foo() {}\n               //^\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n                    //^\n            () => { unimplemented!() };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod bar {\n            #[macro_export]\n            macro_rules! foo {\n                        //^\n                () => { unimplemented!() };\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not exported macro",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.NotExportedMacro::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        macro_rules! foo {\n                    //^\n            () => { unimplemented!() };\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub macro bar() {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/macro.bar.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod foo {\n            pub macro bar() {}\n        }            //^\n\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/foo/macro.bar.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bang proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[proc_macro]\n        fn foo(_input: TokenStream) -> TokenStream {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[proc_macro_derive(MyDerive)]\n                           //^\n        fn foo(_input: TokenStream) -> TokenStream {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/derive.MyDerive.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[proc_macro_attribute]\n        fn foo(_attr: TokenStream, _input: TokenStream) -> TokenStream {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/dep-lib/0.0.1/dep_lib_target/attr.foo.html"
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not external url for workspace package",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.NonDependency::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        pub enum Foo { FOO, BAR }\n                //^\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not external url for dependency package without source",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.PkgWithoutSource::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- no-source-lib/lib.rs\n        pub enum Foo { FOO, BAR }\n                //^\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsDocumentationProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom documentation URL",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCustomUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n                    //^\n            () => { unimplemented!() };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "file:///mydoc/"
+      },
+      {
+       "kind": "string",
+       "value": "file:///mydoc/dep-lib/0.0.1/dep_lib_target/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsExternalDocUrlTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom documentation URL add slash",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCustomUrlTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo {\n                    //^\n            () => { unimplemented!() };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "file:///mydoc"
+      },
+      {
+       "kind": "string",
+       "value": "file:///mydoc/dep-lib/0.0.1/dep_lib_target/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsExternalDocUrlTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doCustomUrlTestByFileTree(@Language(\"Rust\") text: String, docBaseUrl: String, expectedUrl: String) {\n        withExternalDocumentationBaseUrl(docBaseUrl) {\n            doUrlTestByFileTree(text, expectedUrl)\n        }\n    }"
+ ]
+}

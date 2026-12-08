@@ -1,0 +1,41 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/colors/RsColorSettingsPageTest.kt",
+ "package": "org.rust.ide.colors",
+ "class": "RsColorSettingsPageTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test color settings demo page",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "if",
+     "args": [
+      {
+       "kind": "code",
+       "text": "colors.isNotEmpty()"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            error(\"\"\"There aren't examples in color settings page for the following colors:\n                ${colors.joinToString(separator = \",\\n    \", prefix = \"    \")}\n                Please, add the example in ${RsColorSettingsPage::class.simpleName}.getDemoText\"\"\".trimIndent()\n            )\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test color settings demo page`() {\n        val page = ColorSettingsPage.EP_NAME.findExtension(RsColorSettingsPage::class.java)\n            ?: error(\"Cannot find ${ColorSettingsPage::class.simpleName}. Check if it's registered in plugin manifest\")\n\n        val explicitKeys = collectExplicitHighlightingKeys(page)\n        val syntaxKeys = collectSyntaxHighlightingKeys(page)\n        val highlightingKeys = explicitKeys + syntaxKeys\n\n        val colors = RsColor.values().filter { it.textAttributesKey !in highlightingKeys && it !in EXCLUDED_COLORS }\n\n        if (colors.isNotEmpty()) {\n            error(\"\"\"There aren't examples in color settings page for the following colors:\n                ${colors.joinToString(separator = \",\\n    \", prefix = \"    \")}\n                Please, add the example in ${RsColorSettingsPage::class.simpleName}.getDemoText\"\"\".trimIndent()\n            )\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun collectExplicitHighlightingKeys(page: ColorSettingsPage): Set<TextAttributesKey> {\n        val extractor = HighlightsExtractor(\n            page.additionalHighlightingTagToDescriptorMap,\n            page.additionalInlineElementToDescriptorMap,\n            page.additionalHighlightingTagToColorKeyMap\n        )\n\n        val highlightData = mutableListOf<HighlightData>()\n        extractor.extractHighlights(page.demoText, highlightData)\n        return highlightData.mapToSet { it.highlightKey }\n    }",
+  "private fun collectSyntaxHighlightingKeys(page: ColorSettingsPage): Set<TextAttributesKey> {\n        val syntaxHighlighter = page.highlighter\n        val highlighter = HighlighterFactory.createHighlighter(syntaxHighlighter, EditorColorsManager.getInstance().globalScheme)\n        highlighter.setText(page.demoText)\n\n        val keys = mutableSetOf<TextAttributesKey>()\n        val iterator = highlighter.createIterator(0)\n        while (!iterator.atEnd()) {\n            val tokenType = iterator.tokenType\n            keys += syntaxHighlighter.getTokenHighlights(tokenType)\n            iterator.advance()\n        }\n\n        return keys\n    }"
+ ],
+ "properties": [
+  "private val EXCLUDED_COLORS = setOf(RsColor.GENERATED_ITEM)"
+ ]
+}

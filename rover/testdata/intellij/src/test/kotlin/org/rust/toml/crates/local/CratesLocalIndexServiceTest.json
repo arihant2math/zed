@@ -1,0 +1,206 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/crates/local/CratesLocalIndexServiceTest.kt",
+ "package": "org.rust.toml.crates.local",
+ "class": "CratesLocalIndexServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test index has many crates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cratesService.getAllCrateNames().unwrap().size > 50_000"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test index has many crates`() {\n        assertTrue(cratesService.getAllCrateNames().unwrap().size > 50_000)\n    }"
+  },
+  {
+   "name": "test index has tokio",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cratesService.getCrate(\"tokio\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test index has tokio`() {\n        assertNotNull(cratesService.getCrate(\"tokio\"))\n    }"
+  },
+  {
+   "name": "test tokio first published version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cratesService.getCrate(\"tokio\").unwrap()?.versions?.get(0)?.version"
+      },
+      {
+       "kind": "string",
+       "value": "0.0.0"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tokio first published version`() {\n        assertEquals(\n            cratesService.getCrate(\"tokio\").unwrap()?.versions?.get(0)?.version,\n            \"0.0.0\"\n        )\n    }"
+  },
+  {
+   "name": "test tokio version is yanked",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cratesService.getCrate(\"tokio\")\n                .unwrap()\n                ?.versions\n                ?.find { it.version == \"1.0.0\" }\n                ?.isYanked == true"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tokio version is yanked`() {\n        assertTrue(\n            cratesService.getCrate(\"tokio\")\n                .unwrap()\n                ?.versions\n                ?.find { it.version == \"1.0.0\" }\n                ?.isYanked == true\n        )\n    }"
+  },
+  {
+   "name": "test tokio features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cratesService.getCrate(\"tokio\")\n                .unwrap()\n                ?.versions\n                ?.find { it.version == \"1.0.0\" }\n                ?.features\n                ?.toSet()"
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "io-util"
+        },
+        {
+         "kind": "string",
+         "value": "process"
+        },
+        {
+         "kind": "string",
+         "value": "macros"
+        },
+        {
+         "kind": "string",
+         "value": "rt"
+        },
+        {
+         "kind": "string",
+         "value": "io-std"
+        },
+        {
+         "kind": "string",
+         "value": "sync"
+        },
+        {
+         "kind": "string",
+         "value": "fs"
+        },
+        {
+         "kind": "string",
+         "value": "rt-multi-thread"
+        },
+        {
+         "kind": "string",
+         "value": "default"
+        },
+        {
+         "kind": "string",
+         "value": "test-util"
+        },
+        {
+         "kind": "string",
+         "value": "time"
+        },
+        {
+         "kind": "string",
+         "value": "net"
+        },
+        {
+         "kind": "string",
+         "value": "signal"
+        },
+        {
+         "kind": "string",
+         "value": "full"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tokio features`() {\n        assertEquals(\n            cratesService.getCrate(\"tokio\")\n                .unwrap()\n                ?.versions\n                ?.find { it.version == \"1.0.0\" }\n                ?.features\n                ?.toSet(),\n            setOf(\"io-util\", \"process\", \"macros\", \"rt\", \"io-std\", \"sync\", \"fs\", \"rt-multi-thread\", \"default\", \"test-util\", \"time\", \"net\", \"signal\", \"full\")\n        )\n    }"
+  },
+  {
+   "name": "test code-generation-example has specific versions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "code",
+       "text": "versions"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "versions!!.contains(\"0.1.0\")"
+      }
+     ]
+    },
+    {
+     "callee": "assertTrue",
+     "args": [
+      {
+       "kind": "code",
+       "text": "versions.contains(\"0.2.0\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test code-generation-example has specific versions`() {\n        val versions = cratesService.getCrate(\"code-generation-example\").unwrap()?.versions?.map { it.version }\n\n        assertNotNull(versions)\n\n        assertTrue(versions!!.contains(\"0.1.0\"))\n        assertTrue(versions.contains(\"0.2.0\"))\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        updateCratesIoIndexIfNeeded(testRootDisposable)\n    }",
+  "private fun updateCratesIoIndexIfNeeded(disposable: Disposable) {\n            if (!isCratesIoIndexUpdated) {\n                CratesLocalIndexUpdater.updateCratesIoGitIndex(disposable)\n                isCratesIoIndexUpdated = true\n            }\n        }"
+ ],
+ "properties": [
+  "@Volatile\n        private var isCratesIoIndexUpdated: Boolean = false",
+  "private val cratesService: CratesLocalIndexService by lazy {\n            CratesLocalIndexServiceImpl().apply {\n                recoverIfNeeded()\n                awaitLoadedAndUpdated()\n            }\n        }"
+ ]
+}

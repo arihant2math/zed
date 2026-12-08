@@ -1,0 +1,200 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsBoolCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsBoolCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete true in variable decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: bool = tr/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: bool = true/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete false in variable decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: bool = fal/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: bool = false/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no true completion in u8 variable decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: u8 = tr/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no false completion in u8 variable decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let x: u8 = fal/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete true in condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { if tr/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { if true/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete false when assigning to bool variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut test = false;\n            test = fa/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut test = false;\n            test = false/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete true in variable decl without type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let a = tr/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { let a = true/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete true for fun return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "true"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> bool { tr/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> bool { true/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete true in match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { match tr/*caret*/ { } }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() { match true/*caret*/ { } }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

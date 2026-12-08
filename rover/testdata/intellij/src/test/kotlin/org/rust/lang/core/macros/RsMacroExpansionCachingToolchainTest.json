@@ -1,0 +1,199 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/RsMacroExpansionCachingToolchainTest.kt",
+ "package": "org.rust.lang.core.macros",
+ "class": "RsMacroExpansionCachingToolchainTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test re-open project without changes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "doNothing()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a);\n        bar!(a);\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test re-open project without changes`() = checkReExpanded(doNothing(), \"\"\"\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        foo!(a);\n        bar!(a);\n    \"\"\")"
+  },
+  {
+   "name": "test touch definition at separate file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "touchFile(\"src/foo.rs\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- bar.rs\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod foo;\n        #[macro_use]\n        mod bar;\n        foo!(a);\n        bar!(a);\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test touch definition at separate file`() = checkReExpanded(touchFile(\"src/foo.rs\"), \"\"\"\n        //- foo.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- bar.rs\n        macro_rules! bar { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod foo;\n        #[macro_use]\n        mod bar;\n        foo!(a);\n        bar!(a);\n    \"\"\")"
+  },
+  {
+   "name": "test touch usage at separate file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "touchFile(\"src/main.rs\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(a);\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test touch usage at separate file`() = checkReExpanded(touchFile(\"src/main.rs\"), \"\"\"\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(a);\n    \"\"\")"
+  },
+  {
+   "name": "test edit usage at same file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"src/main.rs\", \"aaa\", \"aab\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit usage at same file`() = checkReExpanded(replaceInFile(\"src/main.rs\", \"aaa\", \"aab\"), \"\"\"\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        foo!(aaa);\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test edit usage at separate file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"src/main.rs\", \"aaa\", \"aab\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(aaa);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit usage at separate file`() = checkReExpanded(replaceInFile(\"src/main.rs\", \"aaa\", \"aab\"), \"\"\"\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { mod $ i {} } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(aaa);\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test edit definition at same file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"src/main.rs\", \"aaa\", \"aab\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { fn $ i() { aaa; } } }\n        foo!(a);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit definition at same file`() = checkReExpanded(replaceInFile(\"src/main.rs\", \"aaa\", \"aab\"), \"\"\"\n        //- main.rs\n        macro_rules! foo { ($ i:ident) => { fn $ i() { aaa; } } }\n        foo!(a);\n    \"\"\", \"foo\")"
+  },
+  {
+   "name": "test edit definition at separate file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkReExpanded",
+     "args": [
+      {
+       "kind": "code",
+       "text": "replaceInFile(\"src/def.rs\", \"aaa\", \"aab\")"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { fn $ i() { aaa; } } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(a);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      }
+     ],
+     "defined_in": "RsMacroExpansionCachingToolchainTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit definition at separate file`() = checkReExpanded(replaceInFile(\"src/def.rs\", \"aaa\", \"aab\"), \"\"\"\n        //- def.rs\n        macro_rules! foo { ($ i:ident) => { fn $ i() { aaa; } } }\n        //- main.rs\n        #[macro_use]\n        mod def;\n        foo!(a);\n    \"\"\", \"foo\")"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        dirFixture.setUp()\n        super.setUp()\n    }",
+  "override fun tearDown() {\n        try {\n            macroExpansionServiceDisposable?.let { Disposer.dispose(it) }\n        } finally {\n            super.tearDown()\n            dirFixture.tearDown()\n        }\n    }",
+  "override fun tuneFixture(moduleBuilder: ModuleFixtureBuilder<*>) {\n        moduleBuilder.addContentRoot(dirFixture.tempDirPath)\n    }",
+  "private fun doNothing(): (p: TestProject) -> Unit = {}",
+  "private fun touchFile(path: String): (p: TestProject) -> Unit = { p ->\n        val file = p.file(path)\n        runWriteAction {\n            VfsUtil.saveText(file, VfsUtil.loadText(file) + \" \")\n        }\n    }",
+  "private fun replaceInFile(path: String, find: String, replace: String): (p: TestProject) -> Unit = { p ->\n        val file = p.file(path)\n        runWriteAction {\n            VfsUtil.saveText(file, VfsUtil.loadText(file).replace(find, replace))\n        }\n    }",
+  "private fun List<RsMacroCall>.collectStamps(): Map<String, Long> =\n        associate {\n            val expansion = it.expansion ?: error(\"failed to expand macro ${it.path.referenceName.orEmpty()}!\")\n            it.path.referenceName.orEmpty() to expansion.file.virtualFile.timeStamp\n        }",
+  "private fun checkReExpanded(action: (p: TestProject) -> Unit, @Language(\"Rust\") code: String, vararg names: String) {\n        val p = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\", fileTreeFromText(code))\n        }.create(project, dirFixture.getFile(\".\")!!)\n\n        attachCargoProjectAndExpandMacros(p, clearCacheBeforeDispose = false)\n        myFixture.openFileInEditor(p.file(\"src/main.rs\"))\n        val oldStamps = myFixture.file.childrenOfType<RsMacroCall>().collectStamps()\n\n        macroExpansionServiceDisposable?.let { Disposer.dispose(it) } // also save\n        super.tearDown()\n        action(p)\n        fullyRefreshDirectory(p.root)\n        super.setUp()\n\n        attachCargoProjectAndExpandMacros(p, clearCacheBeforeDispose = true)\n        myFixture.openFileInEditor(p.file(\"src/main.rs\"))\n        val changed = myFixture.file.childrenOfType<RsMacroCall>().collectStamps().entries\n            .filter { oldStamps[it.key] != it.value }\n            .map { it.key }\n        check(changed == names.toList()) {\n            \"Expected to re-expand ${names.asList()}, re-expanded $changed instead\"\n        }\n    }",
+  "private fun attachCargoProjectAndExpandMacros(p: TestProject, clearCacheBeforeDispose: Boolean) {\n        macroExpansionServiceDisposable = project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(\n            MacroExpansionScope.WORKSPACE,\n            \"mocked\",\n            clearCacheBeforeDispose\n        )\n        check(project.cargoProjects.attachCargoProject(p.file(\"Cargo.toml\").pathAsPath))\n    }"
+ ],
+ "properties": [
+  "private val dirFixture = TempDirTestFixtureImpl()",
+  "private var macroExpansionServiceDisposable: Disposable? = null",
+  "override val disableMissedCacheAssertions: Boolean get() = false"
+ ]
+}

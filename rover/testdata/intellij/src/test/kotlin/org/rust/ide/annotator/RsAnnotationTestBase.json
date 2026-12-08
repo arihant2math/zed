@@ -1,0 +1,36 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsAnnotationTestBase.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsAnnotationTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture = createAnnotationFixture()\n        annotationFixture.setUp()\n    }",
+  "override fun tearDown() {\n        annotationFixture.tearDown()\n        super.tearDown()\n    }",
+  "protected abstract fun createAnnotationFixture(): RsAnnotationTestFixture<Unit>",
+  "protected fun checkHighlighting(@Language(\"Rust\") text: String, ignoreExtraHighlighting: Boolean = true) =\n        annotationFixture.checkHighlighting(text, ignoreExtraHighlighting)",
+  "protected fun checkInfo(@Language(\"Rust\") text: String) = annotationFixture.checkInfo(text)",
+  "protected fun checkWarnings(@Language(\"Rust\") text: String) = annotationFixture.checkWarnings(text)",
+  "protected fun checkErrors(@Language(\"Rust\") text: String) = annotationFixture.checkErrors(text)",
+  "protected fun checkByText(\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n    ) = annotationFixture.checkByText(text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)",
+  "protected fun checkFixByText(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        preview: Preview? = SamePreviewAsResult,\n    ) = annotationFixture.checkFixByText(fixName, before, after, checkWarn, checkInfo, checkWeakWarn, preview)",
+  "protected fun checkFixByTextWithoutHighlighting(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        preview: Preview? = SamePreviewAsResult,\n    ) = annotationFixture.checkFixByTextWithoutHighlighting(fixName, before, after, preview)",
+  "protected fun checkByFileTree(\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n        stubOnly: Boolean = true,\n    ) = annotationFixture.checkByFileTree(text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting, stubOnly)",
+  "protected fun checkFixByFileTree(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        stubOnly: Boolean = true,\n        preview: Preview? = SamePreviewAsResult,\n    ) = annotationFixture.checkFixByFileTree(fixName, before, after, checkWarn, checkInfo, checkWeakWarn, stubOnly, preview)",
+  "protected fun checkFixByFileTreeWithoutHighlighting(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        stubOnly: Boolean = true,\n        preview: Preview? = SamePreviewAsResult,\n    ) = annotationFixture.checkFixByFileTreeWithoutHighlighting(fixName, before, after, stubOnly, preview)",
+  "protected fun checkFixByTextWithLiveTemplate(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        toType: String,\n        @Language(\"Rust\") after: String,\n        fileName: String = \"main.rs\",\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false\n    ) {\n        checkByTextWithLiveTemplate(before, after.trimIndent(), toType, fileName) {\n            annotationFixture.checkFixPartial(fixName, before, checkWarn, checkInfo, checkWeakWarn)\n        }\n    }",
+  "protected fun checkFixIsUnavailable(\n        fixName: String,\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n    ) = annotationFixture.checkFixIsUnavailable(fixName, text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)",
+  "protected fun checkFixIsUnavailableByFileTree(\n        fixName: String,\n        @Language(\"Rust\") text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n        stubOnly: Boolean = true,\n    ) = annotationFixture.checkFixIsUnavailableByFileTree(fixName, text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting, stubOnly)",
+  "protected fun checkDontTouchAstInOtherFiles(@Language(\"Rust\") text: String, checkInfo: Boolean = false, filePath: String? = null) {\n        fileTreeFromText(text).create()\n        val testFilePath = filePath ?: \"main.rs\"\n        (myFixture as CodeInsightTestFixtureImpl) // meh\n            .setVirtualFileFilter { !it.path.endsWith(testFilePath) }\n\n        myFixture.configureFromTempProjectFile(testFilePath)\n        myFixture.testHighlighting(false, checkInfo, false)\n    }",
+  "protected fun checkByCodeFragment(\n        @Language(\"Rust\") context: String,\n        fragment: String,\n        fragmentConstructor: (Project, String, RsElement) -> RsCodeFragment,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false\n    ) {\n        InlineFile(context).withCaret()\n        val contextElement = myFixture.file.findElementAt(myFixture.caretOffset)?.parentOfType<RsElement>()!!\n        val codeFragment = fragmentConstructor(project, fragment, contextElement)\n        myFixture.configureFromExistingVirtualFile(codeFragment.virtualFile)\n        myFixture.testHighlighting(checkWarn, checkInfo, checkWeakWarn)\n    }",
+  "protected fun checkFixAvailableInSelectionOnly(\n        fixName: String,\n        @Language(\"Rust\") before: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n    ) = annotationFixture.checkFixAvailableInSelectionOnly(fixName, before, checkWarn, checkInfo, checkWeakWarn)"
+ ],
+ "properties": [
+  "protected lateinit var annotationFixture: RsAnnotationTestFixture<Unit>"
+ ]
+}

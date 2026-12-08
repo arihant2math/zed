@@ -1,0 +1,35 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsRustStructureModificationTrackerToolchainTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsRustStructureModificationTrackerToolchainTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test mod count incremented on project refresh",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "project.cargoProjects.refreshAllProjects",
+     "args": []
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "modTracker.modificationCount > oldCount"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test mod count incremented on project refresh`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() { }\n                \"\"\")\n            }\n        }.create()\n\n        val modTracker = project.rustStructureModificationTracker\n        val oldCount = modTracker.modificationCount\n        project.cargoProjects.refreshAllProjects()\n        check(modTracker.modificationCount > oldCount)\n    }"
+  }
+ ],
+ "helpers": []
+}

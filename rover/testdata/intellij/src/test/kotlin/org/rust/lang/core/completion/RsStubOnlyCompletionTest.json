@@ -1,0 +1,130 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsStubOnlyCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsStubOnlyCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub fn bar(a: i32, b: u8) {}\n    //- main.rs\n        mod foo;\n        use foo::b/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n        use foo::bar/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub const CONST: i32 = 0;\n    //- main.rs\n        mod foo;\n        use foo::C/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n        use foo::CONST/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct Struct(i32);\n    //- main.rs\n        mod foo;\n        use foo::S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n        use foo::Struct/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        pub struct S {\n            pub field: i32\n        }\n    //- main.rs\n        mod foo;\n        fn bar(s: foo::S) { s.f/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n        fn bar(s: foo::S) { s.field/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete all in extern crate in 'use' in crate root",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn foo() {}\n    //- main.rs\n        use test_package::/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_package::foo/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

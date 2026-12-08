@@ -1,0 +1,198 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/naming/RsFieldNamingInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints.naming",
+ "class": "RsFieldNamingInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsFieldNamingInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test enum variant fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum EnumVarFields {\n            Variant {\n                field_ok: u32,\n                <warning descr=\"Field `FieldFoo` should have a snake case name such as `field_foo`\">FieldFoo</warning>: u32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant fields suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        enum EnumVarFields {\n            Variant {\n                FieldFoo: u32\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant fields fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `field_foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum EnumToFix {\n            Test {\n                <warning descr=\"Field `FieldFoo` should have a snake case name such as `field_foo`\">Fi<caret>eldFoo</warning>: u32\n            }\n        }\n        fn enum_use() {\n            let mut a = EnumToFix::Test{ FieldFoo: 12 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum EnumToFix {\n            Test {\n                field_foo: u32\n            }\n        }\n        fn enum_use() {\n            let mut a = EnumToFix::Test{ field_foo: 12 };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            field_ok: u32,\n            <warning descr=\"Field `FieldFoo` should have a snake case name such as `field_foo`\">FieldFoo</warning>: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fields suppression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(non_snake_case)]\n        pub struct HoverParams {\n            pub textDocument: Document,\n            pub position: Position\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fields fix",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `is_deleted`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            <warning descr=\"Field `IsDeleted` should have a snake case name such as `is_deleted`\">IsDelete<caret>d</warning>: bool\n        }\n        fn struct_use() {\n            let a = Foo { IsDeleted: false };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            is_deleted: bool\n        }\n        fn struct_use() {\n            let a = Foo { is_deleted: false };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant field not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum EnumVarField {\n            Variant {\n                字段: u32\n            }\n        }\n        static 静态的: u32 = 12;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field not support case",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            字段: u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

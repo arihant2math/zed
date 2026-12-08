@@ -1,0 +1,98 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWrongGenericArgumentsOrderInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWrongGenericArgumentsOrderInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWrongGenericArgumentsOrderInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test mismatch (expr)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct SFoo<T>(T);\n        struct SBar<const N: i32>;\n        struct SBaz<'a>(&'a str);\n\n        trait TFoo<T> {}\n        trait TBar<const N: i32> {}\n        trait TBaz<'a> {}\n\n        fn foo<T>() {}\n        fn bar<const N: i32>() {}\n        fn baz<'a>() {}\n\n        impl<T> TFoo<T> for SFoo<T> {}\n        impl<const N: i32> TFoo<<error descr=\"Constant provided when a type was expected [E0747]\">N</error>> for SFoo<<error descr=\"Constant provided when a type was expected [E0747]\">N</error>> {}\n        impl<'a> TFoo<<error descr=\"Lifetime provided when a type was expected [E0747]\">'a</error>> for SFoo<<error descr=\"Lifetime provided when a type was expected [E0747]\">'a</error>> {}\n\n        impl<T> TBar<<error descr=\"Type provided when a constant was expected [E0747]\">T</error>> for SBar<<error descr=\"Type provided when a constant was expected [E0747]\">T</error>> {}\n        impl<const N: i32> TBar<N> for SBar<N> {}\n        impl<'a> TBar<<error descr=\"Lifetime provided when a constant was expected [E0747]\">'a</error>> for SBar<<error descr=\"Lifetime provided when a constant was expected [E0747]\">'a</error>> {}\n\n        impl<T> TBaz<T> for SBaz<T> {}\n        impl<const N: i32> TBaz<N> for SBaz<N> {}\n        impl<'a> TBaz<'a> for SBaz<'a> {}\n\n        fn test<'a, T, const N: i32>() {\n            foo::<T>();\n            foo::<<error descr=\"Constant provided when a type was expected [E0747]\">N</error>>();\n            foo::<<error descr=\"Lifetime provided when a type was expected [E0747]\">'a</error>>();\n\n            bar::<<error descr=\"Type provided when a constant was expected [E0747]\">T</error>>();\n            bar::<N>();\n            bar::<<error descr=\"Lifetime provided when a constant was expected [E0747]\">'a</error>>();\n\n            baz::<T>();\n            baz::<N>();\n            baz::<'a>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const argument ambiguity",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Enclose the expression in braces"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct N { f: i32 }\n        fn foo<const N: i32>() {\n            foo::<<error descr=\"Type provided when a constant was expected [E0747]\">N/*caret*/</error>>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct N { f: i32 }\n        fn foo<const N: i32>() {\n            foo::<{ N }>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path exprs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, const C: i32>() {}\n        const C1: i32 = 1;\n        const C2: bool = true;\n        struct S;\n\n        fn main() {\n            foo::<i32, 1>;\n            foo::<<error descr=\"Constant provided when a type was expected [E0747]\">1</error>, <error descr=\"Type provided when a constant was expected [E0747]\">i32</error>>;\n            foo::<S, C1>;\n            foo::<<error descr=\"Constant provided when a type was expected [E0747]\">C1</error>, <error descr=\"Type provided when a constant was expected [E0747]\">S</error>>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test func as const argrument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, const C: usize>;\n        fn foo() {}\n        fn main() { S::<<error descr=\"Constant provided when a type was expected [E0747]\">foo</error>, foo>; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,119 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsMacroExpandedFilterTest.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsMacroExpandedFilterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStructureViewToggleableActionTest",
+  "RsStructureViewTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test macro expanded filter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum Enum { One, Two }\n\n        macro_rules! foo {\n            () => {\n                pub struct Struct {\n                    field: bool,\n                }\n\n                pub trait Trait {\n                    fn func(&self);\n                }\n\n                impl Trait for Struct {\n                    fn func(&self) {}\n                }\n            };\n        }\n\n        foo! {}\n\n        struct Persistent;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | -Enum visibility=public\n        |  One visibility=none\n        |  Two visibility=none\n        | foo visibility=none\n        | -Struct visibility=public\n        |  field: bool visibility=private\n        | -Trait visibility=public\n        |  func() visibility=none\n        | -Trait for Struct visibility=none\n        |  func() visibility=none\n        | Persistent visibility=private\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | -Enum visibility=public\n        |  One visibility=none\n        |  Two visibility=none\n        | foo visibility=none\n        | Persistent visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsStructureViewToggleableActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter macro expanded nested functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! nested {\n            () => {\n                fn first() {\n                    pub fn second() {}\n\n                    pub struct Inner(bool);\n                }\n            };\n        }\n\n        nested!();\n\n        fn external() {\n            nested!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | nested visibility=none\n        | -first() visibility=private\n        |  second() visibility=public\n        |  Inner visibility=public\n        | -external() visibility=private\n        |  -first() visibility=private\n        |   second() visibility=public\n        |   Inner visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | nested visibility=none\n        | external() visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsStructureViewToggleableActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter on macro expanded type definitions has no effect",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! typemacro {\n            ($ t: ty) => {Option<$ t>};\n        }\n\n        type X = typemacro!(u64);\n\n        fn f(x: typemacro!(bool)) -> typemacro!(bool) { x }\n\n        trait Trait {\n            type T = typemacro!(bool);\n        }\n\n        struct Foo(typemacro!(bool));\n\n        impl Trait for Foo {\n            type T = typemacro!(bool);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | typemacro visibility=none\n        | X visibility=private\n        | f(typemacro!(bool)) -> typemacro!(bool) visibility=private\n        | -Trait visibility=private\n        |  T visibility=none\n        | Foo visibility=private\n        | -Trait for Foo visibility=none\n        |  T visibility=none\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | typemacro visibility=none\n        | X visibility=private\n        | f(typemacro!(bool)) -> typemacro!(bool) visibility=private\n        | -Trait visibility=private\n        |  T visibility=none\n        | Foo visibility=private\n        | -Trait for Foo visibility=none\n        |  T visibility=none\n    "
+      }
+     ],
+     "defined_in": "RsStructureViewToggleableActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro expanded expressions are always invisible",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! expr {\n            ($ b: expr) => {if $ b {\n                struct Foo;\n\n                2\n            } else {\n                pub trait Bar {}\n\n                3\n            }};\n        }\n\n        fn f(b: bool) {\n            let _x = expr!(b);\n        }\n\n        const C: u32 = {\n            expr!(true)\n        };\n\n        type Ty = [u8; expr!(false)];\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | expr visibility=none\n        | f(bool) visibility=private\n        | C: u32 visibility=private\n        | Ty visibility=private\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | expr visibility=none\n        | f(bool) visibility=private\n        | C: u32 visibility=private\n        | Ty visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsStructureViewToggleableActionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val actionId: String = RsMacroExpandedFilter.ID"
+ ]
+}

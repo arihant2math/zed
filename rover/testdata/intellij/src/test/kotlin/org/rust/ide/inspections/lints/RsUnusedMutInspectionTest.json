@@ -1,0 +1,568 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnusedMutInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnusedMutInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedMutInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test should annotate unused variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ f = 10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate if there is not mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let f = 10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate self methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { foo: bool }\n        impl Foo {\n            fn push(&mut self, test: i32) {\n            }\n        }\n        fn foo() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ t = 10;\n            let mut f = Foo { foo: true };\n            f.push(t);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate mutated fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { foo: bool }\n        fn foo(b: &mut bool) {}\n        fn bar() {\n            let mut f = Foo { foo: true };\n            foo(&mut f.foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should annotate mutated parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: i32) {\n            println!(\"{:?}\", i);\n        }\n\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ f = 10;\n            foo(f);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate mutated parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(i: &mut i32) {\n            *i = 20;\n        }\n\n        fn main() {\n            let mut f = 10;\n            foo(&mut f);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first mut and second not mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ f = 10;\n            let mut f = 10;\n            f = 20;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar(s: &mut (u8, u8)) {}\n\n        fn main() {\n            let mut a = 1u8;\n            let mut b = 2u8;\n            bar(&mut (a, b));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match arms",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = Some(20);\n            if let Some(ref mut b) = a { *b = 10; }\n\n            match a {\n                Some(ref mut b) => *b = 10,\n                None => {},\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate if macro after expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! assign { ($ i:ident) => { $ i = 20; } }\n\n        fn main() {\n            let mut w = 10;\n            assign!(w);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should annotate if macro before expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: &mut u32) { }\n\n        macro_rules! call_foo { () => { let mut w = 20; w = 20; } }\n\n        fn main() {\n            call_foo!();\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**//*caret*/ f = 10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove mut function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `mut`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(mut test: i32) {\n            test = 10;\n        }\n        fn foo2(/*weak_warning descr=\"Unused `mut`\"*//*caret*/mut/*weak_warning**/ test: i32) {\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(mut test: i32) {\n            test = 10;\n        }\n        fn foo2(test: i32) {\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove only unused mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `mut`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut f = 10;\n            f = 20;\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**//*caret*/ f = 10;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut f = 10;\n            f = 20;\n            let f = 10;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            let mut foo = || a = 20;\n            foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutation in macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! assign {\n            ($ i:ident = $ e:expr) => { $ i = $ e; };\n        }\n        fn main() {\n            let mut a = 1;\n            assign!(a = 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no mutation in macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! assign {\n            ($ i:ident = $ e:expr) => { $ i = $ e; };\n        }\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = 1;\n            let mut b = 2;\n            assign!(b = a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::format;\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = 1;\n            println!(\"{}\", a);\n            print!(\"{}\", a);\n            format!(\"{}\", a);\n            panic!(\"{}\", a)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test writeln macro argument",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Write as _;\n\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = \"test\";\n            let mut w = String::new();\n            writeln!(w, \"result: {}\", a).unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test write macro argument",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Write as _;\n\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = \"test\";\n            let mut w = String::new();\n            write!(w, \"result: {}\", a).unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = true;\n            assert!(a);\n            assert_eq!(a, true);\n            assert_ne!(a, false);\n            debug_assert!(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::format;\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = 1;\n            let mut b = vec![a];\n            b = vec![];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = 1;\n            dbg!(a);\n\n            let mut b = 2;\n            dbg!(b = 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test concat macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = 1;\n            concat!(a, \"5\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test env macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let /*weak_warning descr=\"Unused `mut`\"*/mut/*weak_warning**/ a = \"PATH\";\n            env!(a);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test asm macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::arch::asm;\n        fn main() {\n            let mut a: u64 = 4;\n            unsafe {\n                asm!(\n                    \"add {a}, 2\",\n                    a = inout(reg) a,\n                );\n            }\n            assert_eq!(a, 6);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate in comments",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n        struct A {}\n        impl A {\n            /// ## Example\n            /// ```rust\n            /// let mut a = 1;\n            /// ```\n            pub fn foo() {}\n        }\n        /*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not annotate allowed unused variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_mut)]\n        fn main() {\n            let mut f = 10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use error highlighting with deny unused_mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[deny(unused_mut)]\n        fn main() {\n            let /*error descr=\"Unused `mut`\"*/mut/*error**/ f = 10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,30 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsPsiFileInternalsTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsPsiFileInternalsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test setStubTree",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotNull",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsPsiFileInternals.setStubTreeMethod"
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

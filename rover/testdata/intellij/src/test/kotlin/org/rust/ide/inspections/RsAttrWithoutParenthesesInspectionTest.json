@@ -1,0 +1,184 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsAttrWithoutParenthesesInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsAttrWithoutParenthesesInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAttrWithoutParenthesesInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test allow without parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Malformed `allow` attribute input: missing parentheses\">allow</error>]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive without parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Malformed `derive` attribute input: missing parentheses\">derive</error>]\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test attribute without parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr with known attr item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[custom_attr(repr)]\n        struct Foo(i32);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test error in cfg attr items",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, <error descr=\"Malformed `repr` attribute input: missing parentheses\">repr</error>)]\n        struct Foo(u8);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #![<error descr=\"Malformed `warn` attribute input: missing parentheses\">warn</error>]\n            let x = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix repr without parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add parentheses to `repr`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Malformed `repr` attribute input: missing parentheses\">re/*caret*/pr</error>]\n        enum E {\n            V\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(/*caret*/)]\n        enum E {\n            V\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix allow without parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add parentheses to `allow`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[<error descr=\"Malformed `allow` attribute input: missing parentheses\">al/*caret*/low</error>]\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[allow(/*caret*/)]\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

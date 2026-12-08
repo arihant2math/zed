@@ -1,0 +1,244 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionLiteralSuffixAutoPopupTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionLiteralSuffixAutoPopupTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test popup is shown when typing literal suffix",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is shown when typing literal suffix`() = checkPopupIsShownAfterTyping(\"\"\"\n        fn main() {\n            let a = 5/*caret*/\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is shown when typing literal suffix for a negative number",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = -5/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is shown when typing literal suffix for a negative number`() = checkPopupIsShownAfterTyping(\"\"\"\n        fn main() {\n            let a = -5/*caret*/\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when typing variable name",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when typing variable name`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a/*caret*/\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when referencing a variable",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = non_existing_/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when referencing a variable`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a = non_existing_/*caret*/\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when typing in string literal",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"b/*caret*/\"\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when typing in string literal`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a = \"b/*caret*/\"\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when typing in not closed string literal",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"b/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when typing in not closed string literal`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a = \"b/*caret*/\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when typing in char literal",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'b/*caret*/'\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when typing in char literal`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a = 'b/*caret*/'\n        }\n    \"\"\", toType)"
+  },
+  {
+   "name": "test popup is not shown when typing in not closed char literal",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkPopupIsNotShownAfterTyping",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 'b/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "toType"
+      }
+     ],
+     "defined_in": "RsCompletionLiteralSuffixAutoPopupTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test popup is not shown when typing in not closed char literal`() = checkPopupIsNotShownAfterTyping(\"\"\"\n        fn main() {\n            let a = 'b/*caret*/\n        }\n    \"\"\", toType)"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        tester = CompletionAutoPopupTester(myFixture)\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        tester.runWithAutoPopupEnabled(testRunnable)\n    }",
+  "override fun runInDispatchThread(): Boolean = false",
+  "private fun checkPopupIsShownAfterTyping(@Language(\"Rust\") code: String, toType: String) {\n        configureAndType(code, toType)\n        assertNotNull(tester.lookup)\n    }",
+  "private fun checkPopupIsNotShownAfterTyping(@Language(\"Rust\") code: String, toType: String) {\n        configureAndType(code, toType)\n        assertNull(tester.lookup)\n    }",
+  "private fun configureAndType(code: String, toType: String) {\n        InlineFile(code).withCaret()\n        tester.typeWithPauses(toType)\n    }",
+  "@Parameterized.Parameters(name = \"char: {0}\")\n        @JvmStatic\n        fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(\"i\"),\n            arrayOf(\"u\"),\n            arrayOf(\"f\"),\n        )"
+ ],
+ "properties": [
+  "private lateinit var tester: CompletionAutoPopupTester"
+ ]
+}

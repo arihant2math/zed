@@ -1,0 +1,334 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoCrateDocLineMarkerProviderTest.kt",
+ "package": "org.rust.toml",
+ "class": "CargoCrateDocLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test standard version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        base64 = \"0.8.0\"  # - Open documentation for `base64@^0.8.0`\n\n        [target.'cfg(unix)'.dependencies]\n        base64 = \"0.8.0\"  # - Open documentation for `base64@^0.8.0`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/base64/%5E0.8.0"
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/base64/%5E0.8.0"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test platform specific",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(unix)'.dependencies]\n        base64 = \"0.8.0\"  # - Open documentation for `base64@^0.8.0`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/base64/%5E0.8.0"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standard detailed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        jquery = { version = \"1.0.2\", optional = true }  # - Open documentation for `jquery@^1.0.2`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/jquery/%5E1.0.2"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standard dev",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dev-dependencies]\n        libc = \"0.2.33\"  # - Open documentation for `libc@^0.2.33`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/libc/%5E0.2.33"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standard build",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [build-dependencies]\n        libc = \"0.2.33\"  # - Open documentation for `libc@^0.2.33`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/libc/%5E0.2.33"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test specific crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.clap]  # - Open documentation for `clap@^2.27.1`\n        version = \"2.27.1\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/clap/%5E2.27.1"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no link to doc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        hello_utils = { path = \"hello_utils\" }\n    "
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test renamed dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        config_rs = { package = \"config\", version = \"0.9\" }  # - Open documentation for `config@^0.9`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/config/%5E0.9"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unescape string literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        serde = '1.0.104'  # - Open documentation for `serde@^1.0.104`\n        serde_json = { version = '''1.0.104''' }  # - Open documentation for `serde_json@^1.0.104`\n        serde_yaml_rs = { package = 'serde_yaml', version = '''0.8.11''' }  # - Open documentation for `serde_yaml@^0.8.11`\n        serde_derive_rs = { package = \"serde\\u005Fderive\", version =\"1\\u002E0\\u002E104\" }  # - Open documentation for `serde_derive@^1.0.104`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/serde/%5E1.0.104"
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/serde_json/%5E1.0.104"
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/serde_yaml/%5E0.8.11"
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/serde_derive/%5E1.0.104"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        base64 = \"\"  # - Open documentation for `base64@*`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/base64/*"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exact version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        base64 = \"=0.8.0\"  # - Open documentation for `base64@=0.8.0`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/base64/%3D0.8.0"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test quoted crate name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        \"foo\" = \"1\" # - Open documentation for `foo@^1`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://docs.rs/foo/%5E1"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid crate name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        a.b = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom url",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doCustomUrlTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        base64 = \"0.8.0\"  # - Open documentation for `base64@^0.8.0`\n    "
+      },
+      {
+       "kind": "string",
+       "value": "https://foo.bar"
+      },
+      {
+       "kind": "string",
+       "value": "https://foo.bar/base64/%5E0.8.0"
+      }
+     ],
+     "defined_in": "CargoCrateDocLineMarkerProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Toml\") source: String, vararg expectedUrls: String) {\n        doTestByText(source)\n\n        val launcher = MockBrowserLauncher()\n        launcher.replaceService(testRootDisposable)\n\n        @Suppress(\"UNCHECKED_CAST\")\n        val markers = DaemonCodeAnalyzerImpl.getLineMarkers(myFixture.editor.document, project) as List<LineMarkerInfo<PsiElement>>\n\n        val actualUrls = mutableListOf<String>()\n        for (marker in markers) {\n            marker.invokeNavigationHandler(marker.element)\n            actualUrls += launcher.lastUrl!!\n        }\n        assertEquals(expectedUrls.toList(), actualUrls)\n    }",
+  "private fun doCustomUrlTest(@Language(\"Toml\") source: String, docBaseUrl: String, vararg expectedUrls: String) {\n        withExternalDocumentationBaseUrl(docBaseUrl) {\n            doTest(source, *expectedUrls)\n        }\n    }"
+ ]
+}

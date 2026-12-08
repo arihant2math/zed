@@ -1,0 +1,33 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/console/RsConsoleCompletionTestFixture.kt",
+ "package": "org.rust.ide.console",
+ "class": "RsConsoleCompletionTestFixture",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestFixtureBase",
+  "BaseFixture"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "fixture"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun prepare(code: Before) {\n        val (previousCommands, lastCommand) = code\n\n        // create main.rs file, which will be used as crate root\n        InlineFile(myFixture, \"\", \"main.rs\")\n\n        InlineFile(myFixture, lastCommand.trimIndent(), RsConsoleView.VIRTUAL_FILE_NAME).withCaret()\n        val codeFragment = myFixture.file as RsReplCodeFragment\n        codeFragment.setContext(myFixture.project, previousCommands.map { it.trimIndent() })\n        assertNotNull(codeFragment.crateRoot)\n    }",
+  "private fun RsReplCodeFragment.setContext(project: Project, previousCommands: List<String>) {\n        val codeFragmentContext = RsConsoleCodeFragmentContext(this)\n        for (command in previousCommands) {\n            val codeFragment = createReplCodeFragment(project, command)\n            val oneCommandContext = RsConsoleOneCommandContext(codeFragment)\n            codeFragmentContext.addToContext(oneCommandContext)\n        }\n        codeFragmentContext.updateContext(project, this)\n    }",
+  "private fun createReplCodeFragment(project: Project, text: String): RsReplCodeFragment {\n        val virtualFile = LightVirtualFile(RsConsoleView.VIRTUAL_FILE_NAME, RsLanguage, text)\n        val viewProvider = SingleRootFileViewProvider(PsiManager.getInstance(project), virtualFile, false)\n        return RustParserDefinition().createFile(viewProvider) as RsReplCodeFragment\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsConsoleCompletionTestFixture.Before",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

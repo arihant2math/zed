@@ -1,0 +1,2370 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsChangeSignatureTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsChangeSignatureTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable if a parameter is cfg-disabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(#[cfg(not(intellij_rust))] a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Cannot perform refactoring.\nCannot change signature of function with cfg-disabled parameters"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable inside function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "The caret should be positioned at a function or method"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on unresolved function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar(a: u32) {}\n        fn baz() {\n            bar(foo(/*caret*/));\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "The caret should be positioned at a function or method"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test available if a parameter is cfg-enabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(#[cfg(intellij_rust)] a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar(#[cfg(intellij_rust)] a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockAdditionalCfgOptions(\"intellij_rust\")\n    fun `test available if a parameter is cfg-enabled`() = doTest(\"\"\"\n        fn foo/*caret*/(#[cfg(intellij_rust)] a: u32) {}\n    \"\"\", \"\"\"\n        fn bar(#[cfg(intellij_rust)] a: u32) {}\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test do not change anything",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async unsafe fn foo/*caret*/(a: u32, b: bool) -> u32 { 0 }\n        fn bar() {\n            unsafe { foo(1, true); }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async unsafe fn foo(a: u32, b: bool) -> u32 { 0 }\n        fn bar() {\n            unsafe { foo(1, true); }\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{}"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not change anything`() = doTest(\"\"\"\n        async unsafe fn foo/*caret*/(a: u32, b: bool) -> u32 { 0 }\n        fn bar() {\n            unsafe { foo(1, true); }\n        }\n    \"\"\", \"\"\"\n        async unsafe fn foo(a: u32, b: bool) -> u32 { 0 }\n        fn bar() {\n            unsafe { foo(1, true); }\n        }\n    \"\"\") {}"
+  },
+  {
+   "name": "test do not change anything 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct Struct {}\n        }\n\n        fn func/*caret*/(a: inner::Struct) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct Struct {}\n        }\n\n        fn func(a: inner::Struct) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{}"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not change anything 2`() = doTest(\"\"\"\n        mod inner {\n            pub struct Struct {}\n        }\n\n        fn func/*caret*/(a: inner::Struct) {}\n    \"\"\", \"\"\"\n        mod inner {\n            pub struct Struct {}\n        }\n\n        fn func(a: inner::Struct) {}\n    \"\"\") {}"
+  },
+  {
+   "name": "test rename function reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n        fn id<T>(t: T) {}\n\n        fn baz() {\n            id(foo)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar/*caret*/() {}\n        fn id<T>(t: T) {}\n\n        fn baz() {\n            id(bar)\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function reference`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n        fn id<T>(t: T) {}\n\n        fn baz() {\n            id(foo)\n        }\n    \"\"\", \"\"\"\n        fn bar/*caret*/() {}\n        fn id<T>(t: T) {}\n\n        fn baz() {\n            id(bar)\n        }\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test rename function import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub fn foo/*caret*/() {}\n        }\n        use bar::{foo};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub fn baz/*caret*/() {}\n        }\n        use bar::{baz};\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"baz\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function import`() = doTest(\"\"\"\n        mod bar {\n            pub fn foo/*caret*/() {}\n        }\n        use bar::{foo};\n    \"\"\", \"\"\"\n        mod bar {\n            pub fn baz/*caret*/() {}\n        }\n        use bar::{baz};\n    \"\"\") {\n        name = \"baz\"\n    }"
+  },
+  {
+   "name": "test rename function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        fn bar() {}\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test rename function change usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n        fn test() {\n            foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn test() {\n            bar()\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function change usage`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n        fn test() {\n            foo()\n        }\n    \"\"\", \"\"\"\n        fn bar() {}\n        fn test() {\n            bar()\n        }\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test rename function change complex path usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn foo/*caret*/() {}\n        }\n        fn test() {\n            inner::foo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn bar() {}\n        }\n        fn test() {\n            inner::bar()\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename function change complex path usage`() = doTest(\"\"\"\n        mod inner {\n            pub fn foo/*caret*/() {}\n        }\n        fn test() {\n            inner::foo()\n        }\n    \"\"\", \"\"\"\n        mod inner {\n            pub fn bar() {}\n        }\n        fn test() {\n            inner::bar()\n        }\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test rename method change usage",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n\n        fn test(s: S) {\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n\n        fn test(s: S) {\n            s.bar();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename method change usage`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n\n        fn test(s: S) {\n            s.foo();\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n\n        fn test(s: S) {\n            s.bar();\n        }\n    \"\"\") {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test change visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = createVisibility(\"pub(crate)\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change visibility`() = doTest(\"\"\"\n        pub fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        pub(crate) fn foo() {}\n    \"\"\") {\n        visibility = createVisibility(\"pub(crate)\")\n    }"
+  },
+  {
+   "name": "test remove visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = null\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove visibility`() = doTest(\"\"\"\n        pub fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        fn foo() {}\n    \"\"\") {\n        visibility = null\n    }"
+  },
+  {
+   "name": "test add visibility with attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[attr]\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = createVisibility(\"pub\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add visibility with attribute`() = doTest(\"\"\"\n        #[attr]\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        #[attr]\n        pub fn foo() {}\n    \"\"\") {\n        visibility = createVisibility(\"pub\")\n    }"
+  },
+  {
+   "name": "test add visibility with comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // comment\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // comment\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = createVisibility(\"pub\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add visibility with comment`() = doTest(\"\"\"\n        // comment\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        // comment\n        pub fn foo() {}\n    \"\"\") {\n        visibility = createVisibility(\"pub\")\n    }"
+  },
+  {
+   "name": "test add visibility with attribute and comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // comment\n        #[attr]\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        // comment\n        #[attr]\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = createVisibility(\"pub\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add visibility with attribute and comment`() = doTest(\"\"\"\n        // comment\n        #[attr]\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        // comment\n        #[attr]\n        pub fn foo() {}\n    \"\"\") {\n        visibility = createVisibility(\"pub\")\n    }"
+  },
+  {
+   "name": "test change return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() -> i32 { 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u32 { 0 }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change return type`() = doTest(\"\"\"\n        fn foo/*caret*/() -> i32 { 0 }\n    \"\"\", \"\"\"\n        fn foo() -> u32 { 0 }\n    \"\"\") {\n        returnTypeDisplay = createType(\"u32\")\n    }"
+  },
+  {
+   "name": "test change return type lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b>/*caret*/(a: &'a u32, b: &'b u32) -> &'a i32 { 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b>(a: &'a u32, b: &'b u32) -> &'b i32 { 0 }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"&'b i32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change return type lifetime`() = doTest(\"\"\"\n        fn foo<'a, 'b>/*caret*/(a: &'a u32, b: &'b u32) -> &'a i32 { 0 }\n    \"\"\", \"\"\"\n        fn foo<'a, 'b>(a: &'a u32, b: &'b u32) -> &'b i32 { 0 }\n    \"\"\") {\n        returnTypeDisplay = createType(\"&'b i32\")\n    }"
+  },
+  {
+   "name": "test add return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u32 {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add return type`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        fn foo() -> u32 {}\n    \"\"\") {\n        returnTypeDisplay = createType(\"u32\")\n    }"
+  },
+  {
+   "name": "test add return type with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/<'a>(a: &'a u32) { a }\n                          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/<'a>(a: &'a u32) -> &'a u32 { a }\n                          //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"&'a u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add return type with lifetime`() = doTest(\"\"\"\n        fn foo/*caret*/<'a>(a: &'a u32) { a }\n                          //^\n    \"\"\", \"\"\"\n        fn foo/*caret*/<'a>(a: &'a u32) -> &'a u32 { a }\n                          //^\n    \"\"\") {\n        returnTypeDisplay = createType(\"&'a u32\")\n    }"
+  },
+  {
+   "name": "test add return type with default type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(s: S<bool>) { unimplemented!() }\n                      //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(s: S<bool>) -> S<bool> { unimplemented!() }\n                      //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val parameter = findElementInEditor<RsValueParameter>()\n        returnTypeDisplay = parameter.typeReference!!\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add return type with default type arguments`() = doTest(\"\"\"\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(s: S<bool>) { unimplemented!() }\n                      //^\n    \"\"\", \"\"\"\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(s: S<bool>) -> S<bool> { unimplemented!() }\n                      //^\n    \"\"\") {\n        val parameter = findElementInEditor<RsValueParameter>()\n        returnTypeDisplay = parameter.typeReference!!\n    }"
+  },
+  {
+   "name": "test remove return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() -> u32 { 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { 0 }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"()\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove return type`() = doTest(\"\"\"\n        fn foo/*caret*/() -> u32 { 0 }\n    \"\"\", \"\"\"\n        fn foo() { 0 }\n    \"\"\") {\n        returnTypeDisplay = createType(\"()\")\n    }"
+  },
+  {
+   "name": "test remove return type without block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo/*caret*/() -> i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo() -> u32;\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = createType(\"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove return type without block`() = doTest(\"\"\"\n        trait Trait {\n            fn foo/*caret*/() -> i32;\n        }\n    \"\"\", \"\"\"\n        trait Trait {\n            fn foo() -> u32;\n        }\n    \"\"\") {\n        returnTypeDisplay = createType(\"u32\")\n    }"
+  },
+  {
+   "name": "test remove only parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let c = a;\n        }\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeAt(0)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove only parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0);\n        }\n    \"\"\", \"\"\"\n        fn foo() {\n            let c = a;\n        }\n        fn bar() {\n            foo();\n        }\n    \"\"\") {\n        parameters.removeAt(0)\n    }"
+  },
+  {
+   "name": "test remove first parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(1);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeAt(0)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove first parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(1);\n        }\n    \"\"\") {\n        parameters.removeAt(0)\n    }"
+  },
+  {
+   "name": "test remove middle parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, c: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 2);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeAt(1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove middle parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, c: u32) {\n            let c = a;\n        }\n        fn bar() {\n            foo(0, 2);\n        }\n    \"\"\") {\n        parameters.removeAt(1)\n    }"
+  },
+  {
+   "name": "test remove last parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeLast()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove last parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    \"\"\") {\n        parameters.removeLast()\n    }"
+  },
+  {
+   "name": "test remove last parameter (multiline)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(\n            a: u32,\n            b: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                1\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeLast()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove last parameter (multiline)`() = doTest(\"\"\"\n        fn foo/*caret*/(\n            a: u32,\n            b: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                1\n            );\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    \"\"\") {\n        parameters.removeLast()\n    }"
+  },
+  {
+   "name": "test remove last method parameter (multiline)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(\n                &self,\n                a: u32,\n            ) {}\n        }\n        fn bar(s: S) {\n            s.foo(\n                0,\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeLast()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove last method parameter (multiline)`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(\n                &self,\n                a: u32,\n            ) {}\n        }\n        fn bar(s: S) {\n            s.foo(\n                0,\n            );\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    \"\"\") {\n        parameters.removeLast()\n    }"
+  },
+  {
+   "name": "test remove parameter trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32,) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeLast()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove parameter trailing comma`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32,) {}\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n    \"\"\") {\n        parameters.removeLast()\n    }"
+  },
+  {
+   "name": "test remove method parameter trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32,) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeLast()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove method parameter trailing comma`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32,) {}\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n    \"\"\") {\n        parameters.removeLast()\n    }"
+  },
+  {
+   "name": "test remove last parameter trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32,) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.clear()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove last parameter trailing comma`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32,) {}\n    \"\"\", \"\"\"\n        fn foo() {}\n    \"\"\") {\n        parameters.clear()\n    }"
+  },
+  {
+   "name": "test remove last method parameter trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32,) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.clear()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove last method parameter trailing comma`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32,) {}\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n    \"\"\") {\n        parameters.clear()\n    }"
+  },
+  {
+   "name": "test add only parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add only parameter`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n        fn bar() {\n            foo();\n        }\n    \"\"\") {\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test add last parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"b\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add last parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, );\n        }\n    \"\"\") {\n        parameters.add(parameter(\"b\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test add parameter in the middle (multiline)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(\n            a: u32,\n            c: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                1,\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            a: u32,\n            b: u32,\n            c: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                ,\n                1,\n            );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(1, parameter(\"b\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add parameter in the middle (multiline)`() = doTest(\"\"\"\n        fn foo/*caret*/(\n            a: u32,\n            c: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                1,\n            );\n        }\n    \"\"\", \"\"\"\n        fn foo(\n            a: u32,\n            b: u32,\n            c: u32,\n        ) {}\n        fn bar() {\n            foo(\n                0,\n                ,\n                1,\n            );\n        }\n    \"\"\") {\n        parameters.add(1, parameter(\"b\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test add multiple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, , );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"b\", \"u32\"))\n        parameters.add(parameter(\"c\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add multiple parameters`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, , );\n        }\n    \"\"\") {\n        parameters.add(parameter(\"b\", \"u32\"))\n        parameters.add(parameter(\"c\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test add parameter with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/<'a>(a: &'a u32) {}\n                          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/<'a>(a: &'a u32, b: &'a u32) {}\n                          //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val parameter = findElementInEditor<RsValueParameter>()\n        parameters.add(parameter(\"b\", parameter.typeReference!!))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add parameter with lifetime`() = doTest(\"\"\"\n        fn foo/*caret*/<'a>(a: &'a u32) {}\n                          //^\n    \"\"\", \"\"\"\n        fn foo/*caret*/<'a>(a: &'a u32, b: &'a u32) {}\n                          //^\n    \"\"\") {\n        val parameter = findElementInEditor<RsValueParameter>()\n        parameters.add(parameter(\"b\", parameter.typeReference!!))\n    }"
+  },
+  {
+   "name": "test add parameter with default type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(a: S<bool>) { unimplemented!() }\n                      //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(a: S<bool>, b: S<bool>) { unimplemented!() }\n                      //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val parameter = findElementInEditor<RsValueParameter>()\n        parameters.add(parameter(\"b\", parameter.typeReference!!))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add parameter with default type arguments`() = doTest(\"\"\"\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(a: S<bool>) { unimplemented!() }\n                      //^\n    \"\"\", \"\"\"\n        struct S<T, R=u32>(T, R);\n        fn foo/*caret*/(a: S<bool>, b: S<bool>) { unimplemented!() }\n                      //^\n    \"\"\") {\n        val parameter = findElementInEditor<RsValueParameter>()\n        parameters.add(parameter(\"b\", parameter.typeReference!!))\n    }"
+  },
+  {
+   "name": "test add parameter to method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add parameter to method`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo();\n        }\n    \"\"\") {\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test add only parameter with default value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(10);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"a\", \"u32\", defaultValue = createExpr(\"10\")))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add only parameter with default value`() = doTest(\"\"\"\n        fn foo/*caret*/() {}\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n        fn bar() {\n            foo(10);\n        }\n    \"\"\") {\n        parameters.add(parameter(\"a\", \"u32\", defaultValue = createExpr(\"10\")))\n    }"
+  },
+  {
+   "name": "test add last parameter with default value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 10);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"b\", \"u32\", defaultValue = createExpr(\"10\")))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add last parameter with default value`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(0);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 10);\n        }\n    \"\"\") {\n        parameters.add(parameter(\"b\", \"u32\", defaultValue = createExpr(\"10\")))\n    }"
+  },
+  {
+   "name": "test import default value type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S(u32);\n            pub fn bar/*caret*/(a: u32) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::S;\n\n        mod foo {\n            pub struct S(u32);\n            pub fn bar(a: u32, b: S) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0, S(1));\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"b\", \"S\", defaultValue = createExprWithContext(\"S(1)\", function)))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import default value type`() = doTest(\"\"\"\n        mod foo {\n            pub struct S(u32);\n            pub fn bar/*caret*/(a: u32) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0);\n        }\n    \"\"\", \"\"\"\n        use crate::foo::S;\n\n        mod foo {\n            pub struct S(u32);\n            pub fn bar(a: u32, b: S) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0, S(1));\n        }\n    \"\"\") {\n        parameters.add(parameter(\"b\", \"S\", defaultValue = createExprWithContext(\"S(1)\", function)))\n    }"
+  },
+  {
+   "name": "test don't import default value type from current module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar/*caret*/() {}\n        }\n\n        const S: i32 = 0;\n            //^\n        fn baz() {\n            foo::bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar(a: i32) {}\n        }\n\n        const S: i32 = 0;\n            //^\n        fn baz() {\n            foo::bar(S);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val defaultValue = createExprWithContext(\"S\", findElementInEditor<RsConstant>())\n        parameters.add(parameter(\"a\", \"i32\", defaultValue))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't import default value type from current module`() = doTest(\"\"\"\n        mod foo {\n            pub fn bar/*caret*/() {}\n        }\n\n        const S: i32 = 0;\n            //^\n        fn baz() {\n            foo::bar();\n        }\n    \"\"\", \"\"\"\n        mod foo {\n            pub fn bar(a: i32) {}\n        }\n\n        const S: i32 = 0;\n            //^\n        fn baz() {\n            foo::bar(S);\n        }\n    \"\"\") {\n        val defaultValue = createExprWithContext(\"S\", findElementInEditor<RsConstant>())\n        parameters.add(parameter(\"a\", \"i32\", defaultValue))\n    }"
+  },
+  {
+   "name": "test import default value type inside path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub enum Option<T> {\n                Some(T),\n                None\n            }\n\n            pub struct S1<T>(pub Option<T>);\n            pub struct S2;\n            pub fn bar/*caret*/(a: u32) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::{Option, S1, S2};\n\n        mod foo {\n            pub enum Option<T> {\n                Some(T),\n                None\n            }\n\n            pub struct S1<T>(pub Option<T>);\n            pub struct S2;\n            pub fn bar/*caret*/(a: u32, b: S1<S2>) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0, S1::<S2>(Option::None));\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"b\", \"S1<S2>\", defaultValue = createExprWithContext(\"S1::<S2>(Option::None)\", function)))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import default value type inside path`() = doTest(\"\"\"\n        mod foo {\n            pub enum Option<T> {\n                Some(T),\n                None\n            }\n\n            pub struct S1<T>(pub Option<T>);\n            pub struct S2;\n            pub fn bar/*caret*/(a: u32) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0);\n        }\n    \"\"\", \"\"\"\n        use crate::foo::{Option, S1, S2};\n\n        mod foo {\n            pub enum Option<T> {\n                Some(T),\n                None\n            }\n\n            pub struct S1<T>(pub Option<T>);\n            pub struct S2;\n            pub fn bar/*caret*/(a: u32, b: S1<S2>) {}\n                 //^\n        }\n\n        fn baz() {\n            foo::bar(0, S1::<S2>(Option::None));\n        }\n    \"\"\") {\n        parameters.add(parameter(\"b\", \"S1<S2>\", defaultValue = createExprWithContext(\"S1::<S2>(Option::None)\", function)))\n    }"
+  },
+  {
+   "name": "test swap parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(1, 0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap parameters`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(1, 0);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n    }"
+  },
+  {
+   "name": "test swap method parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32, a: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo(1, 0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap method parameters`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32, a: u32) {}\n        }\n        fn bar(s: S) {\n            s.foo(1, 0);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n    }"
+  },
+  {
+   "name": "test remove only method parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.clear()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove only method parameter`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0);\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s);\n        }\n    \"\"\") {\n        parameters.clear()\n    }"
+  },
+  {
+   "name": "test swap method parameters UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 1, 0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap method parameters UFCS`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0, 1);\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 1, 0);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n    }"
+  },
+  {
+   "name": "test add method parameter UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add method parameter UFCS`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s);\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, );\n        }\n    \"\"\") {\n        parameters.add(parameter(\"a\", \"u32\"))\n    }"
+  },
+  {
+   "name": "test delete method parameter UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 1);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.removeAt(0)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test delete method parameter UFCS`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, a: u32, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 0, 1);\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo/*caret*/(&self, b: u32) {}\n        }\n        fn bar(s: S) {\n            S::foo(&s, 1);\n        }\n    \"\"\") {\n        parameters.removeAt(0)\n    }"
+  },
+  {
+   "name": "test swap parameters with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/( /*a0*/ a /*a1*/ : u32 /*a2*/ , /*b0*/ b: u32 /*b1*/ ) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*b0*/ b: u32 /*b1*/, /*a0*/ a /*a1*/ : u32 /*a2*/) {}\n        fn bar() {\n            foo(1, 0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap parameters with comments`() = doTest(\"\"\"\n        fn foo/*caret*/( /*a0*/ a /*a1*/ : u32 /*a2*/ , /*b0*/ b: u32 /*b1*/ ) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(/*b0*/ b: u32 /*b1*/, /*a0*/ a /*a1*/ : u32 /*a2*/) {}\n        fn bar() {\n            foo(1, 0);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n    }"
+  },
+  {
+   "name": "test swap arguments with comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo( /*a0*/ 0 /*a1*/  /*a2*/ , /*b0*/ 1 /*b1*/ );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(/*b0*/ 1 /*b1*/, /*a0*/ 0 /*a1*/  /*a2*/);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap arguments with comments`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo( /*a0*/ 0 /*a1*/  /*a2*/ , /*b0*/ 1 /*b1*/ );\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(/*b0*/ 1 /*b1*/, /*a0*/ 0 /*a1*/  /*a2*/);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n    }"
+  },
+  {
+   "name": "test multiple move",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, c: u32, a: u32) {}\n        fn bar() {\n            foo(1, 2, 0);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n        swapParameters(1, 2)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multiple move`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, c: u32, a: u32) {}\n        fn bar() {\n            foo(1, 2, 0);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n        swapParameters(1, 2)\n    }"
+  },
+  {
+   "name": "test swap back",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        swapParameters(0, 1)\n        swapParameters(1, 0)\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap back`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: u32, c: u32) {}\n        fn bar() {\n            foo(0, 1, 2);\n        }\n    \"\"\") {\n        swapParameters(0, 1)\n        swapParameters(1, 0)\n    }"
+  },
+  {
+   "name": "test move and add parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(1, );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0] = parameters[1]\n        parameters[1] = parameter(\"a\", \"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test move and add parameter`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32, b: u32) {}\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, a: u32) {}\n        fn bar() {\n            foo(1, );\n        }\n    \"\"\") {\n        parameters[0] = parameters[1]\n        parameters[1] = parameter(\"a\", \"u32\")\n    }"
+  },
+  {
+   "name": "test rename parameter ident with ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {\n            let _ = a;\n            let _ = a + 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32) {\n            let _ = b;\n            let _ = b + 1;\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0].patText = \"b\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename parameter ident with ident`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {\n            let _ = a;\n            let _ = a + 1;\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32) {\n            let _ = b;\n            let _ = b + 1;\n        }\n    \"\"\") {\n        parameters[0].patText = \"b\"\n    }"
+  },
+  {
+   "name": "test rename parameter complex pat with ident",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/((a, b): (u32, u32)) {\n            let _ = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: (u32, u32)) {\n            let _ = a;\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0].patText = \"x\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename parameter complex pat with ident`() = doTest(\"\"\"\n        fn foo/*caret*/((a, b): (u32, u32)) {\n            let _ = a;\n        }\n    \"\"\", \"\"\"\n        fn foo(x: (u32, u32)) {\n            let _ = a;\n        }\n    \"\"\") {\n        parameters[0].patText = \"x\"\n    }"
+  },
+  {
+   "name": "test rename parameter ident with complex pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: (u32, u32)) {\n            let _ = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo((x, y): (u32, u32)) {\n            let _ = a;\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0].patText = \"(x, y)\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename parameter ident with complex pat`() = doTest(\"\"\"\n        fn foo/*caret*/(a: (u32, u32)) {\n            let _ = a;\n        }\n    \"\"\", \"\"\"\n        fn foo((x, y): (u32, u32)) {\n            let _ = a;\n        }\n    \"\"\") {\n        parameters[0].patText = \"(x, y)\"\n    }"
+  },
+  {
+   "name": "test change parameter type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: i32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0].type = createParamType(\"i32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change parameter type`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        fn foo(a: i32) {}\n    \"\"\") {\n        parameters[0].type = createParamType(\"i32\")\n    }"
+  },
+  {
+   "name": "test wrong argument count",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(1, 2, 3)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            foo(1, 2, 3)\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.clear()\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test wrong argument count`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n        fn bar() {\n            foo(1, 2, 3)\n        }\n    \"\"\", \"\"\"\n        fn foo() {}\n        fn bar() {\n            foo(1, 2, 3)\n        }\n    \"\"\") {\n        parameters.clear()\n    }"
+  },
+  {
+   "name": "test add async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        async fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        isAsync = true\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add async`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        async fn foo(a: u32) {}\n    \"\"\") {\n        isAsync = true\n    }"
+  },
+  {
+   "name": "test remove async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        isAsync = false\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove async`() = doTest(\"\"\"\n        async fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n    \"\"\") {\n        isAsync = false\n    }"
+  },
+  {
+   "name": "test add unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        isUnsafe = true\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add unsafe`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        unsafe fn foo(a: u32) {}\n    \"\"\") {\n        isUnsafe = true\n    }"
+  },
+  {
+   "name": "test remove unsafe",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        isUnsafe = false\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove unsafe`() = doTest(\"\"\"\n        unsafe fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n    \"\"\") {\n        isUnsafe = false\n    }"
+  },
+  {
+   "name": "test add async unsafe and visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub async unsafe fn foo(a: u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        isAsync = true\n        isUnsafe = true\n        visibility = createVisibility(\"pub\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add async unsafe and visibility`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n    \"\"\", \"\"\"\n        pub async unsafe fn foo(a: u32) {}\n    \"\"\") {\n        isAsync = true\n        isUnsafe = true\n        visibility = createVisibility(\"pub\")\n    }"
+  },
+  {
+   "name": "test import return type in different module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/() -> S {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = referToType(\"S\", findElementInEditor<RsStructItem>())\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import return type in different module`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/() {}\n        }\n    \"\"\", \"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/() -> S {}\n        }\n    \"\"\") {\n        returnTypeDisplay = referToType(\"S\", findElementInEditor<RsStructItem>())\n    }"
+  },
+  {
+   "name": "test don't import return type when used absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        mod bar {\n            fn func/*caret*/() {}\n        }    //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n        mod bar {\n            fn func/*caret*/() -> crate::foo::S {}\n        }    //^\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        returnTypeDisplay = referToType(\"crate::foo::S\", findElementInEditor<RsFunction>())\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't import return type when used absolute path`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n        }\n        mod bar {\n            fn func/*caret*/() {}\n        }    //^\n    \"\"\", \"\"\"\n        mod foo {\n            pub struct S;\n        }\n        mod bar {\n            fn func/*caret*/() -> crate::foo::S {}\n        }    //^\n    \"\"\") {\n        returnTypeDisplay = referToType(\"crate::foo::S\", findElementInEditor<RsFunction>())\n    }"
+  },
+  {
+   "name": "test import new parameter type in different module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/(s: S) {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"s\", referToType(\"S\", findElementInEditor<RsStructItem>())))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import new parameter type in different module`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/() {}\n        }\n    \"\"\", \"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/(s: S) {}\n        }\n    \"\"\") {\n        parameters.add(parameter(\"s\", referToType(\"S\", findElementInEditor<RsStructItem>())))\n    }"
+  },
+  {
+   "name": "test import changed parameter type in different module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/(s: u32) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/(s: S) {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters[0].type = ParameterProperty.Valid(referToType(\"S\", findElementInEditor<RsStructItem>()))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import changed parameter type in different module`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            fn baz/*caret*/(s: u32) {}\n        }\n    \"\"\", \"\"\"\n        mod foo {\n            pub struct S;\n                     //^\n        }\n        mod bar {\n            use crate::foo::S;\n\n            fn baz/*caret*/(s: S) {}\n        }\n    \"\"\") {\n        parameters[0].type = ParameterProperty.Valid(referToType(\"S\", findElementInEditor<RsStructItem>()))\n    }"
+  },
+  {
+   "name": "test name conflict module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The name bar conflicts with an existing item in main.rs (in test_package)"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test name conflict module`() = checkConflicts(\"\"\"\n        fn foo/*caret*/() {}\n        fn bar() {}\n    \"\"\", setOf(\"The name bar conflicts with an existing item in main.rs (in test_package)\")) {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test name conflict impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo/*caret*/() {}\n            fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The name bar conflicts with an existing item in impl S (in test_package)"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test name conflict impl`() = checkConflicts(\"\"\"\n        struct S;\n\n        impl S {\n            fn foo/*caret*/() {}\n            fn bar() {}\n        }\n    \"\"\", setOf(\"The name bar conflicts with an existing item in impl S (in test_package)\")) {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test name conflict trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait {\n            fn foo/*caret*/();\n            fn bar();\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The name bar conflicts with an existing item in Trait (in test_package)"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test name conflict trait`() = checkConflicts(\"\"\"\n        struct S;\n        trait Trait {\n            fn foo/*caret*/();\n            fn bar();\n        }\n    \"\"\", setOf(\"The name bar conflicts with an existing item in Trait (in test_package)\")) {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test name conflict extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn foo/*caret*/();\n            fn bar();\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The name bar conflicts with an existing item in main.rs (in test_package)"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test name conflict extern`() = checkConflicts(\"\"\"\n        extern \"C\" {\n            fn foo/*caret*/();\n            fn bar();\n        }\n    \"\"\", setOf(\"The name bar conflicts with an existing item in main.rs (in test_package)\")) {\n        name = \"bar\"\n    }"
+  },
+  {
+   "name": "test visibility conflict function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn bar/*caret*/() {}\n        }\n        fn baz() {\n            foo::bar();\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The function will not be visible from test_package after the refactoring"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = null\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test visibility conflict function call`() = checkConflicts(\"\"\"\n        mod foo {\n            pub fn bar/*caret*/() {}\n        }\n        fn baz() {\n            foo::bar();\n        }\n    \"\"\", setOf(\"The function will not be visible from test_package after the refactoring\")) {\n        visibility = null\n    }"
+  },
+  {
+   "name": "test visibility conflict method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkConflicts",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            impl S {\n                pub fn bar/*caret*/(&self) {}\n            }\n        }\n        mod foo2 {\n            fn baz(s: super::foo::S) {\n                s.bar();\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "setOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "The function will not be visible from test_package::foo2 after the refactoring"
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = null\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test visibility conflict method call`() = checkConflicts(\"\"\"\n        mod foo {\n            pub struct S;\n            impl S {\n                pub fn bar/*caret*/(&self) {}\n            }\n        }\n        mod foo2 {\n            fn baz(s: super::foo::S) {\n                s.bar();\n            }\n        }\n    \"\"\", setOf(\"The function will not be visible from test_package::foo2 after the refactoring\")) {\n        visibility = null\n    }"
+  },
+  {
+   "name": "test no visibility conflict module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n        fn foo/*caret*/() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{}"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no visibility conflict module`() = doTest(\"\"\"\n        mod foo {}\n        fn foo/*caret*/() {}\n    \"\"\", \"\"\"\n        mod foo {}\n        fn foo/*caret*/() {}\n    \"\"\") {}"
+  },
+  {
+   "name": "test no visibility conflict disabled function",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar/*caret*/() {}\n\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"foo\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MockAdditionalCfgOptions(\"intellij_rust\")\n    fun `test no visibility conflict disabled function`() = doTest(\"\"\"\n        fn bar/*caret*/() {}\n\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n    \"\"\", \"\"\"\n        fn foo/*caret*/() {}\n\n        #[cfg(not(intellij_rust))]\n        fn foo() {}\n    \"\"\") {\n        name = \"foo\"\n    }"
+  },
+  {
+   "name": "test no visibility conflict restricted mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo2 {\n            mod foo {\n                fn bar/*caret*/() {}\n            }\n            fn baz() {\n                foo::bar();\n            }\n        }\n\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo2 {\n            mod foo {\n                pub(in super) fn bar/*caret*/() {}\n            }\n            fn baz() {\n                foo::bar();\n            }\n        }\n\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        visibility = createVisibility(\"pub(in super)\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no visibility conflict restricted mod`() = doTest(\"\"\"\n        mod foo2 {\n            mod foo {\n                fn bar/*caret*/() {}\n            }\n            fn baz() {\n                foo::bar();\n            }\n        }\n\n    \"\"\", \"\"\"\n        mod foo2 {\n            mod foo {\n                pub(in super) fn bar/*caret*/() {}\n            }\n            fn baz() {\n                foo::bar();\n            }\n        }\n\n    \"\"\") {\n        visibility = createVisibility(\"pub(in super)\")\n    }"
+  },
+  {
+   "name": "test change overridden methods and usages when invoked on trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo/*caret*/(&self);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self) {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.foo();\n        }\n        fn bar2(s: S) {\n            s.foo();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn bar(&self) -> u32;\n        }\n\n        struct S;\n        impl Trait for S {\n            fn bar(&self) -> u32 {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.bar();\n        }\n        fn bar2(s: S) {\n            s.bar();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.bar();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n        returnTypeDisplay = createType(\"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change overridden methods and usages when invoked on trait`() = doTest(\n        overriddenMethodWithUsagesBefore.replace(\"/*trait*/\", \"/*caret*/\").replace(\"/*impl*/\", \"\"),\n        overriddenMethodWithUsagesAfter\n    ) {\n        name = \"bar\"\n        returnTypeDisplay = createType(\"u32\")\n    }"
+  },
+  {
+   "name": "test change overridden methods and usages when invoked on impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo/*caret*/(&self) {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.foo();\n        }\n        fn bar2(s: S) {\n            s.foo();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn bar(&self) -> u32;\n        }\n\n        struct S;\n        impl Trait for S {\n            fn bar(&self) -> u32 {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.bar();\n        }\n        fn bar2(s: S) {\n            s.bar();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.bar();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"bar\"\n        returnTypeDisplay = createType(\"u32\")\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change overridden methods and usages when invoked on impl`() = doTest(\n        overriddenMethodWithUsagesBefore.replace(\"/*impl*/\", \"/*caret*/\").replace(\"/*trait*/\", \"\"),\n        overriddenMethodWithUsagesAfter\n    ) {\n        name = \"bar\"\n        returnTypeDisplay = createType(\"u32\")\n    }"
+  },
+  {
+   "name": "test change called function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn baz() {\n            foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo2() {}\n        fn baz() {\n            foo2();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"foo2\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change called function`() = doTest(\"\"\"\n        fn foo() {}\n        fn baz() {\n            foo/*caret*/();\n        }\n    \"\"\", \"\"\"\n        fn foo2() {}\n        fn baz() {\n            foo2();\n        }\n    \"\"\") {\n        name = \"foo2\"\n    }"
+  },
+  {
+   "name": "test change nested called function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u32 { 0 }\n        fn bar(a: u32) {}\n        fn baz() {\n            bar(foo(/*caret*/));\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo2() -> u32 { 0 }\n        fn bar(a: u32) {}\n        fn baz() {\n            bar(foo2());\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"foo2\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change nested called function`() = doTest(\"\"\"\n        fn foo() -> u32 { 0 }\n        fn bar(a: u32) {}\n        fn baz() {\n            bar(foo(/*caret*/));\n        }\n    \"\"\", \"\"\"\n        fn foo2() -> u32 { 0 }\n        fn bar(a: u32) {}\n        fn baz() {\n            bar(foo2());\n        }\n    \"\"\") {\n        name = \"foo2\"\n    }"
+  },
+  {
+   "name": "test change called method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn baz(s: S) {\n            s.foo/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo2(&self) {}\n        }\n        fn baz(s: S) {\n            s.foo2();\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        name = \"foo2\"\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change called method`() = doTest(\"\"\"\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn baz(s: S) {\n            s.foo/*caret*/();\n        }\n    \"\"\", \"\"\"\n        struct S;\n        impl S {\n            fn foo2(&self) {}\n        }\n        fn baz(s: S) {\n            s.foo2();\n        }\n    \"\"\") {\n        name = \"foo2\"\n    }"
+  },
+  {
+   "name": "test do not import default type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub struct Vec<T = S>(T);\n\n            fn bar(t: Vec) {}\n                      //^\n        }\n\n        fn bar/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Vec;\n\n        mod foo {\n            pub struct S;\n            pub struct Vec<T = S>(T);\n\n            fn bar(t: Vec) {}\n                      //^\n        }\n\n        fn bar/*caret*/(a: Vec) -> Vec {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val vec = findElementInEditor<RsTypeReference>()\n        parameters.add(parameter(\"a\", vec))\n        returnTypeDisplay = vec\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test do not import default type arguments`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n            pub struct Vec<T = S>(T);\n\n            fn bar(t: Vec) {}\n                      //^\n        }\n\n        fn bar/*caret*/() {}\n    \"\"\", \"\"\"\n        use crate::foo::Vec;\n\n        mod foo {\n            pub struct S;\n            pub struct Vec<T = S>(T);\n\n            fn bar(t: Vec) {}\n                      //^\n        }\n\n        fn bar/*caret*/(a: Vec) -> Vec {}\n    \"\"\") {\n        val vec = findElementInEditor<RsTypeReference>()\n        parameters.add(parameter(\"a\", vec))\n        returnTypeDisplay = vec\n    }"
+  },
+  {
+   "name": "test import aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n            pub type Foo = S;\n\n            fn bar(t: Foo) {}\n                      //^\n        }\n\n        fn bar/*caret*/() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Foo;\n\n        mod foo {\n            pub struct S;\n            pub type Foo = S;\n\n            fn bar(t: Foo) {}\n                      //^\n        }\n\n        fn bar(a: Foo) -> Foo {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val foo = findElementInEditor<RsTypeReference>()\n        parameters.add(parameter(\"a\", foo))\n        returnTypeDisplay = foo\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test import aliased type`() = doTest(\"\"\"\n        mod foo {\n            pub struct S;\n            pub type Foo = S;\n\n            fn bar(t: Foo) {}\n                      //^\n        }\n\n        fn bar/*caret*/() {}\n    \"\"\", \"\"\"\n        use crate::foo::Foo;\n\n        mod foo {\n            pub struct S;\n            pub type Foo = S;\n\n            fn bar(t: Foo) {}\n                      //^\n        }\n\n        fn bar(a: Foo) -> Foo {}\n    \"\"\") {\n        val foo = findElementInEditor<RsTypeReference>()\n        parameters.add(parameter(\"a\", foo))\n        returnTypeDisplay = foo\n    }"
+  },
+  {
+   "name": "test add self parameter to function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(a: u32) {}\n\n        fn bar() {\n            foo(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, ) {}\n\n        fn bar() {\n            foo(1, );\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        parameters.add(parameter(\"self\", createType(\"u32\")))\n    }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add self parameter to function`() = doTest(\"\"\"\n        fn foo/*caret*/(a: u32) {}\n\n        fn bar() {\n            foo(1);\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, ) {}\n\n        fn bar() {\n            foo(1, );\n        }\n    \"\"\") {\n        parameters.add(parameter(\"self\", createType(\"u32\")))\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun RsChangeFunctionSignatureConfig.swapParameters(a: Int, b: Int) {\n        val param = parameters[a]\n        parameters[a] = parameters[b]\n        parameters[b] = param\n    }",
+  "private fun createVisibility(vis: String): RsVis = RsPsiFactory(project).createVis(vis)",
+  "private fun createType(text: String): RsTypeReference = RsPsiFactory(project).createType(text)",
+  "private fun createExpr(text: String): RsExpr = RsPsiFactory(project).createExpression(text)",
+  "private fun createParamType(text: String): ParameterProperty<RsTypeReference> = ParameterProperty.Valid(createType(text))",
+  "private fun parameter(patText: String, type: String, defaultValue: RsExpr? = null): Parameter\n        = parameter(patText, createType(type), defaultValue = defaultValue)",
+  "private fun parameter(patText: String, type: RsTypeReference, defaultValue: RsExpr? = null): Parameter {\n        val parameterDefaultValue = if (defaultValue != null) {\n            ParameterProperty.Valid(defaultValue)\n        } else {\n            ParameterProperty.Empty()\n        }\n        return Parameter(RsPsiFactory(project), patText, ParameterProperty.Valid(type),\n            defaultValue = parameterDefaultValue)\n    }",
+  "private fun referToType(text: String, context: RsElement): RsTypeReference\n        = RsTypeReferenceCodeFragment(myFixture.project, text, context).typeReference!!",
+  "private fun createExprWithContext(text: String, context: RsElement): RsExpr\n        = RsExpressionCodeFragment(myFixture.project, text, context).expr!!",
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        @Language(\"Rust\") expected: String,\n        modifyConfig: RsChangeFunctionSignatureConfig.() -> Unit\n    ) {\n        withMockChangeFunctionSignature({ config ->\n            modifyConfig.invoke(config)\n        }) {\n            checkEditorAction(code, expected, \"ChangeSignature\")\n        }\n    }",
+  "private fun checkConflicts(\n        @Language(\"Rust\") code: String,\n        expectedConflicts: Set<String>,\n        modifyConfig: RsChangeFunctionSignatureConfig.() -> Unit\n    ) {\n        try {\n            doTest(code, code, modifyConfig)\n            if (expectedConflicts.isNotEmpty()) {\n                error(\"No conflicts found, expected $expectedConflicts\")\n            }\n        }\n        catch (e: BaseRefactoringProcessor.ConflictsInTestsException) {\n            assertEquals(expectedConflicts, e.messages.toSet())\n        }\n    }",
+  "private fun checkError(@Language(\"Rust\") code: String, errorMessage: String) {\n        try {\n            checkEditorAction(code, code, \"ChangeSignature\")\n            error(\"No error found, expected $errorMessage\")\n        } catch (e: Exception) {\n            assertEquals(errorMessage, e.message)\n        }\n    }"
+ ],
+ "properties": [
+  "private val overriddenMethodWithUsagesBefore: String = \"\"\"\n        trait Trait {\n            fn foo/*trait*/(&self);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo/*impl*/(&self) {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.foo();\n        }\n        fn bar2(s: S) {\n            s.foo();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.foo();\n        }\n    \"\"\"",
+  "private val overriddenMethodWithUsagesAfter: String = \"\"\"\n        trait Trait {\n            fn bar(&self) -> u32;\n        }\n\n        struct S;\n        impl Trait for S {\n            fn bar(&self) -> u32 {}\n        }\n\n        fn bar1(t: &dyn Trait) {\n            t.bar();\n        }\n        fn bar2(s: S) {\n            s.bar();\n        }\n        fn bar3<T: Trait>(t: &T) {\n            t.bar();\n        }\n    \"\"\""
+ ]
+}

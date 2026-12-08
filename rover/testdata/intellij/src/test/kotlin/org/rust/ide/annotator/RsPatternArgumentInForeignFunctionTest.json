@@ -1,0 +1,107 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsPatternArgumentInForeignFunctionTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsPatternArgumentInForeignFunctionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0130 tuple struct pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct MyInt(i32);\n\n        extern \"C\" {\n            fn foo(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">MyInt(x)</error>: MyInt);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0130 array pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn foo(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">[x, ..]</error>: [i32; 3]);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0130 allow all cases without extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct MyInt(i32);\n\n        fn foo(MyInt(x): MyInt) {}\n\n        struct Point {\n            x: i32,\n            y: i32,\n        }\n\n        fn bar(Point { x, y }: Point) {}\n\n        fn baz([x, ..]: [i32; 3]) {}\n\n        fn qux(a: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0130 compiler test -- no-patterns-in-args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn f1(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">mut arg</error>: u8);\n            fn f2(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">&arg</error>: u8);\n            fn f3(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">arg @ _</error>: u8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0130 compiler test -- issue-10877",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn foo(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">1</error>: ());\n            fn bar(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">()</error>: isize);\n            fn baz(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">Foo { x }</error>: isize);\n            fn qux(<error descr=\"Patterns aren't allowed in foreign function declarations [E0130]\">(x, y)</error>: ());\n            fn this_is_actually_ok(a: usize);\n            fn and_so_is_this(_: usize);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

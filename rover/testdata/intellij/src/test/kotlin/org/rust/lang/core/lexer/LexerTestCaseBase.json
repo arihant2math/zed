@@ -1,0 +1,27 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/LexerTestCaseBase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "LexerTestCaseBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "LexerTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun getDirPath(): String = throw UnsupportedOperationException()",
+  "override fun getTestName(lowercaseFirstLetter: Boolean): String {\n        val camelCase = super.getTestName(lowercaseFirstLetter)\n        return TestCase.camelOrWordsToSnake(camelCase)\n    }",
+  "protected fun doTest(lexer: Lexer = createLexer()) {\n        val filePath = pathToSourceTestFile()\n        var text = \"\"\n        try {\n            val fileText = FileUtil.loadFile(filePath.toFile(), CharsetToolkit.UTF8)\n            text = StringUtil.convertLineSeparators(if (shouldTrim()) fileText.trim() else fileText)\n        } catch (e: IOException) {\n            fail(\"can't load file \" + filePath + \": \" + e.message)\n        }\n        doTest(text, null, lexer)\n    }",
+  "override fun doTest(@NonNls text: String, expected: String?, lexer: Lexer) {\n        val result = printTokens(text, 0, lexer)\n        if (expected != null) {\n            UsefulTestCase.assertSameLines(expected, result)\n        } else {\n            UsefulTestCase.assertSameLinesWithFile(pathToGoldTestFile().toFile().canonicalPath, result)\n        }\n    }"
+ ]
+}

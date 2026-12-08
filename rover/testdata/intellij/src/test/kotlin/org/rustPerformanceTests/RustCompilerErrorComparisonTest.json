@@ -1,0 +1,224 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RustCompilerErrorComparisonTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RustCompilerErrorComparisonTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  },
+  {
+   "name": "MockRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.70.0-nightly"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "AnnotatorBase.enableAnnotator",
+     "args": [
+      {
+       "kind": "code",
+       "text": "RsErrorAnnotator::class.java"
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      }
+     ]
+    },
+    {
+     "callee": "setUpInspections",
+     "args": [],
+     "defined_in": "RustCompilerErrorComparisonTest"
+    },
+    {
+     "callee": "writeMarkdownAndHtmlReport",
+     "args": [
+      {
+       "kind": "code",
+       "text": "overallStats"
+      },
+      {
+       "kind": "code",
+       "text": "result"
+      }
+     ],
+     "defined_in": "RustCompilerErrorComparisonTest"
+    },
+    {
+     "callee": "writeJsonReport",
+     "args": [
+      {
+       "kind": "code",
+       "text": "result"
+      }
+     ],
+     "defined_in": "RustCompilerErrorComparisonTest"
+    },
+    {
+     "callee": "writeCsvReport",
+     "args": [
+      {
+       "kind": "code",
+       "text": "result"
+      }
+     ],
+     "defined_in": "RustCompilerErrorComparisonTest"
+    },
+    {
+     "callee": "if",
+     "args": [
+      {
+       "kind": "code",
+       "text": "System.getenv(\"TEAMCITY_VERSION\") != null"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.all' value='${overallStats.all}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.full' value='${overallStats.full}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.partial' value='${overallStats.partial}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.false-negatives' value='${overallStats.falseNegatives}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.false-positives' value='${overallStats.falsePositives}']\")\n            println(\"##teamcity[publishArtifacts '${markdownReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${htmlReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${jsonReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${csvReportPath}']\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun test() {\n        val path = \"testData/rust/tests/ui\"\n        val root = LocalFileSystem.getInstance().refreshAndFindFileByPath(path)\n            ?: error(\"Please run `git clone https://github.com/rust-lang/rust.git testData/rust`\")\n\n        AnnotatorBase.enableAnnotator(RsErrorAnnotator::class.java, testRootDisposable)\n        setUpInspections()\n\n        val result = analyzeFilesIn(root)\n\n        val overallStats = result.values.fold(Stats()) { a, l -> a + l.stats }\n\n        writeMarkdownAndHtmlReport(overallStats, result)\n        writeJsonReport(result)\n        writeCsvReport(result)\n\n        if (System.getenv(\"TEAMCITY_VERSION\") != null) {\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.all' value='${overallStats.all}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.full' value='${overallStats.full}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.partial' value='${overallStats.partial}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.false-negatives' value='${overallStats.falseNegatives}']\")\n            println(\"##teamcity[buildStatisticValue key='org.rust.compiler.test.false-positives' value='${overallStats.falsePositives}']\")\n            println(\"##teamcity[publishArtifacts '${markdownReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${htmlReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${jsonReportPath}']\")\n            println(\"##teamcity[publishArtifacts '${csvReportPath}']\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun writeMarkdownAndHtmlReport(overallStats: Stats, result: Map<String, ErrorMismatches>) {\n        val markdownString = generateMarkdownString(overallStats, result)\n        Path.of(markdownReportPath).writeText(markdownString)\n\n        val flavour = GFMFlavourDescriptor()\n        val root = MarkdownParser(flavour).buildMarkdownTreeFromString(markdownString)\n        val htmlString = HtmlGenerator(markdownString, root, flavour).generateHtml()\n        PrintWriter(Path.of(htmlReportPath).bufferedWriter()).use { output ->\n            output.println(\"<html>\")\n            output.println(\"\"\"\n                <head>\n                    <meta charset=\"utf-8\">\n                    <style>\n                        body {\n                            font-family: system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu,\n                                         Cantarell, Helvetica Neue, Arial, sans-serif;\n                        }\n                        h1 {\n                            font-size: 1.5em;\n                        }\n                        h2 {\n                            font-size: 1.2em;\n                        }\n                        @media (prefers-color-scheme: dark) {\n                            body {\n                                color: rgb(187, 187, 187);\n                                background-color: rgb(35, 39, 43);\n                            }\n                        }\n                    </style>\n                </head>\n            \"\"\".trimIndent())\n            output.println(htmlString)\n            output.println(\"</html>\")\n        }\n    }",
+  "private fun generateMarkdownString(overallStats: Stats, result: Map<String, ErrorMismatches>): String {\n        val output = StringBuilder()\n        output.appendLine(\"# Overall stats:\")\n        output.appendLine(\"* ✅ full match - ${overallStats.full}/${overallStats.all}\")\n        output.appendLine(\"* ⚠️ partial match - ${overallStats.partial}/${overallStats.all}\")\n        output.appendLine(\"* ❌ false negative - ${overallStats.falseNegatives}/${overallStats.all}\")\n        output.appendLine(\"* ☠️ false positive - ${overallStats.falsePositives}/${overallStats.all}\")\n        output.appendLine()\n        for ((heading, mismatches) in result) {\n            val s = mismatches.stats\n            output.appendLine(\n                \"## $heading (✅ - ${s.full}/${s.all}, ⚠️ - ${s.partial}/${s.all}, \" +\n                    \"❌ - ${s.falseNegatives}/${s.all}, ☠️ - ${s.falsePositives}/${s.all})\"\n            )\n            for (e in mismatches.mismatches) {\n                output.appendLine(\"* ${e.status.emoji} ${e.file}:${e.lineNumber} - ${e.message}\")\n            }\n            output.appendLine()\n        }\n        return output.toString()\n    }",
+  "private fun writeJsonReport(result: Map<String, ErrorMismatches>) {\n        val jackson = ObjectMapper()\n            .registerKotlinModule()\n            .writer()\n            .with(DefaultPrettyPrinter(RsTestJsonPrettyPrinter()))\n        Path.of(jsonReportPath).bufferedWriter().use { output ->\n            jackson.writeValue(output, result)\n        }\n    }",
+  "@Suppress(\"unused\")\n    private fun parseJsonReport(): Map<String, ErrorMismatches> {\n        return ObjectMapper().registerKotlinModule().readValue(\n            jsonReportPath.toPath().toFile(),\n            object: TypeReference<HashMap<String, ErrorMismatches>>() {}\n        )\n    }",
+  "private fun writeCsvReport(result: Map<String, ErrorMismatches>) {\n        PrintWriter(Path.of(csvReportPath).bufferedWriter()).use { output ->\n            output.println(\"error,full,partial,false_negative,false_positive\")\n            for ((heading, mismatches) in result) {\n                val s = mismatches.stats\n                output.println(\n                    \"${heading.replace(',', '-')},${s.full},${s.partial},${s.falseNegatives},${s.falsePositives}\"\n                )\n            }\n        }\n\n    }",
+  "private fun setUpInspections() {\n        val inspections = InspectionToolRegistrar.getInstance().createTools()\n            .map { it.tool }\n            .filterIsInstance<RsLocalInspectionTool>()\n\n        for (inspection in inspections) {\n            setUpInspection(inspection)\n        }\n\n        myFixture.enableInspections(*inspections.toTypedArray())\n    }",
+  "private fun setUpInspection(inspection: RsLocalInspectionTool) {\n        when (inspection) {\n            is RsUnresolvedReferenceInspection -> inspection.ignoreWithoutQuickFix = false\n        }\n    }",
+  "private fun analyzeFilesIn(root: VirtualFile): Map<String, ErrorMismatches> {\n        val files = VfsUtil.collectChildrenRecursively(root)\n            .asSequence()\n            .filter { it.name.endsWith(\".rs\") }\n            .filter { file -> !excludedFiles.any { file.path.endsWith(it) } }\n            .filter { file -> !excludedPaths.any { file.path.contains(it) } }\n            .toList()\n\n        val results = hashMapOf<ErrorHeading, MutableList<ErrorMismatch>>()\n\n        for ((i, file) in files.withIndex()) {\n            println(\"Analyzing ($i/${files.size}) ${file.path}\")\n            analyzeFile(file, results, root)\n        }\n        for ((_, list) in results) {\n            list.sortWith(Comparator.comparing(ErrorMismatch::file).thenComparing(ErrorMismatch::lineNumber))\n        }\n        return results.entries\n            .sortedBy { it.key }\n            .mapNotNull {\n                val stats = Stats.of(it.value)\n                // Filter out false positives from our own errors that does not correspond to any Rustc error\n                val shouldIgnore = it.key is ErrorHeading.WithoutErrorCode\n                    && stats.full == 0\n                    && stats.partial == 0\n                    && stats.falseNegatives == 0\n                if (shouldIgnore) return@mapNotNull null\n                it.key.toString() to ErrorMismatches(stats, it.value)\n            }\n            .toMap()\n    }",
+  "private fun analyzeFile(\n        file: VirtualFile,\n        results: MutableMap<ErrorHeading, MutableList<ErrorMismatch>>,\n        root: VirtualFile\n    ) {\n        val stderrFile = file.parent.findChild(file.name.replace(\".rs\", \".stderr\")) ?: return\n        val expectedErrors = parseStderrFile(VfsUtil.loadText(stderrFile))\n        if (expectedErrors.isEmpty()) return\n\n        val code = VfsUtil.loadText(file)\n        var edition = Edition.EDITION_2015\n        for ((cfg, line) in iterHeader(code)) {\n            if (cfg != null) return\n            if (line.startsWith(\"revision:\") || line.startsWith(\"aux-build:\") || line.startsWith(\"aux-crate:\")) {\n                return\n            }\n            if (line.startsWith(\"edition:\")) {\n                edition = when (line.removePrefix(\"edition:\").trimStart()) {\n                    \"2015\" -> Edition.EDITION_2015\n                    \"2018\" -> Edition.EDITION_2018\n                    \"2021\" -> Edition.EDITION_2021\n                    else -> return\n                }\n            }\n        }\n        val singleFileDisposable = Disposer.newDisposable()\n        project.testCargoProjects.setEdition(edition, singleFileDisposable)\n        try {\n            InlineFile(code)\n            val psiFile = myFixture.file as RsFile\n            if (psiFile.hasUnstableFeatures()) return\n            if (psiFile.queryAttributes.hasAttribute(\"deny\")) return\n\n            val highlightInfos = try {\n                myFixture.doHighlighting(HighlightSeverity.ERROR)\n            } catch (e: Exception) {\n                e.printStackTrace()\n                println(\"Error analyzing ${file.path}\")\n                return\n            }\n            val actualErrors = mutableListOf<PluginErrorSpecification>()\n            for (highlightInfo in highlightInfos) {\n                val position = myFixture.editor.offsetToLogicalPosition(highlightInfo.startOffset)\n                val message = highlightInfo.description ?: \"\"\n                val errorCode = errorCodeRegex.find(message)?.groupValues?.getOrNull(0)\n                actualErrors += PluginErrorSpecification(\n                    errorCode,\n                    message,\n                    position.line + 1,\n                    position.column + 1,\n                )\n            }\n            FileEditorManager.getInstance(project).closeFile(file)\n            runWriteAction { myFixture.getDocument(myFixture.file).setText(\"\") }\n            val filePath = file.path.removePrefix(root.path)\n            collectErrorMismatches(expectedErrors, actualErrors, results, filePath)\n        } finally {\n            Disposer.dispose(singleFileDisposable)\n        }\n    }",
+  "private fun collectErrorMismatches(\n        expectedErrors: List<RustcErrorSpecification>,\n        actualErrors: MutableList<PluginErrorSpecification>,\n        results: MutableMap<ErrorHeading, MutableList<ErrorMismatch>>,\n        filePath: String,\n    ) {\n        for (expectedError in expectedErrors) {\n            if (!collectErrorMismatch(matchExactly = true, expectedError, actualErrors, results, filePath)) {\n                collectErrorMismatch(matchExactly = false, expectedError, actualErrors, results, filePath)\n            }\n        }\n        // All matched error has been removed from `actualErrors`, the rest errors are false positive\n        for (falsePositiveError in actualErrors) {\n            results.getOrPut(falsePositiveError.errorHeading()) { mutableListOf() } += ErrorMismatch(\n                ErrorStatus.FalsePositive,\n                filePath,\n                falsePositiveError.lineNumber,\n                falsePositiveError.message\n            )\n        }\n    }",
+  "private fun collectErrorMismatch(\n        matchExactly: Boolean,\n        expectedError: RustcErrorSpecification,\n        actualErrors: MutableList<PluginErrorSpecification>,\n        results: MutableMap<ErrorHeading, MutableList<ErrorMismatch>>,\n        filePath: String\n    ): Boolean {\n        val lineNumber = expectedError.lineNumber\n        val correspondingActualError = if (matchExactly) {\n            actualErrors.find {\n                it.lineNumber == lineNumber && it.errorCode == expectedError.errorCode\n            } ?: return false\n        } else {\n            actualErrors.find {\n                it.lineNumber == lineNumber\n            }\n        }\n        actualErrors.remove(correspondingActualError)\n        val status = when {\n            correspondingActualError == null -> ErrorStatus.FalseNegative\n            correspondingActualError.errorCode == expectedError.errorCode -> ErrorStatus.Full\n            else -> ErrorStatus.Partial\n        }\n        results.getOrPut(expectedError.errorHeading()) { mutableListOf() } += ErrorMismatch(\n            status,\n            filePath,\n            lineNumber,\n            expectedError.message\n        )\n        return true\n    }",
+  "private fun RsFile.hasUnstableFeatures() = queryAttributes\n        .attrsByName(\"feature\")\n        .any {\n            val name = it.metaItemArgs?.metaItemList?.singleOrNull()?.name ?: return@any false\n            val feature = CompilerFeature.find(name) ?: return@any false\n            feature.state != FeatureState.ACCEPTED\n        }",
+  "private fun iterHeader(text: String): Sequence<Pair<String?, String>> {\n        return text.lineSequence()\n            .map { it.trim() }\n            .takeWhile { !it.startsWith(\"fn\") && !it.startsWith(\"mod\") }\n            .mapNotNull { line ->\n                if (line.startsWith(\"//\")) {\n                    val content = line.substring(2).trimStart()\n                    val closeBracket = content.indexOf(\"]\")\n\n                    if (closeBracket == -1) {\n                        null to content\n                    } else {\n                        content.substring(1, closeBracket) to content.substring(closeBracket + 1).trimStart()\n                    }\n                } else {\n                    null\n                }\n            }\n    }",
+  "private fun parseStderrFile(text: String): List<RustcErrorSpecification> {\n        val errors = mutableListOf<RustcErrorSpecification>()\n        val iter = text.lineSequence().iterator()\n        while (iter.hasNext()) {\n            val line = iter.next()\n            var errorCode: String? = null\n            val message = (if (line.startsWith(\"error[\")) {\n                errorCode = line.substring(\"error[\".length, line.indexOf(\"]\"))\n                line.substring(line.indexOf(\":\") + 1)\n            } else if (line.startsWith(\"error:\")) {\n                if (line.endsWith(\"(error E0445)\")) {\n                    errorCode = \"E0445\"\n                }\n                if (line.endsWith(\"(error E0446)\")) {\n                    errorCode = \"E0446\"\n                }\n                line.removePrefix(\"error:\")\n            } else {\n                continue\n            }).trim()\n            val locLine = iter.nextOrNull()?.trim() ?: continue\n            if (!locLine.startsWith(\"-->\")) continue\n            val (lineNumber, columnNumber) = locLine.split(\":\").let {\n                if (it.size < 2) return@let null\n                it[it.lastIndex - 1].toIntOrNull() to it.last().toIntOrNull()\n            } ?: continue\n            if (lineNumber != null) {\n                errors += RustcErrorSpecification(errorCode, message, lineNumber, columnNumber)\n            }\n        }\n        return errors\n    }",
+  "private fun extractMessageHeading(m: String): String {\n            return when {\n                m.startsWith(\"[\") && m.endsWith(\"]\") -> \"no message\"\n                m in parserMessages -> \"Parser\"\n\n                m == \"allocators must be statics\" -> \"Allocator\"\n                m == \"cannot define multiple global allocators\" -> \"Allocator\"\n\n                m in literalMessages -> \"Literal\"\n\n                m == \"repetition matches empty token tree\" -> \"Declarative macro\"\n                m == \"expected a statement\" -> \"Declarative macro\"\n                m == \"this must repeat at least once\" -> \"Declarative macro\"\n                m == \"meta-variable repeats with different Kleene operator\" -> \"Declarative macro\"\n\n                m.startsWith(\"unexpected token:\") -> \"Parser\"\n                m.startsWith(\"unknown start of token:\") -> \"Parser\"\n                m.startsWith(\"expected identifier, found \") -> \"Parser\"\n                m.startsWith(\"expected expression, found \") -> \"Parser\"\n                m.startsWith(\"expected one of\") -> \"Parser\"\n                m.startsWith(\"found invalid character;\") -> \"Parser\"\n                m.startsWith(\"expected type, found \") -> \"Parser\"\n                m.startsWith(\"identifiers cannot contain emoji:\") -> \"Parser\"\n                m.startsWith(\"expected associated constant bound, found \") -> \"Parser\"\n                m.startsWith(\"expected item, found \") -> \"Parser\"\n                m.startsWith(\"bare CR not allowed in \") -> \"Parser\"\n                m.startsWith(\"expected pattern, found \") -> \"Parser\"\n                m.endsWith(\" is not followed by an item\") -> \"Parser\"\n                m.endsWith(\" is not a logical operator\") -> \"Parser\"\n\n                m.startsWith(\"invalid format string:\") -> \"format string\"\n                m.startsWith(\"duplicate argument named \") -> \"format string\"\n                m.startsWith(\"invalid reference to positional arguments \") -> \"format string\"\n                m.startsWith(\"unknown format trait \") -> \"format string\"\n                m.contains(\"positional arguments in format string\") -> \"format string\"\n                m.contains(\"positional argument in format string\") -> \"format string\"\n                m.contains(\"invalid reference to positional argument\") -> \"format string\"\n                m == \"multiple unused formatting arguments\" -> \"format string\"\n                m == \"positional arguments cannot follow named arguments\" -> \"format string\"\n                m == \"format argument must be a string literal\" -> \"format string\"\n\n                m.startsWith(\"unreachable \") -> \"unreachable\"\n                m.startsWith(\"use of deprecated \") -> \"use of deprecated\"\n                m.contains(\"that will be deprecated in\") -> \"use of deprecated\"\n                m.startsWith(\"evaluate(\") -> \"evaluate()\"\n                m.startsWith(\"unnecessary \") -> \"unnecessary\"\n                m.startsWith(\"braces around \") && m.endsWith(\"is unnecessary\") -> \"unnecessary\"\n                m.startsWith(\"missing documentation for \") -> \"missing documentation\"\n                m.startsWith(\"no rules expected the token\") -> \"Declarative macro\"\n                m.startsWith(\"unexpected end of macro invocation\") -> \"Declarative macro\"\n                m.startsWith(\"macro expansion ignores token\") -> \"Declarative macro\"\n                m.startsWith(\"invalid macro matcher;\") -> \"Declarative macro\"\n                m.startsWith(\"invalid reference to positional argument \") -> \"invalid reference to positional argument\"\n                m.startsWith(\"function pointer calls are not allowed in \") -> \"function pointer calls are not allowed in\"\n                m.startsWith(\"`..` can only be used once per\") -> \"`..` can only be used once\"\n                m.endsWith(\" is private\") -> \"%X is private\"\n                m.endsWith(\" without body\") -> \"%X without body\"\n                m.endsWith(\" cannot be `default`\") -> \"`default`\"\n                m == \"a static item cannot be `default`\" -> \"`default`\"\n                m.endsWith(\" never used\") -> \"never used\"\n                m.endsWith(\" is not supported in `extern` blocks\") -> \"is not supported in `extern` blocks\"\n                m.endsWith(\" that must be used\") -> \"must use\"\n                m.endsWith(\" never read\") -> \"never read\"\n                m.endsWith(\" is still repeating at this depth\") -> \"Declarative macro\"\n                m.endsWith(\" never constructed\") -> \"%X is never constructed\"\n                m.endsWith(\" is not supported in `trait`s or `impl`s\") -> \"%X is not supported in `trait`s or `impl`s\"\n                m.endsWith(\" cannot be declared unsafe\") -> \"cannot be declared unsafe\"\n                m.contains(\"should have\") && m.endsWith(\" name\") -> \"Naming\"\n                m.startsWith(\"cannot find \") && m.endsWith(\" in this scope\") -> \"Cannot find %X in this scope\"\n                m.contains(\" is not allowed in \") -> \"%X is not allowed in %Y\"\n                else -> {\n                    val replaced = m.replace(variableRegex, \"%X\")\n                    when {\n                        replaced == \"leading %X is not supported\"\n                            || replaced == \"unexpected %X\"\n                            || replaced == \"expected parameter name, found %X\"\n                            || replaced == \"unexpected %X in pattern\"\n                            || replaced == \"found associated const %X when type was expected\"\n                            || replaced == \"missing type for %X item\"\n                            || replaced == \"unexpected %X after identifier\"\n                            || replaced == \"unexpected keyword %X after identifier\"\n                            || replaced == \"%X is interpreted as a start of generic arguments for %X, not a comparison\"\n                            || replaced == \"%X is interpreted as a start of generic arguments for %X, not a shift\"\n                            || replaced == \"mismatched closing delimiter: %X\"\n                            || replaced == \"invalid comparison operator %X\"\n                            || replaced == \"unexpected closing delimiter: %X\"\n                            || replaced == \"keyword %X is written in a wrong case\"\n                            || replaced.startsWith(\"expected %X\")\n                        -> \"Parser\"\n                        replaced == \"expected unsuffixed literal or identifier, found %X\"\n                            || replaced == \"invalid width %X for float literal\"\n                            || replaced == \"invalid digit for a base %X literal\"\n                            || replaced == \"unknown character escape: %X\"\n                            || replaced == \"values of the type %X are too big for the current architecture\"\n                            || replaced == \"invalid suffix %X for number literal\"\n                            || replaced == \"invalid suffix %X for float literal\"\n                            || replaced == \"unknown byte escape: %X\"\n                            || replaced == \"invalid character in numeric character escape: %X\"\n                            || replaced == \"byte constant must be escaped: %X\"\n                        -> \"Literal\"\n                        replaced.endsWith(\"character isn't allowed in %X\") -> \"character isn't allowed in %X\"\n                        else -> replaced\n                    }\n                }\n            }\n        }"
+ ],
+ "properties": [
+  "private const val baseReportPath = \"build/reports/rust-compiler-error-comparison-test-report\"",
+  "private const val markdownReportPath = \"$baseReportPath.md\"",
+  "private const val htmlReportPath = \"$baseReportPath.html\"",
+  "private const val jsonReportPath = \"$baseReportPath.json\"",
+  "private const val csvReportPath = \"$baseReportPath.csv\"",
+  "private val excludedFiles = listOf(\n            \"/diagnostic-flags/terminal_urls.rs\",\n            \"/nll/user-annotations/normalization-infer.rs\",\n            \"/consts/issue-103790.rs\",\n            \"/macros/issue-16098.rs\",\n            \"/macros/trace_faulty_macros.rs\",\n            \"/traits/issue-33140.rs\",\n            \"/traits/mutual-recursion-issue-75860.rs\",\n            \"/imports/issue-30560.rs\",\n            \"/const-generics/occurs-check/unify-n-nplusone.rs\",\n            \"/associated-types/impl-wf-cycle-1.rs\",\n            \"/associated-types/impl-wf-cycle-2.rs\",\n            \"/traits/new-solver/exponential-trait-goals.rs\",\n        )",
+  "private val excludedPaths = listOf(\n            \"/dep-graph/\",\n            \"/asm/\",\n        )",
+  "private val errorCodeRegex = Regex(\"E([0-9]{4})\")",
+  "private val variableRegex = Regex(\"([0-9]+)|`([^`]*)`(, `([^`]*)`)*\")",
+  "private val parserMessages = setOf(\n            \"identifier contains uncommon Unicode codepoints\",\n            \"this file contains an unclosed delimiter\",\n            \"return types are denoted using `->`\",\n            \"comparison operators cannot be chained\",\n            \"denote infinite loops with `loop { ... }`\",\n            \"struct fields are separated by `,`\",\n            \"Ferris cannot be used as an identifier\",\n            \"macro names aren't followed by a `!`\",\n            \"structs are not allowed in struct definitions\",\n            \"parenthesized lifetime bounds are not supported\",\n            \"`mut` must be followed by a named binding\",\n            \"unmatched angle bracket\",\n            \"generic parameters without surrounding angle brackets\",\n            \"suffixes on byte string literals are invalid\",\n            \"overlong unicode escape\",\n            \"at least one trait must be specified\",\n            \"missing type to the right of `=`\",\n            \"missing angle brackets in associated item path\",\n            \"missing `fn` for method definition\",\n            \"`~` cannot be used as a unary operator\",\n            \"this is a block expression, not an array\",\n            \"closure bodies that contain statements must be surrounded by braces\",\n            \"expected string literal\",\n            \"free function without a body\",\n            \"missing `in` in `for` loop\",\n            \"unexpected keyword `Self` in generic parameters\",\n            \"block label not supported here\",\n            \"malformed loop label\",\n            \"unexpected parentheses surrounding `for` loop head\",\n            \"missing fragment specifier\",\n            \"unexpected token `||` in pattern\",\n            \"unexpected `||` before function parameter\",\n            \"expected item after attributes\",\n            \"expected statement after outer attribute\",\n            \"an inner attribute is not permitted in this context\",\n            \"an inner attribute is not permitted following an outer attribute\",\n            \"attribute without generic parameters\",\n            \"character constant must be escaped\",\n            \"missing condition for `if` expression\",\n            \"struct literal body without path\",\n            \"non-item in item list\",\n            \"encountered diff marker\",\n            \"expected item after doc comment\",\n            \"suffixes on a tuple index are invalid\",\n            \"Rust has no postfix increment operator\",\n            \"Rust has no prefix increment operator\",\n            \"an inner attribute is not permitted following an outer doc comment\",\n            \"pattern on wrong side of `@`\",\n            \"left-hand side of `@` must be a binding\",\n            \"unexpected `if` in the condition expression\",\n            \"you might have meant to write `impl` instead of `fn`\",\n            \"invalid `struct` delimiters or `fn` call arguments\",\n            \"unmatched angle brackets\",\n            \"missing trait in a trait impl\",\n            \"missing `fn` or `struct` for function or struct definition\",\n            \"missing `fn` for function definition\",\n            \"lifetime must precede `mut`\",\n            \"invalid `?` in type\",\n            \"expected pattern, found keyword `in`\",\n            \"labeled expression must be followed by `:`\",\n            \"parentheses are required around this expression to avoid confusion with a labeled break expression\",\n            \"`match` arm body without braces\",\n            \"invalid struct literal\",\n            \"missing expression to iterate on in `for` loop\",\n            \"`mut` must be attached to each individual binding\",\n            \"`mut` on a binding may not be repeated\",\n            \"lifetimes cannot start with a number\",\n            \"found single colon before projection in qualified path\",\n            \"too many `#` when terminating raw string\",\n            \"union fields are separated by `,`\",\n            \"`mut` must precede `dyn`\",\n            \"default values on `struct` fields aren't supported\",\n            \"invalid `dyn` keyword\",\n            \"field expressions cannot have generic arguments\",\n            \"function body cannot be `= expression;`\",\n            \"cannot define duplicate `where` clauses on an item\",\n        )",
+  "private val literalMessages = setOf(\n            \"non-ASCII character in byte string literal\",\n            \"expected at least one digit in exponent\",\n            \"suffixes on string literals are invalid\",\n            \"incorrect unicode escape sequence\",\n            \"character literal may only contain one codepoint\",\n            \"binary float literal is not supported\",\n            \"integer literal is too large\",\n            \"numeric character escape is too short\",\n            \"empty character literal\",\n            \"empty unicode escape\",\n            \"octal float literal is not supported\",\n            \"hexadecimal float literal is not supported\",\n            \"invalid base prefix for number literal\",\n            \"out of range hex escape\",\n            \"suffixes on char literals are invalid\",\n            \"suffixes on byte literals are invalid\",\n            \"non-ASCII character in byte literal\",\n            \"non-ASCII character in raw byte string literal\",\n            \"unicode escape in byte string\",\n            \"invalid start of unicode escape: `_`\",\n            \"float literals must have an integer part\",\n            \"invalid trailing slash in literal\",\n            \"invalid unicode character escape\",\n            \"unterminated unicode escape\",\n            \"underscore literal suffix is not allowed\",\n        )"
+ ],
+ "other_classes": [
+  {
+   "class": "RustCompilerErrorComparisonTest.RustcErrorSpecification",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun errorHeading(): ErrorHeading {\n            return if (errorCode != null) {\n                ErrorHeading.WithErrorCode(errorCode)\n            } else {\n                ErrorHeading.WithoutErrorCode(extractMessageHeading(message))\n            }\n        }"
+   ]
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.PluginErrorSpecification",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun errorHeading(): ErrorHeading {\n            return if (errorCode != null) {\n                ErrorHeading.WithErrorCode(errorCode)\n            } else {\n                ErrorHeading.WithoutErrorCode(message)\n            }\n        }"
+   ]
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorMismatch",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorMismatches",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorHeading",
+   "kind": "sealed interface",
+   "base_classes": [
+    "Comparable"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorHeading.WithErrorCode",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun compareTo(other: ErrorHeading): Int = when (other) {\n                is WithErrorCode -> errorCode.compareTo(other.errorCode)\n                is WithoutErrorCode -> -1\n            }",
+    "override fun toString(): String = errorCode"
+   ]
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorHeading.WithoutErrorCode",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun compareTo(other: ErrorHeading): Int = when (other) {\n                is WithErrorCode -> 1\n                is WithoutErrorCode -> heading.compareTo(other.heading)\n            }",
+    "override fun toString(): String = heading"
+   ]
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.ErrorStatus",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RustCompilerErrorComparisonTest.Stats",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "operator fun plus(other: Stats): Stats = Stats(\n            all + other.all,\n            full + other.full,\n            partial + other.partial,\n            falseNegatives + other.falseNegatives,\n            falsePositives + other.falsePositives,\n        )",
+    "fun of(errors: List<ErrorMismatch>): Stats {\n                var countFull = 0\n                var countPartial = 0\n                var countFalseNegatives = 0\n                var countFalsePositives = 0\n                for (error in errors) {\n                    when (error.status) {\n                        ErrorStatus.Full -> countFull++\n                        ErrorStatus.Partial -> countPartial++\n                        ErrorStatus.FalseNegative -> countFalseNegatives++\n                        ErrorStatus.FalsePositive -> countFalsePositives++\n                    }\n                }\n                return Stats(errors.size, countFull, countPartial, countFalseNegatives, countFalsePositives)\n            }"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsProfileTestBase.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsPerfTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun openProject(info: RealProjectInfo) {\n        project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(MacroExpansionScope.ALL, name)\n        openRealProject(info) ?: error(\"Can't open project\")\n    }"
+ ],
+ "top_level": [
+  "fun profile(label: String, warmupIterations: Int = 10, action: () -> Unit) {\n    val times = mutableListOf<Long>()\n    for (i in 0..Int.MAX_VALUE) {\n        val time = measureTimeMillis {\n            action()\n        }\n\n        val iteration = \"#${i + 1}\".padStart(5)\n        val statistics = if (i < warmupIterations) {\n            \"warmup\"\n        } else {\n            times += time\n            val timeMin = times.minOrNull()\n            val timeMedian = ObjectUtils.median(*times.toTypedArray())\n            \"min = $timeMin ms, median = $timeMedian ms\"\n        }\n        val timePadded = \"$time\".padStart(5)\n        println(\"$iteration: $label in $timePadded ms  ($statistics)\")\n    }\n}"
+ ]
+}

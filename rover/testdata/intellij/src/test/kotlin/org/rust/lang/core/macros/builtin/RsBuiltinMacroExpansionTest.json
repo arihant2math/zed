@@ -1,0 +1,177 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/builtin/RsBuiltinMacroExpansionTest.kt",
+ "package": "org.rust.lang.core.macros.builtin",
+ "class": "RsBuiltinMacroExpansionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test format_args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            let a = 1;\n            format_args!(\"{a}\", b = 5);\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args!(\"{a}\", b = 5, a = a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args_nl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args_nl {}\n\n        fn foo() {\n            let a = 1;\n            format_args_nl!(\"{a}\", b = 5);\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args_nl!(\"{a}\", b = 5, a = a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args no expansion when named parameter is present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doErrorTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            format_args!(\"{a}\", a = 5);\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args expand multiple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            format_args!(\"{} {b} {a} {c}\", 3, a = 5);\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args!(\"{} {b} {a} {c}\", 3, a = 5, b = b, c = c)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            format_args!(\"{a}\",);\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args!(\"{a}\", a = a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format_args trailing comma and space",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            format_args!(\"{a}\", );\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args!(\"{a}\", a = a)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doErrorTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            let a = 2;\n            format_args!(\"{a+5}\");\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleMacro",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo() {\n            format_args!(\"{self}\");\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        format_args!(\"{self}\", self = self)\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun expandMacroOrFail(call: RsPossibleMacroCall): MacroExpansion {\n        require(call is RsMacroCall)\n        val def = call.resolveToMacroWithoutPsi().ok()?.data as? RsBuiltinMacroData\n            ?: error(\"Failed to resolve macro `${call.path.text}`\")\n\n        val expander = BuiltinMacroExpander(project)\n        val expansionResult = expander.expandMacro(\n            RsMacroDataWithHash(def, null),\n            call,\n            storeRangeMap = true,\n            useCache = false\n        )\n        val result = expansionResult.map {\n            it.elements.forEach { el ->\n                el.setContext(call.contextToSetForExpansion as RsElement)\n                el.setExpandedFrom(call)\n            }\n            it\n        }\n\n        return result.unwrapOrElse {\n            error(\"Failed to expand macro `${call.path.text}`\")\n        }\n    }"
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddAsyncRecursionAttributeFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddAsyncRecursionAttributeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `async_recursion` attribute"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n                edition = \"2018\"\n\n                [dependencies]\n                async-recursion = \"1\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    async fn func() {\n                        func().await/*caret*/;\n                    }\n                \"\"\")\n            }\n        }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use async_recursion::async_recursion;\n\n        #[async_recursion]\n        async fn func() {\n            func().await;\n        }\n    "
+      }
+     ],
+     "defined_in": "AddAsyncRecursionAttributeFixTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple`() = checkFix(\"Add `async_recursion` attribute\",\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n                edition = \"2018\"\n\n                [dependencies]\n                async-recursion = \"1\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    async fn func() {\n                        func().await/*caret*/;\n                    }\n                \"\"\")\n            }\n        }, \"\"\"\n        use async_recursion::async_recursion;\n\n        #[async_recursion]\n        async fn func() {\n            func().await;\n        }\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        AnnotatorBase.enableAnnotator(RsErrorAnnotator::class.java, testRootDisposable)\n    }",
+  "@Suppress(\"SameParameterValue\")\n    private fun checkFix(\n        fixName: String,\n        before: FileTree,\n        @Language(\"Rust\") after: String,\n    ) {\n        val testProject = before.create()\n        val file = testProject.file(testProject.fileWithCaret)\n        myFixture.configureFromExistingVirtualFile(file)\n\n        myFixture.launchAction(myFixture.findSingleIntention(fixName))\n\n        assertEquals(after.trimIndent(), file.document!!.text)\n    }"
+ ]
+}

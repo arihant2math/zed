@@ -1,0 +1,204 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/CargoExecutableRunLineMarkerContributorTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "CargoExecutableRunLineMarkerContributorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test main binary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {} // - Run 'Run test-package'\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test additional binary",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bin/a.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {} // - Run 'Run test-package'\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary example",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "example/a.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {} // - Run 'Run test-package'\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build script",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test library",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner main",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn main() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no_main attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_main]\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test main expanded from a attribute macro call",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        fn main() {} // - Run 'Run test-package'\n    "
+      }
+     ],
+     "defined_in": "CargoExecutableRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(filePath: String, @Language(\"Rust\") text: String) {\n        val dirs = PathUtil.getParentPath(filePath)\n        val fileName = PathUtil.getFileName(filePath)\n\n        val rootDir = myFixture.findFileInTempDir(\".\")\n        var dir = rootDir\n        if (dirs.isNotEmpty()) {\n            dir = runWriteAction { VfsUtil.createDirectoryIfMissing(rootDir, dirs) }\n        }\n        val file = runWriteAction {\n            val file = dir.createChildData(dir.fileSystem, fileName)\n            VfsUtil.saveText(file, text)\n            file\n        }\n        lineMarkerTestHelper.doTestFromFile(file)\n    }"
+ ]
+}

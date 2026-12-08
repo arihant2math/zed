@@ -1,0 +1,67 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsInspectionsTestBase.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsInspectionsTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner::class"
+    }
+   ]
+  },
+  {
+   "name": "Parameterized.UseParametersRunnerFactory",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4ParameterizedTestRunner.RsRunnerForParameters.Factory::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "testInspectionHasDocumentation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "if",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inspection is RsLocalInspectionTool"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            val description = \"inspectionDescriptions/${inspection.javaClass.simpleName.dropLast(\"Inspection\".length)}.html\"\n            val text = getResourceAsString(description)\n                ?: error(\"No inspection description for ${inspection.javaClass} ($description)\")\n            checkHtmlStyle(text)\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun testInspectionHasDocumentation() {\n        if (inspection is RsLocalInspectionTool) {\n            val description = \"inspectionDescriptions/${inspection.javaClass.simpleName.dropLast(\"Inspection\".length)}.html\"\n            val text = getResourceAsString(description)\n                ?: error(\"No inspection description for ${inspection.javaClass} ($description)\")\n            checkHtmlStyle(text)\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> =\n        RsAnnotationTestFixture(this, myFixture, inspectionClasses = listOf(inspectionClass))",
+  "override fun setUp() {\n        super.setUp()\n        inspection = annotationFixture.enabledInspections[0]\n    }",
+  "private fun enableInspection() = myFixture.enableInspections(inspection)",
+  "override fun configureByText(text: String) {\n        super.configureByText(text)\n        enableInspection()\n    }",
+  "override fun configureByFileTree(text: String): TestProject {\n        val testProject = super.configureByFileTree(text)\n        enableInspection()\n        return testProject\n    }",
+  "@Parameterized.Parameters(name = \"{index}: {0}\")\n        @JvmStatic fun data(): Iterable<TestWrapping> = listOf(\n            TestWrapping.NONE,\n            TestWrapping.ATTR_MACRO_AS_IS_ALL_ITEMS,\n        )"
+ ],
+ "properties": [
+  "@JvmField\n    @field:Parameterized.Parameter(0)\n    var testWrappingField: TestWrapping = TestWrapping.NONE",
+  "override val testWrapping: TestWrapping get() = testWrappingField",
+  "protected lateinit var inspection: InspectionProfileEntry"
+ ]
+}

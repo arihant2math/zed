@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsTypingTestBase.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsTypingTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(c: Char = '\\n') = checkByFile {\n        myFixture.type(c)\n    }",
+  "protected fun doTestByText(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        c: Char = '\\n',\n        fileName: String = \"main.rs\",\n    ) =\n        checkByText(before.trimIndent(), after.trimIndent(), fileName) {\n            myFixture.type(c)\n        }"
+ ]
+}

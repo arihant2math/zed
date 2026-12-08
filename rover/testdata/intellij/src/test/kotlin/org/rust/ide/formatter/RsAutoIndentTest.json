@@ -1,0 +1,502 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsAutoIndentTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsAutoIndentTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if (true) {/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if (true) {\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod item 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod/*caret*/\n        foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod\n        /*caret*/\n        foo {}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test foreign mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test foreign mod item 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern/*caret*/ {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern\n        /*caret*/{}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match 1 {\n                Foo {/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match 1 {\n                Foo {\n                    /*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar()/*caret*/.baz()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar()\n                /*caret*/.baz()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()\n                           .moo()/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()\n                           .moo()\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()\n                           .moo()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let moo = foo().bar().baz()\n                           .moo()\n                /*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test chain call 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            moo()/*caret*/\n                .boo()\n                .goo()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            moo()\n                /*caret*/\n                .boo()\n                .goo()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if foo && bar/*caret*/\n                && foo {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if foo && bar\n                /*caret*/\n                && foo {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo && bar/*caret*/\n                || boo\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo && bar\n                /*caret*/\n                || boo\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo && bar ||/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo && bar ||\n                /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 475",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foobar(n: u64) -> String {\n            match (n % 3, n % 5) {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foobar(n: u64) -> String {\n            match (n % 3, n % 5) {\n                (/*caret*/)\n            }\n        }\n    "
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(xs: i32,/*caret*/\n               ys: i32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(xs: i32,\n               /*caret*/\n               ys: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(\n            /*caret*/\n        ) {}\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first call last argument without comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate(\n                xs/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate(\n                xs\n            /*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first call last argument with comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate(\n                xs,/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            frobnicate(\n                xs,\n            /*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test new struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct ManifestWarning {\n            message: String,/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct ManifestWarning {\n            message: String,\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct ManifestWarning {/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct ManifestWarning {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = [/*caret*/];\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = [\n                /*caret*/\n            ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

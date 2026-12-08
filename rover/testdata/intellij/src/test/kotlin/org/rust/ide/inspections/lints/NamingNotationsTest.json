@@ -1,0 +1,1031 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/NamingNotationsTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "NamingNotationTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "TestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun testOk(name: String) {\n        testResult(name, true, null)\n    }",
+  "protected fun testSuggestion(name: String, expSuggestion: String) {\n        testResult(name, false, expSuggestion)\n    }",
+  "private fun testResult(name: String, expOk: Boolean, expSuggestion: String?) {\n        val suggestion = inspection.checkName(name)\n        val isOk = suggestion == null\n        assertEquals(\"Name $name acceptance: expected $expOk, but was $isOk\", expOk, isOk)\n        assertEquals(\"Suggestion for name $name: expected $expSuggestion, but was $suggestion\", expSuggestion, suggestion)\n    }"
+ ],
+ "properties": [
+  "protected abstract val inspection: RsNamingInspection"
+ ],
+ "other_classes": [
+  {
+   "class": "CamelCaseNotationTest",
+   "kind": "class",
+   "base_classes": [
+    "NamingNotationTest",
+    "TestCase"
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "testAcceptable",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_0"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_1234"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "A"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "ABC"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Camel"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Camel2Qamel"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "CamelCaseName"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__CamelCaseName"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "CamelCaseName__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__Cam1elCa2seN3ame__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "测试驼峰"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testDefaultSuggestion",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__"
+        },
+        {
+         "kind": "string",
+         "value": "CamelCase"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "____"
+        },
+        {
+         "kind": "string",
+         "value": "CamelCase"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testSuggestions",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo"
+        },
+        {
+         "kind": "string",
+         "value": "Foo"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fOO"
+        },
+        {
+         "kind": "string",
+         "value": "Foo"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        },
+        {
+         "kind": "string",
+         "value": "FooBar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        },
+        {
+         "kind": "string",
+         "value": "FooBar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooBar"
+        },
+        {
+         "kind": "string",
+         "value": "FooBar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FOo_BAr"
+        },
+        {
+         "kind": "string",
+         "value": "FooBar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FooBar__baz_"
+        },
+        {
+         "kind": "string",
+         "value": "FooBarBaz"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Foo_1"
+        },
+        {
+         "kind": "string",
+         "value": "Foo1"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "___FOo___barBaz__"
+        },
+        {
+         "kind": "string",
+         "value": "FooBarBaz"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a1234"
+        },
+        {
+         "kind": "string",
+         "value": "A1234"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": [],
+   "properties": [
+    "override val inspection = RsCamelCaseNamingInspection(\"Camel\")"
+   ]
+  },
+  {
+   "class": "SnakeCaseNotationTest",
+   "kind": "class",
+   "base_classes": [
+    "NamingNotationTest",
+    "TestCase"
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "testAcceptable",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_0"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_1234"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "a"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "abc"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "snake"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "snake2cake"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "snake_case_name"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__snake_case_name"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "snake_case_name__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "___snake___ca3e__2__name__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'a"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'lifetime"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'static_lifetime"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "测试小写"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testDefaultSuggestion",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__"
+        },
+        {
+         "kind": "string",
+         "value": "snake_case"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "____"
+        },
+        {
+         "kind": "string",
+         "value": "snake_case"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testSuggestions",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Snake"
+        },
+        {
+         "kind": "string",
+         "value": "snake"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FooBar"
+        },
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooBar"
+        },
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FOoBAr"
+        },
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        },
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "___FooBar__"
+        },
+        {
+         "kind": "string",
+         "value": "___foo_bar"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooBar__Baz__"
+        },
+        {
+         "kind": "string",
+         "value": "foo_bar_baz"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Foo1"
+        },
+        {
+         "kind": "string",
+         "value": "foo1"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Foo_1"
+        },
+        {
+         "kind": "string",
+         "value": "foo_1"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooA"
+        },
+        {
+         "kind": "string",
+         "value": "foo_a"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'StaticLifetime"
+        },
+        {
+         "kind": "string",
+         "value": "'static_lifetime"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'___StaticLifetime__2"
+        },
+        {
+         "kind": "string",
+         "value": "'___static_lifetime_2"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": [],
+   "properties": [
+    "override val inspection = RsSnakeCaseNamingInspection(\"Snake\")"
+   ]
+  },
+  {
+   "class": "UpperCaseNotationTest",
+   "kind": "class",
+   "base_classes": [
+    "NamingNotationTest",
+    "TestCase"
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "testAcceptable",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_0"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "_1234"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "A"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "ABC"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "UPPER"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "UPPER2SUPPER"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "UPPER_CASE_NAME"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__UPPER_CASE_NAME"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "UPPER_CASE_NAME__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "___UPPER___CA3E__2__NAME__"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testOk",
+       "args": [
+        {
+         "kind": "string",
+         "value": "测试大写"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testDefaultSuggestion",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "__"
+        },
+        {
+         "kind": "string",
+         "value": "UPPER_CASE"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "____"
+        },
+        {
+         "kind": "string",
+         "value": "UPPER_CASE"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    },
+    {
+     "name": "testSuggestions",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Upper"
+        },
+        {
+         "kind": "string",
+         "value": "UPPER"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FooBar"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooBar"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "FOoBAr"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "foo_bar"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_BAR"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "___FooBar__"
+        },
+        {
+         "kind": "string",
+         "value": "___FOO_BAR"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooBar__Baz__"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_BAR_BAZ"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Foo1"
+        },
+        {
+         "kind": "string",
+         "value": "FOO1"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Foo_1"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_1"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      },
+      {
+       "callee": "testSuggestion",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fooA"
+        },
+        {
+         "kind": "string",
+         "value": "FOO_A"
+        }
+       ],
+       "defined_in": "NamingNotationTest"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": [],
+   "properties": [
+    "override val inspection = RsUpperCaseNamingInspection(\"Upper\")"
+   ]
+  }
+ ]
+}

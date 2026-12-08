@@ -1,0 +1,21 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/RsIntentionDocumentationTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "RsIntentionDocumentationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test intentions has documentation",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test intentions has documentation`() {\n        IntentionManagerImpl.EP_INTENTION_ACTIONS\n            .extensions\n            .filter { it.category?.startsWith(\"Rust\") == true }\n            .forEach {\n                val simpleName = it.className.substringAfterLast(\".\")\n                val directory = \"intentionDescriptions/$simpleName\"\n                val files = listOf(\"before.rs.template\", \"after.rs.template\", \"description.html\")\n                for (file in files) {\n                    val text = getResourceAsString(\"$directory/$file\")\n                        ?: fail(\"No inspection description for ${it.className}.\\n\" +\n                            \"Add ${files.joinToString()} to src/main/resources/$directory\")\n\n                    if (file.endsWith(\".html\")) {\n                        checkHtmlStyle(text)\n                    }\n                }\n            }\n    }"
+  }
+ ],
+ "helpers": []
+}

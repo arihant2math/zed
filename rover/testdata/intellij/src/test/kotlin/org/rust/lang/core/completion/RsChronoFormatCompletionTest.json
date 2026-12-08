@@ -1,0 +1,105 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsChronoFormatCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsChronoFormatCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithChronoDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test format parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "%Y"
+      },
+      {
+       "kind": "string",
+       "value": "    \n//- chrono/lib.rs\n    struct NaiveTime{}\n    impl NaiveTime{\n            pub fn format(&self, non_fmt: &str, fmt: &str) {\n\n            }\n\n            pub fn format_assoc(non_fmt: &str, fmt: &str) {\n\n            }\n    }\n\n    trait Format{}\n\n    //- main.rs\n    fn main() {\n        NaiveTime::format_assoc(\"\", \"/*caret*/\")\n    }"
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-format parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "%Y"
+      },
+      {
+       "kind": "string",
+       "value": "    \n//- chrono/lib.rs\n    struct NaiveTime{}\n    impl NaiveTime{\n            pub fn format(&self, non_fmt: &str, fmt: &str) {\n\n            }\n\n            pub fn format_assoc(non_fmt: &str, fmt: &str) {\n\n            }\n    }\n\n    trait Format{}\n\n    //- main.rs\n    fn main() {\n        NaiveTime::format_assoc(\"/*caret*/\", \"\")\n    }"
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format parameter method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "%Y"
+      },
+      {
+       "kind": "string",
+       "value": "    \n//- chrono/lib.rs\n    struct NaiveTime{}\n    impl NaiveTime{\n            pub fn format(&self, non_fmt: &str, fmt: &str) {\n\n            }\n\n            pub fn format_assoc(non_fmt: &str, fmt: &str) {\n\n            }\n    }\n\n    trait Format{}\n\n    //- main.rs\n    fn main() {\n        let nt = NaiveTime{};\n        nt.format(\"\", \"/*caret*/\")\n    }"
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "@Language(\"Rust\")\n    private val CHRONO_CRATE_MOCK = \"\"\"\n    //- chrono/lib.rs\n        struct NaiveTime{}\n        impl NaiveTime{\n                pub fn format(&self, non_fmt: &str, fmt: &str) {\n\n                }\n\n                pub fn format_assoc(non_fmt: &str, fmt: &str) {\n\n                }\n        }\n\n        trait Format{}\n\"\"\""
+ ],
+ "other_classes": [
+  {
+   "class": "RsChronoFormatCompletionTest.WithChronoDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n            val testPackage = testCargoPackage(contentRoot, name = \"chrono\")\n            val packages = listOf(testPackage)\n            return CargoWorkspace.deserialize(\n                Paths.get(\"${Urls.newFromIdea(contentRoot).path}/workspace/Cargo.toml\"),\n                CargoWorkspaceData(\n                    packages,\n                    emptyMap(),\n                    emptyMap(),\n                    contentRoot\n                ),\n            )\n        }"
+   ]
+  }
+ ]
+}

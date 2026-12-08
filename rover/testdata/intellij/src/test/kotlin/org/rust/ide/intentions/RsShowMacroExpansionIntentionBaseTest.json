@@ -1,0 +1,100 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/RsShowMacroExpansionIntentionBaseTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "RsShowMacroExpansionIntentionBaseTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsShowMacroExpansionIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <selection>foo!</selection> {\n            bar baz\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test that intention is not available outside of the macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo!();\n        /*caret*/foo();\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test that intention is available on the macros, but does not change it",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/foo!();\n        foo();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo!();\n        foo();\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        IntentionManager.getInstance().addAction(RsShowMacroExpansionIntention)\n    }",
+  "override fun tearDown() {\n        IntentionManager.getInstance().unregisterIntention(RsShowMacroExpansionIntention)\n        super.tearDown()\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsShowMacroExpansionIntention",
+   "kind": "object",
+   "base_classes": [
+    "RsShowMacroExpansionIntentionBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun showExpansion(project: Project, editor: Editor, expansionDetails: MacroExpansionViewDetails) {\n        // do not show anything\n    }"
+   ],
+   "properties": [
+    "override val expandRecursively: Boolean get() = true"
+   ]
+  }
+ ]
+}

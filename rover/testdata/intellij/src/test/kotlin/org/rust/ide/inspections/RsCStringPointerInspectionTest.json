@@ -1,0 +1,49 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsCStringPointerInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsCStringPointerInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsCStringPointerInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test inspection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::ffi::{CString};\n\n        fn main() {\n            let s = CString::new(\"Hello\").unwrap();\n            let ptr1 = s.as_ptr();\n            let ptr2 = <warning descr=\"Unsafe CString pointer\">CString::new(\"World\").unwrap().as_ptr()</warning>;\n            unsafe {\n                 *ptr1;\n                 *ptr2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

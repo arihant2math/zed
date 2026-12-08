@@ -1,0 +1,48 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/doc/RsDocRemoveDecorationTest.kt",
+ "package": "org.rust.lang.doc",
+ "class": "RsDocRemoveDecorationTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expectedContent"
+      },
+      {
+       "kind": "code",
+       "text": "kind.removeDecoration(comment).joinToString(\"\\n\")"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() {\n        assertEquals(\n            expectedContent,\n            kind.removeDecoration(comment).joinToString(\"\\n\")\n        )\n    }"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: {0} \\\"{1}\\\" → \\\"{2}\\\"\")\n        @JvmStatic fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(InnerEol, \"//! foo\", \"foo\"),\n            arrayOf(OuterEol, \"/// foo\", \"foo\"),\n\n            arrayOf(OuterEol,\n                //language=Rust\n                \"\"\"/// foo\n                   /// bar\"\"\",\n                \"foo\\nbar\"),\n\n            arrayOf(OuterEol,\n                //language=Rust\n                \"\"\"///   foo\n                   ///   bar\"\"\",\n                \"foo\\nbar\"),\n\n            arrayOf(OuterEol,\n                //language=Rust\n                \"\"\"///   foo\n                   /// bar\"\"\",\n                \"  foo\\nbar\"),\n\n            arrayOf(OuterEol,\n                //language=Rust\n                \"\"\"/// foo\n                   /// ```\n                   /// code {\n                   ///     bar\n                   /// }\n                   /// ```\"\"\",\n                \"\"\"foo\n                  |```\n                  |code {\n                  |    bar\n                  |}\n                  |```\"\"\".trimMargin()),\n\n            arrayOf(OuterEol,\n                //language=Rust\n                \"\"\"///   foo\n                   ///   ```\n                   ///   code {\n                   ///       bar\n                   ///   }\n                   ///   ```\"\"\",\n                \"\"\"foo\n                  |```\n                  |code {\n                  |    bar\n                  |}\n                  |```\"\"\".trimMargin()),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**\n                    *  foo\n                    *  bar\n                    */\"\"\",\n                \"foo\\nbar\"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/** foo\n                  | *  bar\n                  | */\"\"\".trimMargin(),\n                \"foo\\n*  bar\"),\n\n            arrayOf(InnerBlock,\n                //language=Rust\n                \"\"\"/*!\n                    *  foo\n                    *  bar\n                    */\"\"\",\n                \"foo\\nbar\"),\n\n            arrayOf(InnerBlock,\n                //language=Rust\n                \"\"\"/*! foo\n                  | *  bar\n                  | */\"\"\".trimMargin(),\n                \"foo\\n*  bar\"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**\n                    *  foo\n                    *  ```\n                    *  code {\n                    *      bar\n                    *  }\n                    *  ```\n                    */\"\"\",\n                \"\"\"foo\n                  |```\n                  |code {\n                  |    bar\n                  |}\n                  |```\"\"\".trimMargin()),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/** foo\n                  | *  ```\n                  | *  code {\n                  | *      bar\n                  | *  }\n                  | *  ```\n                  | */\"\"\".trimMargin(),\n                \"\"\"foo\n                  |*  ```\n                  |*  code {\n                  |*      bar\n                  |*  }\n                  |*  ```\"\"\".trimMargin()),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**\n                  | *    foo\n                  | *    ```\n                  | *    code {\n                  | *        bar\n                  | *    }\n                  | *    ```\n                  | */\"\"\".trimMargin(),\n                \"\"\"foo\n                  |```\n                  |code {\n                  |    bar\n                  |}\n                  |```\"\"\".trimMargin()),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**   foo\n                  | *    ```\n                  | *    code {\n                  | *        bar\n                  | *    }\n                  | *    ```\n                  | */\"\"\".trimMargin(),\n                \"\"\"  foo\n                  |*    ```\n                  |*    code {\n                  |*        bar\n                  |*    }\n                  |*    ```\"\"\".trimMargin()),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"/** foo */\",\n                \" foo \"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/** foo\n                  | *  bar */\"\"\".trimMargin(),\n                \"foo\\n*  bar \"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**\n                  | *  foo\n                  | *  bar */\"\"\".trimMargin(),\n                \"foo\\nbar \"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/** foo\n                  |bar * bar\n                  |*/\"\"\".trimMargin(),\n                \" foo\\nbar * bar\"),\n\n            arrayOf(OuterBlock,\n                //language=Rust\n                \"\"\"/**\n                  |   ```\n                  |   missing asterisk\n                  |   ```\n                  | */\"\"\".trimMargin(),\n                \"\"\"```\n                  |missing asterisk\n                  |```\"\"\".trimMargin()),\n\n            arrayOf(Attr, \"foo\\nbar\", \"foo\\nbar\"),\n            arrayOf(Attr, \" *foo1\", \" *foo1\"),\n            arrayOf(Attr, \"\\n * foo2\\n\", \"foo2\"),\n            arrayOf(Attr, \"\\n * foo3\\n * foo4\\n \", \"foo3\\nfoo4\"),\n            arrayOf(Attr, \"\\n  * foo5\\n  * foo6\\n  \", \"foo5\\nfoo6\"),\n            arrayOf(Attr, \"\\n   * foo7\\n * foo8\\n \", \"  * foo7\\n* foo8\"),\n            arrayOf(Attr, \"\\n  * foo9\\n \\n  *\\n  *\", \"* foo9\\n\\n*\\n*\"),\n            arrayOf(Attr, \"\\n  * foo10\\na\\n  *\\n  *\", \"  * foo10\\na\\n  *\\n  *\"),\n            arrayOf(Attr, \"\\n \\n foo11\\n\", \"foo11\"),\n            arrayOf(Attr, \"\\n foo12\\n \", \"foo12\"),\n        )"
+ ]
+}

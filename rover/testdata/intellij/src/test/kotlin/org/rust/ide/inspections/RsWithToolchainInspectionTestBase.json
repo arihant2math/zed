@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWithToolchainInspectionTestBase.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWithToolchainInspectionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainAnnotationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<C> =\n        RsAnnotationTestFixture(this, myFixture, inspectionClasses = listOf(inspectionClass))"
+ ]
+}

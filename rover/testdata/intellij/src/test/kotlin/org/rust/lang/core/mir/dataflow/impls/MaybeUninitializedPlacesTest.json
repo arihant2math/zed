@@ -1,0 +1,260 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/mir/dataflow/impls/MaybeUninitializedPlacesTest.kt",
+ "package": "org.rust.lang.core.mir.dataflow.impls",
+ "class": "MaybeUninitializedPlacesTest",
+ "kind": "class",
+ "base_classes": [
+  "MirDataflowTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test empty function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n\n            bb0: {                               // {_0}\n                _0 = const ();                   // -_0\n                return;\n            }                                    // {}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test uninitialized variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1}\n                StorageLive(_1);\n                _0 = const ();                   // -_0\n                StorageDead(_1);\n                return;\n            }                                    // {_1}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test initialized variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32 = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1}\n                StorageLive(_1);\n                _1 = const 1_i32;                // -_1\n                FakeRead(ForLet(None), _1);\n                _0 = const ();                   // -_0\n                StorageDead(_1);                 // +_1\n                return;\n            }                                    // {_1}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable initialized on a separate line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            a = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1}\n                StorageLive(_1);\n                _1 = const 1_i32;                // -_1\n                _0 = const ();                   // -_0\n                StorageDead(_1);                 // +_1\n                return;\n            }                                    // {_1}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two uninitialized variables",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            let b: i32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n                let _2: i32;                     // in scope 1 at src/main.rs:4:17: 4:18\n                scope 2 {\n                    debug b => _2;               // in scope 2 at src/main.rs:4:17: 4:18\n                }\n            }\n\n            bb0: {                               // {_0, _1, _2}\n                StorageLive(_1);\n                StorageLive(_2);\n                _0 = const ();                   // -_0\n                StorageDead(_2);\n                StorageDead(_1);\n                return;\n            }                                    // {_1, _2}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable initialized in one branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            if true {\n                a = 1;\n            } else {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            let mut _2: bool;                    // in scope 0 at src/main.rs:4:16: 4:20\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1, _2}\n                StorageLive(_1);\n                StorageLive(_2);\n                _2 = const true;                 // -_2\n                switchInt(move _2) -> [0: bb2, otherwise: bb1]; // +_2\n            }                                    // {_0, _1, _2}\n\n            bb1: {                               // {_0, _1, _2}\n                _1 = const 1_i32;                // -_1\n                _0 = const ();                   // -_0\n                goto -> bb4;\n            }                                    // {_2}\n\n            bb2: {                               // {_0, _1, _2}\n                goto -> bb3;\n            }                                    // {_0, _1, _2}\n\n            bb3: {                               // {_0, _1, _2}\n                _0 = const ();                   // -_0\n                goto -> bb4;\n            }                                    // {_1, _2}\n\n            bb4: {                               // {_1, _2}\n                StorageDead(_2);\n                StorageDead(_1);\n                return;\n            }                                    // {_1, _2}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable initialized in all branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            if true {\n                a = 1;\n            } else {\n                a = 1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            let mut _2: bool;                    // in scope 0 at src/main.rs:4:16: 4:20\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1, _2}\n                StorageLive(_1);\n                StorageLive(_2);\n                _2 = const true;                 // -_2\n                switchInt(move _2) -> [0: bb2, otherwise: bb1]; // +_2\n            }                                    // {_0, _1, _2}\n\n            bb1: {                               // {_0, _1, _2}\n                _1 = const 1_i32;                // -_1\n                _0 = const ();                   // -_0\n                goto -> bb4;\n            }                                    // {_2}\n\n            bb2: {                               // {_0, _1, _2}\n                goto -> bb3;\n            }                                    // {_0, _1, _2}\n\n            bb3: {                               // {_0, _1, _2}\n                _1 = const 1_i32;                // -_1\n                _0 = const ();                   // -_0\n                goto -> bb4;\n            }                                    // {_2}\n\n            bb4: {                               // {_2}\n                StorageDead(_2);\n                StorageDead(_1);                 // +_1\n                return;\n            }                                    // {_1, _2}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            loop {\n                a = 1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            let mut _2: !;                       // in scope 0 at src/main.rs:4:13: 6:14\n            let mut _3: ();                      // in scope 0 at src/main.rs:2:9: 7:10\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1, _2, _3}\n                StorageLive(_1);\n                StorageLive(_2);\n                goto -> bb1;\n            }                                    // {_0, _1, _2, _3}\n\n            bb1: {                               // {_0, _1, _2, _3}\n                falseUnwind -> [real: bb2, unwind: bb5];\n            }                                    // {_0, _1, _2, _3}\n\n            bb2: {                               // {_0, _1, _2, _3}\n                _1 = const 1_i32;                // -_1\n                _3 = const ();                   // -_3\n                goto -> bb1;\n            }                                    // {_0, _2}\n\n            bb3: {                               // {}\n                unreachable;\n            }                                    // {}\n\n            bb4: {                               // {}\n                StorageDead(_2);                 // +_2\n                StorageDead(_1);                 // +_1\n                return;\n            }                                    // {_1, _2}\n\n            bb5 (cleanup): {                     // {_0, _1, _2, _3}\n                resume;\n            }                                    // {_0, _1, _2, _3}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call return value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: i32;\n            a = foo();\n        }\n        fn foo() -> i32 { 0 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:19: 2:19\n            let _1: i32;                         // in scope 0 at src/main.rs:3:17: 3:18\n            let mut _2: i32;                     // in scope 0 at src/main.rs:4:17: 4:22\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:3:17: 3:18\n            }\n\n            bb0: {                               // {_0, _1, _2}\n                StorageLive(_1);\n                StorageLive(_2);\n                _2 = foo() -> [return: bb1, unwind: bb2];\n            }                                    // {_0, _1, _2}\n\n            bb1: {                               // {_0, _1}\n                _1 = move _2;                    // +_2, -_1\n                StorageDead(_2);\n                _0 = const ();                   // -_0\n                StorageDead(_1);                 // +_1\n                return;\n            }                                    // {_1, _2}\n\n            bb2 (cleanup): {                     // {_0, _1, _2}\n                resume;\n            }                                    // {_0, _1, _2}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call moves argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let a = S;\n            foo(a);\n        }\n        fn foo(a: S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() -> () {\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:3:19: 3:19\n            let _1: S;                           // in scope 0 at src/main.rs:4:17: 4:18\n            let _2: ();                          // in scope 0 at src/main.rs:5:13: 5:19\n            let mut _3: S;                       // in scope 0 at src/main.rs:5:17: 5:18\n            scope 1 {\n                debug a => _1;                   // in scope 1 at src/main.rs:4:17: 4:18\n            }\n\n            bb0: {                               // {_0, _1, _2, _3}\n                StorageLive(_1);\n                _1 = S;                          // -_1\n                FakeRead(ForLet(None), _1);\n                StorageLive(_2);\n                StorageLive(_3);\n                _3 = move _1;                    // +_1, -_3\n                _2 = foo(move _3) -> [return: bb1, unwind: bb2]; // +_3\n            }                                    // {_0, _1, _2, _3}\n\n            bb1: {                               // {_0, _1, _3}\n                StorageDead(_3);\n                StorageDead(_2);                 // +_2\n                _0 = const ();                   // -_0\n                StorageDead(_1);\n                return;\n            }                                    // {_1, _2, _3}\n\n            bb2 (cleanup): {                     // {_0, _1, _2, _3}\n                resume;\n            }                                    // {_0, _1, _2, _3}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function with arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(n: i32, m: i32, mut k: i32) {\n            k = n;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_1: i32, _2: i32, _3: i32) -> () {\n            debug n => _1;                       // in scope 0 at src/main.rs:2:16: 2:17\n            debug m => _2;                       // in scope 0 at src/main.rs:2:24: 2:25\n            debug k => _3;                       // in scope 0 at src/main.rs:2:32: 2:37\n            let mut _0: ();                      // return place in scope 0 at src/main.rs:2:44: 2:44\n            let mut _4: i32;                     // in scope 0 at src/main.rs:3:17: 3:18\n\n            bb0: {                               // {_0, _4}\n                StorageLive(_4);\n                _4 = _1;                         // -_4\n                _3 = move _4;                    // +_4\n                StorageDead(_4);\n                _0 = const ();                   // -_0\n                return;\n            }                                    // {_4}\n        }\n    "
+      }
+     ],
+     "defined_in": "MirDataflowTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun createAnalysis(body: MirBody): Analysis<BitSet> =\n        MaybeUninitializedPlaces(MoveData.gatherMoves(body))",
+  "override fun formatState(state: BitSet): String {\n        return state\n            .stream()\n            .asSequence()\n            .joinToString(prefix = \"{\", separator = \", \", postfix = \"}\") { \"_$it\" }\n    }",
+  "override fun formatStateDiff(oldState: BitSet, newState: BitSet): String? {\n        val diff = oldState.clone() as BitSet\n        diff.xor(newState)\n        val adds = mutableListOf<String>()\n        val rems = mutableListOf<String>()\n        for (i in diff.stream()) {\n            if (newState.get(i)) {\n                adds += \"+_$i\"\n            } else {\n                rems += \"-_$i\"\n            }\n        }\n        return if (adds.isNotEmpty() || rems.isNotEmpty()) {\n            (adds + rems).joinToString(separator = \", \")\n        } else {\n            null\n        }\n    }"
+ ]
+}

@@ -1,0 +1,1213 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/RsDefMapUpdateChangeSingleFileTest.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "RsDefMapUpdateChangeSingleFileTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDefMapUpdateTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test edit function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {/*caret*/}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit function body`() = doTestNotChanged(type(), \"\"\"\n        fn foo() {/*caret*/}\n    \"\"\")"
+  },
+  {
+   "name": "test edit function name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/(x: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit function name`() = doTestChanged(type(), \"\"\"\n        fn foo/*caret*/(x: i32) {}\n    \"\"\")"
+  },
+  {
+   "name": "test edit function arg name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x/*caret*/: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit function arg name`() = doTestNotChanged(type(), \"\"\"\n        fn foo(x/*caret*/: i32) {}\n    \"\"\")"
+  },
+  {
+   "name": "test edit function arg type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type()"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: /*caret*/i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test edit function arg type`() = doTestNotChanged(type(), \"\"\"\n        fn foo(x: /*caret*/i32) {}\n    \"\"\")"
+  },
+  {
+   "name": "test add function in empty file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add function to end of file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add function to beginning of file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {}\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change enum name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E1 {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E2 {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change enum variant name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V2 }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1, V2 }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1, V2 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V2, V1 }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant add tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1(i32) }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant add block fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { V1 { x: i32 } }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change item visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change item visibility 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change item visibility 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(in crate) fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change item visibility 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub(self) fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add item with same name in different namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change import 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::bbb;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa::ccc;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change import 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::{bbb, ccc};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa::{bbb, ddd};\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::bbb;\n        use aaa::ccc;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa::ccc;\n        use aaa::bbb;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap paths in use group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::{bbb, ccc};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa::{ccc, bbb};\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change import visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::bbb;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub use aaa::bbb;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate bar;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo as bar;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add macro_use to extern crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        extern crate foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change extern crate visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub extern crate foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change mod item to mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add macro_use to mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add path attribute to mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar.rs\"]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change path attribute of mod item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar1.rs\"]\n        mod foo {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar2.rs\"]\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add macro_use to mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add path attribute to mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar.rs\"]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change path attribute of mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar1.rs\"]\n        mod foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[path = \"bar2.rs\"]\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro call path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        bar!();\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro call content",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo!(bar);\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro call content spaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo!( );\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo1!();\n        foo2!();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo2!();\n        foo1!();\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro call path inside item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            foo!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            bar!();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro call content inside item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            foo!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn func() {\n            foo!(bar);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro def name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro def content 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { fn func() {} };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add macro_export to macro def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add local_inner_macros to macro def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro 2 def name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro 2 def visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub macro foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test swap macro 2 defs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n        macro bar() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro bar() {}\n        macro foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add rustc_builtin_macro attr to macro 2 def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro 2 def content 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo {\n            () => {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro foo {\n            () => { fn func() {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro 2 def content 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {\n            fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change macro 2 def content 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro foo($ i:ident) {\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add file level cfg attribute",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![cfg(not(intellij_rust))]\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add no_std attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add no_core attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_core]\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change no_std to no_core attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![no_core]\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateChangeSingleFileTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun type(text: String = \"a\"): () -> Unit = {\n        myFixture.type(text)\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n    }",
+  "private fun replaceFileContent(after: String): () -> Unit = {\n        val virtualFile = myFixture.file.virtualFile\n        runWriteAction {\n            VfsUtil.saveText(virtualFile, after)\n        }\n        PsiDocumentManager.getInstance(project).commitAllDocuments()\n    }",
+  "private fun doTestChanged(action: () -> Unit, @Language(\"Rust\") code: String) {\n        InlineFile(code).withCaret()\n        doTest(action, shouldChange = true)\n    }",
+  "private fun doTestNotChanged(action: () -> Unit, @Language(\"Rust\") code: String) {\n        InlineFile(code).withCaret()\n        doTest(action, shouldChange = false)\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        shouldChange: Boolean\n    ) {\n        InlineFile(before)\n        doTest(replaceFileContent(after), shouldChange)\n        doTest(replaceFileContent(before), shouldChange)\n    }",
+  "private fun doTestChanged(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = doTest(before, after, shouldChange = true)",
+  "private fun doTestNotChanged(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = doTest(before, after, shouldChange = false)"
+ ]
+}

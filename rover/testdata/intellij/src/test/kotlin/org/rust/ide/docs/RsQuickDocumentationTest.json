@@ -1,0 +1,2769 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsQuickDocumentationTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsQuickDocumentationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDocumentationProviderTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Adds one to the number given.\n        ///\n        /// # Examples\n        ///\n        /// Some text\n        ///\n        fn add_one(x: i32) -> i32 {\n            x + 1\n        }\n\n        fn main() {\n            add_one(91)\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>add_one</b>(x: i32) -&gt; i32</pre></div>\n        <div class='content'><p>Adds one to the number given.</p><h2>Examples</h2><p>Some text</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub fn foo() {}\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(crate) fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub(crate) fn foo() {}\n                     //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub(crate) fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(self) fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub(self) fn foo() {}\n                     //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub(self) fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(super) fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub(super) fn foo() {}\n                         //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::bar\n        pub(super) fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            crate fn foo() {}\n                    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::bar\n        crate fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub(in crate-bar) fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub(in crate::bar) fn foo() {}\n                                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::bar\n        pub(in crate::bar) fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const fn foo() {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        const fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe fn foo() {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        unsafe fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn in extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            fn foo();\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        extern fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn in extern block with abi name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            fn foo();\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        extern \"C\" fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern fn foo() {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        extern fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern fn with abi name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" fn foo() {}\n                      //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        extern \"C\" fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        async fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic fn",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Into<String>>(t: T) {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>&lt;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;&gt;(t: T)</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic fn with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) where T: Into<String> {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>&lt;T&gt;(t: T)<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic fn with const generic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, const N: usize, T>(x: &'a [T; N]) {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>&lt;&#39;a, const N: usize, T&gt;(x: &amp;&#39;a [T; N])</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex fn",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Docs\n        /// More Docs\n        pub const unsafe extern \"C\" fn foo<T: Into<String>, F>(t: T, f: F) where F: Ord {}\n                                      //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub const unsafe extern \"C\" fn <b>foo</b>&lt;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;, F&gt;(t: T, f: F)<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://Ord\">Ord</a>,</pre></div>\n        <div class='content'><p>Docs\n        More Docs</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn with complex types",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(tuple: (String, &'a i32), f: fn(String) -> [Vec<u32>; 3]) -> Option<[Vec<u32>; 3]> {\n          //^\n            unimplemented!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>&lt;&#39;a&gt;(tuple: (<a href=\"psi_element://String\">String</a>, &amp;&#39;a i32), f: fn(<a href=\"psi_element://String\">String</a>) -&gt; [<a href=\"psi_element://Vec\">Vec</a>&lt;u32&gt;; 3]) -&gt; <a href=\"psi_element://Option\">Option</a>&lt;[<a href=\"psi_element://Vec\">Vec</a>&lt;u32&gt;; 3]&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl Foo {\n            pub fn foo(&self) {}\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo\">Foo</a>\n        pub fn <b>foo</b>(&amp;self)</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method with Self ret type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl Foo {\n            pub fn foo(&self) -> Self { unimplemented!() }\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo\">Foo</a>\n        pub fn <b>foo</b>(&amp;self) -&gt; Self</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n\n        impl<T> Foo<T> {\n            pub fn foo(&self) {}\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T&gt; <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;\n        pub fn <b>foo</b>(&amp;self)</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct method with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T, F>(T, F);\n\n        impl<T, F> Foo<T, F> where T: Ord, F: Into<String> {\n            pub fn foo(&self) {}\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Foo\">Foo</a>&lt;T, F&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Ord\">Ord</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        pub fn <b>foo</b>(&amp;self)</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct with const generic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a, T, const N: usize>(&'a [T; N]);\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b>&lt;&#39;a, T, const N: usize&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Outer comment\n        /// 111\n        #[doc = \"outer attribute\"]\n        /// Second outer comment\n        /// 222\n        #[doc = r###\"second outer attribute\"###]\n        fn overly_documented() {\n         //^\n            #![doc = \"inner attribute\"]\n            //! Inner comment\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>overly_documented</b>()</pre></div>\n        <div class='content'><p>Outer comment\n        111\n        outer attribute\n        Second outer comment\n        222\n        second outer attribute\n        inner attribute\n        Inner comment</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo(i32);\n                  //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub struct <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b>&lt;T&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T) where T: Into<String>;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            //^\n            Bar\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        enum <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum Foo {\n               //^\n            Bar\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub enum <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> {\n            //^\n            Bar(T)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        enum <b>Foo</b>&lt;T&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> where T: Into<String> {\n             //^\n            Bar(T)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        enum <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            /// I am a well documented enum variant\n            Bar { field: i32 },\n            Baz(i32),\n        }\n\n        fn main() {\n            let _ = Foo::Bar;\n                       //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::Foo::Bar\n        </pre></div>\n        <div class='content'><p>I am a well documented enum variant</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        trait <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Foo {\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub trait <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Foo {\n                    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        unsafe trait <b>Foo</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        trait <b>Foo</b>&lt;T&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> where T: Into<String> {\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        trait <b>Foo</b>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = Result<(), i32>;\n            //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        type <b>Foo</b> = <a href=\"psi_element://Result\">Result</a>&lt;(), i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub type alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub type Foo = Result<(), i32>;\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub type <b>Foo</b> = <a href=\"psi_element://Result\">Result</a>&lt;(), i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> = Result<T, i32>;\n            //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        type <b>Foo</b>&lt;T&gt; = <a href=\"psi_element://Result\">Result</a>&lt;T, i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic type alias with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo<T> where T: Into<String> = Result<T, i32>;\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        type <b>Foo</b>&lt;T&gt; = <a href=\"psi_element://Result\">Result</a>&lt;T, i32&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl assoc type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo(i32);\n        impl Trait for Foo {\n            type AssocType = Option<i32>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic impl assoc type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo<T>(T);\n        impl<T> Trait for Foo<T> {\n            type AssocType = Option<T>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T&gt; <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;T&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic impl assoc type with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType;\n        }\n        struct Foo<T>(T);\n        impl<T> Trait for Foo<T> where T: Into<String> {\n            type AssocType = Option<T>;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T&gt; <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        type <b>AssocType</b> = <a href=\"psi_element://Option\">Option</a>&lt;T&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl generic assoc type with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type AssocType<'a, 'b> where 'a: 'static  = () where 'b: 'static;\n        }\n        struct Foo;\n        impl Trait for Foo {\n            type AssocType<'a, 'b> where 'a: 'static  = () where 'b: 'static;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        type <b>AssocType</b>&lt;&#39;a, &#39;b&gt; = ()<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;&#39;a: &#39;static,<br>&nbsp;&nbsp;&nbsp;&nbsp;&#39;b: &#39;static,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait\n        type <b>Awesome</b></pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait&lt;T&gt;\n        type <b>Awesome</b></pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait assoc type with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> where T: Into<String> {\n            /// Documented\n            type Awesome;\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        type <b>Awesome</b></pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /// Documented\n            const AWESOME: i32 = 1;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        const <b>AWESOME</b>: i32 = 1</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /// Documented\n            static AWESOME: i32 = 1;\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        static <b>AWESOME</b>: i32 = 1</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            /// Documented\n            const AWESOME: i32;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait\n        const <b>AWESOME</b>: i32</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl assoc const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            const AWESOME: u8;\n        }\n        struct Foo(i32);\n        impl Trait for Foo {\n            const AWESOME: u8 = 42;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        const <b>AWESOME</b>: u8 = 42</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait\n        fn <b>my_func</b>()</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait&lt;T&gt;\n        fn <b>my_func</b>()</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait<T> where T: Into<String> {\n            /// Documented\n            fn my_func();\n             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait&lt;T&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        fn <b>my_func</b>()</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo();\n        }\n        struct Foo;\n        impl Trait for Foo {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Trait\">Trait</a> for <a href=\"psi_element://Foo\">Foo</a>\n        fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            fn foo();\n        }\n        struct Foo<T>(T);\n        impl<T, F> Trait<T> for Foo<F> {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Trait\">Trait</a>&lt;T&gt; for <a href=\"psi_element://Foo\">Foo</a>&lt;F&gt;\n        fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method impl with where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            fn foo();\n        }\n        struct Foo<T>(T);\n        impl<T, F> Trait<T> for Foo<F> where T: Ord, F: Into<String> {\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl&lt;T, F&gt; <a href=\"psi_element://Trait\">Trait</a>&lt;T&gt; for <a href=\"psi_element://Foo\">Foo</a>&lt;F&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Ord\">Ord</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,\n        fn <b>foo</b>()</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method provided",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait MyTrait {\n            fn my_func() {\n             //^\n                //! Inner doc\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::MyTrait\n        fn <b>my_func</b>()</pre></div>\n        <div class='content'><p>Inner doc</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod inner docstring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// *outer*\n        mod foo {\n            //! **inner**\n            fn bar() {}\n        }\n\n        fn main() {\n            foo::bar()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::foo\n        </pre></div>\n        <div class='content'><p><em>outer</em>\n        <strong>inner</strong></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn inner docstring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            //! Inner doc.\n        }\n\n        fn main() {\n            foo()\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>()</pre></div>\n        <div class='content'><p>Inner doc.</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file inner docstring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! Module level docs\n        //! Module level docs\n\n        fn foo() { }\n\n        fn main() {\n            self::foo();\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        </pre></div>\n        <div class='content'><p>Module level docs\n        Module level docs</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro outer docstring 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Outer documentation\n        macro_rules! makro {\n                   //^\n            () => { };\n        }\n\n        fn main() {\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        macro <b>makro</b></pre></div>\n        <div class='content'><p>Outer documentation</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro outer docstring 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            /// Outer documentation\n            macro_rules! makro {\n                       //^\n                () => { };\n            }\n        }\n\n        fn main() {\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        macro <b>makro</b></pre></div>\n        <div class='content'><p>Outer documentation</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 outer docs 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo;\n\n        /// Outer doc\n        /// [link](Foo)\n        pub macro bar() {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub macro <b>bar</b></pre></div>\n        <div class='content'><p>Outer doc\n        <a href=\"psi_element://Foo\">link</a></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 outer docs 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo_bar {\n            pub struct Foo;\n\n            /// Outer doc\n            /// [link](Foo)\n            pub macro bar() {}\n        }           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::foo_bar\n        pub macro <b>bar</b></pre></div>\n        <div class='content'><p>Outer doc\n        <a href=\"psi_element://Foo\">link</a></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod q {\n            /// Blurb.\n            fn foo() {\n\n            }\n        }\n\n        fn main() {\n            q::foo();\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::q\n        fn <b>foo</b>()</pre></div>\n        <div class='content'><p>Blurb.</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) -> i32 { x }\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>value parameter <b>x</b>: i32</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = \"bar\";\n            println!(x);\n                   //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>variable <b>x</b>: &amp;str</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic enum variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> {\n            L,\n            R(T),\n        }\n\n        fn main() {\n            let x = E::R(123);\n            x;\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>variable <b>x</b>: E&lt;i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { s: T }\n\n        fn main() {\n            let x = S { s: 123 };\n            x;\n          //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>variable <b>x</b>: S&lt;i32&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variable type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T = S;\n\n        fn main() {\n            let x: T = S;\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>variable <b>x</b>: T</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple destructuring",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (a, b) = (1, (\"foo\", 1));\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>variable <b>b</b>: (&amp;str, i32)</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conditional binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x: (i32, f64) = unimplemented!();\n            if let (1, y) = x {\n                     //^\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>condition binding <b>y</b>: f64</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            /// Documented\n            pub foo: i32\n        }\n\n        fn main() {\n            let x = Foo { foo: 8 };\n            x.foo\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::Foo\n        pub <b>foo</b>: i32</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Bar {\n                /// Documented\n                baz: i32\n            }\n        }\n\n        fn foo(f: Foo) {\n            if let Foo::Bar { baz: x } = f {}\n                             //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::Foo::Bar\n        <b>baz</b>: i32</pre></div>\n        <div class='content'><p>Documented</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() { unimplemented!() }\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const N: usize>() { unimplemented!() }\n                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>const parameter <b>N</b>: usize</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with single bound",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n\n        fn foo<T: Borrow<Q>>() { unimplemented!() }\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b>: <a href=\"psi_element://Borrow\">Borrow</a>&lt;Q&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with multiple bounds",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n        use std::hash::Hash;\n\n        fn foo<Q, T: Eq + Hash + Borrow<Q>>() { unimplemented!() }\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b>: <a href=\"psi_element://Eq\">Eq</a> + <a href=\"psi_element://Hash\">Hash</a> + <a href=\"psi_element://Borrow\">Borrow</a>&lt;Q&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with lifetime bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, T: 'a>() { unimplemented!() }\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b>: &#39;a</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with default value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::hash_map::RandomState;\n\n        fn foo<T = RandomState>() { unimplemented!() }\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b> = <a href=\"psi_element://RandomState\">RandomState</a></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const parameter with default value",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const N: usize = 0>() { unimplemented!() }\n                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>const parameter <b>N</b>: usize = 0</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with bounds in where clause",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n        use std::hash::Hash;\n\n        fn foo<Q, T>() where T: Eq + Hash + Borrow<Q> { unimplemented!() }\n                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b>: <a href=\"psi_element://Eq\">Eq</a> + <a href=\"psi_element://Hash\">Hash</a> + <a href=\"psi_element://Borrow\">Borrow</a>&lt;Q&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with complex bounds",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::borrow::Borrow;\n        use std::hash::Hash;\n\n        fn foo<'a, Q, T: 'a + Eq>() where T: Hash + Borrow<Q> { unimplemented!() }\n                    //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>type parameter <b>T</b>: &#39;a + <a href=\"psi_element://Eq\">Eq</a> + <a href=\"psi_element://Hash\">Hash</a> + <a href=\"psi_element://Borrow\">Borrow</a>&lt;Q&gt;</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't create link for unresolved items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Foo { unimplemented!() }\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>() -&gt; Foo</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type bound",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n        }\n\n        fn foo<T>(t: T) where T: Foo, T::Bar: Into<String> {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>&lt;T&gt;(t: T)<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;T: <a href=\"psi_element://Foo\">Foo</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;T::<a href=\"psi_element://T::Bar\">Bar</a>: <a href=\"psi_element://Into\">Into</a>&lt;<a href=\"psi_element://String\">String</a>&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type qual",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo1 {\n            type Bar;\n        }\n\n        trait Foo2 {\n            type Bar;\n        }\n\n        struct S;\n\n        impl Foo1 for S {\n            type Bar = ();\n        }\n\n        impl Foo2 for S {\n            type Bar = <Self as Foo1>::Bar;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo2\">Foo2</a> for <a href=\"psi_element://S\">S</a>\n        type <b>Bar</b> = &lt;Self as <a href=\"psi_element://Foo1\">Foo1</a>&gt;::<a href=\"psi_element://&lt;Self as Foo1&gt;::Bar\">Bar</a></pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type value parameters 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn run<F, T>(f: F, t: T) where F: FnOnce(T) { f(t); }\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>run</b>&lt;F, T&gt;(f: F, t: T)<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://FnOnce\">FnOnce</a>(T),</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type value parameters 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn call<F, T, R>(f: F, t: T) -> R where F: FnOnce(T) -> R { f(t) }\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>call</b>&lt;F, T, R&gt;(f: F, t: T) -&gt; R<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://FnOnce\">FnOnce</a>(T) -&gt; R,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type value parameters 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Iter {\n            type Item;\n\n            fn scan<St, B, F>(self, initial_state: St, f: F) -> Scan<Self, St, F>\n              //^\n                where Self: Sized, F: FnMut(&mut St, Self::Item) -> Option<B> { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::Iter\n        fn <b>scan</b>&lt;St, B, F&gt;(self, initial_state: St, f: F) -&gt; Scan&lt;Self, St, F&gt;<br>where<br>&nbsp;&nbsp;&nbsp;&nbsp;Self: <a href=\"psi_element://Sized\">Sized</a>,<br>&nbsp;&nbsp;&nbsp;&nbsp;F: <a href=\"psi_element://FnMut\">FnMut</a>(&amp;mut St, Self::<a href=\"psi_element://Self::Item\">Item</a>) -&gt; <a href=\"psi_element://Option\">Option</a>&lt;B&gt;,</pre></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test markdown sections",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// Some text\n        ///\n        /// # Section level 1\n        ///\n        /// Some text\n        ///\n        /// ## Section level 2\n        ///\n        /// Some other text\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b></pre></div>\n        <div class='content'><p>Some text</p><h2>Section level 1</h2><p>Some text</p><h3>Section level 2</h3><p>Some other text</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lang item links in doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar;\n        /// [`Bar`]\n        ///\n        /// [`Bar`]: struct.Bar.html\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        struct <b>Foo</b></pre></div>\n        <div class='content'><p><a href=\"psi_element://test_package/struct.Bar.html\"><code>Bar</code></a></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lang item links in doc comment 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Bar { V }\n        mod foo {\n            /// [`Bar`]\n            ///\n            /// [`Bar`]: ../enum.Bar.html\n            struct Foo;\n                 //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package::foo\n        struct <b>Foo</b></pre></div>\n        <div class='content'><p><a href=\"psi_element://test_package/enum.Bar.html\"><code>Bar</code></a></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lang item links in doc comment 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl Foo {\n            /// [`Foo::bar`]\n            ///\n            /// [`Foo::bar`]: #method.bar\n            fn foo(&self) {}\n              //^\n            fn bar(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo\">Foo</a>\n        fn <b>foo</b>(&amp;self)</pre></div>\n        <div class='content'><p><a href=\"psi_element://test_package/struct.Foo.html#method.bar\"><code>Foo::bar</code></a></p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait item doc 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            /// Trait doc\n            fn foo();\n        }\n        struct Bar;\n\n        impl Foo for Bar {\n            /// Impl doc\n            fn foo() {}\n              //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo\">Foo</a> for <a href=\"psi_element://Bar\">Bar</a>\n        fn <b>foo</b>()</pre></div>\n        <div class='content'><p>Impl doc</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait item doc 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            /// Trait doc\n            type Baz;\n        }\n        struct Bar;\n\n        impl Foo for Bar {\n            type Baz = ();\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Foo\">Foo</a> for <a href=\"psi_element://Bar\">Bar</a>\n        type <b>Baz</b> = ()</pre></div>\n        <div class='content'><p>Trait doc</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive type doc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {}\n                   //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        primitive type <b>i32</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive type doc in stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: u32 = std::f64::DIGITS;\n                                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        primitive type <b>u32</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val element = findElementWithDataAndOffsetInEditor<RsElement>().first\n        val const = element.reference?.resolve() as? RsConstant ?: error(\"Failed to resolve `${element.text}`\")\n        val originalElement = (const.typeReference as RsPathType).path\n\n        myFixture.openFileInEditor(const.containingFile.virtualFile)\n        originalElement to originalElement.textOffset\n    }"
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test primitive type doc in stdlib`() = doTestRegex(\"\"\"\n        const C: u32 = std::f64::DIGITS;\n                                //^\n    \"\"\", \"\"\"\n        <div class='definition'><pre>std\n        primitive type <b>u32</b></pre></div><div class='content'><p>.+</p></div>\n    \"\"\") {\n        val element = findElementWithDataAndOffsetInEditor<RsElement>().first\n        val const = element.reference?.resolve() as? RsConstant ?: error(\"Failed to resolve `${element.text}`\")\n        val originalElement = (const.typeReference as RsPathType).path\n\n        myFixture.openFileInEditor(const.containingFile.virtualFile)\n        originalElement to originalElement.textOffset\n    }"
+  },
+  {
+   "name": "test keyword doc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { V1 }\n        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>enum</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async keyword doc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>async</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn keyword doc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo(x: &dyn Foo) {}\n                 //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>dyn</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test boolean value doc",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = false;\n                    //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>false</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await doc 1",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo().await;\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await doc 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo().await;\n                  //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>await</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keyword doc in stdlib",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestRegex",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: u32 = std::f64::DIGITS;\n                                //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>std\n        keyword <b>const</b></pre></div><div class='content'><p>.+</p></div>\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val element = findElementWithDataAndOffsetInEditor<RsElement>().first\n        val const = element.reference?.resolve() as? RsConstant ?: error(\"Failed to resolve `${element.text}`\")\n        val originalElement = const.const!!\n\n        myFixture.openFileInEditor(const.containingFile.virtualFile)\n        originalElement to originalElement.textOffset\n    }"
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test keyword doc in stdlib`() = doTestRegex(\"\"\"\n        const C: u32 = std::f64::DIGITS;\n                                //^\n    \"\"\", \"\"\"\n        <div class='definition'><pre>std\n        keyword <b>const</b></pre></div><div class='content'><p>.+</p></div>\n    \"\"\") {\n        val element = findElementWithDataAndOffsetInEditor<RsElement>().first\n        val const = element.reference?.resolve() as? RsConstant ?: error(\"Failed to resolve `${element.text}`\")\n        val originalElement = const.const!!\n\n        myFixture.openFileInEditor(const.containingFile.virtualFile)\n        originalElement to originalElement.textOffset\n    }"
+  },
+  {
+   "name": "test documentation provided via macro definition 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foobar {\n            ($ name:ident) => {\n                /// Say hello!\n                pub fn $ name() {\n                    println!(\"Hello!\")\n                }\n            }\n        }\n\n        foobar!(foo);\n\n        fn main() {\n            foo();\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        pub fn <b>foo</b>()</pre></div>\n        <div class='content'><p>Say hello!</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test documentation provided via macro definition 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Bar {\n            pub bar: i32\n        }\n\n        macro_rules! foobar {\n            ($ Name:ident) => {\n                impl $ Name {\n                    /// Say hello\n                    pub fn hello(&self) {\n                        println!(\"hello: {}\", self.bar)\n                    }\n                }\n            }\n        }\n\n        foobar!(Bar);\n\n        pub fn say_hello() {\n            let foo = Bar { bar: 1 };\n            foo.hello();\n               //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package<br>impl <a href=\"psi_element://Bar\">Bar</a>\n        pub fn <b>hello</b>(&amp; self)</pre></div>\n        <div class='content'><p>Say hello</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test documentation provided via macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => { $ i }\n        }\n        foo! {\n            /// Some docs\n            fn foo() {}\n        }\n        fn main() {\n            foo();\n            //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        <div class='definition'><pre>test_package\n        fn <b>foo</b>()</pre></div>\n        <div class='content'><p>Some docs</p></div>\n    "
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not throw exceptions on fake psi elements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = \"http://localhost:8080\";\n                             //^\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": null
+      }
+     ],
+     "defined_in": "RsQuickDocumentationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Html\") expected: String?)\n        = doTest(code, expected, block = RsDocumentationProvider::generateDoc)",
+  "private fun doTestRegex(\n        @Language(\"Rust\") code: String,\n        @Language(\"Html\") expected: String,\n        findElement: () -> Pair<PsiElement, Int> = { findElementAndOffsetInEditor() }\n    ) = doTest(code, Regex(expected.trimIndent(), setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL)), findElement, RsDocumentationProvider::generateDoc)"
+ ]
+}

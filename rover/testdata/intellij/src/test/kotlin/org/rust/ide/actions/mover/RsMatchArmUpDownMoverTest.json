@@ -1,0 +1,315 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/mover/RsMatchArmUpDownMoverTest.kt",
+ "package": "org.rust.ide.actions.mover",
+ "class": "RsMatchArmUpDownMoverTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStatementUpDownMoverTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test step over match arm single line expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match test {\n                Some(/*caret*/_) => (),\n                None => (),\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match test {\n                None => (),\n                Some(/*caret*/_) => (),\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test step over match arm multi line expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match test {\n                Some(/*caret*/_) => {\n\n                }\n                None => {\n\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match test {\n                None => {\n\n                }\n                Some(/*caret*/_) => {\n\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prevent step out match body",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "UpDownMoverTestMarks.MoveOutOfMatch::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match test {\n                Some(/*caret*/_) => {\n\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can move several arms",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                <selection>1 => {},\n                2 => loop {}</selection>\n\n                3 => {},\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                3 => {},\n\n                <selection>1 => {},\n                2 => loop {}</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test can not move across different match expressions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDownAndBackUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => {},\n                <selection>2 => {},\n            };\n            match x {\n                2 => {},</selection>\n                3 => {},\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => {},\n                <selection>2 => {},\n            };\n            match x {\n                2 => {},</selection>\n                3 => {},\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs: Vec<_> = vec![1,2,3].iter().map(|x| {\n                match x {\n                    1 => 10,\n                    2 => 20,/*caret*/\n                    _ => 30\n                }\n            }).collect();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs: Vec<_> = vec![1,2,3].iter().map(|x| {\n                match x {\n                    2 => 20,/*caret*/\n                    1 => 10,\n                    _ => 30\n                }\n            }).collect();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to last",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,/*caret*/\n                _ => 30,\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => 30,\n                2 => 20,/*caret*/\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to last 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,/*caret*/\n                _ => 30\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => 30,\n                2 => 20,/*caret*/\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move to last 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,/*caret*/\n                _ => {\n                    30;\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => {\n                    30;\n                }\n                2 => 20,/*caret*/\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from last",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,\n                _ => 30,/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => 30,/*caret*/\n                2 => 20,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from last 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,\n                _ => 30/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => 30/*caret*/,\n                2 => 20,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from last 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                2 => 20,\n                _ => {/*caret*/\n                    30;\n                }\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 10,\n                _ => {/*caret*/\n                    30;\n                }\n                2 => 20,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from last 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveUp",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match x {\n                1 => 10,\n                2 => {\n                    20;\n                    30;\n                }\n                _ => 40,/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match x {\n                1 => 10,\n                _ => 40,/*caret*/\n                2 => {\n                    20;\n                    30;\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move first down",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "moveDown",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match x {\n                1 => 10,/*caret*/\n                2 => {\n                    20;\n                    30;\n                }\n                _ => 40,\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match x {\n                2 => {\n                    20;\n                    30;\n                }\n                1 => 10,/*caret*/\n                _ => 40,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsStatementUpDownMoverTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,100 @@
+{
+ "file": "src/test/kotlin/org/rust/TestWrapping.kt",
+ "package": "org.rust",
+ "class": "TestWrapping",
+ "kind": "enum class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun toString(): String = testDescription",
+  "fun wrapProjectDescriptor(originalDescriptor: RustProjectDescriptorBase): RustProjectDescriptorBase? =\n        impl.wrapProjectDescriptor(originalDescriptor)",
+  "fun wrapCode(project: Project, code: String): Pair<String, TestUnwrapper?> =\n        impl.wrapCode(project, code)"
+ ],
+ "other_classes": [
+  {
+   "class": "TestWrappingImpl",
+   "kind": "interface",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun wrapProjectDescriptor(originalDescriptor: RustProjectDescriptorBase): RustProjectDescriptorBase?",
+    "fun wrapCode(project: Project, code: String): Pair<String, TestUnwrapper?>"
+   ]
+  },
+  {
+   "class": "NoneTestWrappingImpl",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun wrapProjectDescriptor(originalDescriptor: RustProjectDescriptorBase): RustProjectDescriptorBase =\n        originalDescriptor",
+    "override fun wrapCode(project: Project, code: String): Pair<String, TestUnwrapper?> =\n        code to null"
+   ]
+  },
+  {
+   "class": "AttrMacroAtCaretTestWrappingImpl",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun wrapProjectDescriptor(originalDescriptor: RustProjectDescriptorBase): RustProjectDescriptorBase? =\n        wrapProjectDescriptorWithProcMacros(originalDescriptor)",
+    "override fun wrapCode(project: Project, code: String): Pair<String, TestUnwrapper?> {\n        return tryWrapCodeAtCaret(project, code, macroName) ?: error(\"No /*caret*/ marker provided\")\n    }",
+    "fun tryWrapCodeAtCaret(project: Project, code: String, macroName: String): Pair<String, TestUnwrapper?>? {\n            var caretMarker = \"\"\n            var caretOffset = -1\n            for (m in CARET_MARKERS) {\n                caretMarker = m\n                caretOffset = code.indexOf(m)\n                if (caretOffset != -1) break\n            }\n            if (caretOffset == -1) {\n                return null\n            }\n\n            val file = RsPsiFactory(project, markGenerated = false, eventSystemEnabled = true)\n                .createFile(code.replaceFirst(caretMarker, \"\"))\n            val owner = file.findElementAt(caretOffset)\n                ?.contexts\n                ?.toList()\n                ?.findLast { it is RsAttrProcMacroOwner }\n                ?: return code to null\n\n            val ownerStart = owner.prevLeafs.takeWhile { leaf -> leaf is PsiComment }.lastOrNull() ?: owner\n\n            val mutableText = StringBuilder(code)\n            mutableText.insert(ownerStart.startOffset, \"#[test_proc_macros::$macroName]\")\n\n            return mutableText.toString() to TestUnwrapperImpl(ownerStart.startOffset)\n        }"
+   ],
+   "properties": [
+    "private val CARET_MARKERS = listOf(\"/*caret*/\", \"<caret>\", \"<selection>\")"
+   ]
+  },
+  {
+   "class": "AttrMacroAtAllItemsTestWrappingImpl",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun wrapProjectDescriptor(originalDescriptor: RustProjectDescriptorBase): RustProjectDescriptorBase? =\n        wrapProjectDescriptorWithProcMacros(originalDescriptor)",
+    "override fun wrapCode(project: Project, code: String): Pair<String, TestUnwrapper?> {\n        AttrMacroAtCaretTestWrappingImpl.tryWrapCodeAtCaret(project, code, macroName)?.let {\n            return it\n        }\n        val file = RsPsiFactory(project, markGenerated = false, eventSystemEnabled = true)\n            .createFile(code)\n        val itemOffsets = file.childrenWithLeaves\n            .filter { it is RsAttrProcMacroOwner && it.queryAttributes.langAttribute == null }\n            .map { it.prevLeafs.takeWhile { leaf -> leaf is PsiComment }.lastOrNull() ?: it }\n            .map { it.startOffset }\n            .toList()\n        val mutableText = StringBuilder(code)\n        val insertion = \"#[test_proc_macros::$macroName]\"\n        for ((i, offset) in itemOffsets.withIndex()) {\n            mutableText.insert(offset + i * insertion.length, insertion)\n        }\n        val unwrappers = itemOffsets.withIndex().map { (i, offset) ->\n            TestUnwrapperImpl(offset + i * insertion.length)\n        }\n\n        return mutableText.toString() to MultipleTestUnwrapper(unwrappers)\n    }"
+   ]
+  },
+  {
+   "class": "TestUnwrapper",
+   "kind": "interface",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun init(file: PsiFile)",
+    "fun unwrap()"
+   ]
+  },
+  {
+   "class": "TestUnwrapperImpl",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun init(file: PsiFile) {\n        this.file = file\n        val document = file.document ?: return\n        val leafAtOffset = file.findElementAt(offset) ?: return\n        range = document.createRangeMarker(leafAtOffset.textRange)\n    }",
+    "override fun unwrap() {\n        val file = file ?: return\n        PsiDocumentManager.getInstance(file.project).commitDocument(file.viewProvider.document)\n        val range = range ?: return\n        val attr = file.findElementAt(range.startOffset)?.ancestorOrSelf<RsAttr>() ?: return\n\n        val toDelete = mutableListOf<PsiElement>(attr)\n        attr.rightSiblings.takeWhile { it is PsiWhiteSpace }.toCollection(toDelete)\n        runUndoTransparentWriteAction {\n            for (element in toDelete.asReversed()) {\n                CodeEditUtil.allowToMarkNodesForPostponedFormatting(false)\n                try {\n                    element.delete()\n                } finally {\n                    CodeEditUtil.allowToMarkNodesForPostponedFormatting(true)\n                }\n            }\n        }\n    }"
+   ]
+  },
+  {
+   "class": "MultipleTestUnwrapper",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun init(file: PsiFile) {\n        for (unwrapper in list) {\n            unwrapper.init(file)\n        }\n    }",
+    "override fun unwrap() {\n        for (unwrapper in list) {\n            unwrapper.unwrap()\n        }\n    }"
+   ]
+  }
+ ],
+ "top_level": [
+  "private fun wrapProjectDescriptorWithProcMacros(originalDescriptor: RustProjectDescriptorBase) = when {\n    originalDescriptor is WithProcMacros -> null\n    originalDescriptor === DefaultDescriptor -> WithProcMacroRustProjectDescriptor\n    else -> WithProcMacros(originalDescriptor)\n}"
+ ]
+}

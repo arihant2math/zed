@@ -1,0 +1,782 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/parameter/RsParameterInfoHandlerTest.kt",
+ "package": "org.rust.ide.hints.parameter",
+ "class": "RsParameterInfoHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsParameterInfoHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsParameterInfoHandler",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn no args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() { foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<no arguments>"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn no args before args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() { foo<caret>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<no arguments>"
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn one arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32) {}\n        fn main() { foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "arg: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct one arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(u32);\n        fn main() { Foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum one arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E  { Foo(u32) }\n        fn main() { E::Foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn one arg end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(arg: u32) {}\n        fn main() { foo(42<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "arg: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn many args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(id: u32, name: &'static str, mut year: &u16) {}\n        fn main() { foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "id: u32, name: &'static str, year: &u16"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn poorly formatted args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(  id   :   u32   , name: &'static str   , mut year   : &u16   ) {}\n        fn main() { foo(<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "id: u32, name: &'static str, year: &u16"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg index0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(a1<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg index0 with comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(a1<caret>,); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg index1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(16,<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg index1 value start",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(12, <caret>32); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg index1 value end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(5, 32<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn arg too many args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a1: u32, a2: u32) {}\n        fn main() { foo(0, 32,<caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a1: u32, a2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn closure",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(fun: &dyn Fn(u32) -> u32) {}\n        fn main() { foo(|x| x + <caret>); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "fun: &dyn Fn(u32) -> u32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn nested inner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn add(v1: u32, v2: u32) -> u32 { v1 + v2 }\n        fn display(v: u32, format: &'static str) {}\n        fn main() { display(add(4, <caret>), \"0.00\"); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "v1: u32, v2: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn nested outer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn add(v1: u32, v2: u32) -> u32 { v1 + v2 }\n        fn display(v: u32, indent: bool, format: &'static str) {}\n        fn main() { display(add(4, 7), false, <caret>\"); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "v: u32, indent: bool, format: &'static str"
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn sum(v1: u32, v2: u32, v3: u32) -> u32 { v1 + v2 + v3 }\n        fn main() {\n            sum(\n                10,\n                <caret>\n            );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "v1: u32, v2: u32, v3: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo { fn new(id: u32, val: f64) {} }\n        fn main() {\n            Foo::new(10, <caret>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "id: u32, val: f64"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo { fn bar(&self, id: u32, name: &'static str, year: u16) {} }\n        fn main() {\n            let foo = Foo{};\n            foo.bar(10, \"Bo<caret>b\", 1987);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "id: u32, name: &'static str, year: u16"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Named {\n            fn greet(&self, text: &'static str, count: u16, l: f64);\n        }\n        struct Person;\n        impl Named for Person {\n            fn greet(&self, text: &'static str, count: u16, l: f64) {}\n        }\n        fn main() {\n            let p = Person {};\n            p.greet(\"Hello\", 19, 10.21<caret>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "text: &'static str, count: u16, l: f64"
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method with explicit self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(self, arg: u32) {} }\n\n        fn main() {\n            let s = S;\n            S::foo(s, 0<caret>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "self, arg: u32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not args 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() { fo<caret>o(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not args 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() { foo()<caret>; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applied within declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(v<caret>: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T1>(x: T1) {}\n\n        fn main() {\n            foo::<i32>(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic method parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T1>();\n\n        impl <T2> S<T2> {\n            fn foo(&self, x: T2) -> T2 { x }\n        }\n\n        fn main() {\n            let s = S::<i32>();\n            s.foo(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T1>(x: T1) {}\n\n        fn main() {\n            foo::<S>(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x: T1"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, T1>(x: &'a T1) {}\n\n        fn main() {\n            let a = 5;\n            foo(&a/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x: &'a i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = |a: usize, b| { a + b };\n            foo(0/*caret*/, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: usize, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

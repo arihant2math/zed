@@ -1,0 +1,184 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/decl/RsMacroGraphBuilderTest.kt",
+ "package": "org.rust.lang.core.macros.decl",
+ "class": "RsMacroGraphBuilderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one rule simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        Expr\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one rule simple (macro 2)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro my_macro($ e:expr) {\n            1\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        Expr\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one rule option repetition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident $ e:expr)? ) => (1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        [S]\n        Ident\n        Expr\n        [E]\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one rule zero-or-more repetition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident),* ) => (1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        [S]\n        [E]\n        Ident\n        [S]\n        ,\n        [E]\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one rule repetition +",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ ($ id:ident),+ ) => (1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        [E]\n        Ident\n        [S]\n        ,\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one rule parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ i:ident($ t:ty)) => (1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        Ident\n        (\n        Ty\n        )\n        [E]\n        END\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test many rules simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n            ($ e:ident) => (2);\n            ($ x:ty) => (3);\n            ($ x:literal) => (4);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        Expr\n        [E]\n        END\n        Ident\n        Ty\n        Literal\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test many rules complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => (1);\n            ($ ($ id:ident)+ ) => (2);\n            ($ x:expr, $ y:ident) => (2);\n            ($ x:literal, ABC $ y:expr) => (4);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        START\n        [S]\n        Expr\n        [E]\n        END\n        [E]\n        Ident\n        [S]\n        Expr\n        ,\n        Ident\n        Literal\n        ,\n        ABC\n        Expr\n    "
+      }
+     ],
+     "defined_in": "RsMacroGraphBuilderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun check(@Language(\"Rust\") code: String, expectedIndented: String) {\n        InlineFile(code)\n        val macro = myFixture.file.descendantsOfType<RsMacroDefinitionBase>().single()\n        val graph = macro.graph!!\n        val expected = expectedIndented.trimIndent()\n        val actual = graph.depthFirstTraversalTrace()\n        assertEquals(expected, actual)\n    }"
+ ]
+}

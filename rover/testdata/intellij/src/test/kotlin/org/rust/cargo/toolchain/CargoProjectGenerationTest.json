@@ -1,0 +1,208 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/toolchain/CargoProjectGenerationTest.kt",
+ "package": "org.rust.cargo.toolchain",
+ "class": "CargoProjectGenerationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test binary project generation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsGenericTemplate.CargoBinaryTemplate"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        dir(\"src\") {\n            file(\"main.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectGenerationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test binary project generation`() = checkTemplate(RsGenericTemplate.CargoBinaryTemplate) {\n        dir(\"src\") {\n            file(\"main.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+  },
+  {
+   "name": "test library project generation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsGenericTemplate.CargoLibraryTemplate"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        dir(\"src\") {\n            file(\"lib.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectGenerationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test library project generation`() = checkTemplate(RsGenericTemplate.CargoLibraryTemplate) {\n        dir(\"src\") {\n            file(\"lib.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+  },
+  {
+   "name": "test proc macro project generation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsCustomTemplate.ProcMacroTemplate"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        dir(\"src\") {\n            file(\"lib.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectGenerationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test proc macro project generation`() = checkTemplate(RsCustomTemplate.ProcMacroTemplate) {\n        dir(\"src\") {\n            file(\"lib.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+  },
+  {
+   "name": "test wasm-pack project generation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTemplate",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsCustomTemplate.WasmPackTemplate"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        dir(\".cargo\") {\n            file(\"config.toml\", \"\"\"\n                [build]\n                target = \"wasm32-unknown-unknown\"\n            \"\"\")\n        }\n        dir(\"src\") {\n            file(\"lib.rs\")\n            file(\"utils.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+      }
+     ],
+     "defined_in": "CargoProjectGenerationTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test wasm-pack project generation`() = checkTemplate(RsCustomTemplate.WasmPackTemplate) {\n        dir(\".cargo\") {\n            file(\"config.toml\", \"\"\"\n                [build]\n                target = \"wasm32-unknown-unknown\"\n            \"\"\")\n        }\n        dir(\"src\") {\n            file(\"lib.rs\")\n            file(\"utils.rs\")\n        }\n        file(\"Cargo.toml\")\n    }"
+  },
+  {
+   "name": "test cargo init with git",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "cargo.init",
+     "args": [
+      {
+       "kind": "code",
+       "text": "project"
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      },
+      {
+       "kind": "code",
+       "text": "myFixture.baseDir"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "string",
+       "value": "git"
+      }
+     ]
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path in listOf(\".gitignore\", \".git\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            check(myFixture.baseDir.findFileByRelativePath(path) != null) {\n                \"Generated project should contain $path\"\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cargo init with git`() {\n        cargo.init(project, testRootDisposable, myFixture.baseDir, \"foo\", false, \"git\")\n\n        for (path in listOf(\".gitignore\", \".git\")) {\n            check(myFixture.baseDir.findFileByRelativePath(path) != null) {\n                \"Generated project should contain $path\"\n            }\n        }\n    }"
+  },
+  {
+   "name": "test cargo init without git",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "cargo.init",
+     "args": [
+      {
+       "kind": "code",
+       "text": "project"
+      },
+      {
+       "kind": "code",
+       "text": "testRootDisposable"
+      },
+      {
+       "kind": "code",
+       "text": "myFixture.baseDir"
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "string",
+       "value": "none"
+      }
+     ]
+    },
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path in listOf(\".gitignore\", \".git\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            check(myFixture.baseDir.findFileByRelativePath(path) == null) {\n                \"Generated project shouldn't contain $path\"\n            }\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cargo init without git`() {\n        cargo.init(project, testRootDisposable, myFixture.baseDir, \"foo\", false, \"none\")\n\n        for (path in listOf(\".gitignore\", \".git\")) {\n            check(myFixture.baseDir.findFileByRelativePath(path) == null) {\n                \"Generated project shouldn't contain $path\"\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkTemplate(template: RsProjectTemplate, builder: FileTreeBuilder.() -> Unit) {\n        val fileTree = fileTree(builder)\n\n        if (template is RsCustomTemplate && cargo.checkNeedInstallCargoGenerate()) {\n            System.err.println(\"SKIP \\\"$name\\\": cargo-generate is not installed\")\n            return\n        }\n\n        cargo.makeProject(\n            project,\n            project.modules.first(),\n            myFixture.baseDir,\n            \"foo\",\n            template\n        ).unwrap()\n\n        fileTree.assertContains(myFixture.baseDir)\n    }"
+ ],
+ "properties": [
+  "private val cargo: Cargo\n        get() = project.toolchain?.cargo()!!",
+  "private val CodeInsightTestFixture.baseDir: VirtualFile\n        get() = findFileInTempDir(\"\")!!"
+ ]
+}

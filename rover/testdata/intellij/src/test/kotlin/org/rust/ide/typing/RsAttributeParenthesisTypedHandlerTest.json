@@ -1,0 +1,286 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/typing/RsAttributeParenthesisTypedHandlerTest.kt",
+ "package": "org.rust.ide.typing",
+ "class": "RsAttributeParenthesisTypedHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypingTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test pair parenthesis in struct attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doComplexTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[derive<caret>] struct Foo"
+      }
+     ],
+     "defined_in": "RsAttributeParenthesisTypedHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis in inner attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[derive<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "#[derive(<caret>)]"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis in outer attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#![feature<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "#![feature(<caret>)]"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis in unclosed inner attribute block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[derive<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "#[derive(<caret>)"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis in unclosed outer attribute block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#![derive<caret>"
+      },
+      {
+       "kind": "string",
+       "value": "#![derive(<caret>)"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis with nested attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[foo(bar<caret>)]"
+      },
+      {
+       "kind": "string",
+       "value": "#[foo(bar(<caret>))]"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pair parenthesis with multiple nested attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[foo(bar(\"hi\"), baz<caret>)]"
+      },
+      {
+       "kind": "string",
+       "value": "#[foo(bar(\"hi\"), baz(<caret>))]"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test advance cursor when closing balanced parenthesis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[foo(<caret>)]"
+      },
+      {
+       "kind": "string",
+       "value": "#[foo()<caret>]"
+      },
+      {
+       "kind": "char",
+       "value": ")"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no advancing cursor when closing unbalanced parenthesis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[foo(<caret>]"
+      },
+      {
+       "kind": "string",
+       "value": "#[foo()<caret>]"
+      },
+      {
+       "kind": "char",
+       "value": ")"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no pair parenthesis inside identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#![plu<caret>gin]"
+      },
+      {
+       "kind": "string",
+       "value": "#![plu(<caret>gin]"
+      },
+      {
+       "kind": "char",
+       "value": "("
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty close",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "<caret>"
+      },
+      {
+       "kind": "string",
+       "value": ")<caret>"
+      },
+      {
+       "kind": "char",
+       "value": ")"
+      }
+     ],
+     "defined_in": "RsTypingTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doComplexTest(@Language(\"Rust\") before: String) {\n        val afterWithRPAREN = before.replace(\"<caret>\", \"(<caret>)\")\n        // check completion at the end of file\n        doTypeDeleteTest(before, afterWithRPAREN)\n        // check completion in the middle of file\n        doTypeDeleteTest(before, afterWithRPAREN, \"mod Foo { <code> }\")\n\n        val afterWithoutRPAREN = before.replace(\"<caret>\", \"(<caret>\")\n        // check completion in string literal\n        doTypeDeleteTest(before, afterWithoutRPAREN, \"\"\"fn main() { let _ = \"<code>\" }\"\"\")\n        // check completion in comments\n        doTypeDeleteTest(before, afterWithoutRPAREN, \"\"\"fn main() { /* <code> */ }\"\"\")\n    }",
+  "private fun doTypeDeleteTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String, @Language(\"Rust\") surroundings: String) = doTypeDeleteTest(\n        surroundings.replace(\"<code>\", before),\n        surroundings.replace(\"<code>\", after)\n    )",
+  "private fun doTypeDeleteTest(before: String, after: String) {\n        // First type a '('...\n        doTestByText(before, after, '(')\n        // ...then delete it.\n        doTestByText(after, before, '\\b')\n    }"
+ ]
+}

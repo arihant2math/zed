@@ -1,0 +1,85 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/RsTraitItemImplLineMarkerProviderTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "RsTraitItemImplLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {         // - Has implementations\n            fn foo(&self);  // - Has implementations\n            fn bar(&self) { // - Has implementations\n                self.foo();\n            }\n            type T1;        // - Has implementations\n            type T2 = ();   // - Has implementations\n            const C1: u32;  // - Has implementations\n            const C2: u32 = 1;  // - Has implementations\n        }\n        struct Bar {} // - Has implementations\n        impl Foo for Bar {\n            fn foo(&self) { // - Implements method in `Foo`\n            }\n            fn bar(&self) { // - Overrides method in `Foo`\n            }\n            type T1 = (); // - Implements type in `Foo`\n            type T2 = (); // - Overrides type in `Foo`\n            const C1: u32 = 1; // - Implements constant in `Foo`\n            const C2: u32 = 1; // - Overrides constant in `Foo`\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait and impl under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        trait Foo {         // - Has implementations\n            fn foo(&self);  // - Has implementations\n            fn bar(&self) { // - Has implementations\n                self.foo();\n            }\n            type T1;        // - Has implementations\n            type T2 = ();   // - Has implementations\n            const C1: u32;  // - Has implementations\n            const C2: u32 = 1;  // - Has implementations\n        }\n        struct Bar {} // - Has implementations\n        #[attr_as_is]\n        impl Foo for Bar {\n            fn foo(&self) { // - Implements method in `Foo`\n            }\n            fn bar(&self) { // - Overrides method in `Foo`\n            }\n            type T1 = (); // - Implements type in `Foo`\n            type T2 = (); // - Overrides type in `Foo`\n            const C1: u32 = 1; // - Implements constant in `Foo`\n            const C2: u32 = 1; // - Overrides constant in `Foo`\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test icon position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait\n        Foo // - Has implementations\n        {\n            fn\n            foo     // - Has implementations\n            (&self);\n\n            type\n            T1      // - Has implementations\n            ;\n\n            const\n            C1      // - Has implementations\n            : u32;\n        }\n        struct\n        Bar // - Has implementations\n        {}\n        impl Foo for Bar {\n            ///\n            /// Documentation\n            ///\n            #[warn(non_camel_case_types)]\n            fn\n            foo // - Implements method in `Foo`\n            (&self) {\n            }\n\n            type\n            T1 // - Implements type in `Foo`\n            = ();\n\n            const\n            C1 // - Implements constant in `Foo`\n            : u32 = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,74 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/CargoProjectServiceTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "CargoProjectServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test finds project for file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "a/src/lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "a"
+      }
+     ]
+    },
+    {
+     "callee": "checkFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "b/src/lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "b"
+      }
+     ]
+    },
+    {
+     "callee": "checkFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "c/src/lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "b"
+      }
+     ]
+    },
+    {
+     "callee": "checkFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "d/src/lib.rs"
+      },
+      {
+       "kind": "string",
+       "value": "d"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test finds project for file`() {\n        val testProject = fileTree {\n            dir(\"a\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"a\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n\n            dir(\"b\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"b\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [workspace]\n                    members = [\"../c\"]\n\n                    [dependencies]\n                    a = { path = \"../a\" }\n                    d = { path = \"../d\" }\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n\n            dir(\"c\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"c\"\n                    version = \"0.1.0\"\n                    authors = []\n                    workspace = \"../b\"\n\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n\n            dir(\"d\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"d\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n        }.create(project, cargoProjectDirectory)\n\n        val rootPath = testProject.root.pathAsPath\n        val projects = project.cargoProjects.apply {\n            attachCargoProjects(\n                rootPath.resolve(\"a/Cargo.toml\"),\n                rootPath.resolve(\"b/Cargo.toml\"),\n                rootPath.resolve(\"d/Cargo.toml\"),\n            )\n        }\n\n        fun checkFile(relpath: String, projectName: String?) {\n            val vFile = testProject.file(relpath)\n            val project = projects.findProjectForFile(vFile)\n            if (project?.presentableName != projectName) {\n                error(\"Expected $projectName, found $project for $relpath\")\n            }\n        }\n\n        checkFile(\"a/src/lib.rs\", \"a\")\n        checkFile(\"b/src/lib.rs\", \"b\")\n        checkFile(\"c/src/lib.rs\", \"b\")\n        checkFile(\"d/src/lib.rs\", \"d\")\n    }"
+  }
+ ],
+ "helpers": []
+}

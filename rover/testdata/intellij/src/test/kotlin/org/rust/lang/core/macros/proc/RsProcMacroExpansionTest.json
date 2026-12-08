@@ -1,0 +1,68 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/proc/RsProcMacroExpansionTest.kt",
+ "package": "org.rust.lang.core.macros.proc",
+ "class": "RsProcMacroExpansionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsMacroExpansionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ExpandMacros",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "MacroExpansionScope.WORKSPACE"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.PROC_MACROS"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test item with hardcoded identity attr macro after normal as_is macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_as_is]\n        #[test_proc_macros::attr_hardcoded_as_is]\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsMacroExpansionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

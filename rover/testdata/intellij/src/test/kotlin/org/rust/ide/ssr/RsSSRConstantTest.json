@@ -1,0 +1,185 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/ssr/RsSSRConstantTest.kt",
+ "package": "org.rust.ide.ssr",
+ "class": "RsSSRConstantTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSSRTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test ConstantItem IDENTIFIER",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X1: i16 = 0;\n        /*warning*/const X2: i32 = 0;/*warning**/\n        const X3: u32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "const X2 : '_ = '_;"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem Type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X1: i16 = 0;\n        /*warning*/const X2: i32 = 0;/*warning**/\n        const X3: u32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "const '_ : i32 = '_;"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem Expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const X1: i16 = 0;\n        /*warning*/const X2: i32 = 1;/*warning**/\n        const X3: u32 = 2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "const '_ : '_ = 1;"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem underscore",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/const _: i32 = 0;/*warning**/\n        const X: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "const _: i32 = 0;"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/pub const X1: i32 = 0;/*warning**/\n        const X2: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "pub const '_"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem outerAttr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/#[attr] const X1: i32 = 0;/*warning**/\n        const X2: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#[attr] const '_"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/static X1: i32 = 0;/*warning**/\n        const X2: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "static '_"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ConstantItem static mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*warning*/static mut X1: i32 = 0;/*warning**/\n        static X2: i32 = 0;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "static mut '_"
+      }
+     ],
+     "defined_in": "RsSSRTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

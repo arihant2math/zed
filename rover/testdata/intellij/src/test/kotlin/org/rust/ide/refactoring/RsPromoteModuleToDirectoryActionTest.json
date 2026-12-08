@@ -1,0 +1,302 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsPromoteModuleToDirectoryActionTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsPromoteModuleToDirectoryActionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test works on file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test works on file`() = checkAvailable(\n        \"foo.rs\",\n        fileTree {\n            rust(\"foo.rs\", \"fn hello() {}\")\n        },\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"fn hello() {}\")\n            }\n        }\n    )"
+  },
+  {
+   "name": "test not available on mod rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/mod.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available on mod rs`() = checkNotAvailable(\n        \"foo/mod.rs\",\n        fileTree {\n            dir(\"foo\") {\n                rust(\"mod.rs\", \"\")\n            }\n        }\n    )"
+  },
+  {
+   "name": "test not available on library crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"lib.rs\", \"\")\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available on library crate root`() = checkNotAvailable(\"lib.rs\",\n        fileTree {\n            rust(\"lib.rs\", \"\")\n        }\n    )"
+  },
+  {
+   "name": "test not available on main binary crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "main.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            rust(\"main.rs\", \"\")\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available on main binary crate root`() = checkNotAvailable(\"main.rs\",\n        fileTree {\n            rust(\"main.rs\", \"\")\n        }\n    )"
+  },
+  {
+   "name": "test binary crate root 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bin/a.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bin\") {\n                rust(\"a.rs\", \"\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bin\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test binary crate root 1`() = checkAvailable(\"bin/a.rs\",\n        fileTree {\n            dir(\"bin\") {\n                rust(\"a.rs\", \"\")\n            }\n        },\n        fileTree {\n            dir(\"bin\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test binary crate root 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bin/a/main.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bin\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test binary crate root 2`() = checkNotAvailable(\"bin/a/main.rs\",\n        fileTree {\n            dir(\"bin\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test bench crate root 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bench/a.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bench\") {\n                rust(\"a.rs\", \"\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bench\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench crate root 1`() = checkAvailable(\"bench/a.rs\",\n        fileTree {\n            dir(\"bench\") {\n                rust(\"a.rs\", \"\")\n            }\n        },\n        fileTree {\n            dir(\"bench\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test bench crate root 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bench/a/main.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"bench\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench crate root 2`() = checkNotAvailable(\"bench/a/main.rs\",\n        fileTree {\n            dir(\"bench\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test example crate root 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "example/a.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"example\") {\n                rust(\"a.rs\", \"\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"example\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test example crate root 1`() = checkAvailable(\"example/a.rs\",\n        fileTree {\n            dir(\"example\") {\n                rust(\"a.rs\", \"\")\n            }\n        },\n        fileTree {\n            dir(\"example\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test example crate root 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "example/a/main.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"example\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test example crate root 2`() = checkNotAvailable(\"example/a/main.rs\",\n        fileTree {\n            dir(\"example\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test test crate root 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/a.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"tests\") {\n                rust(\"a.rs\", \"\")\n            }\n        }"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"tests\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test crate root 1`() = checkAvailable(\"tests/a.rs\",\n        fileTree {\n            dir(\"tests\") {\n                rust(\"a.rs\", \"\")\n            }\n        },\n        fileTree {\n            dir(\"tests\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  },
+  {
+   "name": "test test crate root 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotAvailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/a/main.rs"
+      },
+      {
+       "kind": "code",
+       "text": "fileTree {\n            dir(\"tests\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsPromoteModuleToDirectoryActionTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test crate root 2`() = checkNotAvailable(\"tests/a/main.rs\",\n        fileTree {\n            dir(\"tests\") {\n                dir(\"a\") {\n                    rust(\"main.rs\", \"\")\n                }\n            }\n        }\n    )"
+  }
+ ],
+ "helpers": [
+  "private fun checkAvailable(target: String, before: FileTree, after: FileTree) {\n        val file = before.create().psiFile(target)\n        testActionOnElement(file, shouldBeEnabled = true)\n        after.assertEquals(myFixture.findFileInTempDir(\".\"))\n    }",
+  "private fun checkNotAvailable(target: String, before: FileTree) {\n        val file = before.create().psiFile(target)\n        testActionOnElement(file, shouldBeEnabled = false)\n    }",
+  "private fun testActionOnElement(element: PsiElement, shouldBeEnabled: Boolean) {\n        myFixture.launchAnAction(\n            \"Rust.RsPromoteModuleToDirectoryAction\",\n            CommonDataKeys.PSI_ELEMENT to element,\n            shouldBeEnabled = shouldBeEnabled\n        )\n    }"
+ ]
+}

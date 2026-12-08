@@ -1,0 +1,2246 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/CrateVersionInvalidInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "CrateVersionInvalidInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCrateInspectionTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CrateVersionInvalidInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test do not warn about missing crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standalone version patch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching 1.2.3 found for crate foo1\">\"1.2.3\"</warning>\n        foo2 = <warning descr=\"No version matching 1.2.3 found for crate foo2\">\"1.2.3\"</warning>\n        foo3 = <warning descr=\"No version matching 1.2.3 found for crate foo3\">\"1.2.3\"</warning>\n        foo4 = \"1.2.3\"\n        foo5 = \"1.2.3\"\n        foo6 = \"1.2.3\"\n        foo7 = <warning descr=\"No version matching 1.2.3 found for crate foo7\">\"1.2.3\"</warning>\n        foo8 = <warning descr=\"No version matching 0.1.2 found for crate foo8\">\"0.1.2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.4"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo7"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo8"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.2.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standalone version minor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching 1.2 found for crate foo1\">\"1.2\"</warning>\n        foo2 = \"1.2\"\n        foo3 = \"1.2\"\n        foo4 = \"1.2\"\n        foo5 = <warning descr=\"No version matching 1.2 found for crate foo5\">\"1.2\"</warning>\n        foo6 = <warning descr=\"No version matching 0.2 found for crate foo6\">\"0.2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test standalone version major",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching 1 found for crate foo1\">\"1\"</warning>\n        foo2 = \"1\"\n        foo3 = \"1\"\n        foo4 = <warning descr=\"No version matching 1 found for crate foo4\">\"1\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret version patch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ^1.2.3 found for crate foo1\">\"^1.2.3\"</warning>\n        foo2 = <warning descr=\"No version matching ^1.2.3 found for crate foo2\">\"^1.2.3\"</warning>\n        foo3 = <warning descr=\"No version matching ^1.2.3 found for crate foo3\">\"^1.2.3\"</warning>\n        foo4 = \"^1.2.3\"\n        foo5 = \"^1.2.3\"\n        foo6 = \"^1.2.3\"\n        foo7 = <warning descr=\"No version matching ^1.2.3 found for crate foo7\">\"^1.2.3\"</warning>\n        foo8 = <warning descr=\"No version matching ^0.1.2 found for crate foo8\">\"^0.1.2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.4"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo7"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo8"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.2.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret version minor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ^1.2 found for crate foo1\">\"^1.2\"</warning>\n        foo2 = \"^1.2\"\n        foo3 = \"^1.2\"\n        foo4 = \"^1.2\"\n        foo5 = <warning descr=\"No version matching ^1.2 found for crate foo5\">\"^1.2\"</warning>\n        foo6 = <warning descr=\"No version matching ^0.2 found for crate foo6\">\"^0.2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret version major",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ^1 found for crate foo1\">\"^1\"</warning>\n        foo2 = \"^1\"\n        foo3 = \"^1\"\n        foo4 = <warning descr=\"No version matching ^1 found for crate foo4\">\"^1\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tilde version patch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ~1.2.3 found for crate foo1\">\"~1.2.3\"</warning>\n        foo2 = \"~1.2.3\"\n        foo3 = \"~1.2.3\"\n        foo4 = <warning descr=\"No version matching ~1.2.3 found for crate foo4\">\"~1.2.3\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.4"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tilde version minor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ~1.2 found for crate foo1\">\"~1.2\"</warning>\n        foo2 = \"~1.2\"\n        foo3 = \"~1.2\"\n        foo4 = <warning descr=\"No version matching ~1.2 found for crate foo4\">\"~1.2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tilde version major",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching ~1 found for crate foo1\">\"~1\"</warning>\n        foo2 = \"~1\"\n        foo3 = \"~1\"\n        foo4 = <warning descr=\"No version matching ~1 found for crate foo4\">\"~1\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard version patch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching 1.2.* found for crate foo1\">\"1.2.*\"</warning>\n        foo2 = \"1.2.*\"\n        foo3 = \"1.2.*\"\n        foo4 = <warning descr=\"No version matching 1.2.* found for crate foo4\">\"1.2.*\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard version minor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching 1.* found for crate foo1\">\"1.*\"</warning>\n        foo2 = \"1.*\"\n        foo3 = \"1.*\"\n        foo4 = <warning descr=\"No version matching 1.* found for crate foo4\">\"1.*\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard version major",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"*\"\n        foo2 = \"*\"\n        foo3 = \"*\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.3.4"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"\"\n        foo2 = \"\"\n        foo3 = \"\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.3.4"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test exact version patch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching =1.2.3 found for crate foo1\">\"=1.2.3\"</warning>\n        foo2 = \"=1.2.3\"\n        foo3 = <warning descr=\"No version matching =1.2.3 found for crate foo3\">\"=1.2.3\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.4"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test search all versions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"=1.2.3\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.2"
+         },
+         {
+          "kind": "string",
+          "value": "1.2.2"
+         },
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         },
+         {
+          "kind": "string",
+          "value": "3.4.5"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test version range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching >=1.2.0 found for crate foo1\">\">=1.2.0\"</warning>\n        foo2 = <warning descr=\"No version matching >=1.2 found for crate foo2\">\">=1.2\"</warning>\n        foo3 = \">=1.2\"\n        foo4 = \">=1.2\"\n        foo5 = \"<2\"\n        foo6 = <warning descr=\"No version matching <2 found for crate foo6\">\"<2\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.3.4"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.4"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.3.4"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple version requirements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"No version matching >=1.2.0, <1.4.3 found for crate foo1\">\">=1.2.0, <1.4.3\"</warning>\n        foo2 = \">=1.2.0, <1.4.3\"\n        foo3 = \">=1.2.0, <1.4.3\"\n        foo4 = \">=1.2.0, <1.4.3\"\n        foo5 = <warning descr=\"No version matching >=1.2.0, <1.4.3 found for crate foo5\">\">=1.2.0, <1.4.3\"</warning>\n        foo6 = <warning descr=\"No version matching >=1.2.0, <1.4.3 found for crate foo6\">\">=1.2.0, <1.4.3\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.5"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.4.2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo5"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.4.3"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo6"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.5"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test matching versions not yanked",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \">=1.2.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate",
+        "args": [
+         {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.2"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.3"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.3.0"
+             },
+             {
+              "kind": "literal",
+              "value": false
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test matching versions yanked",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <warning descr=\"All versions matching >=1.2.0 for crate foo1 are yanked\">\">=1.2.0\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate",
+        "args": [
+         {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.1.0"
+             },
+             {
+              "kind": "literal",
+              "value": false
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.2"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.3"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.3.0"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "listOf",
+              "args": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = <warning descr=\"No version matching =1.2.0 found for crate foo\">\"=1.2.0\"</warning> }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency specific table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = <warning descr=\"No version matching =1.2.0 found for crate foo\">\"=1.2.0\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test renamed package",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = { version = \"=1.2.0\", package = \"bar\" }\n        foo2 = { version = <warning descr=\"No version matching =1.2.0 found for crate baz\">\"=1.2.0\"</warning>, package = \"baz\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "baz"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.3.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <weak_warning descr=\"Invalid version requirement 0.4.0-rc--3-42=34=-23=-42=\">\"0.4.0-rc--3-42=34=-23=-42=\"</weak_warning>\n        foo2 = <weak_warning descr=\"Invalid version requirement ---### aqwe58768\">\"---### aqwe58768\"</weak_warning>\n        foo3 = <weak_warning descr=\"Invalid version requirement 1.2.||?8\">\"1.2.||?8\"</weak_warning>\n        foo4 = <weak_warning descr=\"Invalid version requirement *,\">\"*,\"</weak_warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo2"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo3"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo4"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test valid version with numbers in pre-release & build sections",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo = { version = \"0.4.0-2\" }\n        bar = { version = \"0.4.0-2.1\" }\n        baz = { version = \"0.4.0-a2.1f\" }\n        qux = { version = \"0.4.0-a21f+1\" }\n        uno = { version = \"0.4.0-a2.1f+1\" }\n        dos = { version = \"^0.4.0-a2.1f+1\" }\n        tre = { version = \"~0.4.0-a2.1f+1\" }\n        qua = { version = \"=0.4.0-a2.1f+1\" }\n        cin = { version = \">0.4.0-a2.1f+1, <0.4.0-a2.1f+5\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-2"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-2.1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "baz"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "qux"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a21f+1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "uno"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f+1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "dos"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f+1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "tre"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f+1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "qua"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f+1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "cin"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.4.0-a2.1f+2"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

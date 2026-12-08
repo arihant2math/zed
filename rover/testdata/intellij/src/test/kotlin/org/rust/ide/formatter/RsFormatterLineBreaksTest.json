@@ -1,0 +1,246 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsFormatterLineBreaksTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsFormatterLineBreaksTest",
+ "kind": "class",
+ "base_classes": [
+  "RsFormatterTestBase",
+  "FormatterTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": []
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line breaks between top-level items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { }\n        enum Moo { }\n        mod Bar { }\n        extern { }\n\n\n        struct A;\n\n\n\n        // Non-doc comments\n        // count\n        // As part of an item\n        struct B;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n\n        enum Moo {}\n\n        mod Bar {}\n\n        extern {}\n\n\n        struct A;\n\n\n        // Non-doc comments\n        // count\n        // As part of an item\n        struct B;\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line breaks between attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(dead_code)]    #![cfg(test)]\n        #![foo]\n\n\n\n        #![bar]\n\n\n        #[baz] /* x */\n        #[allow(dead_code)]/* a */    #[cfg(test)]       /* b */ #[foo] /* c */ enum Person {\n        }\n\n        #[cfg(test)] fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(dead_code)]\n        #![cfg(test)]\n        #![foo]\n\n\n        #![bar]\n\n\n        #[baz] /* x */\n        #[allow(dead_code)] /* a */\n        #[cfg(test)] /* b */\n        #[foo] /* c */\n        enum Person {}\n\n        #[cfg(test)]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line breaks between enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Person {\n\n\n            // An `enum` may either be `unit-like`,\n            Skinny, Fat,\n\n\n\n            // like tuple structs,\n            Height(i32), Weight(i32),\n\n\n\n            // or like structures.\n            Info {\n\n\n                name: String,\n\n\n                height: i32\n\n\n            }\n\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Person {\n            // An `enum` may either be `unit-like`,\n            Skinny,\n            Fat,\n\n            // like tuple structs,\n            Height(i32),\n            Weight(i32),\n\n            // or like structures.\n            Info {\n                name: String,\n\n                height: i32,\n            },\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line breaks between struct fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Rectangle {\n\n\n            p1: Point, p2: Point,\n            p3: Point,\n\n            p4: Point, p5: Point,\n\n\n            p6: Point, p7: Point\n\n\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Rectangle {\n            p1: Point,\n            p2: Point,\n            p3: Point,\n\n            p4: Point,\n            p5: Point,\n\n            p6: Point,\n            p7: Point,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test line breaks between items in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn test1() {\n            use mod1; use mod2; const C: i32 = 1; let foo = 1;\n        }\n\n        fn test2() {\n            // comments should be kept on same line\n            use mod1;  // m1\n            use mod2;  // m2\n            const C1: i32 = 1;  // c1\n            const C2: i32 = 1;  // c2\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test1() {\n            use mod1;\n            use mod2;\n            const C: i32 = 1;\n            let foo = 1;\n        }\n\n        fn test2() {\n            // comments should be kept on same line\n            use mod1;  // m1\n            use mod2;  // m2\n            const C1: i32 = 1;  // c1\n            const C2: i32 = 1;  // c2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = { foo(123, 456,\n                            789) };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = {\n                foo(123, 456,\n                    789)\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test blocks 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = { foo(123, 456, 789) };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keeps comment after block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bum = || { // does stuff\n        };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let bum = || { // does stuff\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiline blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1 { f: i32 }\n        struct S2 {\n        f: i32}\n        struct S3 {f: i32\n        }\n\n        enum E {\n        V{f:i32},\n        X{f: i32,\n        x: i32}}\n\n        trait Empty { /*bla-bla-bla*/ }\n\n        trait HasStuff { fn foo();\n          fn bar();\n          fn baz();}\n\n        fn main() {\n            let _ = || { /*comment*/ foo(); };\n            let _  = || {\n                92};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1 {\n            f: i32,\n        }\n\n        struct S2 {\n            f: i32,\n        }\n\n        struct S3 {\n            f: i32,\n        }\n\n        enum E {\n            V { f: i32 },\n            X {\n                f: i32,\n                x: i32,\n            },\n        }\n\n        trait Empty { /*bla-bla-bla*/ }\n\n        trait HasStuff {\n            fn foo();\n            fn bar();\n            fn baz();\n        }\n\n        fn main() {\n            let _ = || { /*comment*/ foo(); };\n            let _ = || {\n                92\n            };\n        }\n"
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if-expressions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ =\n                if (true) { true }\n                else if (false) { false }\n                else { true };\n\n            let _ =\n                // comment 1\n                if (true) { true }\n                // comment 2\n                else if (false) { false }\n                // comment 3\n                else { true };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ =\n                if (true) { true } else if (false) { false } else { true };\n\n            let _ =\n                // comment 1\n                if (true) { true }\n                // comment 2\n                else if (false) { false }\n                // comment 3\n                else { true };\n        }\n"
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun getTestDataPath() = \"src/test/resources\"",
+  "override fun getBasePath() = \"org/rust/ide/formatter/fixtures/line_breaks\"",
+  "override fun getFileExtension() = \"rs\""
+ ]
+}

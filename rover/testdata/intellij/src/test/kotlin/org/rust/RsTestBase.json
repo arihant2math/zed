@@ -1,0 +1,124 @@
+{
+ "file": "src/test/kotlin/org/rust/RsTestBase.kt",
+ "package": "org.rust",
+ "class": "RsTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun getProjectDescriptor(): LightProjectDescriptor = RustLightProjectDescriptor",
+  "override fun isWriteActionRequired(): Boolean = false",
+  "override fun getTestDataPath(): String = \"${TestCase.testResourcesPath}/$dataPath\"",
+  "override fun setUp() {\n        super.setUp()\n\n        invokeAndWaitIfNeeded { setupRustProject() }\n        setupMockRustcVersion()\n        setupMockEdition()\n        setupMockCfgOptions()\n        setupMockCargoFeatures()\n        setupExperimentalFeatures()\n        setupInspections()\n        setupExcludedPaths()\n        if (findAnnotationInstance<WithDisabledMacroExpansion>() != null) {\n            val mgr = project.macroExpansionManager\n            mgr.setMacroExpansionEnabled(false)\n            Disposer.register(testRootDisposable) {\n                mgr.setMacroExpansionEnabled(true)\n            }\n        }\n        val mode = findAnnotationInstance<WithDumbMode>()?.mode ?: runInMode\n        if (mode == WithDumbMode.SmartDumbMode.DUMB) {\n            dumbModeToken = DumbModeTestUtil.startEternalDumbModeTask(project)\n        }\n\n        RecursionManager.disableMissedCacheAssertions(testRootDisposable)\n        tempDirRoot = myFixture.findFileInTempDir(\".\")\n        tempDirRootUrl = tempDirRoot?.url\n    }",
+  "override fun tearDown() {\n        val oldTempDirRootUrl = tempDirRootUrl\n        val newTempDirRootUrl = tempDirRoot?.url\n\n        com.intellij.testFramework.common.runAll(\n            { dumbModeToken?.close() },\n            {\n                // Fixes flaky tests\n                (ProjectLevelVcsManagerEx.getInstance(project) as ProjectLevelVcsManagerImpl).waitForInitialized()\n            },\n            { super.tearDown() },\n            { checkTempDirs(oldTempDirRootUrl, newTempDirRootUrl) }\n        )\n    }",
+  "private fun checkTempDirs(oldTempDirRootUrl: String?, newTempDirRootUrl: String?) {\n        // Check that temp root directory was not renamed during the test\n        if (oldTempDirRootUrl != null && oldTempDirRootUrl != newTempDirRootUrl) {\n            if (newTempDirRootUrl != null) {\n                runWriteAction { VirtualFileManager.getInstance().findFileByUrl(newTempDirRootUrl)?.delete(null) }\n            }\n            error(\"Root directory has been renamed from `$oldTempDirRootUrl` to `$newTempDirRootUrl`; This should not happens\")\n        }\n    }",
+  "private fun setupRustProject() {\n        if (projectDescriptor != RustLightProjectDescriptor) {\n            RustProjectDescriptorHolder.disposePreviousDescriptor()\n            return\n        }\n\n        val descriptor = rustProjectDescriptor\n        val projectDir = ModuleRootManager.getInstance(myFixture.module).contentEntries.single().file!!\n\n        val key = RustProjectDescriptorKey(project, projectDir, descriptor)\n\n        if (RustProjectDescriptorHolder.previousDescriptorKey != key) {\n            RustProjectDescriptorHolder.disposePreviousDescriptor()\n\n            val ws = descriptor.createTestCargoWorkspace(project, projectDir.url)\n            if (ws != null) {\n                project.testCargoProjects.createTestProject(projectDir, ws, descriptor.rustcInfo)\n            } else {\n                project.testCargoProjects.removeAllProjects()\n            }\n\n            val disposable = module.project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(\n                MacroExpansionScope.ALL,\n                descriptor.macroExpansionCachingKey.orEmpty()\n            )\n            @Suppress(\"IncorrectParentDisposable\") // It's fine for a unit test\n            Disposer.register(module, disposable)\n            RustProjectDescriptorHolder.disposable = disposable\n\n            runWriteAction {\n                ProjectRootManagerEx.getInstanceEx(project)\n                    .makeRootsChange(EmptyRunnable.getInstance(), RootsChangeRescanningInfo.TOTAL_RESCAN)\n            }\n\n            RustProjectDescriptorHolder.previousDescriptorKey = key\n        }\n        descriptor.setUp(myFixture)\n    }",
+  "private fun setupMockRustcVersion() {\n        val annotation = findAnnotationInstance<MockRustcVersion>() ?: return\n        val (semVer, channel) = parse(annotation.rustcVersion)\n        project.testCargoProjects.setRustcVersion(RustcVersion(semVer, \"\", channel), testRootDisposable)\n    }",
+  "private fun setupMockEdition() {\n        val edition = findAnnotationInstance<MockEdition>()?.edition ?: DEFAULT_EDITION_FOR_TESTS\n        project.testCargoProjects.setEdition(edition, testRootDisposable)\n    }",
+  "private fun setupMockCfgOptions() {\n        val additionalOptions = findAnnotationInstance<MockAdditionalCfgOptions>()?.options\n            ?.takeIf { it.isNotEmpty() } ?: return\n\n        val allOptions = CfgOptions(\n            CfgOptions.DEFAULT.keyValueOptions,\n            CfgOptions.DEFAULT.nameOptions + additionalOptions\n        )\n        project.testCargoProjects.setCfgOptions(allOptions, testRootDisposable)\n    }",
+  "private fun setupMockCargoFeatures() {\n        val featuresToParse = findAnnotationInstance<MockCargoFeatures>()?.features\n            ?.takeIf { it.isNotEmpty() } ?: return\n\n        val testCargoProjects = project.testCargoProjects\n\n        val packages = testCargoProjects.allProjects.asSequence()\n            .flatMap { it.workspace?.packages.orEmpty().asSequence() }\n            .associateBy { it.name }\n\n        val packageFeatures = featuresToParse.mapNotNull { featureWithDeps ->\n            val i = featureWithDeps.indexOf('=')\n            val feature = if (i == -1) featureWithDeps else featureWithDeps.substring(0, i).trim()\n            val (pkgName, featureName) = if (\"/\" in feature) {\n                feature.split('/', limit = 2)\n            } else {\n                listOf(\"test-package\", feature)\n            }\n            val pkg = packages[pkgName] ?: return@mapNotNull null\n            val packageFeature = PackageFeature(pkg, featureName)\n\n            val deps = if (i == -1) {\n                emptyList()\n            } else {\n                featureWithDeps.substring(i + 1, featureWithDeps.length)\n                    .trim()\n                    .removePrefix(\"[\")\n                    .removeSuffix(\"]\")\n                    .trim()\n                    .split(',')\n                    .map { it.trim() }\n            }\n\n            packageFeature to deps\n        }.toMap()\n\n        testCargoProjects.setCargoFeatures(packageFeatures, testRootDisposable)\n    }",
+  "private fun setupExperimentalFeatures() {\n        for (feature in findAnnotationInstance<WithExperimentalFeatures>()?.features.orEmpty()) {\n            setExperimentalFeatureEnabled(feature, true, testRootDisposable)\n        }\n\n        for (feature in findAnnotationInstance<WithoutExperimentalFeatures>()?.features.orEmpty()) {\n            setExperimentalFeatureEnabled(feature, false, testRootDisposable)\n        }\n\n        if (testWrapping != TestWrapping.NONE) {\n            setExperimentalFeatureEnabled(RsExperiments.PROC_MACROS, true, testRootDisposable)\n        }\n    }",
+  "private fun setupInspections() {\n        for (inspection in findAnnotationInstance<WithEnabledInspections>()?.inspections.orEmpty()) {\n            enableInspectionTool(project, inspection.createInstance(), testRootDisposable)\n        }\n    }",
+  "private fun setupExcludedPaths() {\n        val annotation = findAnnotationInstance<WithExcludedPath>() ?: return\n        val exclusionType = if (annotation.onlyMethods) ExclusionType.Methods else ExclusionType.ItemsAndMethods\n        val excludedPath = ExcludedPath(annotation.path, exclusionType)\n\n        val settings = RsCodeInsightSettings.getInstance()\n        val initialValue = settings.getExcludedPaths()\n        settings.setExcludedPaths(initialValue + arrayOf(excludedPath))\n        Disposer.register(testRootDisposable) {\n            settings.setExcludedPaths(initialValue)\n        }\n    }",
+  "private fun parse(version: String): Pair<SemVer, RustChannel> {\n        val versionRe = \"\"\"(\\d+\\.\\d+\\.\\d+)(.*)\"\"\".toRegex()\n        val result = versionRe.matchEntire(version) ?: error(\"$version should match `${versionRe.pattern}` pattern\")\n\n        val versionText = result.groups[1]?.value ?: error(\"\")\n        val semVer = versionText.parseSemVer()\n\n        val releaseSuffix = result.groups[2]?.value.orEmpty()\n        val channel = when {\n            releaseSuffix.isEmpty() -> RustChannel.STABLE\n            releaseSuffix.startsWith(\"-beta\") -> RustChannel.BETA\n            releaseSuffix.startsWith(\"-nightly\") -> RustChannel.NIGHTLY\n            else -> RustChannel.DEFAULT\n        }\n        return semVer to channel\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        val reason = skipTestReason\n        if (reason != null) {\n            System.err.println(\"SKIP \\\"$name\\\": $reason\")\n            return\n        }\n\n        val ignoreAnnotation = findAnnotationInstance<IgnoreInPlatform>()\n        if (ignoreAnnotation != null) {\n            val majorPlatformVersion = ApplicationInfo.getInstance().build.baselineVersion\n            if (majorPlatformVersion in ignoreAnnotation.majorVersions) {\n                System.err.println(\"SKIP \\\"$name\\\": test is ignored for `$majorPlatformVersion` platform\")\n                return\n            }\n        }\n\n        val testmark = collectTestmarksFromAnnotations()\n\n        try {\n            if (findAnnotationInstance<BothEditions>() != null) {\n                if (findAnnotationInstance<MockEdition>() != null) {\n                    error(\"Can't mix `BothEditions` and `MockEdition` annotations\")\n                }\n                // These functions exist to simplify stacktrace analyzing\n                testmark.checkHit { runTestEdition2015(testRunnable) }\n                testmark.checkHit { runTestEdition2018(testRunnable) }\n            } else {\n                testmark.checkHit { super.runTestRunnable(testRunnable) }\n            }\n        } catch (t: Throwable) {\n            val testWrapping = testWrapping\n            if (testWrapping != TestWrapping.NONE) {\n                println(\"Note: this test was run using `${TestWrapping::class.simpleName}.${testWrapping.name}`.\")\n                println(\"      This means that the test content was $testWrapping.\")\n                println(\"      If the test is not supposed to work with wrapping, use \" +\n                    \"`@${SkipTestWrapping::class.simpleName}` annotation\")\n                System.out.flush()\n            }\n            throw t\n        }\n    }",
+  "private fun shouldSkipTestWrapping(testWrapping: TestWrapping): Boolean {\n        if (testWrapping == TestWrapping.NONE) return false\n        val skipWrapping = findAnnotationInstance<SkipTestWrapping>()\n        return skipWrapping != null && (skipWrapping.wrapping.isEmpty() || testWrapping in skipWrapping.wrapping)\n    }",
+  "private fun runTestEdition2015(testRunnable: ThrowableRunnable<Throwable>) {\n        project.testCargoProjects.withEdition(Edition.EDITION_2015) {\n            super.runTestRunnable(testRunnable)\n        }\n    }",
+  "private fun runTestEdition2018(testRunnable: ThrowableRunnable<Throwable>) {\n        project.testCargoProjects.withEdition(Edition.EDITION_2018) {\n            super.runTestRunnable(testRunnable)\n        }\n    }",
+  "override fun getTestName(lowercaseFirstLetter: Boolean): String {\n        val camelCase = super.getTestName(lowercaseFirstLetter)\n        return TestCase.camelOrWordsToSnake(camelCase)\n    }",
+  "protected fun checkByFile(ignoreTrailingWhitespace: Boolean = true, action: () -> Unit) {\n        val (before, after) = (fileName to fileName.replace(\".rs\", \"_after.rs\"))\n        myFixture.configureByFile(before)\n        action()\n        myFixture.checkResultByFile(after, ignoreTrailingWhitespace)\n    }",
+  "protected fun checkByDirectory(action: (VirtualFile) -> Unit) {\n        val (before, after) = (\"$testName/before\" to \"$testName/after\")\n\n        val targetPath = \"\"\n        val beforeDir = myFixture.copyDirectoryToProject(before, targetPath)\n\n        action(beforeDir)\n\n        val afterDir = getVirtualFileByName(\"$testDataPath/$after\") ?: error(\"Failed find `$testDataPath/$after`\")\n        PlatformTestUtil.assertDirectoriesEqual(afterDir, beforeDir)\n    }",
+  "protected fun checkByDirectory(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        expectError: Boolean = false,\n        action: (TestProject) -> Unit\n    ) {\n        val testProject = fileTreeFromText(before).create()\n        action(testProject)\n        if (expectError) return\n        saveAllDocuments()\n        fileTreeFromText(after).assertEquals(myFixture.findFileInTempDir(\".\"))\n    }",
+  "protected fun checkByText(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        fileName: String = \"main.rs\",\n        action: () -> Unit\n    ) {\n        InlineFile(before, fileName)\n        action()\n        PsiTestUtil.checkPsiStructureWithCommit(myFixture.file, PsiTestUtil::checkPsiMatchesTextIgnoringNonCode)\n        myFixture.checkResult(replaceCaretMarker(after))\n    }",
+  "protected fun checkByTextWithLiveTemplate(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        toType: String,\n        fileName: String = \"main.rs\",\n        action: () -> Unit\n    ) {\n        val actionWithTemplate = {\n            action()\n            assertNotNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n            myFixture.type(toType)\n            assertNull(TemplateManagerImpl.getTemplateState(myFixture.editor))\n        }\n        TemplateManagerImpl.setTemplateTesting(testRootDisposable)\n        checkByText(before, after, fileName, actionWithTemplate)\n    }",
+  "protected fun checkCaretMove(\n        @Language(\"Rust\") code: String,\n        action: () -> Unit\n    ) {\n        InlineFile(code.replace(\"/*caret_before*/\", \"<caret>\").replace(\"/*caret_after*/\", \"\"))\n        action()\n        myFixture.checkResult(code.replace(\"/*caret_after*/\", \"<caret>\").replace(\"/*caret_before*/\", \"\"))\n    }",
+  "protected open fun checkEditorAction(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        actionId: String,\n        trimIndent: Boolean = true,\n    ) {\n        fun String.trimIndentIfNeeded(): String = if (trimIndent) trimIndent() else this\n\n        if (\"//-\" in before) {\n            checkByDirectory(before, after) {\n                myFixture.configureFromTempProjectFile(it.fileWithCaret)\n                myFixture.performEditorAction(actionId)\n            }\n        } else {\n            checkByText(before.trimIndentIfNeeded(), after.trimIndentIfNeeded()) {\n                myFixture.performEditorAction(actionId)\n            }\n        }\n    }",
+  "protected fun openFileInEditor(path: String) {\n        myFixture.configureFromExistingVirtualFile(myFixture.findFileInTempDir(path))\n    }",
+  "private fun getVirtualFileByName(path: String): VirtualFile? =\n        LocalFileSystem.getInstance().findFileByPath(path)",
+  "protected inline fun <reified X : Throwable> expect(f: () -> Unit) = org.rust.expect<X>(f)",
+  "@Suppress(\"TestFunctionName\")\n    protected fun InlineFile(@Language(\"Rust\") code: String, name: String = \"main.rs\"): InlineFile {\n        val (code2, unwrapper) = testWrapping.wrapCode(project, code)\n        val inlineFile = InlineFile(myFixture, code2, name)\n        unwrapper?.init(myFixture.file)\n        this.testWrappingUnwrapper = unwrapper\n        return inlineFile\n    }",
+  "protected inline fun <reified T : PsiElement> findElementInEditor(marker: String = \"^\"): T =\n        findElementInEditor(T::class.java, marker)",
+  "protected fun <T : PsiElement> findElementInEditor(psiClass: Class<T>, marker: String): T {\n        val (element, data) = findElementWithDataAndOffsetInEditor(psiClass, marker)\n        check(data.isEmpty()) { \"Did not expect marker data\" }\n        return element\n    }",
+  "protected inline fun <reified T : PsiElement> findElementAndDataInEditor(marker: String = \"^\"): Pair<T, String> {\n        val (element, data) = findElementWithDataAndOffsetInEditor<T>(marker)\n        return element to data\n    }",
+  "protected inline fun <reified T : PsiElement> findElementAndOffsetInEditor(marker: String = \"^\"): Pair<T, Int> {\n        val (element, _, offset) = findElementWithDataAndOffsetInEditor<T>(marker)\n        return element to offset\n    }",
+  "protected inline fun <reified T : PsiElement> findElementWithDataAndOffsetInEditor(\n        marker: String = \"^\"\n    ): Triple<T, String, Int> {\n        return findElementWithDataAndOffsetInEditor(T::class.java, marker)\n    }",
+  "protected fun <T : PsiElement> findElementWithDataAndOffsetInEditor(\n        psiClass: Class<T>,\n        marker: String\n    ): Triple<T, String, Int> {\n        val elementsWithDataAndOffset = findElementsWithDataAndOffsetInEditor(psiClass, marker)\n        check(elementsWithDataAndOffset.isNotEmpty()) { \"No `$marker` marker:\\n${myFixture.file.text}\" }\n        check(elementsWithDataAndOffset.size <= 1) { \"More than one `$marker` marker:\\n${myFixture.file.text}\" }\n        return elementsWithDataAndOffset.first()\n    }",
+  "protected inline fun <reified T : PsiElement> findElementsWithDataAndOffsetInEditor(\n        marker: String = \"^\"\n    ): List<Triple<T, String, Int>> {\n        return findElementsWithDataAndOffsetInEditor(T::class.java, marker)\n    }",
+  "protected fun <T : PsiElement> findElementsWithDataAndOffsetInEditor(\n        psiClass: Class<T>,\n        marker: String\n    ): List<Triple<T, String, Int>> {\n        return findElementsWithDataAndOffsetInEditor(\n            myFixture.file,\n            myFixture.file.document!!,\n            followMacroExpansions,\n            psiClass,\n            marker\n        )\n    }",
+  "protected fun replaceCaretMarker(text: String) = text.replace(\"/*caret*/\", \"<caret>\")",
+  "protected fun reportTeamCityMetric(name: String, value: Long) {\n        //https://confluence.jetbrains.com/display/TCD10/Build+Script+Interaction+with+TeamCity#BuildScriptInteractionwithTeamCity-ReportingBuildStatistics\n        if (UsefulTestCase.IS_UNDER_TEAMCITY) {\n            println(\"##teamcity[buildStatisticValue key='$name' value='$value']\")\n        } else {\n            println(\"$name: $value\")\n        }\n    }",
+  "protected fun checkAstNotLoaded(fileFilter: VirtualFileFilter) {\n        PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter(fileFilter, testRootDisposable)\n    }",
+  "protected fun checkAstNotLoaded() {\n        PsiManagerEx.getInstanceEx(project).setAssertOnFileLoadingFilter(VirtualFileFilter.ALL, testRootDisposable)\n    }",
+  "protected open fun configureByText(text: String) {\n        InlineFile(text.trimIndent())\n    }",
+  "protected open fun configureByFileTree(text: String): TestProject {\n        return fileTreeFromText(text).createAndOpenFileWithCaretMarker()\n    }",
+  "protected inline fun <T> withOptionValue(optionProperty: KMutableProperty0<T>, value: T, action: () -> Unit) {\n        val oldValue = optionProperty.get()\n        optionProperty.set(value)\n        try {\n            action()\n        } finally {\n            optionProperty.set(oldValue)\n        }\n    }",
+  "protected fun FileTree.create(): TestProject = create(myFixture)",
+  "protected fun FileTree.createAndOpenFileWithCaretMarker(): TestProject = createAndOpenFileWithCaretMarker(myFixture)",
+  "fun fail(message: String): Nothing {\n            throw AssertionFailedError(message)\n        }",
+  "@JvmStatic\n        fun checkHtmlStyle(html: String) {\n            // http://stackoverflow.com/a/1732454\n            val re = \"<body>(.*)</body>\".toRegex(RegexOption.DOT_MATCHES_ALL)\n            val body = (re.find(html)?.let { it.groups[1]!!.value } ?: html).trim()\n            check(body[0].isUpperCase()) {\n                \"Please start description with the capital latter\"\n            }\n\n            check(body.last() == '.') {\n                \"Please end description with a period\"\n            }\n        }",
+  "@JvmStatic\n        fun getResourceAsString(path: String): String? {\n            val stream = RsTestBase::class.java.classLoader.getResourceAsStream(path)\n                ?: return null\n\n            return stream.bufferedReader().use { it.readText() }\n        }"
+ ],
+ "properties": [
+  "private var tempDirRootUrl: String? = null",
+  "private var tempDirRoot: VirtualFile? = null",
+  "open val testWrapping: TestWrapping get() = TestWrapping.NONE",
+  "private var shouldSkipTestWithCurrentWrapping: Boolean = false",
+  "protected var testWrappingUnwrapper: TestUnwrapper? = null",
+  "open val runInMode: WithDumbMode.SmartDumbMode get() = WithDumbMode.SmartDumbMode.SMART",
+  "private var dumbModeToken: DumbModeTestUtil.Token? = null",
+  "open val dataPath: String = \"\"",
+  "private val rustProjectDescriptor: RustProjectDescriptorBase\n        get() {\n            val baseDesc = run {\n                val annotation = findAnnotationInstance<ProjectDescriptor>() ?: return@run DefaultDescriptor\n                return@run (annotation.descriptor.objectInstance\n                    ?: error(\"Only Kotlin objects defined with `object` keyword are allowed\"))\n            }\n            val testWrapping = testWrapping\n            if (shouldSkipTestWrapping(testWrapping)) {\n                shouldSkipTestWithCurrentWrapping = true\n                return baseDesc\n            }\n            val wrappedDesc = (baseDesc as? RustProjectDescriptorBase)?.let { testWrapping.wrapProjectDescriptor(it) }\n            return if (wrappedDesc == null) {\n                shouldSkipTestWithCurrentWrapping = true\n                baseDesc\n            } else {\n                wrappedDesc\n            }\n        }",
+  "protected open val skipTestReason: String?\n        get() {\n            val projectDescriptor = rustProjectDescriptor\n\n            fun getMinRustVersionReason(): String? {\n                if (shouldSkipTestWithCurrentWrapping) {\n                    return \"this test is marked to skip the wrapping `${testWrapping.name}`\"\n                }\n                return checkRustcVersionRequirements {\n                    val rustcVersion = projectDescriptor?.rustcInfo?.version?.semver\n                    if (rustcVersion != null) RsResult.Ok(rustcVersion) else RsResult.Err(null)\n                }\n            }\n\n            return projectDescriptor.skipTestReason\n                ?: getMinRustVersionReason()\n        }",
+  "protected val fileName: String\n        get() = \"$testName.rs\"",
+  "private val testName: String\n        get() = getTestName(true)",
+  "protected open val followMacroExpansions: Boolean get() = false",
+  "protected val PsiElement.lineNumber: Int\n        get() = myFixture.getDocument(myFixture.file).getLineNumber(textOffset)"
+ ],
+ "other_classes": [
+  {
+   "class": "RsTestBase.RustProjectDescriptorHolder",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun disposePreviousDescriptor() {\n            previousDescriptorKey = null\n            val disposable = disposable\n            if (disposable != null) {\n                Disposer.dispose(disposable)\n                this.disposable = null\n                checkMacroExpansionFileSystemAfterTest()\n            }\n        }"
+   ],
+   "properties": [
+    "var previousDescriptorKey: RustProjectDescriptorKey? = null",
+    "var disposable: Disposable? = null"
+   ]
+  },
+  {
+   "class": "RsTestBase.RustProjectDescriptorKey",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RsTestBase.RustLightProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "LightProjectDescriptor"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

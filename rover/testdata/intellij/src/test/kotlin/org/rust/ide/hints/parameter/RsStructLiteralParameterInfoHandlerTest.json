@@ -1,0 +1,372 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/parameter/RsStructLiteralParameterInfoHandlerTest.kt",
+ "package": "org.rust.ide.hints.parameter",
+ "class": "RsStructLiteralParameterInfoHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsParameterInfoHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsStructLiteralParameterInfoHandler",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        fn main() {\n            Foo { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<no fields>"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one field, zero present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            Foo { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one field, one present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            Foo { a: 1/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two fields, first present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            Foo { a: 1/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two fields, second present 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            Foo { /*caret*/b: 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two fields, second present 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            Foo { b:/*caret*/ 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two fields, second present 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            Foo { b: 1/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test three fields, first and third present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32, c: i32 }\n        fn main() {\n            Foo { a: 1, c: 1/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32, c: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32, c: i32 }\n        fn main() {\n            Foo { a: 1, /*caret*/, c: 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32, c: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field without value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32, b: i32 }\n        fn main() {\n            Foo { b/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            Foo { a: i32, b: i32 },\n        }\n        fn main() {\n            E::Foo { b: 1/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T> { a: T, b: T }\n        fn main() {\n            Foo { a: 1, /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generics (enum variant)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> {\n            Foo { a: T, b: T },\n        }\n        fn main() {\n            E::Foo { a: 1, /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "a: i32, b: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { r#let: i32 }\n        fn main() {\n            Foo { /*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "let: i32"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsParameterInfoHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

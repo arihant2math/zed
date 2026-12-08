@@ -1,0 +1,2251 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/borrowck/RsBorrowCheckerMovesTest.kt",
+ "package": "org.rust.ide.inspections.borrowck",
+ "class": "RsBorrowCheckerMovesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsBorrowCheckerInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "MIR_MOVE_ANALYSIS"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test move by call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let a = S;\n            foo(a, /*error descr=\"Use of moved value [E0382]\"*/a/*error**/);\n        }\n        fn foo(a: S, b: S) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move by call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { data: i32 }\n\n        fn f(s: S) {}\n\n        fn main() {\n            let x = S { data: 42 };\n            let mut i = 0;\n            while i < 10 {\n                if /*error descr=\"Use of moved value [E0382]\"*/x.data/*error**/ == 10 { f(/*error descr=\"Use of moved value [E0382]\"*/x/*error**/); } else {}\n                i += 1;\n            }\n            /*error descr=\"Use of moved value [E0382]\"*/x/*error**/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct by assign 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x = S;\n            let y = x;\n            <error descr=\"Use of moved value [E0382]\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct by assign 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x = S;\n            let mut y = 2;\n            y = x;\n            <error descr=\"Use of moved value [E0382]\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct by assign 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Default)]\n        struct S { a: i32, b: i32, }\n\n        fn main() {\n            let mut s = S { a: 1, ..Default::default() };\n            s.b = 2;\n            let s1 = s;\n            <error descr=\"Use of moved value\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct by assign 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn func() {\n            let x = Foo;\n            let y = x;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x/*error**/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move enum by assign 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { One }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            <error descr=\"Use of moved value [E0382]\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move enum by assign 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { One, Two(S) }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            <error descr=\"Use of moved value [E0382]\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move enum by assign 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { One, Two { x: S } }\n\n        fn main() {\n            let x = E::One;\n            let y = x;\n            <error descr=\"Use of moved value [E0382]\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S { data: T }\n\n        fn main() {\n            let x = S { data: T };\n            x.data;\n            <error descr=\"Use of moved value [E0382]\">x.data</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move other field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S { data1: T, data2: T }\n\n        fn main() {\n            let x = S { data1: T, data2: T };\n            x.data1;\n            x.data2;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move struct and use field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n        fn main() {\n            let x = S { a: 1 };\n            let x2 = x;\n            /*error descr=\"Use of moved value [E0382]\"*/x.a/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        unsafe fn foo(x: *const S) -> S {\n            let y;\n            y = <error descr=\"Cannot move\">*x</error>;\n            return y;\n        }\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from array",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": []
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let arr: [S; 1] = [S];\n            let x = <error descr=\"Cannot move\">arr[0]</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T { s1: S, s2: S }\n        fn main() {\n            let s = S;\n            let t = T { s1: s, s2: <error descr=\"Use of moved value [E0382]\">s</error> };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in shorthand struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T { s: S }\n        fn main() {\n            let s = S;\n            s;\n            let t = T { <error descr=\"Use of moved value [E0382]\">s</error> };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move else if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x = S;\n            if a {\n            } else if b {\n                x;\n            }\n            <error descr=\"Use of moved value\">x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move then branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn func() {\n            let x = Foo;\n            let y = x;\n            let z = if true {\n                /*error descr=\"Use of moved value [E0382]\"*/x/*error**/\n            } else {\n                Foo\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move else branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn func() {\n            let x = Foo;\n            let y = x;\n            let z = if true {\n                Foo\n            } else {\n                /*error descr=\"Use of moved value [E0382]\"*/x/*error**/\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { data: i32 }\n        struct T;\n\n        fn f(s: S) {}\n\n        fn main() {\n            let x = S { data: 42 };\n            for mut i in 0..5 {\n                if <error descr=\"Use of moved value\">x.data</error> == 10 { f(<error descr=\"Use of moved value\">x</error>); } else {}\n                i += 1;\n            }\n            <error descr=\"Use of moved value\">x<caret></error>;\n\n            let ts = vec![T, T, T];\n            for t in ts { t; }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inside loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn func() {\n            let x = Foo;\n            loop {\n                let y = /*error descr=\"Use of moved value [E0382]\"*/x/*error**/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move tuple field, use tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, Foo);\n            let y = x.0;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.0/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move tuple field, use tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, Foo);\n            let y = x.0;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move tuple, use tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let x = (S, S);\n            let y = x;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.0/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move nested tuple field, use nested tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y = x.1.0;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.1.0/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move nested tuple field, use tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y = x.1.0;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.1/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move nested tuple field, use tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y = x.1.0;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move nested tuple, use nested tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y = x.1;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.1.0/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple, use nested tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let x = (Foo, (Foo, Foo));\n            let y = x;\n            let z = /*error descr=\"Use of moved value [E0382]\"*/x.1.0/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reinit tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn main() {\n            let mut x = (Foo, Foo);\n            let y1 = x.0;\n            let y2 = x.1;\n            x.0 = Foo;\n            let y3 = x.0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reinit tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = (0, 0);\n            let y = x;\n            x = (0, 0);\n            let z = x.0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in while let or patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { A(S), B(S), C }\n\n        fn foo(e: E) {\n            if let E::A(s) | E::B(s) = e {}\n            while let <error descr=\"Use of moved value\">E::A(s)</error> | <error descr=\"Use of moved value\">E::B(s)</error> = e {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 when matching path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Kind { A, B }\n        pub struct DeadlineError(Kind);\n\n        impl DeadlineError {\n            fn f(&self) {\n                use self::Kind::*;\n                match self.0 { A => {} };\n                match self.0 { Kind::B => {} };\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 if let or patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        enum E { A(S), B(S), C }\n\n        fn foo(e: E) {\n            if let E::A(s) | E::B(s) = e {\n                s;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 when closure used twice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let f = |x: i32| {};\n            f(1);\n            f(2);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 on binary expr as method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive (PartialEq)]\n        struct S { data: i32 }\n\n        fn main() {\n            let x = S { data: 42 };\n            let y = S { data: 1 };\n            if x == y {\n                x;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 on ref String and &str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::string::String;\n        enum E { A(String), B }\n        fn main() {\n            let x = E::A(String::from(\"abc\"));\n            match x {\n                E::A(ref s) if *s == \"abc\" => {}\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 on method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { }\n        impl S {\n            fn f(&self) {}\n        }\n\n        fn main() {\n            let x = S {};\n            x.f();\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 on field getter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            data: (u16, u16, u16)\n        }\n        impl S {\n            fn get_data(&self) -> (u16, u16, u16) { self.data }\n        }\n\n        fn main() {\n            let x = S { data: (1, 2, 3) };\n            x.get_data();\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 when let in while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn main() {\n            let mut xs: Vec<S>;\n            while let Some(x) = xs.pop() {\n                f(x);\n            }\n        }\n\n        fn f(node: S) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 when reference to type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: &T) {\n            let y = x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 when mut reference to self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n\n        fn bar(t: &mut T) {}\n\n        struct S<'a> { a: &'a mut T }\n        impl<'a> S<'a> {\n            fn foo(&mut self) {\n                bar(self.a)\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 when deref Box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            struct S;\n            let a = *Box::new(S);\n            let (b, c) = *Box::new((S, S));\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 when deref Rc with Copy type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        fn main() {\n            let a = *Rc::new(1i32);\n            let (b, c) = *Rc::new((1i32, 1i32));\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 when partially move from Box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct NonCopy;\n        struct Foo {\n            f1: NonCopy,\n        }\n        fn foo(a: Box<Foo>) {\n            drop(a.f1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move Box deref twice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let x = Box::new(S);\n            *x;\n            <error descr=\"Use of moved value [E0382]\">*x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move error when deref Rc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::rc::Rc;\n        struct S;\n        fn main() {\n            let x = Rc::new(S);\n            <error descr=\"Cannot move\">*x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move custom overloaded deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct SmartPointer {\n            value: S\n        }\n        impl std::ops::Deref for SmartPointer {\n            type Target = S;\n\n            fn deref(&self) -> &S {\n                &self.value\n            }\n        }\n\n        fn main() {\n            let x = SmartPointer { value: S };\n            <error descr=\"Cannot move\">*x</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 when deref copyable self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Dummy where Self: Copy {\n            fn dummy(&self) -> Self {\n                *self\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 on copyable type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<X: Copy>(x: &[X]) -> X {\n            x[0]\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0507 on copyable array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn copy(arr: &[i32; 4]) -> [i32; 4] {\n            *arr\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 after noreturn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ checkByText(\"\"\"\n        fn noreturn() -> ! { panic!() }\n\n        struct S;\n        fn consume(s: S) {}\n\n        fn main() {\n            let s = S;\n            if true {\n                consume(s);\n                noreturn();\n            }\n            consume(s);\n        }\n    \"\"\", checkWarn = false)\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no move error E0382 after noreturn`() = expect<Throwable> { checkByText(\"\"\"\n        fn noreturn() -> ! { panic!() }\n\n        struct S;\n        fn consume(s: S) {}\n\n        fn main() {\n            let s = S;\n            if true {\n                consume(s);\n                noreturn();\n            }\n            consume(s);\n        }\n    \"\"\", checkWarn = false)\n    }"
+  },
+  {
+   "name": "test no move error E0382 after expr stmt with never type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = S;\n            let s1 = s;\n            panic!();\n            let s2 = s;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error E0382 if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x: Option<S> = Some(S);\n\n            if let Some(s) = x {\n                Some(s)\n            } else {\n                x\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x: Option<S> = Some(S);\n\n            if let Some(s) = x && false {\n                Some(s)\n            } else {\n                <error descr=\"Use of moved value\">x</error>\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x: Option<S> = Some(S);\n\n            if let Some(s) = x && let <error descr=\"Use of moved value\">Some(s)</error> = x {\n                Some(s);\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if let chain 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let x: Option<S> = Some(S);\n            let y: Option<S> = Some(S);\n\n            if let Some(s) = x && let Some(u) = y {\n                Some(s);\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error deref str inside binary expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = \"abc\";\n            let b = \"abc\";\n            if *a == *b {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error destruct array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let arr = [S, S, S];\n            let [a, b, c] = arr;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move array after destruct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let arr = [S, S, S];\n            let [a, b, c] = arr;\n            <error descr=\"Use of moved value\">arr</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test double destruct array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let arr = [S, S, S];\n            let [a, b, c] = arr;\n            let <error descr=\"Use of moved value\">[a1, b1, c1]</error> = arr;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move into struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T { x: S }\n\n        fn main() {\n            let t = T { x: S };\n            let T { x: x } = t;\n            <error descr=\"Use of moved value\">t</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move into struct pat shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T { x: S }\n\n        fn main() {\n            let t = T { x: S };\n            let T { x } = t;\n            <error descr=\"Use of moved value\">t</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move inside struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T { s: S }\n\n        fn main() {\n            let s = S;\n            let t1 = T { s: s };\n            let t2 = T { s: <error descr=\"Use of moved value [E0382]\">s</error> };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error while let with break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let mut a = Some(S);\n            while let Some(b) = a {\n                match false {\n                    true => { a = Some(S) }\n                    _ => break\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error after break 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = S;\n            loop {\n                s;\n                break;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error after break 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            loop {\n                let s = S;\n                if cond {\n                    s;\n                    break;\n                }\n                s;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error after break nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = S;\n            'outer: loop {\n                s;\n                loop {\n                    break 'outer;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error after continue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            loop {\n                let s = S;\n                if cond {\n                    s;\n                    continue;\n                }\n                s;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move from non-copy slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let v: Vec<S> = vec![S, S, S];\n            if <error descr=\"Cannot move\">let [a, b, c] = v[..]</error> {};\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error copy slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let v: Vec<i32> = vec![1, 2, 3];\n            if let [a, b, c] = v[..] {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move error for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let xs: Vec<S> = vec![S, S, S];\n            for x in xs {\n                let y = x;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = S;\n            let f = || { s };\n            <error descr=\"Use of moved value\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in paren expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s = S;\n            (s);\n            <error descr=\"Use of moved value [E0382]\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in expanded macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro_move {\n            ($ e:expr) => ($ e;);\n        }\n        struct S;\n        fn main() {\n            let s = S;\n            my_macro_move!(s);\n            <error descr=\"Use of moved value [E0382]\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move when deref raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Node<T> {\n            data: T,\n            next: *mut Self,\n        }\n\n        impl<T> Node<T> {\n            unsafe fn next(node: *mut Self) -> *mut Self {\n                (*node).next\n            }\n\n            unsafe fn set_next(node: *mut Self, next: *mut Self) {\n                (*node).next = next;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinitely recursive macro call",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionManager.Testmarks.TooDeepExpansion::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! infinite_macro {\n            ($ e:expr) => { infinite_macro!($ e) };\n        }\n\n        struct S;\n\n        fn main() {\n            let x = S;\n            infinite_macro!(x);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move struct expr with base",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        fn main() {\n            let s1 = S { x: 1, y: 2 };\n            let s2 = S { x: 10, ..s1 };\n            s1;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move struct expr with base paren",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        fn main() {\n            let s1 = S { x: 1, y: 2 };\n            let s2 = S { x: 10, ..(s1) };\n            s1;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move generic struct expr with base",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { x: T, y: T }\n\n        fn main() {\n            let s1 = S { x: 1, y: 2 };\n            let s2 = S { x: 10, ..s1 };\n            s1;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move generic struct expr with base",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { x: T, y: T }\n        struct R;\n\n        fn main() {\n            let s1 = S { x: R, y: R };\n            let s2 = S { x: R, ..s1 };\n            <error descr=\"Use of moved value\">s1</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move self struct expr with base",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        impl S {\n            fn foo(&self) -> S {\n                S { x: 42, ..*self }\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move self struct expr with complex base",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A<T> { x: T }\n        struct B<T> { a: A<T>, aa: i32 }\n\n        impl B<i32> {\n            fn foo(&self) -> B<i32> {\n                B { a: A { x: 42 }, ..*self }\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move destructured struct binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T(u32);\n        struct S { a: T, b: T }\n\n        fn consume(t: T) {}\n\n        fn foo(S { a, b }: S) {\n            consume(a);\n            consume(<error descr=\"Use of moved value\">a</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial move and reassign",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S { x: T }\n\n        fn main() {\n            let mut s = S { x: T };\n            s.x;\n            s.x = T;\n            s.x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in async block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo() {\n            let s = S;\n            async { s; };\n            <error descr=\"Use of moved value [E0382]\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in conditionally enabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s = S;\n            #[cfg(intellij_rust)] s;\n            <error descr=\"Use of moved value [E0382]\">s</error>;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move in conditionally disabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s = S;\n            #[cfg(not(intellij_rust))] s;\n            s;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move function type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Copy, Clone)]\n        struct Bar<Fn> { a: Fn }\n\n        fn bar(x: Bar<fn()>) {\n            x;\n            x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move when Copy is implemented for struct named as a primitive type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct f64;\n        impl Copy for f64 {}\n\n        fn main() {\n            let a = 1.0;\n            let b = a;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no move for lambda inside for loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Move;\n\n        fn main() {\n            for i in 0..3 {\n                let a = |x: Move| drop(x);\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWarn",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

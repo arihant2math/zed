@@ -1,0 +1,1381 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsTypeAwareResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsTypeAwareResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test self method call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn bar(self) { }\n              //X\n\n            fn foo(self) { self.bar() }\n                              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(&self); }\n        struct S;\n        impl T for S { fn foo(&self) {} }\n                         //X\n        fn foo(s: S) {\n            s.foo()\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl for various types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "type in listOf(\"bool\", \"char\", \"&str\", \"u32\", \"f32\", \"f64\", \"()\", \"(i32)\", \"(i16,)\", \"(u32, u16)\",\n            \"[u8; 1]\", \"&[u16]\", \"*const u8\", \"*const i8\", \"fn(u32) -> u8\", \"!\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            checkByCode(\"\"\"\n            trait T { fn foo(&self) {} }\n\n            impl T for $type {\n                fn foo(&self) {}\n            }      //X\n\n            fn test(s: $type) {\n                s.foo()\n            }    //^\n        \"\"\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test trait impl for various types`() {\n        for (type in listOf(\"bool\", \"char\", \"&str\", \"u32\", \"f32\", \"f64\", \"()\", \"(i32)\", \"(i16,)\", \"(u32, u16)\",\n            \"[u8; 1]\", \"&[u16]\", \"*const u8\", \"*const i8\", \"fn(u32) -> u8\", \"!\")) {\n            checkByCode(\"\"\"\n            trait T { fn foo(&self) {} }\n\n            impl T for $type {\n                fn foo(&self) {}\n            }      //X\n\n            fn test(s: $type) {\n                s.foo()\n            }    //^\n        \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test trait default method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(&self) {} }\n                    //X\n        struct S;\n        impl T for S { }\n\n        fn foo(s: S) {\n            s.foo()\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait overridden default method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(&self) {} }\n\n        struct S;\n        impl T for S { fn foo(&self) {} }\n                         //X\n        fn foo(s: S) {\n            s.foo()\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod x;\n        use self::x::Stdin;\n\n        fn main() {\n            Stdin::read_line;\n                     //^\n        }\n\n    //- x.rs\n        pub struct Stdin { }\n\n        impl Stdin {\n            pub fn read_line(&self) { }\n                   //X\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call on trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod aux;\n        use aux::T;\n\n        fn call_virtually(obj: &T) { obj.virtual_function() }\n                                                //^ aux.rs\n\n    //- aux.rs\n        pub trait T {\n            fn virtual_function(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method inherent vs trait conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n               //X\n        }\n\n        trait Bar {\n            fn bar(&self);\n        }\n        impl Bar for Foo {\n            fn bar(&self) {}\n        }\n\n        fn main() {\n            let foo = Foo;\n            foo.bar();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n\n        impl S {\n            fn foo(&self) { self.x; }\n                               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod aux;\n        use aux::S;\n        fn main() {\n            let s: S = S { x: 0. };\n            s.x;\n            //^ aux.rs\n        }\n\n    //- aux.rs\n        pub struct S { pub x: f32 }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        impl T { fn foo(&self) {} }\n                  //X\n\n        struct S(T);\n\n        impl S {\n            fn foo(&self) {\n                let s = S(92.0);\n                s.0.foo();\n                   //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field expr out of bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(f64);\n\n        impl S {\n            fn foo(&self) {\n                let s: S = S(92.0);\n                s.92;\n                //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field expr suffix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(f64);\n\n        impl S {\n            fn foo(&self) {\n                let s: S = S(92.0);\n                s.0u32;\n                //^ unresolved\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { bar: Bar }\n\n        struct Bar { baz: i32 }\n                    //X\n\n        fn main() {\n            let foo = Foo { bar: Bar { baz: 92 } };\n            foo.bar.baz;\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n\n        fn bar() -> S {}\n\n        impl S {\n            fn foo(&self) {\n                let s = bar();\n\n                s.x;\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl method call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n\n        impl S {\n            fn bar(&self) -> S {}\n            fn foo(&self) {\n                let s = self.bar();\n                s.x;\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat ident expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n\n        impl S {\n            fn foo(&self) {\n                let s = S { x: 0. };\n\n                s.x;\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat tup expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n        impl S {\n            fn foo(&self) {\n                let (_, s) = ((), S { x: 0. });\n\n                s.x;\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat struct expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n\n        impl S {\n            fn foo(&self) {\n                let S { x: x } = S { x: 0. };\n                         //X\n                x;\n              //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let struct literal field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n        impl S {\n            fn foo(&self) {\n                let S { x: x } = S { x: 0. };\n                                   //^\n                x;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n        impl S {\n            fn foo(&self) {\n                let S { x: x } = S { x: 0. };\n                      //^\n                x;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let tuple literal field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCodeGeneric",
+     "type_args": [
+      "RsTupleFieldDecl"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S (f32);\n                 //X\n        fn foo() {\n            let S { 0: x } = S { 0: 0. };\n                               //^\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCodeGeneric",
+     "type_args": [
+      "RsTupleFieldDecl"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S (f32);\n                //X\n        fn foo() {\n            let S { 0: x } = S { 0: 0. };\n                  //^\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl pat struct expr complex",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: f32 }\n                 //X\n\n        struct X { s: S }\n\n        impl S {\n            fn foo(&self) {\n                let X { s: f } = X { s: S { x: 0. } };\n                f.x;\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated fn from inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S { fn test() { } }\n                    //X\n\n        fn main() { S::test(); }\n                      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated function inherent vs trait conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn bar() {}\n               //X\n        }\n\n        trait Bar {\n            fn bar();\n        }\n        impl Bar for Foo {\n            fn bar() {}\n        }\n\n        fn main() {\n            Foo::bar();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hidden inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s: S = S;\n            s.transmogrify();\n                //^\n        }\n\n        mod hidden {\n            use super::S;\n\n            impl S { pub fn transmogrify(self) -> S { S } }\n                            //X\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s: S = S;\n\n            s.transmogrify();\n                //^ unresolved\n        }\n\n        mod hidden {\n            struct S;\n\n            impl S { pub fn transmogrify(self) -> S { S } }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non inherent impl 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod m {\n            trait T { fn foo(); }\n        }\n\n        mod hidden {\n            use super::S;\n            use super::m::T;\n\n            impl T for S { fn foo() {} }\n                            //X\n        }\n\n        fn main() {\n            use m::T;\n\n            let _ = S::foo();\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self implements trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self);\n              //X\n\n            fn bar(&self) { self.foo(); }\n                                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self implements trait from bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bar {\n            fn bar(&self);\n             //X\n        }\n        trait Foo : Bar {\n            fn foo(&self) { self.bar(); }\n                                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self implements trait from where clause bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Bar {\n            fn bar(&self);\n             //X\n        }\n        trait Foo where Self : Bar {\n            fn foo(&self) { self.bar(); }\n        }                      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match enum tuple variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { V(S) }\n        struct S;\n\n        impl S { fn frobnicate(&self) {} }\n                    //X\n        impl E {\n            fn foo(&self) {\n                match *self {\n                    E::V(ref s) => s.frobnicate()\n                }                   //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n                    //X\n        const FOO: S = S { field: 92 };\n\n        fn main() {\n            FOO.field;\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string slice resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T> &str {\n            fn foo(&self) {}\n              //X\n        }\n\n        fn main() {\n            \"test\".foo();\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T> [T] {\n            fn foo(&self) {}\n              //X\n        }\n\n        fn main() {\n            let x: &[i32];\n            x.foo();\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice resolve UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T> [T] {\n            fn foo(&self) {}\n              //X\n        }\n\n        fn main() {\n            let x: &[i32];\n            <[i32]>::foo(x);\n                    //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array coercing to slice resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T> [T] {\n            fn foo(&self) {}\n              //X\n        }\n\n        fn main() {\n            let x: [i32; 1];\n            x.foo();\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) { unimplemented!() }\n              //X\n        }\n        fn main() {\n            let t = (1, Foo);\n            t.1.foo();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array to slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) { unimplemented!() }\n              //X\n        }\n        fn foo<T>(xs: &[T]) -> T { unimplemented!() }\n        fn main() {\n            let x = foo(&[Foo, Foo]);\n            x.foo()\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple paren cast 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo { fn foo(&self) {} }\n                     //X\n        fn main() {\n            let foo = unimplemented!() as (Foo);\n            foo.foo();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple paren cast 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo { fn foo(&self) {} }\n\n        fn main() {\n            let foo = unimplemented!() as (Foo,);\n            foo.foo();\n        }      //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type in assoc function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn new() -> Self { unimplemented!() }\n            fn bar(&self) {}\n              //X\n        }\n        fn main() {\n            let foo = Foo::new();\n            foo.bar();\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incomplete dot expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n              //X\n        }\n        fn main() {\n            Foo.foo().\n               //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for mutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        trait T { fn foo(self); }\n        impl<'a> T for &'a Foo { fn foo(self) {} }\n        impl<'a> T for &'a mut Foo { fn foo(self) {} }\n                                       //X\n\n        fn main() {\n            let foo = &mut Foo {};\n            foo.foo();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for mutable pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        trait T { fn foo(self); }\n        impl T for *const Foo { fn foo(self) {} }\n        impl T for *mut Foo { fn foo(self) {} }\n                                //X\n\n        fn main() {\n            let foo = &mut Foo {} as *mut Foo;\n            foo.foo();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(self); }\n        impl T for u8 { fn foo(self) {} }\n                         //X\n        fn main() {\n            0.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for float",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(self); }\n        impl T for f32 { fn foo(self) {} }\n                          //X\n        fn main() {\n            0.0.foo();\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait for integer reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(self); }\n        impl T for &u8 { fn foo(self) {} }\n                         //X\n        fn main() {\n            (&0).foo();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple impl trait for integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo(self); }\n        impl T for u8 { fn foo(self) {} }\n        impl T for i32 { fn foo(self) {} }\n                          //X\n        fn main() {\n            0.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve UFCS method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn foo(&self); }\n        impl T for S { fn foo(&self) {} }\n                        //X\n        fn main() {\n            T::foo(&S);\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve trait associated function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn foo() -> Self; }\n        impl T for S { fn foo() -> Self { unimplemented!() } }\n                        //X\n        fn main() {\n            let a: S = T::foo();\n        }               //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve impl Trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn bar(self);\n        }     //X\n        fn foo() -> impl Trait { unimplemented!() }\n        fn main() {\n            foo().bar();\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve impl Trait1+Trait2 method of Trait1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {\n            fn bar(self);\n        }     //X\n        trait Trait2 { fn baz(self); }\n        fn foo() -> impl Trait1+Trait2 { unimplemented!() }\n        fn main() {\n            foo().bar();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve impl Trait1+Trait2 method of Trait2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 { fn bar(self); }\n        trait Trait2 {\n            fn baz(self);\n        }     //X\n        fn foo() -> impl Trait1+Trait2 { unimplemented!() }\n        fn main() {\n            foo().baz();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object inherent impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Test{}\n        impl dyn Test{\n            fn test(&self){}\n              //X\n        }\n        fn main(){\n            let a:&dyn Test = unimplemented!();\n            a.test()\n             //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object method wins over non-inherent trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn bar(&self) {} }\n                     //X\n        trait Bar { fn bar(&self); }\n        impl Bar for dyn Foo { fn bar(&self) {} }\n        fn foo(a: &(dyn Foo + 'static)) {\n            (*a).bar()\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filter methods from dangling (not attached to some crate) rust files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dangling.rs\n        trait Tr { fn foo(self); }\n        impl Tr for u8 { fn foo(self){} }\n    //- main.rs\n        fn main() {\n            0u8.foo();\n        }     //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dbg macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n              //X\n        }\n        fn main() {\n            dbg!(Foo).foo();\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of current impl",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.SelfRelatedTypeSpecialCase::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait {\n            type Item;\n                //X\n            fn foo() -> Self::Item;\n        }\n\n        impl Trait for S {\n            type Item = i32;\n            fn foo() -> Self::Item { unreachable!() }\n        }                    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is not resolved to assoc type of another trait",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.SelfRelatedTypeSpecialCase::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1 { type Item; }\n        trait Trait2 { fn foo() -> i32; }\n\n        impl Trait1 for S {\n            type Item = i32;\n        }\n\n        impl Trait2 for S {\n            fn foo() -> Self::Item { unreachable!() }\n        }                    //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self-qualified path in trait impl is resolved to assoc type of super trait",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.SelfRelatedTypeSpecialCase::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Trait1 { type Item; }\n                          //X\n        trait Trait2: Trait1 { fn foo() -> i32; }\n\n        impl Trait1 for S {\n            type Item = i32;\n        }\n\n        impl Trait2 for S {\n            fn foo() -> Self::Item { unreachable!() }\n        }                    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit UFCS-like type-qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() {}\n        }    //X\n        fn main () {\n            <S>::foo;\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module wins over primitive type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod f64 {\n            pub const INFINITY: f64 = 0.0;\n        }            //X\n        trait T { const INFINITY: Self; }\n        impl T for f64 { const INFINITY: Self = 17.0; }\n        fn main() {\n            let a = f64::INFINITY;\n        }              //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        type Y = X;\n        impl Y { fn foo(&self) {} }\n                  //X\n        fn main() {\n            X.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for use alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct X;\n        }\n        use foo::X as Y;\n        impl Y { fn foo(&self) {} }\n                  //X\n        fn main() {\n            foo::X.foo();\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for chain of type aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        type Y = X;\n        type Z = Y;\n        impl Z { fn foo(&self) {} }\n                  //X\n        fn main() {\n            X.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for chain of type use aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct X;\n        }\n        use foo::X as Y;\n        use Y as Z;\n        impl Z { fn foo(&self) {} }\n                  //X\n        fn main() {\n            foo::X.foo();\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for alias with multiple aliases with the same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct X;\n            pub type Y = X;\n            impl Y { pub fn foo(&self) {} }\n        }\n        mod b {\n            pub struct X;\n            pub type Y = X;\n            impl Y { pub fn foo(&self) {} }\n                          //X\n        }\n        mod c {\n            pub struct X;\n            pub type Y = X;\n            impl Y { pub fn foo(&self) {} }\n        }\n        fn main() {\n            b::X.foo();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive vs mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod impls {\n            #[lang = \"str\"]\n            impl str {\n                pub fn trim() {}\n            }\n        }\n        mod str {\n            pub fn trim() {}\n        }        //X\n        fn main() {\n            str::trim();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive vs mod 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod impls {\n            #[lang = \"str\"]\n            impl str {\n                pub fn trim() {}\n            }        //X\n        }\n        mod str {}\n        fn main() {\n            str::trim();\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for a macro type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        macro_rules! foo {\n            () => { S };\n        }\n\n        impl foo!() {\n            fn bar(self) {}\n        }    //X\n\n        fn main() {\n            S.bar();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method in impl for reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn foo(self); }\n        struct S;\n        impl<'a> Foo for &'a S {\n            fn foo(self) { }\n        }    //X\n        fn bar(s: S) {\n            s.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method in impl for mut reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn foo(self); }\n        struct S;\n        impl<'a> Foo for &'a mut S {\n            fn foo(self) { }\n        }    //X\n        fn bar(mut s: S) {\n            s.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method in impl for reference with mut ref receiver",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn foo(self); }\n        struct S;\n        impl<'a> Foo for &'a S {\n            fn foo(self) { }\n        }    //X\n        fn bar(s: &mut S) {\n            s.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method in impl for mut reference with ref receiver",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { fn foo(self); }\n        struct S;\n        impl<'a> Foo for &'a mut S {\n            fn foo(self) { }\n        }    //X\n        fn bar(s: &S) {\n            s.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve impl from a file included into multiple crates 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- tests/foo.rs\n        pub struct Foo;\n        impl Foo {\n            pub fn foo(&self) {}\n        }\n    //- tests/a.rs\n        mod foo;\n        fn main() {\n            foo::Foo.foo();\n        }          //^ tests/foo.rs\n    //- tests/b.rs\n        mod foo;\n        fn main() {\n            foo::Foo.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve impl from a file included into multiple crates 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- tests/foo.rs\n        pub struct Foo;\n        impl Foo {\n            pub fn foo(&self) {}\n        }\n    //- tests/a.rs\n        mod foo;\n        fn main() {\n            foo::Foo.foo();\n        }\n    //- tests/b.rs\n        mod foo;\n        fn main() {\n            foo::Foo.foo();\n        }          //^ tests/foo.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

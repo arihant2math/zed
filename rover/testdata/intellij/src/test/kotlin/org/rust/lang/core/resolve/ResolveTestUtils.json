@@ -1,0 +1,35 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/ResolveTestUtils.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "ResolveResult",
+ "kind": "sealed class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "ResolveResult.Ok",
+   "kind": "object",
+   "base_classes": [
+    "ResolveResult"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "ResolveResult.Err",
+   "kind": "data class",
+   "base_classes": [
+    "ResolveResult"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ],
+ "top_level": [
+  "fun checkResolvedFile(actualResolveFile: VirtualFile, expectedFilePath: String, pathResolver: (String) -> VirtualFile?): ResolveResult {\n    if (expectedFilePath.startsWith(\"...\")) {\n        if (!actualResolveFile.path.endsWith(expectedFilePath.drop(3))) {\n            return ResolveResult.Err(\"Should resolve to $expectedFilePath, was ${actualResolveFile.path} instead\")\n        }\n    } else {\n        val expectedResolveFile = pathResolver(expectedFilePath)\n            ?: return ResolveResult.Err(\"Can't find `$expectedFilePath` file\")\n\n        if (actualResolveFile != expectedResolveFile) {\n            return ResolveResult.Err(\"Should resolve to ${expectedResolveFile.path}, was ${actualResolveFile.path} instead\")\n        }\n    }\n    return ResolveResult.Ok\n}"
+ ]
+}

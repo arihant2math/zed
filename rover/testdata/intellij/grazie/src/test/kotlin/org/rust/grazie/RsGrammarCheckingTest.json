@@ -1,0 +1,240 @@
+{
+ "file": "grazie/src/test/kotlin/org/rust/grazie/RsGrammarCheckingTest.kt",
+ "package": "org.rust.grazie",
+ "class": "RsGrammarCheckingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "GrazieInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test check literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let literal = \"It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\";\n            let raw_literal = r\"It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\";\n            let binary_literal = b\"It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\";\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInStringLiterals",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sentence capitalization in comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // <GRAMMAR_ERROR>hello</GRAMMAR_ERROR> world. <GRAMMAR_ERROR>how</GRAMMAR_ERROR> are you Harry Potter?\n            println!(\"Hello!\")\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInComments",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            // It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\n            /* It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human */\n            let literal = 123;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInComments",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check single sentence in sequential comments 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // With <GRAMMAR_ERROR>you</GRAMMAR_ERROR>\n            // I can finally be happy\n            let path1 = \"/foo/bar\";\n            /* With <GRAMMAR_ERROR>you</GRAMMAR_ERROR> */\n            /* I can finally be happy */\n            let path2 = \"/foo/bar\";\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInComments",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check single sentence in sequential comments 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // With you\n\n            // I can finally be happy\n            let path = \"/foo/bar\";\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInComments",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check doc comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\n        mod foo {\n            //! It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\n\n            /** It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human */\n            fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInDocumentation",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check injected Rust code in doc comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///\n        /// ```\n        /// let literal = \"It is <GRAMMAR_ERROR>an</GRAMMAR_ERROR> friend of human\";\n        /// for i in 1..10 {}\n        /// ```\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInStringLiterals",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no typos in injected Rust code in doc comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        ///\n        /// ```\n        /// foo!(There is two apples);\n        /// ```\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkInDocumentation",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsGrammarCheckingTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<Unit> =\n        RsAnnotationTestFixture(this, myFixture, inspectionClasses = listOf(inspectionClass), baseFileName = \"lib.rs\")",
+  "override fun setUp() {\n        super.setUp()\n        val currentState = GrazieConfig.get()\n\n        updateSettings { state ->\n            val checkingContext = state.checkingContext.copy(\n                isCheckInStringLiteralsEnabled = true,\n                isCheckInCommentsEnabled = true,\n                isCheckInDocumentationEnabled = true,\n                enabledLanguages = setOf(RsLanguage.id),\n            )\n            state.copy(\n                enabledLanguages = enabledLanguages,\n                userEnabledRules = setOf(\"LanguageTool.EN.UPPERCASE_SENTENCE_START\"),\n                checkingContext = checkingContext\n            )\n        }\n\n        Disposer.register(testRootDisposable) {\n            updateSettings { currentState }\n        }\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") text: String,\n        checkInStringLiterals: Boolean = false,\n        checkInComments: Boolean = false,\n        checkInDocumentation: Boolean = false\n    ) {\n        updateSettings { state ->\n            val newContext = state.checkingContext.copy(\n                isCheckInStringLiteralsEnabled = checkInStringLiterals,\n                isCheckInCommentsEnabled = checkInComments,\n                isCheckInDocumentationEnabled = checkInDocumentation\n            )\n            state.copy(checkingContext = newContext)\n        }\n        checkByText(text)\n\n        updateSettings { state ->\n            val newContext = state.checkingContext.copy(\n                isCheckInStringLiteralsEnabled = false,\n                isCheckInCommentsEnabled = false,\n                isCheckInDocumentationEnabled = false\n            )\n            state.copy(checkingContext = newContext)\n        }\n\n        checkByText(text.replace(\"<GRAMMAR_ERROR.*?>(.*?)</GRAMMAR_ERROR>\".toRegex(), \"$1\"))\n    }",
+  "private fun updateSettings(change: (GrazieConfig.State) -> GrazieConfig.State) {\n        GrazieConfig.update(change)\n        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()\n    }"
+ ],
+ "properties": [
+  "private val enabledLanguages = setOf(Lang.AMERICAN_ENGLISH)"
+ ]
+}

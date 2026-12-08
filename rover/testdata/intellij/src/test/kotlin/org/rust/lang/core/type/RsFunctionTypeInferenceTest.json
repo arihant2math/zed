@@ -1,0 +1,83 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsFunctionTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsFunctionTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(t: T) {}\n\n        fn main() {\n            let a = foo;\n            let b = 0;\n            a(b); //^ u8\n            a(1u8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = |x| x;\n            let b = 0;\n                  //^ i64\n            a(1i64);\n            a(b);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = |x| {};\n            let b: fn(i64) = a;\n            let c = 1;\n                  //^ i64\n            a(c);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function def to function pointer unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(i: T) {}\n        fn main() {\n            let a = foo;\n            let b: fn(i64) = a;\n            let c = 1;\n                  //^ i64\n            a(c);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypificationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

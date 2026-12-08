@@ -1,0 +1,240 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsEdition2018KeywordsAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsEdition2018KeywordsAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsEdition2018KeywordsAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test edition 2018 keywords in edition 2015",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let async = ();\n            let await = ();\n            let try = ();\n            let x = async;\n            let y = await;\n            let z = try;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test edition 2018 keywords in edition 2018",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let <error descr=\"`async` is reserved keyword in Edition 2018\">async</error> = ();\n            let <error descr=\"`await` is reserved keyword in Edition 2018\">await</error> = ();\n            let <error descr=\"`try` is reserved keyword in Edition 2018\">try</error> = ();\n            let x = <error descr=\"`async` is reserved keyword in Edition 2018\">async</error>;\n            let y = <error descr=\"`await` is reserved keyword in Edition 2018\">await</error>;\n            let z = <error descr=\"`try` is reserved keyword in Edition 2018\">try</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reserved keywords in macro names in edition 2018",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = async!();\n            let y = await!(x);\n            let z = try!(());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async in edition 2015",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"This feature is only available in Edition 2018\">async</error> fn foo() {}\n\n        fn main() {\n            <error descr=\"This feature is only available in Edition 2018\">async</error> { () };\n            <error descr=\"This feature is only available in Edition 2018\">async</error> || { () };\n            <error descr=\"This feature is only available in Edition 2018\">async</error> move || { () };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async in edition 2018",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <KEYWORD>async</KEYWORD> fn foo() {}\n\n        fn main() {\n            <KEYWORD>async</KEYWORD> { () };\n            <KEYWORD>async</KEYWORD> || { () };\n            <KEYWORD>async</KEYWORD> move || { () };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try in edition 2015",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <error descr=\"This feature is only available in Edition 2018\">try</error> { () };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try in edition 2018",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            <KEYWORD>try</KEYWORD> { () };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't analyze macro def-call bodies, attributes and use items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use dummy::async;\n        use dummy::await;\n        use dummy::{async, await};\n\n        macro_rules! foo {\n            () => { async };\n        }\n\n        #[<error descr=\"`async` is reserved keyword in Edition 2018\">async</error>]\n        fn foo1() {\n            #![<error descr=\"`async` is reserved keyword in Edition 2018\">async</error>]\n        }\n\n        #[foo::<error descr=\"`async` is reserved keyword in Edition 2018\">async</error>]\n        fn foo2() {\n            #![foo::<error descr=\"`async` is reserved keyword in Edition 2018\">async</error>]\n        }\n\n        #[bar(async)]\n        fn foo3() {\n            #![bar(async)]\n        }\n\n        fn main() {\n            foo!(async);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test await postfix syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = f().await;\n            let y = f().<error descr=\"`await` is reserved keyword in Edition 2018\">await</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no keyword highlighting in batch mode",
+   "annotations": [
+    {
+     "name": "BatchMode"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        async fn foo() {}\n        fn main() {\n            try { () };\n            let x = foo().await;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "ignoreExtraHighlighting",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotationFixture.registerSeverities(listOf(RsColor.KEYWORD.testSeverity))\n    }"
+ ]
+}

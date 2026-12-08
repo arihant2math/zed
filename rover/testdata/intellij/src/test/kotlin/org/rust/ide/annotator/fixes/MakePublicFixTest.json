@@ -1,0 +1,947 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/MakePublicFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "MakePublicFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test make simple const public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::<error>BAR/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::BAR/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make const with comment only public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Only comment\n            const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::<error>BAR/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Only comment\n            pub(crate) const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::BAR/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make const with attribute only public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::<error>BAR/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            pub(crate) const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::BAR/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make const with comment and attribute public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some constant\n            #[doc(hidden)]\n            const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::<error>BAR/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some constant\n            #[doc(hidden)]\n            pub(crate) const BAR: i32 = 10;\n        }\n        fn main() {\n            foo::BAR;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make static const public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Static constant\n            #[doc(hidden)]\n            static BAR: i32 = 10;\n        }\n        fn main() {\n            &foo::<error>BAR/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Static constant\n            #[doc(hidden)]\n            pub(crate) static BAR: i32 = 10;\n        }\n        fn main() {\n            &foo::BAR/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make static mut const public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `BAR` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Static mut constant\n            #[doc(hidden)]\n            static mut BAR: i32 = 10;\n        }\n        fn main() {\n            unsafe { &foo::<error>BAR/*caret*/</error> };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Static mut constant\n            #[doc(hidden)]\n            pub(crate) static mut BAR: i32 = 10;\n        }\n        fn main() {\n            unsafe { &foo::BAR/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make simple function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar</error>/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make async function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            async fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) async fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make unsafe function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            unsafe fn bar() {}\n        }\n        fn main() {\n            unsafe { foo::<error>bar</error>/*caret*/(); };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) unsafe fn bar() {}\n        }\n        fn main() {\n            unsafe { foo::bar/*caret*/(); };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make const function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            const fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) const fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make extern function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            extern \"C\" fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) extern \"C\" fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make simple function with comment public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment\n            fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar</error>/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment\n            pub(crate) fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make async function with comment and attribute public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment and attribute\n            #[doc(hidden)]\n            async fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment and attribute\n            #[doc(hidden)]\n            pub(crate) async fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make unsafe function with attribute public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            unsafe fn bar() {}\n        }\n        fn main() {\n            unsafe { foo::<error>bar</error>/*caret*/(); };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            pub(crate) unsafe fn bar() {}\n        }\n        fn main() {\n            unsafe { foo::bar/*caret*/(); };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make const function with comment public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment\n            const fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar</error>/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // comment\n            pub(crate) const fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make extern function with comment and attribute public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // some comment\n            #[doc(hidden)]\n            extern \"C\" fn bar() {}\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // some comment\n            #[doc(hidden)]\n            pub(crate) extern \"C\" fn bar() {}\n        }\n        fn main() {\n            foo::bar/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make inner function public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `quux` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) mod bar {\n                fn quux() {}\n            }\n        }\n        fn main() {\n            foo::bar::<error>quux/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) mod bar {\n                pub(crate) fn quux() {}\n            }\n        }\n        fn main() {\n            foo::bar::quux/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make inner function with comment public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `quux` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) mod bar {\n                // Some comment\n                fn quux() {}\n            }\n        }\n        fn main() {\n            foo::bar::<error>quux</error>/*caret*/();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) mod bar {\n                // Some comment\n                pub(crate) fn quux() {}\n            }\n        }\n        fn main() {\n            foo::bar::quux/*caret*/();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make struct public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Comment\n            struct Bar;\n        }\n        fn main() {\n            foo::<error>Bar/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Comment\n            pub(crate) struct Bar;\n        }\n        fn main() {\n            foo::Bar/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make simple trait public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some simple trait\n            trait Bar {}\n        }\n        fn quux<T: foo::<error>Bar/*caret*/</error>>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some simple trait\n            pub(crate) trait Bar {}\n        }\n        fn quux<T: foo::Bar/*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make unsafe trait public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some unsafe trait\n            unsafe trait Bar {}\n        }\n        fn quux<T: foo::<error>Bar/*caret*/</error>>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some unsafe trait\n            pub(crate) unsafe trait Bar {}\n        }\n        fn quux<T: foo::Bar/*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make auto trait public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some auto trait\n            auto trait Bar {}\n        }\n        fn quux<T: foo::<error>Bar/*caret*/</error>>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some auto trait\n            pub(crate) auto trait Bar {}\n        }\n        fn quux<T: foo::Bar/*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `foo` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            trait Bar {\n                fn foo(&self);\n            }\n\n            impl Bar for super::S {\n                fn foo(&self) {}\n            }\n        }\n        struct S;\n\n        fn bar(s: S) {\n            s.<error>foo/*caret*/</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make unsafe auto trait public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some unsafe auto trait\n            #[doc(hidden)]\n            unsafe auto trait Bar {}\n        }\n        fn quux<T: foo::<error>Bar/*caret*/</error>>() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Some unsafe auto trait\n            #[doc(hidden)]\n            pub(crate) unsafe auto trait Bar {}\n        }\n        fn quux<T: foo::Bar/*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make enum public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Comment\n            #[doc(hidden)]\n            enum Bar { Baz }\n        }\n        fn main() {\n            foo::<error>Bar/*caret*/</error>::<error>Baz</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            // Comment\n            #[doc(hidden)]\n            pub(crate) enum Bar { Baz }\n        }\n        fn main() {\n            foo::Bar/*caret*/::Baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make struct field public (from field lookup)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `baz` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { baz: i32 }\n            impl Bar {\n                pub(crate) fn new() -> Bar { Bar { baz: 0 } }\n            }\n        }\n        fn main() {\n            let foo = foo::Bar::new();\n            foo.<error>baz/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { pub(crate) baz: i32 }\n            impl Bar {\n                pub(crate) fn new() -> Bar { Bar { baz: 0 } }\n            }\n        }\n        fn main() {\n            let foo = foo::Bar::new();\n            foo.baz/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make struct field public (from struct literal)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `baz` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { baz: i32 }\n        }\n        fn main() {\n            let foo = foo::Bar { <error>baz/*caret*/</error>: 1 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { pub(crate) baz: i32 }\n        }\n        fn main() {\n            let foo = foo::Bar { baz: 1 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make struct field public (from shorthand struct literal)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `baz` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { baz: i32 }\n        }\n        fn main() {\n            let baz: i32 = 0;\n            let foo = foo::Bar { <error>baz/*caret*/</error> };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar { pub(crate) baz: i32 }\n        }\n        fn main() {\n            let baz: i32 = 0;\n            let foo = foo::Bar { baz };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make tuple struct field public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `0` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar(i32);\n            impl Bar {\n                pub(crate) fn new() -> Bar { Bar(0) }\n            }\n        }\n        fn main() {\n            let foo = foo::Bar::new();\n            foo.<error>0/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) struct Bar(pub(crate) i32);\n            impl Bar {\n                pub(crate) fn new() -> Bar { Bar(0) }\n            }\n        }\n        fn main() {\n            let foo = foo::Bar::new();\n            foo.0/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make type alias public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `Bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            type Bar = i32;\n        }\n        fn main() {\n            let foo : foo::<error>Bar/*caret*/</error> = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub(crate) type Bar = i32;\n        }\n        fn main() {\n            let foo : foo::Bar/*caret*/ = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make mod public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            mod bar {\n                pub(crate) fn quux() {}\n            }\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>::quux();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[doc(hidden)]\n            pub(crate) mod bar {\n                pub(crate) fn quux() {}\n            }\n        }\n        fn main() {\n            foo::bar/*caret*/::quux();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make fn from another crate public",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        fn main() {\n            test_package::foo::<error>bar/*caret*/</error>();\n        }\n    //- lib.rs\n        pub mod foo {\n            fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        fn main() {\n            test_package::foo::bar/*caret*/();\n        }\n    //- lib.rs\n        pub mod foo {\n            pub fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "stubOnly",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        pub mod foo {\n            pub fn bar() {}\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make mod decl public",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `bar` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo {\n            mod bar;\n        }\n        fn main() {\n            foo::<error>bar/*caret*/</error>::baz();\n        }\n    //- foo/bar.rs\n        pub fn baz() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo {\n            pub(crate) mod bar;\n        }\n        fn main() {\n            foo::bar/*caret*/::baz();\n        }\n    //- foo/bar.rs\n        pub fn baz() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "stubOnly",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make public fix for restricted visibility 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `A` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(self) struct A;\n        }\n\n        fn main() {\n            foo::<error>A/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub(crate) struct A;\n        }\n\n        fn main() {\n            foo::A/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test make public fix for restricted visibility 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Make `A` public"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod foo {\n            pub(self) struct A;\n        }\n    //- main.rs\n        extern crate test_package;\n        fn main() {\n            test_package::foo::<error>A/*caret*/</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod foo {\n            pub struct A;\n        }\n    //- main.rs\n        extern crate test_package;\n        fn main() {\n            test_package::foo::A/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        pub mod foo {\n            pub struct A;\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

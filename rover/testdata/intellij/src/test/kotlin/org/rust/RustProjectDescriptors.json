@@ -1,0 +1,316 @@
+{
+ "file": "src/test/kotlin/org/rust/RustProjectDescriptors.kt",
+ "package": "org.rust",
+ "class": "DefaultDescriptor",
+ "kind": "object",
+ "base_classes": [
+  "RustProjectDescriptorBase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "WithStdlibRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithRustup",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "DefaultDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithActualStdlibRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithRustup",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "DefaultDescriptor"
+    },
+    {
+     "kind": "named",
+     "name": "fetchActualStdlibMetadata",
+     "value": {
+      "kind": "literal",
+      "value": true
+     }
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithStdlibAndDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithRustup",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithStdlibWithSymlinkRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithCustomStdlibRustProjectDescriptor",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "DefaultDescriptor"
+    },
+    {
+     "kind": "code",
+     "text": "{\n    val path = System.getenv(\"RUST_SRC_WITH_SYMLINK\")\n    // FIXME: find out why it doesn't work on CI on Windows\n    if (System.getenv(\"CI\") != null && !SystemInfo.isWindows) {\n        if (path == null) error(\"`RUST_SRC_WITH_SYMLINK` environment variable is not set\")\n        if (!File(path).exists()) error(\"`$path` doesn't exist\")\n    }\n    path\n}"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithProcMacroRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithProcMacros",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "DefaultDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithProcMacroAndDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithProcMacros",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "WithProcMacroAndStdlibRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithProcMacros",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "RustProjectDescriptorBase",
+   "kind": "open class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "open fun setUp(fixture: CodeInsightTestFixture) {}",
+    "open fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace? {\n        val packages = listOf(testCargoPackage(contentRoot))\n        return CargoWorkspace.deserialize(\n            Paths.get(\"${Urls.newFromIdea(contentRoot).path}/workspace/Cargo.toml\"),\n            CargoWorkspaceData(packages, emptyMap(), emptyMap(), contentRoot),\n        )\n    }",
+    "protected open fun externalPackage(\n        contentRoot: String,\n        source: String?,\n        name: String,\n        targetName: String = name,\n        version: String = \"0.0.1\",\n        origin: PackageOrigin = PackageOrigin.DEPENDENCY,\n        libKind: LibKind = LibKind.LIB,\n        procMacroArtifact: CargoWorkspaceData.ProcMacroArtifact? = null,\n    ): Package {\n        return Package(\n            id = \"$name $version\",\n            contentRootUrl = contentRoot,\n            name = name,\n            version = version,\n            targets = listOf(\n                // don't use `FileUtil.join` here because it uses `File.separator`\n                // which is system dependent although all other code uses `/` as separator\n                Target(source?.let { \"$contentRoot/$it\" } ?: \"\",\n                    targetName,\n                    TargetKind.Lib(libKind),\n                    DEFAULT_EDITION_FOR_TESTS,\n                    doctest = true,\n                    requiredFeatures = emptyList()\n                )\n            ),\n            source = source,\n            origin = origin,\n            edition = DEFAULT_EDITION_FOR_TESTS,\n            features = emptyMap(),\n            enabledFeatures = emptySet(),\n            cfgOptions = CfgOptions.EMPTY,\n            env = emptyMap(),\n            outDirUrl = null,\n            procMacroArtifact = procMacroArtifact\n        )\n    }",
+    "protected open fun testCargoPackage(contentRoot: String, name: String = \"test-package\") = Package(\n        id = \"$name 0.0.1\",\n        contentRootUrl = contentRoot,\n        name = name,\n        version = \"0.0.1\",\n        targets = listOf(\n            testTarget(\"$contentRoot/main.rs\", name, TargetKind.Bin),\n            testTarget(\"$contentRoot/lib.rs\", name, TargetKind.Lib(LibKind.LIB)),\n            testTarget(\"$contentRoot/bin/a.rs\", name, TargetKind.Bin),\n            testTarget(\"$contentRoot/bin/a/main.rs\", name, TargetKind.Bin),\n            testTarget(\"$contentRoot/tests/a.rs\", name, TargetKind.Test),\n            testTarget(\"$contentRoot/tests/b.rs\", name, TargetKind.Test),\n            testTarget(\"$contentRoot/tests/a/main.rs\", name, TargetKind.Test),\n            testTarget(\"$contentRoot/bench/a.rs\", name, TargetKind.Bench),\n            testTarget(\"$contentRoot/bench/a/main.rs\", name, TargetKind.Bench),\n            testTarget(\"$contentRoot/example/a.rs\", name, TargetKind.ExampleBin),\n            testTarget(\"$contentRoot/example/a/main.rs\", name, TargetKind.ExampleBin),\n            testTarget(\"$contentRoot/example-lib/a.rs\", name, TargetKind.ExampleLib(EnumSet.of(LibKind.LIB))),\n            testTarget(\"$contentRoot/build.rs\", \"build_script_build\", TargetKind.CustomBuild, doctest = false),\n        ),\n        source = null,\n        origin = PackageOrigin.WORKSPACE,\n        edition = DEFAULT_EDITION_FOR_TESTS,\n        features = emptyMap(),\n        enabledFeatures = emptySet(),\n        cfgOptions = CfgOptions.EMPTY,\n        env = emptyMap(),\n        outDirUrl = null\n    )",
+    "protected fun testTarget(crateRootUrl: String, name: String, kind: TargetKind, doctest: Boolean = true): Target =\n        Target(crateRootUrl, name, kind, DEFAULT_EDITION_FOR_TESTS, doctest, requiredFeatures = emptyList())"
+   ],
+   "properties": [
+    "open val skipTestReason: String? = null",
+    "open val rustcInfo: RustcInfo? = null",
+    "open val macroExpansionCachingKey: String? = null"
+   ]
+  },
+  {
+   "class": "EmptyDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace? {\n        return null\n    }"
+   ]
+  },
+  {
+   "class": "WithRustup",
+   "kind": "open class",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "private fun getOrFetchHardcodedStdlib(project: Project): StandardLibrary? = if (hardcodedStdlibIsInitialized) {\n        hardcodedStdlib\n    } else {\n        hardcodedStdlibIsInitialized = true\n        val disposable = Disposer.newDisposable(\"testCargoProject\")\n        try {\n            VfsRootAccess.allowRootAccess(disposable, stdlib!!.path)\n            hardcodedStdlib = StandardLibrary.fromFile(project, stdlib!!, rustcInfo)\n            hardcodedStdlib\n        } finally {\n            Disposer.dispose(disposable)\n        }\n    }",
+    "private fun getOrFetchActualStdlib(project: Project): StandardLibrary? = if (actualStdlibIsInitialized) {\n        actualStdlib\n    } else {\n        actualStdlibIsInitialized = true\n        val disposable = Disposer.newDisposable(\"testCargoProject\")\n        try {\n            project.rustSettings.modifyTemporary(disposable) {\n                it.toolchain = toolchain\n            }\n            // RsExperiments.FETCH_ACTUAL_STDLIB_METADATA significantly slows down tests\n            setExperimentalFeatureEnabled(RsExperiments.FETCH_ACTUAL_STDLIB_METADATA, true, disposable)\n\n            actualStdlib = StandardLibrary.fromFile(project, stdlib!!, rustcInfo)\n            actualStdlib\n        } finally {\n            Disposer.dispose(disposable)\n        }\n    }",
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val stdlib = if (fetchActualStdlibMetadata) {\n            getOrFetchActualStdlib(project)\n        } else {\n            getOrFetchHardcodedStdlib(project)\n        }!!\n        val cfgOptions = cfgOptions!!\n        return delegate.createTestCargoWorkspace(project, contentRoot)!!.withStdlib(stdlib, cfgOptions, rustcInfo)\n    }",
+    "override fun setUp(fixture: CodeInsightTestFixture) {\n        delegate.setUp(fixture)\n        stdlib?.let { VfsRootAccess.allowRootAccess(fixture.testRootDisposable, it.path) }\n        // TODO: use RustupTestFixture somehow\n        val rustSettings = fixture.project.rustSettings\n        rustSettings.modifyTemporary(fixture.testRootDisposable) {\n            it.toolchain = toolchain\n        }\n    }"
+   ],
+   "properties": [
+    "private val toolchain: RsToolchainBase? by lazy { RsToolchainBase.suggest() }",
+    "private val rustup: Rustup? by lazy { toolchain?.rustup(Paths.get(\".\")) }",
+    "val stdlib: VirtualFile? by lazy { (rustup?.downloadStdlib() as? DownloadResult.Ok)?.value }",
+    "private val cfgOptions: CfgOptions? by lazy {\n        toolchain?.rustc()?.getCfgOptions(null)\n    }",
+    "override val skipTestReason: String?\n        get() {\n            if (rustup == null) return \"No rustup\"\n            if (stdlib == null) return \"No stdlib\"\n            return delegate.skipTestReason\n        }",
+    "override val rustcInfo: RustcInfo? by lazy {\n        toolchain?.getRustcInfo()\n    }",
+    "override val macroExpansionCachingKey: String?\n        get() = if (fetchActualStdlibMetadata) \"actual_std\" else \"std\"",
+    "private var hardcodedStdlibIsInitialized: Boolean = false",
+    "private var hardcodedStdlib: StandardLibrary? = null",
+    "private var actualStdlibIsInitialized: Boolean = false",
+    "private var actualStdlib: StandardLibrary? = null"
+   ]
+  },
+  {
+   "class": "WithProcMacros",
+   "kind": "open class",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val procMacroPackage1 = ProcMacroPackageHolder.getOrFetchMacroPackage(project)\n        check(procMacroPackage1 != null) { \"Proc macro crate is not compiled successfully\" }\n        return delegate.createTestCargoWorkspace(project, contentRoot)!!.withImplicitDependency(procMacroPackage1)\n    }",
+    "override fun setUp(fixture: CodeInsightTestFixture) {\n        delegate.setUp(fixture)\n    }",
+    "override fun equals(other: Any?): Boolean {\n        if (this === other) return true\n        if (javaClass != other?.javaClass) return false\n\n        other as WithProcMacros\n\n        if (delegate != other.delegate) return false\n\n        return true\n    }",
+    "override fun hashCode(): Int {\n        return delegate.hashCode()\n    }"
+   ],
+   "properties": [
+    "override val skipTestReason: String?\n        get() = ProcMacroPackageHolder.skipTestReason ?: delegate.skipTestReason",
+    "override val rustcInfo: RustcInfo?\n        get() = delegate.rustcInfo ?: ProcMacroPackageHolder.rustcInfo",
+    "override val macroExpansionCachingKey: String?\n        get() = delegate.macroExpansionCachingKey",
+    "const val TEST_PROC_MACROS: String = \"test-proc-macros\""
+   ]
+  },
+  {
+   "class": "ProcMacroPackageHolder",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun getOrFetchMacroPackage(project: Project): Package? = if (procMacroPackageIsInitialized) {\n        procMacroPackage\n    } else {\n        procMacroPackageIsInitialized = true\n        val disposable = Disposer.newDisposable(\"testCargoProject\")\n        try {\n            setExperimentalFeatureEnabled(RsExperiments.EVALUATE_BUILD_SCRIPTS, true, disposable)\n            val testProcMacroProjectPath = Path.of(\"testData/${WithProcMacros.TEST_PROC_MACROS}\")\n            val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(testProcMacroProjectPath)\n                ?: error(\"test-proc-macros project is not found in the VFS! \" +\n                    \"Absolute path: ${testProcMacroProjectPath.toAbsolutePath()}\")\n            fullyRefreshDirectoryInUnitTests(virtualFile)\n            val (testProcMacroProject, _) = toolchain!!.cargo().fullProjectDescription(\n                project,\n                testProcMacroProjectPath,\n                rustcVersion = rustcInfo?.version,\n            ).unwrapOrThrow()\n            procMacroPackage = testProcMacroProject.packages.find { it.name == WithProcMacros.TEST_PROC_MACROS }!!\n                .copy(origin = PackageOrigin.DEPENDENCY)\n            procMacroPackage\n        } finally {\n            Disposer.dispose(disposable)\n        }\n    }"
+   ],
+   "properties": [
+    "private val toolchain: RsToolchainBase? by lazy { RsToolchainBase.suggest() }",
+    "private var procMacroPackageIsInitialized: Boolean = false",
+    "private var procMacroPackage: Package? = null",
+    "val skipTestReason: String?\n        get() {\n            if (toolchain == null) {\n                return \"No toolchain\"\n            }\n            if (RsPathManager.nativeHelper(toolchain is RsWslToolchain) == null &&\n                System.getenv(\"CI\") == null) {\n                return \"no native-helper executable\"\n            }\n            return null\n        }",
+    "val rustcInfo: RustcInfo? by lazy {\n        toolchain?.getRustcInfo()\n    }"
+   ]
+  },
+  {
+   "class": "WithCustomStdlibRustProjectDescriptor",
+   "kind": "open class",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace? {\n        val path = explicitStdlibPath() ?: return null\n        val stdlib = StandardLibrary.fromPath(project, path, rustcInfo)!!\n        return delegate.createTestCargoWorkspace(project, contentRoot)!!.withStdlib(stdlib, CfgOptions.DEFAULT)\n    }",
+    "override fun setUp(fixture: CodeInsightTestFixture) {\n        delegate.setUp(fixture)\n        val stdlibPath = explicitStdlibPath() ?: return\n        val file = LocalFileSystem.getInstance().findFileByPath(stdlibPath)\n        VfsRootAccess.allowRootAccess(fixture.testRootDisposable, *listOfNotNull(file?.path, file?.canonicalPath).toTypedArray())\n    }"
+   ],
+   "properties": [
+    "override val skipTestReason: String?\n        get() {\n            if (explicitStdlibPath() == null) return \"No stdlib\"\n            return delegate.skipTestReason\n        }"
+   ]
+  },
+  {
+   "class": "WithDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val testProcMacroArtifact1 = CargoWorkspaceData.ProcMacroArtifact(\n            Path.of(\"/test/proc_macro_artifact\"), // The file does not exists\n            HashCode.compute(\"test\")\n        )\n        val testProcMacroArtifact2 = CargoWorkspaceData.ProcMacroArtifact(\n            Path.of(\"/test/proc_macro_artifact2\"), // The file does not exists\n            HashCode.compute(\"test2\")\n        )\n\n        val testPackage = testCargoPackage(contentRoot)\n        val depLib = externalPackage(\"$contentRoot/dep-lib\", \"lib.rs\", \"dep-lib\", \"dep-lib-target\")\n        val depLibNew = externalPackage(\n            \"$contentRoot/dep-lib-new\", \"lib.rs\", \"dep-lib\", \"dep-lib-target\",\n            version = \"0.0.2\"\n        )\n        val depLib2 = externalPackage(\"$contentRoot/dep-lib-2\", \"lib.rs\", \"dep-lib-2\", \"dep-lib-target-2\")\n        val depLibWithCyclicDep = externalPackage(\"$contentRoot/dep-lib-with-cyclic-dep\", \"lib.rs\", \"dep-lib-with-cyclic-dep\")\n        val depLibToBeRenamed = externalPackage(\n            \"$contentRoot/dep-lib-to-be-renamed\", \"lib.rs\", \"dep-lib-to-be-renamed\",\n            \"dep-lib-to-be-renamed-target\"\n        )\n        val noSrcLib = externalPackage(\"\", null, \"nosrc-lib\", \"nosrc-lib-target\")\n        val noSourceLib = externalPackage(\"$contentRoot/no-source-lib\", \"lib.rs\", \"no-source-lib\").copy(source = null)\n        val transLib = externalPackage(\"$contentRoot/trans-lib\", \"lib.rs\", \"trans-lib\")\n        val transLib2 = externalPackage(\"$contentRoot/trans-lib-2\", \"lib.rs\", \"trans-lib-2\")\n        val transCommonLib = externalPackage(\"$contentRoot/trans-common-lib\", \"lib.rs\", \"trans-common-lib\")\n        val rawIdentifierLib = externalPackage(\"$contentRoot/loop\", \"lib.rs\", \"loop\")\n        val depProcMacro = externalPackage(\n            \"$contentRoot/dep-proc-macro\", \"lib.rs\", \"dep-proc-macro\", libKind = LibKind.PROC_MACRO,\n            procMacroArtifact = testProcMacroArtifact1\n        )\n        val depProcMacro2 = externalPackage(\"$contentRoot/dep-proc-macro-2\", \"lib.rs\", \"dep-proc-macro-2\", libKind = LibKind.PROC_MACRO,\n            procMacroArtifact = testProcMacroArtifact2)\n        val depProcMacro3 = externalPackage(\"$contentRoot/dep-proc-macro-unsuccessfully-compiled\", \"lib.rs\", \"dep-proc-unsuccessfully-compiled\", libKind = LibKind.PROC_MACRO,\n            procMacroArtifact = null)\n        val cyclicDepLibDevDep = externalPackage(\"$contentRoot/cyclic-dep-lib-dev-dep\", \"lib.rs\", \"cyclic-dep-lib-dev-dep\")\n\n        val packages = listOf(\n            testPackage, depLib, depLibNew, depLib2, depLibWithCyclicDep, depLibToBeRenamed,\n            noSrcLib, noSourceLib, transLib, transLib2, transCommonLib, rawIdentifierLib, depProcMacro, depProcMacro2,\n            depProcMacro3, cyclicDepLibDevDep\n        )\n\n        return CargoWorkspace.deserialize(Paths.get(\"/my-crate/Cargo.toml\"), CargoWorkspaceData(packages, mapOf(\n            testPackage.id to setOf(\n                dep(depLib.id),\n                dep(depLib2.id),\n                dep(depLibToBeRenamed.id, \"dep_lib_renamed\"),\n                dep(noSrcLib.id),\n                dep(noSourceLib.id),\n                dep(depProcMacro.id),\n                dep(depProcMacro2.id),\n                dep(depProcMacro3.id),\n                dep(rawIdentifierLib.id),\n            ),\n            depLib.id to setOf(\n                dep(transLib.id),\n                dep(depLibNew.id),\n                dep(transCommonLib.id),\n            ),\n            depLib2.id to setOf(\n                dep(transCommonLib.id),\n            ),\n            depLibWithCyclicDep.id to setOf(\n                dep(cyclicDepLibDevDep.id, depKind = DepKind.Development),\n            ),\n            transLib.id to setOf(\n                dep(transLib2.id),\n            ),\n            cyclicDepLibDevDep.id to setOf(\n                dep(depLibWithCyclicDep.id),\n            )\n        ), emptyMap(), contentRoot))\n    }",
+    "private fun dep(id: PackageId, name: String? = null, depKind: DepKind = DepKind.Normal): Dependency =\n        Dependency(id, name, listOf(DepKindInfo(depKind)))"
+   ]
+  },
+  {
+   "class": "WithStdlibLikeDependencyRustProjectDescriptor",
+   "kind": "class",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val packages = listOf(\n            testCargoPackage(contentRoot),\n            externalPackage(\"$contentRoot/core\", \"lib.rs\", \"core\"),\n            externalPackage(\"$contentRoot/alloc\", \"lib.rs\", \"alloc\"),\n            externalPackage(\"$contentRoot/std\", \"lib.rs\", \"std\")\n        )\n        return CargoWorkspace.deserialize(\n            Paths.get(\"${Urls.newFromIdea(contentRoot).path}/workspace/Cargo.toml\"),\n            CargoWorkspaceData(packages, emptyMap(), emptyMap(), contentRoot),\n        )\n    }"
+   ]
+  },
+  {
+   "class": "WithStdlibAndStdlibLikeDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "WithRustup",
+    "RustProjectDescriptorBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "call",
+     "callee": "WithStdlibLikeDependencyRustProjectDescriptor",
+     "args": []
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "StdlibLikeProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun testCargoPackage(contentRoot: String, name: String): Package {\n        return super.testCargoPackage(contentRoot, name).copy(origin = PackageOrigin.STDLIB)\n    }"
+   ]
+  }
+ ],
+ "top_level": [
+  "private fun RsToolchainBase.getRustcInfo(): RustcInfo? {\n    val rustc = rustc()\n    val sysroot = rustc.getSysroot(Paths.get(\".\")) ?: return null\n    val rustcVersion = rustc.queryVersion()\n    return RustcInfo(sysroot, rustcVersion)\n}"
+ ]
+}

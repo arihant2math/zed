@@ -1,0 +1,180 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/CreateEnumVariantIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "CreateEnumVariantIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CreateEnumVariantIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {}\n        fn main() {\n            E::<selection>A</selection>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple variant, last existing variant has comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n        }\n        fn main() {\n            E::/*caret*/B;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B,\n        }\n        fn main() {\n            E::B;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple variant, last existing variant doesn't have comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A\n        }\n        fn main() {\n            E::/*caret*/B;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B,\n        }\n        fn main() {\n            E::B;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple variant in empty enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {}\n        fn main() {\n            E::/*caret*/A;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n        }\n        fn main() {\n            E::A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple-like variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n        }\n        fn main() {\n            E::/*caret*/B(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B(i32, i32),\n        }\n        fn main() {\n            E::B(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct-like variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n        }\n        fn main() {\n            E::/*caret*/B { x: 0, y: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n            B { x: i32, y: i32 },\n        }\n        fn main() {\n            E::B { x: 0, y: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variant with this name already exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            A,\n        }\n        fn main() {\n            E::/*caret*/A;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lowercase variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E {}\n        fn main() {\n            E::/*caret*/new;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

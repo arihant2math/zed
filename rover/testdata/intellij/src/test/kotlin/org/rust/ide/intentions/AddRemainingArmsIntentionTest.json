@@ -1,0 +1,248 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddRemainingArmsIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddRemainingArmsIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddRemainingArmsIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            match a {\n                /*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            match a {\n                E::A => {}\n                E::B => {}\n                E::C => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty non-exhaustive match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a/*caret*/ {\n                true => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = true;\n            match a {\n                true => {}\n                false => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not duplicate inspection quick fixes 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            /*caret*/match a {\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not duplicate inspection quick fixes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            match/*caret*/ a {\n\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not suggest from nested code",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B, C }\n        fn main() {\n            let a = E::A;\n            match a {\n                E::A => { /*caret*/ }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with escaped keyword as enum name and variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum r#type { A, r#if, r#fn }\n        fn main() {\n            let a = r#type::A;\n            match a/*caret*/ {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum r#type { A, r#if, r#fn }\n        fn main() {\n            let a = r#type::A;\n            match a {\n                r#type::A => {}\n                r#type::r#if => {}\n                r#type::r#fn => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with imported escaped keyword as enum name and variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum r#type { A, r#if, r#fn }\n        fn main() {\n            use r#type::*;\n            let a = A;\n            match a/*caret*/ {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum r#type { A, r#if, r#fn }\n        fn main() {\n            use r#type::*;\n            let a = A;\n            match a/*caret*/ {\n                A => {}\n                r#if => {}\n                r#fn => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match with escaped keyword as struct name and field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct r#type { r#if: bool }\n        fn foo(s: r#type) {\n            match s/*caret*/ {\n                r#type { r#if: true } => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct r#type { r#if: bool }\n        fn foo(s: r#type) {\n            match s/*caret*/ {\n                r#type { r#if: true } => {}\n                r#type { r#if: false } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import aliased type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub enum Enum {\n                Foo,\n                Bar\n            }\n            pub type Alias = Enum;\n\n            pub fn bar() -> Alias { Enum::Foo }\n        }\n\n        fn bar() {\n            match foo::bar()/*caret*/ {\n\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Alias;\n\n        mod foo {\n            pub enum Enum {\n                Foo,\n                Bar\n            }\n            pub type Alias = Enum;\n\n            pub fn bar() -> Alias { Enum::Foo }\n        }\n\n        fn bar() {\n            match foo::bar() {\n                Alias::Foo => {}\n                Alias::Bar => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "string",
+        "value": "\n        mod foo {\n            pub enum Enum {\n                Foo,\n                Bar\n            }\n            pub type Alias = Enum;\n\n            pub fn bar() -> Alias { Enum::Foo }\n        }\n\n        fn bar() {\n            match foo::bar() {\n                Alias::Foo => {}\n                Alias::Bar => {}\n            }\n        }\n    "
+       }
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match aliased enum by alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            V1\n        }\n\n        pub type EnumAlias = Enum;\n\n        fn bar(x: EnumAlias) {\n            match x/*caret*/ {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            V1\n        }\n\n        pub type EnumAlias = Enum;\n\n        fn bar(x: EnumAlias) {\n            match x { EnumAlias::V1 => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match aliased enum by original name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            V1\n        }\n\n        pub type EnumAlias = Enum;\n\n        fn bar(x: Enum) {\n            match x/*caret*/ {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Enum {\n            V1\n        }\n\n        pub type EnumAlias = Enum;\n\n        fn bar(x: Enum) {\n            match x { Enum::V1 => {} }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

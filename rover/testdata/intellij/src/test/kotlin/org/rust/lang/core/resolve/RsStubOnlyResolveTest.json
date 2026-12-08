@@ -1,0 +1,1143 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsStubOnlyResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsStubOnlyResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test child mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod child;\n\n        fn main() {\n            child::foo();\n                  //^ child.rs\n        }\n\n    //- child.rs\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested child mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            pub mod child;\n        }\n\n        fn main() {\n            inner::child::foo();\n                         //^ inner/child.rs\n        }\n\n    //- inner/child.rs\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n           //^ foo.rs\n\n        fn main() {}\n    //- foo.rs\n\n        // Empty file\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo/mod.rs\n        use crate::bar::Bar;\n                      //^ bar.rs\n\n    //- main.rs\n        mod bar;\n        mod foo;\n\n        fn main() {}\n\n    //- bar.rs\n        pub struct Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"bar/baz/foo.rs\"]\n        mod foo;\n            //^ bar/baz/foo.rs\n\n        fn main() {}\n    //- bar/baz/foo.rs\n        fn quux() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path in mod rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo/mod.rs\n        #[path=\"baz.rs\"]\n        mod bar;\n\n        fn foo() {\n            self::bar::baz();\n                      //^ foo/baz.rs\n        }\n    //- foo/baz.rs\n        pub fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path in non crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.rs\n        #[path=\"baz.rs\"]\n        mod bar;\n\n        fn foo() {\n            self::bar::baz();\n                      //^ baz.rs\n        }\n    //- baz.rs\n        pub fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path to different directory 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"src2/foo.rs\"]\n        mod foo;\n\n        type T = foo::bar::S;\n                         //^ src2/bar/mod.rs\n    //- src2/foo.rs\n        pub mod bar;\n    //- src2/bar/mod.rs\n        pub struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path to different directory 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            inner::foo::bar::func();\n        }                  //^ inner/src2/bar.rs\n\n        mod inner {\n            #[path = \"src2/foo.rs\"]\n            pub mod foo;\n        }\n    //- inner/src2/foo.rs\n        pub mod bar;\n    //- inner/src2/bar.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::bar;\n                //^ unresolved\n\n        fn main() {}\n    //- foo.rs\n        #[path] mod bar;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl path super",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar/baz/quux.rs\n        fn quux() {\n            super::main();\n        }          //^ main.rs\n\n    //- main.rs\n        #[path = \"bar/baz/quux.rs\"]\n        mod foo;\n\n        fn main(){}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod relative",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod sub;\n\n        fn main() {\n            sub::foobar::quux();\n        }               //^ foo.rs\n\n    //- sub.rs\n        #[path=\"./foo.rs\"]\n        pub mod foobar;\n\n    //- foo.rs\n        pub fn quux() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod relative 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod sub;\n\n        fn main() {\n            sub::foobar::quux();\n        }               //^ foo.rs\n\n    //- sub/mod.rs\n        #[path=\"../foo.rs\"]\n        pub mod foobar;\n\n    //- foo.rs\n        pub fn quux() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve explicit mod path mod rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"sub/mod.rs\"]\n        mod foo;\n\n        fn quux() {}\n    //- sub/mod.rs\n        fn foo() {\n            crate::quux();\n       }         //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in cfg disabled mod",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(intellij_rust)]\n        #[path = \"cfg_enabled/mod.rs\"]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        #[path = \"cfg_disabled/mod.rs\"]\n        mod foo;\n\n        fn quux() {}\n    //- cfg_enabled/mod.rs\n        fn bar() {\n            crate::quux();\n       }\n    //- cfg_disabled/mod.rs\n        fn baz() {\n            crate::quux();\n       }         //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve explicit mod path mod rs 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"sub/bar/mod.rs\"]\n        mod foo;\n\n        fn quux() {}\n    //- sub/bar/mod.rs\n        fn foo() {\n            crate::quux();\n       }         //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve explicit mod path mod rs windows path separator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"sub\\\\bar\\\\mod.rs\"]\n        mod foo;\n\n        fn quux() {}\n    //- sub/bar/mod.rs\n        fn foo() {\n            crate::quux();\n       }         //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"aaa\"]\n        mod foo {\n            mod bar;\n        }\n\n        fn quux() {}\n    //- aaa/bar.rs\n        fn foo() {\n            crate::quux();\n        }        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"aaa/bbb\"]\n        mod foo {\n            mod bar;\n        }\n\n        fn quux() {}\n    //- aaa/bbb/bar.rs\n        fn foo() {\n            crate::quux();\n        }        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module path 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"aaa/bbb\"]\n        mod foo {\n            #[path=\"ccc.rs\"]\n            mod bar;\n        }\n\n        fn quux() {}\n    //- aaa/bbb/ccc.rs\n        fn foo() {\n            crate::quux();\n        }        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty module path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"\"]\n        mod foo {\n            #[path=\"bbb.rs\"]\n            mod bar;\n        }\n\n        fn quux() {}\n    //- bbb.rs\n        fn foo() {\n            crate::quux();\n        }        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test relative module path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path=\"./aaa\"]\n        mod foo {\n            mod bar;\n        }\n\n        fn quux() {}\n\n    //- aaa/bar.rs\n        fn foo() {\n            crate::quux();\n        }        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path inside inline module in crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo {\n            #[path=\"baz.rs\"]\n            pub mod bar;\n        }\n\n        fn main() {\n            self::foo::bar::foo();\n                           //^ foo/baz.rs\n        }\n    //- foo/baz.rs\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path inside inline module in mod rs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo/mod.rs\n        mod bar {\n            #[path=\"qwe.rs\"]\n            pub mod baz;\n        }\n\n        fn foo() {\n            self::bar::baz::baz();\n                           //^ foo/bar/qwe.rs\n        }\n    //- foo/bar/qwe.rs\n        pub fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path inside inline module in non crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.rs\n        mod bar {\n            #[path=\"qwe.rs\"]\n            pub mod baz;\n        }\n\n        fn foo() {\n            self::bar::baz::baz();\n                           //^ foo/bar/qwe.rs\n        }\n    //- foo/bar/qwe.rs\n        pub fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline module path in non crate root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.rs\n        #[path=\"bar\"]\n        pub mod bar {\n            pub mod baz;\n        }\n\n        fn foo() {\n            self::bar::baz::baz();\n                           //^ bar/baz.rs\n        }\n    //- bar/baz.rs\n        pub fn baz() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline module path in non crate root 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.rs\n        pub mod bar {\n            #[path=\"baz2\"]\n            pub mod baz {\n                pub mod quux;\n            }\n        }\n\n        fn foo() {\n            self::bar::baz::quux::eggs();\n                                 //^ foo/bar/baz2/quux.rs\n        }\n    //- foo/bar/baz2/quux.rs\n        pub fn eggs() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use from child",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use child::{foo};\n        mod child;\n\n        fn main() {\n            foo();\n        }  //^ child.rs\n\n    //- child.rs\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use global path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n            fn main() {\n                crate::bar::hello();\n            }             //^ bar.rs\n\n        //- lib.rs\n            mod foo;\n            pub mod bar;\n\n        //- bar.rs\n            pub fn hello() {}\n        "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl wrong path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"foo/bar/baz/rs\"]\n        mod foo;\n           //^ unresolved\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl cycle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        use quux;\n            //^ unresolved\n\n        #[path=\"bar.rs\"]\n        mod bar;\n\n    //- baz.rs\n        #[path=\"foo.rs\"]\n        mod foo;\n\n    //- bar.rs\n        #[path=\"baz.rs\"]\n        mod baz;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n\n        struct S { field: u32, }\n\n        fn main() { foo::id(S { field: 92 }).field }\n                                             //^ main.rs\n    //- foo.rs\n        use super::S;\n        pub fn id(x: S) -> S { x }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        use foo::S;\n\n        fn f(s: S) { s.0.bar() }\n                        //^ foo.rs\n    //- foo.rs\n        struct S(Bar);\n        struct Bar;\n        impl Bar { pub fn bar(self) {} }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod aux;\n        use aux::S;\n\n        fn main() {\n            let s: S = S;\n\n            s.foo();\n            //^ aux.rs\n        }\n\n    //- aux.rs\n        pub struct S;\n\n        impl S {\n            pub fn foo(&self) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod aux;\n        use aux::S;\n\n        fn main() {\n            let s: S = S::X;\n\n            s.foo();\n            //^ aux.rs\n        }\n\n    //- aux.rs\n        enum S { X }\n\n        impl S {\n            pub fn foo(&self) { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        //X\n        mod b {\n            fn main() {\n                foo_bar!();\n                //^\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro multi file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- b.rs\n        foo_bar!();\n        //^ main.rs\n    //- main.rs\n        macro_rules! foo_bar { () => () }\n        mod b;\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro multi file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- b.rs\n        macro_rules! foo_bar { () => () }\n    //- main.rs\n        #[macro_use]\n        mod b;\n        foo_bar!();\n        //^ b.rs\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro multi file 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- b.rs\n        macro_rules! foo_bar { () => () }\n        foo_bar!();\n        //^ b.rs\n    //- main.rs\n        #[macro_use]\n        mod b;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve macro multi file 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- b.rs\n        #![macro_use]\n        macro_rules! foo_bar { () => () }\n    //- lib.rs\n        mod b;\n        mod c {\n            foo_bar!();\n            //^ b.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve crate keyword in path to crate root mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n\n        mod bar {\n            pub struct Foo;\n        }\n    //- foo.rs\n        use crate::bar::Foo;\n            //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod r#match;\n        use r#match::bar;\n\n        fn main() {\n            bar();\n           //^ match.rs\n        }\n    //- match.rs\n        pub fn bar() { println!(\"Bar\"); }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module structure without mod rs 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo.rs\n        mod bar;\n            //^ foo/bar.rs\n\n    //- foo/bar.rs\n        pub struct Bar;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module structure without mod rs 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.ModRsFile::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    //- foo/mod.rs\n        mod bar;\n            //^ foo/bar.rs\n\n    //- foo/bar.rs\n        pub struct Bar;\n    //- foo/foo/bar.rs\n        pub struct Baz;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module structure without mod rs 3",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.CrateRootModule::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n           //^ foo.rs\n    //- foo.rs\n        pub struct Foo;\n    //- main/foo.rs\n        pub struct Bar;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test scoped resolve inside stubbed function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        fn main() {\n            foo::S.baz();\n        }        //^ foo.rs\n    //- foo.rs\n        pub struct S;\n\n        fn foobar() {\n            if true {\n                impl S {\n                    pub fn baz(&self) {}\n                }\n            } else {\n                struct S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl for const generic 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = [0];\n            s.foo()\n            //^ bar.rs\n        }\n\n    //- bar.rs\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl T for [i32; 1] {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl for const generic 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = [0, 1];\n            s.foo()\n            //^ unresolved\n        }\n\n    //- bar.rs\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl T for [i32; 1] {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl for const generic 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = [0];\n            s.foo()\n            //^ bar.rs\n        }\n\n    //- bar.rs\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl <const N: usize> T for [i32; N] {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl const generic 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = bar::S::<0>;\n            s.foo()\n            //^ bar.rs\n        }\n\n    //- bar.rs\n        pub struct S<const N: usize>;\n\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl T for S<{ 0 }> {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl const generic 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = bar::S::<1>;\n            s.foo()\n            //^ unresolved\n        }\n\n    //- bar.rs\n        pub struct S<const N: usize>;\n\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl T for S<{ 0 }> {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait impl const generic 6",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(const_generics)]\n        mod bar;\n        use bar::T;\n        fn main() {\n            let s = bar::S::<0>;\n            s.foo()\n            //^ bar.rs\n        }\n\n    //- bar.rs\n        pub struct S<const N: usize>;\n\n        pub trait T {\n            fn foo(&self);\n        }\n\n        impl <const N: usize> T for S<{ N }> {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test item reexported from 'pub(crate)' mod in dependency crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::*;\n        use foo::*;\n\n        fn main() {\n            func();\n        } //^ main.rs\n\n        mod foo {\n            pub fn func() {}\n        }        //X\n    //- lib.rs\n        mod foo {\n            pub(crate) fn func() {}\n        }\n        pub use foo::*;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        macro foo() {}\n            //X\n        fn main() {\n            foo!();\n        } //^ detached.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (to inline mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        mod inner {\n            pub fn func() {}\n        }        //X\n        use inner::func;\n        fn main() {\n            func();\n        } //^ detached.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (in inline mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        mod inner {\n            fn func() {}\n             //X\n            fn main() {\n                func();\n            } //^ detached.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (from inline mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        fn func() {}\n         //X\n        mod inner {\n            fn main() {\n                super::func();\n            }        //^ detached.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (in inner mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        mod inner;\n    //- detached/inner.rs\n        fn func() {}\n         //X\n        fn main() {\n            func();\n        } //^ detached/inner.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file ($crate)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        mod inner {\n            pub fn func() {}\n        }        //X\n\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        macro_rules! gen {\n            () => {\n                as_is! {\n                    use $ crate::inner::func;\n                }\n            }\n        }\n        gen!();\n\n        fn main() {\n            func();\n        } //^ detached.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (in import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- detached.rs\n        pub use foo::func;\n                   //^ detached.rs\n        pub mod foo {\n            pub fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in detached file (stdlib item)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n    //- detached.rs\n        fn func(_: String) {}\n                 //^ ...string.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method is not resolved to independent crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n\n        fn foo() {\n            Foo.bar();\n        }     //^ unresolved\n    //- main.rs\n        use test_package::*;\n\n        impl Foo { // Incoherent impl\n            fn bar(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method is not resolved to independent crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar.rs\n        pub struct Foo;\n        pub trait Bar {\n            fn bar(&self);\n        }\n    //- lib.rs\n        mod bar;\n        pub use bar::*;\n\n        impl Bar for Foo {\n            fn bar(&self) {}\n        }\n\n        fn foo() {\n            Foo.bar();\n        }     //^ lib.rs\n    //- main.rs\n        use test_package::*;\n\n        impl Bar for Foo { // Incoherent impl\n            fn bar(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test illegal mod decl path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[path = \"fo<>\\0.rs\"]\n        mod foo;\n            //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

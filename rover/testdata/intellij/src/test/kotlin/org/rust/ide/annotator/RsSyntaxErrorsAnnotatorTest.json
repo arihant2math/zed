@@ -1,0 +1,873 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsSyntaxErrorsAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsSyntaxErrorsAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test E0379 const trait function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo();\n            <error descr=\"Trait functions cannot be declared const [E0379]\">const</error> fn bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl assoc function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Person<D> { data: D }\n        impl<D> Person<D> {\n            #[inline]\n            pub const unsafe fn new<'a>(id: u32, name: &'a str, data: D, _: bool) -> Person<D> where D: Sized {\n                Person { data: data }\n            }\n            default fn def() {}\n            extern \"C\" fn ext_fn() {}\n\n            <error descr=\"Default associated function `def_pub` cannot have the `pub` qualifier\">pub</error> default fn def_pub() {}\n            fn no_body()<error descr=\"Associated function `no_body` must have a body\">;</error>\n            fn anon_param(<error descr=\"Associated function `anon_param` cannot have anonymous parameters\">u8</error>, a: i16) {}\n            fn var_foo(a: bool, <error descr=\"Associated function `var_foo` cannot be variadic\">...</error>) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Person<D> { data: D }\n        impl<D> Person<D> {\n            #[inline]\n            pub const unsafe fn check<'a>(&self, s: &'a str) -> bool where D: Sized {\n                false\n            }\n            default fn def(&self) {}\n            extern \"C\" fn ext_m(&self) {}\n\n            <error descr=\"Default method `def_pub` cannot have the `pub` qualifier\">pub</error> default fn def_pub(&self) {}\n            fn no_body(&self)<error descr=\"Method `no_body` must have a body\">;</error>\n            fn anon_param(&self, <error descr=\"Method `anon_param` cannot have anonymous parameters\">u8</error>, a: i16) {}\n            fn var_foo(&self, a: bool, <error descr=\"Method `var_foo` cannot be variadic\">...</error>) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait assoc function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Animal<T> {\n            #[inline]\n            unsafe fn feed<'a>(food: T, d: &'a str, _: bool, f32) -> Option<f64> where T: Sized {\n                None\n            }\n            fn no_body();\n            extern \"C\" fn ext_fn();\n\n            <error descr=\"Associated function `default_foo` cannot have the `default` qualifier\">default</error> fn default_foo();\n            <error descr=\"Associated function `pub_foo` cannot have the `pub` qualifier\">pub</error> fn pub_foo();\n            fn tup_param(<error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">(x, y)</error>: (u8, u8), a: bool);\n            fn var_foo(a: bool, <error descr=\"Associated function `var_foo` cannot be variadic\">...</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Animal<T> {\n            #[inline]\n            fn feed<'a>(&mut self, food: T, d: &'a str, _: bool, f32) -> Option<f64> where T: Sized {\n                None\n            }\n            fn no_body(self);\n            extern \"C\" fn ext_m();\n\n            <error descr=\"Method `default_foo` cannot have the `default` qualifier\">default</error> fn default_foo(&self);\n            <error descr=\"Method `pub_foo` cannot have the `pub` qualifier\">pub</error> fn pub_foo(&mut self);\n            fn tup_param(&self, <error descr=\"Patterns aren't allowed in functions without bodies [E0642]\">(x, y)</error>: (u8, u8), a: bool);\n            fn var_foo(&self, a: bool, <error descr=\"Method `var_foo` cannot be variadic\">...</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test foreign function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            #[cold]\n            pub fn full(len: size_t, ...) -> size_t;\n\n            <error descr=\"Foreign function `default_foo` cannot have the `default` qualifier\">default</error> fn default_foo();\n            <error descr=\"Foreign function `with_const` cannot have the `const` qualifier\">const</error> fn with_const();\n            <error descr=\"Foreign function `with_unsafe` cannot have the `unsafe` qualifier\">unsafe</error> fn with_unsafe();\n            <error descr=\"Foreign function `with_ext_abi` cannot have an extern ABI\">extern \"C\"</error> fn with_ext_abi();\n            fn with_self(<error descr=\"Foreign function `with_self` cannot have `self` parameter\">&self</error>, s: size_t);\n            fn anon_param(<error descr=\"Foreign function `anon_param` cannot have anonymous parameters\">u8</error>, a: i8);\n            fn with_body() <error descr=\"Foreign function `with_body` cannot have a body\">{ let _ = 1; }</error>\n            fn var_coma(a: size_t, ...<error descr=\"`...` must be last in argument list for variadic function\">,</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union U<error descr=\"Union cannot be tuple-like\">(i32, f32)</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias free",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Int = i32;\n        pub type UInt = u32;\n        type Maybe<T> = Option<T>;\n        type SizedMaybe<T> where T: Sized = Option<T>;\n        type SizedMaybe2<T> = Option<T> <error descr=\"Type `SizedMaybe2` cannot have `where` clause after the type\">where T: Sized</error>;\n\n        <error descr=\"Type `DefBool` cannot have the `default` qualifier\">default</error> type DefBool = bool;\n        <error descr=\"Type `Unknown` should have a body`\">type Unknown;</error>\n        type Show<error descr=\"Bounds on Type `Show` have no effect\">: Display</error> = u32;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Computer {\n            type Int;\n            type Long = i64;\n            type Show: Display;\n\n            <error descr=\"Type `DefSize` cannot have the `default` qualifier\">default</error> type DefSize = isize;\n            pub type PubType;\n            type GenType<T> = Option<T>;\n            type WhereType where T: Sized = f64;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias in trait impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            trait Vehicle {\n                type Unknown;\n                type Engine;\n                type Control;\n                type Lock;\n                type Cage;\n                type Insurance;\n                type Driver;\n            }\n            struct NumericVehicle<T> { foo: T }\n            impl<T> Vehicle for NumericVehicle<T> {\n                <error descr=\"Type `Unknown` should have a body\">type Unknown;</error>\n                type Engine = u32;\n                default type Control = isize;\n                type Lock<T> = Option<T>;\n                type Cage<error descr=\"Bounds on Type `Cage` have no effect\">: Sized</error> = f64;\n                type Insurance where T: Sized = i8;\n                <error descr=\"Type `Driver` should have a body\">type Driver;</error>\n            }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias in inheret impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            struct S;\n            impl S {\n                <error descr=\"Type `Unknown` should have a body\">type Unknown;</error>\n                type Engine = u32;\n                <error descr=\"Type `Control` cannot have the `default` qualifier\">default</error> type Control = isize;\n                type Lock<T> = Option<T>;\n                type Cage<error descr=\"Bounds on Type `Cage` have no effect\">: Sized</error> = f64;\n                type Insurance where T: Sized = i8;\n                <error descr=\"Type `Driver` should have a body\">type Driver;</error>\n            }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias in extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {\n            <error descr=\"Type `Int` cannot have a body\">type Int = i32;</error>\n            <error descr=\"Type `UInt` cannot have a body\">pub type UInt = u32;</error>\n            <error descr=\"Type `Maybe` cannot have a body\">type Maybe<error descr=\"Type `Maybe` cannot have generic parameters\"><T></error> = Option<T>;</error>\n            <error descr=\"Type `SizedMaybe` cannot have a body\">type SizedMaybe<error descr=\"Type `SizedMaybe` cannot have generic parameters\"><T></error> <error descr=\"Type `SizedMaybe` cannot have `where` clause\">where T: Sized</error> = Option<T>;</error>\n\n            <error descr=\"Type `DefBool` cannot have a body\"><error descr=\"Type `DefBool` cannot have the `default` qualifier\">default</error> type DefBool = bool;</error>\n            type Unknown;\n            <error descr=\"Type `Show` cannot have a body\">type Show<error descr=\"Bounds on Type `Show` have no effect\">: Display</error> = u32;</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const free",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: u32 = 42;\n        pub const PUB_FOO: u32 = 41;\n        static S_FOO: bool = true;\n        static mut S_MUT_FOO: bool = false;\n        pub static S_PUB_BAR: u8 = 0;\n        pub static mut S_PUB_MUT_BAR: f16 = 1.12;\n\n        <error descr=\"Constant `BAR` must have a value\">const BAR: u8;</error>\n        <error descr=\"Static constant `DEF_BAR` cannot have the `default` qualifier\">default</error> static DEF_BAR: u16 = 9;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO_1: u16 = 10;\n            const FOO_2: f64;\n\n            <error descr=\"Constant `PUB_BAZ` cannot have the `pub` qualifier\">pub</error> const PUB_BAZ: bool;\n            <error descr=\"Constant `DEF_BAR` cannot have the `default` qualifier\">default</error> const DEF_BAR: u16 = 9;\n            <error descr=\"Static constants are not allowed in traits\">static</error> ST_FOO: u32 = 18;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            const FOO: u32 = 109;\n            pub const PUB_FOO: u32 = 81;\n            default const DEF_FOO: u8 = 1;\n\n            <error descr=\"Constant `BAR` must have a value\">const BAR: u8;</error>\n            <error descr=\"Static constants are not allowed in impl blocks\">static</error> ST_FOO: u32 = 18;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const in extern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            static mut FOO: u32;\n            pub static mut PUB_FOO: u8;\n            static NON_MUT_FOO: u32;\n\n            <error descr=\"Static constant `DEF_FOO` cannot have the `default` qualifier\">default</error> static mut DEF_FOO: bool;\n            <error descr=\"Only static constants are allowed in extern blocks\">const</error> CONST_FOO: u32;\n            static mut VAL_FOO: u32 <error descr=\"Static constants in extern blocks cannot have values\">= 10</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[inline]\n        pub const unsafe fn full<'a, T>(id: u32, name: &'a str, data: &T, _: &mut FnMut(Display)) -> Option<u32> where T: Sized {\n            None\n        }\n        fn trailing_comma(a: u32,) {}\n        extern \"C\" fn ext_fn() {}\n\n        <error descr=\"Function `foo_default` cannot have the `default` qualifier\">default</error> fn foo_default(f: u32) {}\n        fn ref_self(<error descr=\"Function `ref_self` cannot have `self` parameter\">&mut self</error>, f: u32) {}\n        fn no_body()<error descr=\"Function `no_body` must have a body\">;</error>\n        fn anon_param(<error descr=\"Function `anon_param` cannot have anonymous parameters\">u8</error>, a: i16) {}\n        fn var_foo(a: bool, <error descr=\"Function `var_foo` cannot be variadic\">...</error>) {}\n        <error>default</error> fn two_errors(<error>u8</error>, a: i16) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add parameter_name fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add dummy parameter name"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Display {\n            fn fmt(&self, <warning>F/*caret*/</warning>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Display {\n            fn fmt(&self, _: F);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no warning for fn type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<F: Fn(i32, &mut String)>(f: F) {}\n        pub trait T {\n            fn foo<F: FnMut(i32)>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no warning for fn trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Registry {\n            fn query(&mut self,\n                     dep: &Dependency,\n                     f: &mut FnMut(Summary)) -> CargoResult<()>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime params after type params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, <error descr=\"Lifetime parameters must be declared prior to type parameters\">'a</error>>(bar: &'a T) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime params after const params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const C: usize, <error descr=\"Lifetime parameters must be declared prior to const parameters\">'a</error>>(bar: &'a usize) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type params after const params (new)",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.34.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<const C: usize, T>(bar: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type arguments order",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.34.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A1 = B<C, <error descr=\"Lifetime arguments must be declared prior to type arguments\">'d</error>>;\n\n        type A2 = B<C, <error descr=\"Lifetime arguments must be declared prior to type arguments\">'d</error>,\n                       <error descr=\"Lifetime arguments must be declared prior to type arguments\">'e</error>>;\n\n        type A3 = B<0, <error descr=\"Lifetime arguments must be declared prior to const arguments\">'d</error>>;\n\n        type A4 = B<0, <error descr=\"Lifetime arguments must be declared prior to const arguments\">'d</error>,\n                       <error descr=\"Lifetime arguments must be declared prior to const arguments\">'e</error>>;\n\n        type A4 = B<C, 0, 1>;\n        type A5 = B<0, C1, C2>;\n\n        type A6 = B<C, 0, <error descr=\"Lifetime arguments must be declared prior to const arguments\">'d</error>>;\n        type A7 = B<0, C, <error descr=\"Lifetime arguments must be declared prior to type arguments\">'d</error>>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic arguments after constraints",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A1 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">E</error>>;\n\n        type A2 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">E</error>,\n                         <error descr=\"Generic arguments must come before the first constraint\">F</error>>;\n\n        type A3 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">'e</error>>;\n\n        type A4 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">'e</error>,\n                         <error descr=\"Generic arguments must come before the first constraint\">'f</error>>;\n\n        type A5 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">1</error>>;\n\n        type A6 = B<C=D, <error descr=\"Generic arguments must come before the first constraint\">1</error>,\n                         <error descr=\"Generic arguments must come before the first constraint\">2</error>>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type parameters in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T=String>{ f: T }\n        impl<T=<error descr=\"Defaults for type parameters are only allowed in `struct`, `enum`, `type`, or `trait` definitions\">String</error>> S<T> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type parameters order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1<<error descr=\"Type parameters with a default must be trailing\">T1=Debug</error>,T2>{ f1: T1, f2: T2 }\n        struct S2<T2,T1=String>{ f1: T1, f2: T2 }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test c-variadic function E0658 1",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.34.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe extern \"C\" fn ext_fn1(a: bool, <error descr=\"C-variadic functions is experimental [E0658]\">...</error>) {}\n        unsafe extern \"C\" fn ext_fn2(a: bool, args: <error descr=\"C-variadic functions is experimental [E0658]\">...</error>) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test c-variadic function E0658 2",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.34.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(c_variadic)]\n        unsafe extern \"C\" fn ext_fn1(a: bool, ...) {}\n        unsafe extern \"C\" fn ext_fn2(a: bool, args: ...) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test illegal items inside trait, impl or foreign mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            <error descr=\"Structs are not allowed inside a trait\">struct</error> A;\n            <error descr=\"Unions are not allowed inside a trait\">union</error> B {}\n            <error descr=\"Modules are not allowed inside a trait\">mod</error> c {}\n            <error descr=\"Modules are not allowed inside a trait\">mod</error> d;\n            <error descr=\"Enums are not allowed inside a trait\">enum</error> E {}\n            <error descr=\"Traits are not allowed inside a trait\">trait</error> F {}\n            <error descr=\"Trait aliases are not allowed inside a trait\">trait</error> G = F;\n            <error descr=\"Impls are not allowed inside a trait\">impl</error> A {}\n            <error descr=\"Use items are not allowed inside a trait\">use</error> A;\n            <error descr=\"Foreign modules are not allowed inside a trait\">extern</error> \"C\" {}\n            <error descr=\"Extern crates are not allowed inside a trait\">extern</error> crate H;\n            <error descr=\"Macros are not allowed inside a trait\">macro_rules</error>! i {}\n            <error descr=\"Macros are not allowed inside a trait\">macro</error> j() {}\n        }\n        impl S {\n            <error descr=\"Structs are not allowed inside an impl\">struct</error> A;\n            <error descr=\"Unions are not allowed inside an impl\">union</error> B {}\n            <error descr=\"Modules are not allowed inside an impl\">mod</error> c {}\n            <error descr=\"Modules are not allowed inside an impl\">mod</error> d;\n            <error descr=\"Enums are not allowed inside an impl\">enum</error> E {}\n            <error descr=\"Traits are not allowed inside an impl\">trait</error> F {}\n            <error descr=\"Trait aliases are not allowed inside an impl\">trait</error> G = F;\n            <error descr=\"Impls are not allowed inside an impl\">impl</error> A {}\n            <error descr=\"Use items are not allowed inside an impl\">use</error> A;\n            <error descr=\"Foreign modules are not allowed inside an impl\">extern</error> \"C\" {}\n            <error descr=\"Extern crates are not allowed inside an impl\">extern</error> crate H;\n            <error descr=\"Macros are not allowed inside an impl\">macro_rules</error>! i {}\n            <error descr=\"Macros are not allowed inside an impl\">macro</error> j() {}\n        }\n        extern \"C\" {\n            <error descr=\"Structs are not allowed inside a foreign module\">struct</error> A;\n            <error descr=\"Unions are not allowed inside a foreign module\">union</error> B {}\n            <error descr=\"Modules are not allowed inside a foreign module\">mod</error> c {}\n            <error descr=\"Modules are not allowed inside a foreign module\">mod</error> d;\n            <error descr=\"Enums are not allowed inside a foreign module\">enum</error> E {}\n            <error descr=\"Traits are not allowed inside a foreign module\">trait</error> F {}\n            <error descr=\"Trait aliases are not allowed inside a foreign module\">trait</error> G = F;\n            <error descr=\"Impls are not allowed inside a foreign module\">impl</error> A {}\n            <error descr=\"Use items are not allowed inside a foreign module\">use</error> A;\n            <error descr=\"Foreign modules are not allowed inside a foreign module\">extern</error> \"C\" {}\n            <error descr=\"Extern crates are not allowed inside a foreign module\">extern</error> crate H;\n            <error descr=\"Macros are not allowed inside a foreign module\">macro_rules</error>! i {}\n            <error descr=\"Macros are not allowed inside a foreign module\">macro</error> j() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'default' keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"Structs cannot have the `default` qualifier\">default</error> struct A;\n        <error descr=\"Unions cannot have the `default` qualifier\">default</error> union B {}\n        <error descr=\"Modules cannot have the `default` qualifier\">default</error> mod c {}\n        <error descr=\"Modules cannot have the `default` qualifier\">default</error> mod d;\n        <error descr=\"Enums cannot have the `default` qualifier\">default</error> enum E {}\n        <error descr=\"Use items cannot have the `default` qualifier\">default</error> use A;\n        <error descr=\"Foreign modules cannot have the `default` qualifier\">default</error> extern \"C\" {}\n        <error descr=\"Extern crates cannot have the `default` qualifier\">default</error> extern crate H;\n        <error descr=\"Macros cannot have the `default` qualifier\">default</error> macro_rules! i {}\n        <error descr=\"Macros cannot have the `default` qualifier\">default</error> macro j() {}\n        <error descr=\"Macro invocations cannot have the `default` qualifier\">default</error> foo!();\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants without a type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const <error descr=\"Missing type for `const` item\">MY_CONST</error> = 1;\n        static <error descr=\"Missing type for `static` item\">MY_STATIC</error> = 1;\n        const PARTIAL_TYPE:<error descr=\"<type> expected, got '='\"> </error> = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern abi",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern fn extern_fn() {}\n        extern \"C\" fn extern_c_fn() {}\n        extern \"R\\x75st\" fn extern_fn_with_escape_in_abi() {}\n        extern r\"system\" fn extern_fn_with_raw_abi() {}\n        extern <error descr=\"Non-string ABI literal\">1</error> fn extern_fn_with_invalid_abi() {}\n\n        extern {}\n        extern \"C\" {}\n        extern \"R\\u{0075}st\" {}\n        extern r\"system\" {}\n        extern <error descr=\"Non-string ABI literal\">'C'</error> {}\n\n        type ExternFn = extern fn();\n        type ExternCFn = extern \"C\" fn();\n        type ExternFnWithEscapeInAbi = extern \"R\\x75st\" fn();\n        type ExternFnWithRawAbi = extern r\"system\" fn();\n        type ExternFnWithInvalidAbi = extern <error descr=\"Non-string ABI literal\">true</error> fn();\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod module {}\n        pub mod pub_module {}\n        <error descr=\"Module cannot be declared unsafe\">unsafe</error> mod unsafe_module {}\n        pub <error descr=\"Module cannot be declared unsafe\">unsafe</error> mod unsafe_module {}\n\n        mod mod_delc;\n        pub mod pub_mmod_delc;\n        <error descr=\"Module cannot be declared unsafe\">unsafe</error> mod unsafe_mod_delc;\n        pub <error descr=\"Module cannot be declared unsafe\">unsafe</error> mod unsafe_mod_delc;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern {}\n        extern \"C\" {}\n        <error descr=\"Extern block cannot be declared unsafe\">unsafe</error> extern {}\n        <error descr=\"Extern block cannot be declared unsafe\">unsafe</error> extern \"Rust\" {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let chains",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: Option<i32>) {\n            if let Some(_) = x {};\n            if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) {};\n            if let Some(_) = x && let Some(_) = x {};\n            if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) && (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) {};\n            if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> && <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) {};\n            if <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> || <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> {};\n\n            match 0 {\n                _ if let Some(_) = x => 1,\n                _ if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) => 2,\n                _ if let Some(_) = x && let Some(_) = x => 3,\n                _ if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) && (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) => 4,\n                _ if (<error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> && <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error>) => 5,\n                _ if <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> || <error descr=\"`let` expressions are not supported here\">let Some(_) = x</error> => 6,\n                _ => 7\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test range pats",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match 0 {\n                 ..   => {}, // `..` patterns are not allowed here\n                1..   => {},\n                 ..2  => {},\n                1..2  => {},\n                 <error descr=\"Unexpected `..=`\">..=</error>  => {},\n                1..=  => {},\n                 ..=2 => {},\n                1..=2 => {},\n                 <error descr=\"Unexpected `...`\">...</error>  => {},\n                1...  => {},\n                 <error descr=\"Range-to patterns with `...` are not allowed\">...</error>2 => {},\n                1...2 => {}, // `...` range patterns are deprecated\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test underscore expressions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 0;\n            _ = x;\n            x = <error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error>;\n            (_, _) = (x, x);\n            (x, x) = (<error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error>, <error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error>);\n            (<error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error> + <error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error>, <error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error> - <error descr=\"In expressions, `_` can only be used on the left-hand side of an assignment\">_</error>) = (x, x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default parameter values",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32 = <error descr=\"Default parameter values are not supported in Rust\">0</error>) {}\n        struct S { x: i32 = <error descr=\"Default parameter values are not supported in Rust\">0</error> }\n        struct T(i32 = <error descr=\"Default parameter values are not supported in Rust\">0</error>);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl in type bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo1<U: <error descr=\"Expected trait bound, found `impl Trait` type\">impl</error> T>() {}\n        fn foo2<U: <error descr=\"Expected trait bound, found `impl Trait` type\">impl</error> T + T>() {}\n        fn foo3<T: <error descr=\"Expected trait bound, found `impl Trait` type\">impl</error> Fn() -> i32>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn in type bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo1<U: <error descr=\"Invalid `dyn` keyword\">dyn</error> T>() {}\n        fn foo2<U: <error descr=\"Invalid `dyn` keyword\">dyn</error> T + T>() {}\n        fn foo3<T: <error descr=\"Invalid `dyn` keyword\">dyn</error> Fn() -> i32>() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct inheritance",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B : <error descr=\"Struct inheritance is not supported in Rust\">A</error>;\n        struct C : <error descr=\"Struct inheritance is not supported in Rust\">A, B</error>;\n        struct D : <error descr=\"Struct inheritance is not supported in Rust\">A + B</error>;\n        struct E(i32) : <error descr=\"Struct inheritance is not supported in Rust\">A</error>;\n        struct F : <error descr=\"Struct inheritance is not supported in Rust\">A</error> { x: i32 }\n        struct G : <error descr=\"Struct inheritance is not supported in Rust\">A</error> where A: B;\n        struct H(i32) : <error descr=\"Struct inheritance is not supported in Rust\">A</error> where A: B;\n        struct I : <error descr=\"Struct inheritance is not supported in Rust\">A</error> where A: B { x: i32 }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefix increment operator top expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            <error descr=\"Rust has no prefix increment operator\">++</error>a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix increment operator top expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a<error descr=\"Rust has no postfix increment operator\">++</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix decrement operator top expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a<error descr=\"Rust has no postfix decrement operator\">--</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prefix increment operator nested expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            <error descr=\"Rust has no prefix increment operator\">++</error>a < 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test postfix increment operator nested expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a<error descr=\"Rust has no postfix increment operator\">++</error> < 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

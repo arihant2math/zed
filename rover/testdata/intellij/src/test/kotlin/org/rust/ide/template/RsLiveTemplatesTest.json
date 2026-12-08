@@ -1,0 +1,561 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/RsLiveTemplatesTest.kt",
+ "package": "org.rust.ide.template",
+ "class": "RsLiveTemplatesTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            f/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            p/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println before absolute path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            p/*caret*/\n            ::foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"\");\n            ::foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println before block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            p/*caret*/\n            { 0 }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"\");\n            { 0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro/*caret*/]\n        extern crate std;\n\n        fn main() { }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            // p/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// p/*caret*/\n        fn f() {}\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = \"p/*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = r##\"p/*caret*/\"##;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = b\"p/*caret*/\";\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = foo.p/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = foo.p/*caret*/()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = foo::p/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pattern binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let p/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loop label",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            loop {\n                break '/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (impl/*caret*/) => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro definition 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => { impl/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro2 definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {\n            impl/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        foo! {\n            impl/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module level context available in file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        tfn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn /*caret*/() {\n            \n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module level context not available in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            x.tfn/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test main is available in file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        main/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl /*caret*/ {\n            \n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        implt/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        impl /*caret*/ for  {\n            \n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            iter/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for  in /*caret*/ {\n                \n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for  in /*caret*/ {\n                \n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! /*caret*/ {\n            () => {};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expandSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            macro_rules! /*caret*/ {\n                () => {};\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "noSnippet",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn macro/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsLiveTemplatesTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun expandSnippet(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) =\n        checkEditorAction(before, after, IdeActions.ACTION_EXPAND_LIVE_TEMPLATE_BY_TAB)",
+  "private fun noSnippet(@Language(\"Rust\") code: String) = expandSnippet(code, code)"
+ ],
+ "properties": [
+  "val indent = \"    \""
+ ]
+}

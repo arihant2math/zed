@@ -1,0 +1,72 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsCodeFragmentFactoryTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsCodeFragmentFactoryTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "BothEditions"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test resolve string path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod foo { struct S; }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(declaration as RsStructItem).name == \"S\""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve string path`() {\n        InlineFile(\"mod foo { struct S; }\")\n        val target = project.cargoProjects.singleWorkspace().packages.single().targets.first()\n        val path = RsCodeFragmentFactory(project).createCrateRelativePath(\"foo::S\", target)\n        val declaration = path!!.reference!!.resolve()\n        check((declaration as RsStructItem).name == \"S\")\n    }"
+  },
+  {
+   "name": "test resolve local variable by name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            fn foo() {\n                let x = 92;\n                loop { println!(\"\", x) }\n                //^\n            }\n        "
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "(declaration as RsPatBinding).name == \"x\""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve local variable by name`() {\n        InlineFile(\"\"\"\n            fn foo() {\n                let x = 92;\n                loop { println!(\"\", x) }\n                //^\n            }\n        \"\"\")\n        val loop = findElementInEditor<RsLoopExpr>()\n        val path = RsCodeFragmentFactory(project).createPath(\"x\", loop)\n        val declaration = path!!.reference!!.resolve()\n        check((declaration as RsPatBinding).name == \"x\")\n    }"
+  }
+ ],
+ "helpers": []
+}

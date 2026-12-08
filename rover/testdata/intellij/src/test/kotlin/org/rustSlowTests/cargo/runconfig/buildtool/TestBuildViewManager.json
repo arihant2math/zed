@@ -1,0 +1,106 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/buildtool/TestBuildViewManager.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.buildtool",
+ "class": "TestBuildViewManager",
+ "kind": "class",
+ "base_classes": [
+  "BuildViewManager"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "project"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun onEvent(buildId: Any, event: BuildEvent) {\n        super.onEvent(buildId, event)\n\n        if (event is OutputBuildEvent) return\n\n        if (event.id !in events) {\n            val childrenEvents = mutableListOf<EventTreeNode>()\n            events[event.id] = childrenEvents\n            val parentId = event.parentId\n            val parentNode = ParentEventNode(childrenEvents)\n            if (parentId != null) {\n                events.getValue(parentId).add(parentNode)\n            }\n            if (event is StartBuildEvent) {\n                rootNode = parentNode\n            }\n        }\n\n        events.getValue(event.id) += SingleEventNode(event)\n\n        if (event is FinishBuildEvent) {\n            latch.countDown()\n        }\n    }",
+  "@Throws(InterruptedException::class)\n    fun waitFinished(timeoutMs: Long = 5000) {\n        latch.waitFinished(timeoutMs)\n    }"
+ ],
+ "properties": [
+  "private val latch: CountDownLatch = CountDownLatch(1)",
+  "var rootNode: EventTreeNode? = null",
+  "private val events = mutableMapOf<Any, MutableList<EventTreeNode>>()"
+ ],
+ "other_classes": [
+  {
+   "class": "TestBuildViewManager.EventTreeNode",
+   "kind": "sealed class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "abstract fun treeRepresentation(builder: StringBuilder, level: Int)",
+    "override fun toString(): String {\n            val builder = StringBuilder()\n            treeRepresentation(builder, 0)\n            return builder.toString()\n        }"
+   ],
+   "properties": [
+    "abstract val firstMessage: String"
+   ]
+  },
+  {
+   "class": "TestBuildViewManager.SingleEventNode",
+   "kind": "class",
+   "base_classes": [
+    "TestBuildViewManager.EventTreeNode"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "unorderedGroupId"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "Suppress",
+     "args": [
+      {
+       "kind": "string",
+       "value": "EqualsOrHashCode"
+      }
+     ]
+    }
+   ],
+   "methods": [],
+   "helpers": [
+    "override fun treeRepresentation(builder: StringBuilder, level: Int) {\n            builder.append(\" \".repeat(level))\n            builder.append(event.toString())\n        }",
+    "override fun equals(other: Any?): Boolean {\n            if (this === other) return true\n            if (javaClass != other?.javaClass) return false\n\n            other as SingleEventNode\n\n            if (event != other.event) return false\n\n            return true\n        }"
+   ],
+   "properties": [
+    "override val firstMessage: String get() = event.message"
+   ]
+  },
+  {
+   "class": "TestBuildViewManager.ParentEventNode",
+   "kind": "class",
+   "base_classes": [
+    "TestBuildViewManager.EventTreeNode"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "unorderedGroupId"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "Suppress",
+     "args": [
+      {
+       "kind": "string",
+       "value": "EqualsOrHashCode"
+      }
+     ]
+    }
+   ],
+   "methods": [],
+   "helpers": [
+    "override fun equals(other: Any?): Boolean {\n            if (this === other) return true\n            if (javaClass != other?.javaClass) return false\n\n            other as ParentEventNode\n\n            if (children.size != other.children.size) return false\n\n            var index = 0\n            while (index < children.size) {\n                val node = children[index]\n                val unorderedGroupId = node.unorderedGroupId\n\n                fun List<EventTreeNode>.sortIfNeeded(): List<EventTreeNode> {\n                    return if (unorderedGroupId != -1) sortedBy { it.firstMessage } else this\n                }\n\n                val startIndex = index\n                while (index < children.size && children[index].unorderedGroupId == unorderedGroupId) {\n                    index++\n                }\n\n                val subChildren = children.subList(startIndex, index).sortIfNeeded()\n                val otherSubChildren = other.children.subList(startIndex, index).sortIfNeeded()\n                if (subChildren != otherSubChildren) return false\n            }\n\n            return true\n        }",
+    "override fun treeRepresentation(builder: StringBuilder, level: Int) {\n            for (child in children) {\n                when (child) {\n                    is ParentEventNode -> child.treeRepresentation(builder, level + 2)\n                    is SingleEventNode -> {\n                        child.treeRepresentation(builder, level)\n                        builder.appendLine()\n                    }\n                }\n            }\n        }"
+   ],
+   "properties": [
+    "override val firstMessage: String get() = children.first().firstMessage"
+   ]
+  }
+ ]
+}

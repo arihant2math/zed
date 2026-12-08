@@ -1,0 +1,981 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/CargoTomlPsiPatternTest.kt",
+ "package": "org.rust.toml",
+ "class": "CargoTomlPsiPatternTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test inKey header 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [key]\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inKey header 1`() = testPattern(inKey, \"\"\"\n        [key]\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test inKey header 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [key.key]\n            #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inKey header 2`() = testPattern(inKey, \"\"\"\n        [key.key]\n            #^\n    \"\"\")"
+  },
+  {
+   "name": "test inKey header in Xargo toml file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [key.key]\n            #^\n    "
+      },
+      {
+       "kind": "named",
+       "name": "fileName",
+       "value": {
+        "kind": "string",
+        "value": "Xargo.toml"
+       }
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inKey header in Xargo toml file`() = testPattern(inKey, \"\"\"\n        [key.key]\n            #^\n    \"\"\", fileName = \"Xargo.toml\")"
+  },
+  {
+   "name": "test inKey table keyValue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [header]\n        key = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inKey table keyValue`() = testPattern(inKey, \"\"\"\n        [header]\n        key = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test inKey inline table keyValue",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [header]\n        key = { key = \"\" }\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inKey inline table keyValue`() = testPattern(inKey, \"\"\"\n        [header]\n        key = { key = \"\" }\n               #^\n    \"\"\")"
+  },
+  {
+   "name": "test onDependencyKey dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        key = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onDependencyKey dependencies`() = testPattern(onDependencyKey, \"\"\"\n        [dependencies]\n        key = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test onDependencyKey dev-dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dev-dependencies]\n        key = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onDependencyKey dev-dependencies`() = testPattern(onDependencyKey, \"\"\"\n        [dev-dependencies]\n        key = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test onDependencyKey build-dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [build-dependencies]\n        key = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onDependencyKey build-dependencies`() = testPattern(onDependencyKey, \"\"\"\n        [build-dependencies]\n        key = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test onDependencyKey target_'cfg(windows)'_dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [target.'cfg(windows)'.dependencies]\n        key = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onDependencyKey target_'cfg(windows)'_dependencies`() = testPattern(onDependencyKey, \"\"\"\n        [target.'cfg(windows)'.dependencies]\n        key = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyKeyValue 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        key = \"\"\n           #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyKeyValue 1`() = testPattern(inDependencyKeyValue, \"\"\"\n        [dependencies]\n        key = \"\"\n           #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyKeyValue 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        key = \"\"\n             #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyKeyValue 2`() = testPattern(inDependencyKeyValue, \"\"\"\n        [dependencies]\n        key = \"\"\n             #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyKeyValue 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        key = \"\" \"\"\n                #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyKeyValue 3`() = testPattern(inDependencyKeyValue, \"\"\"\n        [dependencies]\n        key = \"\" \"\"\n                #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyKeyValue 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        key = { key = \"\" }\n                #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyKeyValue 4`() = testPatternNegative(inDependencyKeyValue, \"\"\"\n        [dependencies]\n        key = { key = \"\" }\n                #^\n    \"\"\")"
+  },
+  {
+   "name": "test onSpecificDependencyHeaderKey 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onSpecificDependencyHeaderKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.key]\n                     #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onSpecificDependencyHeaderKey 1`() = testPattern(onSpecificDependencyHeaderKey, \"\"\"\n        [dependencies.key]\n                     #^\n    \"\"\")"
+  },
+  {
+   "name": "test onSpecificDependencyHeaderKey 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onSpecificDependencyHeaderKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.key]\n              #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test onSpecificDependencyHeaderKey 2`() = testPatternNegative(onSpecificDependencyHeaderKey, \"\"\"\n        [dependencies.key]\n              #^\n    \"\"\")"
+  },
+  {
+   "name": "test inSpecificDependencyHeaderKey",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inSpecificDependencyHeaderKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.key]\n                     #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inSpecificDependencyHeaderKey`() = testPattern(inSpecificDependencyHeaderKey, \"\"\"\n        [dependencies.key]\n                     #^\n    \"\"\")"
+  },
+  {
+   "name": "test inSpecificDependencyKeyValue 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inSpecificDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.key]\n        version = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inSpecificDependencyKeyValue 1`() = testPattern(inSpecificDependencyKeyValue, \"\"\"\n        [dependencies.key]\n        version = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test inSpecificDependencyKeyValue 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inSpecificDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.key]\n        version = \"\"\n                 #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inSpecificDependencyKeyValue 2`() = testPattern(inSpecificDependencyKeyValue, \"\"\"\n        [dependencies.key]\n        version = \"\"\n                 #^\n    \"\"\")"
+  },
+  {
+   "name": "test inSpecificDependencyKeyValue 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inSpecificDependencyKeyValue"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        version = \"\"\n        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inSpecificDependencyKeyValue 3`() = testPatternNegative(inSpecificDependencyKeyValue, \"\"\"\n        [dependencies]\n        version = \"\"\n        #^\n    \"\"\")"
+  },
+  {
+   "name": "test workspace member path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "workspacePath"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [workspace]\n        members = [ \"path/to/crate\" ]\n                        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace member path`() = testPattern(workspacePath, \"\"\"\n        [workspace]\n        members = [ \"path/to/crate\" ]\n                        #^\n    \"\"\")"
+  },
+  {
+   "name": "test workspace default member path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "workspacePath"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [workspace]\n        default-members = [ \"path/to/crate\" ]\n                                 #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test workspace default member path`() = testPattern(workspacePath, \"\"\"\n        [workspace]\n        default-members = [ \"path/to/crate\" ]\n                                 #^\n    \"\"\")"
+  },
+  {
+   "name": "test package workspace path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "packageWorkspacePath"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        workspace = \"path/to/root/crate\"\n                         #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test package workspace path`() = testPattern(packageWorkspacePath, \"\"\"\n        [package]\n        workspace = \"path/to/root/crate\"\n                         #^\n    \"\"\")"
+  },
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        path = \"path/to/crate\"\n                   #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path`() = testPattern(path, \"\"\"\n        path = \"path/to/crate\"\n                   #^\n    \"\"\")"
+  },
+  {
+   "name": "test path in inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "path"
+      },
+      {
+       "kind": "string",
+       "value": "\n        crate_name = { path = \"path/to/crate\" }\n                                   #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test path in inline table`() = testPattern(path, \"\"\"\n        crate_name = { path = \"path/to/crate\" }\n                                   #^\n    \"\"\")"
+  },
+  {
+   "name": "test build path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "buildPath"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        build = \"build.rs\"\n                  #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test build path`() = testPattern(buildPath, \"\"\"\n        [package]\n        build = \"build.rs\"\n                  #^\n    \"\"\")"
+  },
+  {
+   "name": "test feature dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onFeatureDependencyLiteral"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [features]\n        bar = [ \"foo\" ]\n                #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test feature dependency`() = testPattern(onFeatureDependencyLiteral, \"\"\"\n        [features]\n        bar = [ \"foo\" ]\n                #^\n    \"\"\")"
+  },
+  {
+   "name": "test dependency package feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyPackageFeature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"*\", features = [\"bar\"] }\n                                          #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test dependency package feature`() = testPattern(onDependencyPackageFeature, \"\"\"\n        [dependencies]\n        foo = { version = \"*\", features = [\"bar\"] }\n                                          #^\n    \"\"\")"
+  },
+  {
+   "name": "test specific dependency package feature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "onDependencyPackageFeature"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"*\"\n        features = [\"bar\"]\n                    #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test specific dependency package feature`() = testPattern(onDependencyPackageFeature, \"\"\"\n        [dependencies.foo]\n        version = \"*\"\n        features = [\"bar\"]\n                    #^\n    \"\"\")"
+  },
+  {
+   "name": "test dependency key in inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoTomlPsiPattern.dependencyProperty",
+       "args": [
+        {
+         "kind": "string",
+         "value": "features"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { features = [] }\n                        #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency key in specific dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "CargoTomlPsiPattern.dependencyProperty",
+       "args": [
+        {
+         "kind": "string",
+         "value": "features"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        features = []\n                #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency git url link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "dependencyGitUrl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { git = \"foo\" }\n                       #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test dependency git url link`() = testPattern(dependencyGitUrl, \"\"\"\n        [dependencies]\n        foo = { git = \"foo\" }\n                       #^\n    \"\"\")"
+  },
+  {
+   "name": "test package homepage url link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "packageUrl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        homepage = \"foo\"\n                    #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test package homepage url link`() = testPattern(packageUrl, \"\"\"\n        [package]\n        homepage = \"foo\"\n                    #^\n    \"\"\")"
+  },
+  {
+   "name": "test package repository url link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "packageUrl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        repository = \"foo\"\n                      #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test package repository url link`() = testPattern(packageUrl, \"\"\"\n        [package]\n        repository = \"foo\"\n                      #^\n    \"\"\")"
+  },
+  {
+   "name": "test package documentation url link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "packageUrl"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [package]\n        documentation = \"foo\"\n                         #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test package documentation url link`() = testPattern(packageUrl, \"\"\"\n        [package]\n        documentation = \"foo\"\n                         #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        serde = { version = \"1.0\" }\n                 #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey inline table`() = testPattern(inDependencyTableKey, \"\"\"\n        [dependencies]\n        serde = { version = \"1.0\" }\n                 #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey specific dependency table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.serde]\n        version = \"1.0\"\n       #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey specific dependency table`() = testPattern(inDependencyTableKey, \"\"\"\n        [dependencies.serde]\n        version = \"1.0\"\n       #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey specific dependency table after another key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPattern",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.serde]\n        version = \"1.0\"\n        features = []\n       #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey specific dependency table after another key`() = testPattern(inDependencyTableKey, \"\"\"\n        [dependencies.serde]\n        version = \"1.0\"\n        features = []\n       #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not inline table value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        serde = { version = \"1.0\" }\n                           #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not inline table value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies]\n        serde = { version = \"1.0\" }\n                           #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not inline table empty value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        serde = { version =  }\n                          #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not inline table empty value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies]\n        serde = { version =  }\n                          #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not inline table no value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        serde = { version   }\n                         #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not inline table no value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies]\n        serde = { version   }\n                         #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not specific dependency table value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.serde]\n        version = \"1.0\"\n                 #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not specific dependency table value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies.serde]\n        version = \"1.0\"\n                 #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not specific dependency table empty value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.serde]\n        version =\n                 #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not specific dependency table empty value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies.serde]\n        version =\n                 #^\n    \"\"\")"
+  },
+  {
+   "name": "test inDependencyTableKey not specific dependency table no value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testPatternNegative",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inDependencyTableKey"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.serde]\n        version\n               #^\n    "
+      }
+     ],
+     "defined_in": "CargoTomlPsiPatternTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test inDependencyTableKey not specific dependency table no value`() = testPatternNegative(inDependencyTableKey, \"\"\"\n        [dependencies.serde]\n        version\n               #^\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "private inline fun <reified T : PsiElement> testPattern(\n        pattern: ElementPattern<T>,\n        @Language(\"Toml\") code: String,\n        fileName: String = \"Cargo.toml\"\n    ) {\n        InlineFile(code, fileName)\n        val element = findElementInEditor<T>()\n        assertTrue(pattern.accepts(element))\n    }",
+  "private inline fun <reified T : PsiElement> testPatternNegative(pattern: ElementPattern<T>, @Language(\"Toml\") code: String) {\n        InlineFile(code, \"Cargo.toml\")\n        val element = findElementInEditor<T>()\n        assertFalse(pattern.accepts(element))\n    }"
+ ]
+}

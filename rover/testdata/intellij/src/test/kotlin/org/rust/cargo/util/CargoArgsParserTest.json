@@ -1,0 +1,48 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/util/CargoArgsParserTest.kt",
+ "package": "org.rust.cargo.util",
+ "class": "CargoArgsParserTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "ParsedCargoArgs(\n            ParametersListUtil.parse(expectedCommandArguments),\n            ParametersListUtil.parse(expectedExecutableArguments)\n        )"
+      },
+      {
+       "kind": "code",
+       "text": "parseArgs(command, ParametersListUtil.parse(additionalArguments))"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() = assertEquals(\n        ParsedCargoArgs(\n            ParametersListUtil.parse(expectedCommandArguments),\n            ParametersListUtil.parse(expectedExecutableArguments)\n        ),\n        parseArgs(command, ParametersListUtil.parse(additionalArguments))\n    )"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: {0}\")\n        @JvmStatic\n        fun data(): Collection<Array<String>> = listOf(\n            arrayOf(\"run\", \"a\", \"\", \"a\"),\n            arrayOf(\"run\", \"a b\", \"\", \"a b\"),\n            arrayOf(\"run\", \"-- a b\", \"\", \"a b\"),\n            arrayOf(\"run\", \"a -- b\", \"\", \"a -- b\"),\n            arrayOf(\"run\", \"a -- -- b\", \"\", \"a -- -- b\"),\n            arrayOf(\"run\", \"-- -- a\", \"\", \"-- a\"),\n            arrayOf(\"run\", \"--bin a\", \"--bin a\", \"\"),\n            arrayOf(\"run\", \"--bin a b\", \"--bin a\", \"b\"),\n            arrayOf(\"run\", \"--test a\", \"--test\", \"a\"),\n            arrayOf(\"run\", \"-F a b\", \"-F a b\", \"\"),\n            arrayOf(\"run\", \"--features a b\", \"--features a b\", \"\"),\n            arrayOf(\"run\", \"--qwe a\", \"--qwe\", \"a\"),\n            arrayOf(\"run\", \"--color always\", \"--color always\", \"\"),\n            arrayOf(\"run\", \"--profile debuginfo\", \"--profile debuginfo\", \"\"),\n            arrayOf(\"run\", \"--config KEY=VALUE\", \"--config KEY=VALUE\", \"\"),\n\n            arrayOf(\"test\", \"a\", \"a\", \"a\"),\n            arrayOf(\"test\", \"a b\", \"a b\", \"b\"),\n            arrayOf(\"test\", \"-- a b\", \"\", \"a b\"),\n            arrayOf(\"test\", \"a -- b\", \"a\", \"a b\"),\n            arrayOf(\"test\", \"a -- -- b\", \"a\", \"a -- b\"),\n            arrayOf(\"test\", \"-- -- a\", \"\", \"-- a\"),\n            arrayOf(\"test\", \"--bin a\", \"--bin a\", \"\"),\n            arrayOf(\"test\", \"--test a\", \"--test a\", \"\"),\n            arrayOf(\"test\", \"--bin a b\", \"--bin a b\", \"b\"),\n            arrayOf(\"test\", \"-F a b\", \"-F a b\", \"\"),\n            arrayOf(\"test\", \"--features a b\", \"--features a b\", \"\"),\n            arrayOf(\"test\", \"--qwe a\", \"--qwe a\", \"a\"),\n            arrayOf(\"test\", \"--color always\", \"--color always\", \"\"),\n            arrayOf(\"test\", \"--profile debuginfo\", \"--profile debuginfo\", \"\"),\n            arrayOf(\"test\", \"--config KEY=VALUE\", \"--config KEY=VALUE\", \"\")\n        )"
+ ]
+}

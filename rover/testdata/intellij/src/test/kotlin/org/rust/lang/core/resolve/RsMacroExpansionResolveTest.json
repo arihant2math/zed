@@ -1,0 +1,1103 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsMacroExpansionResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsMacroExpansionResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test expand item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! if_std {\n            ($ i:item) => (\n                $ i\n            )\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        if_std! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand items star",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! if_std {\n            ($ ($ i:item)*) => ($ (\n                $ i\n            )*)\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        if_std! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^\n\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand items star with reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! if_std {\n            ($ ($ i:item)*) => ($ (\n                $ i\n            )*)\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        if_std! {\n            use Foo as Bar;\n        }\n\n        fn main() {\n            Bar.bar()\n        }      //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand items star with reexport from expansion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! if_std {\n            ($ ($ i:item)*) => ($ (\n                $ i\n            )*)\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        if_std! {\n            fn foo() -> Foo { Foo }\n            use foo as bar;\n        }\n\n        fn main() {\n            bar().bar()\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand items star with nested macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! if_std {\n            ($ ($ i:item)*) => ($ (\n                $ i\n            )*)\n        }\n\n        macro_rules! foo {\n            ($ ($ i:item)*) => ($ (\n                if_std! { $ i }\n            )*)\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        foo! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand items star with infinite recursive nested macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ ($ i:item)*) => ($ (\n                foo! { $ i }\n            )*)\n        }\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }\n\n        foo! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n\n        struct Foo;\n        struct Bar;\n        impl Foo { foo!(foo, Bar); }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with a stubbed macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { pub fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n        pub struct Foo;\n        impl Foo { foo!(foo, super::Bar); }\n    //- main.rs\n        mod foo;\n        use foo::Foo;\n\n        struct Bar;\n        impl Bar { fn bar(&self) {} }\n        fn main() {\n            Foo.foo().bar();\n        }           //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait method defined with a stubbed macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- foo.rs\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { pub fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n        pub struct Foo<T>(T);\n        trait Trait<T> { foo!(foo, T); }\n        impl<T> Trait<T> for Foo<T> {}\n    //- main.rs\n        mod foo;\n        use foo::Foo;\n\n        struct Bar;\n        impl Bar { fn bar(&self) {} }\n        fn main() {\n            Foo(Bar).foo().bar();\n        }                //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method defined with a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n\n        trait FooTrait { foo!(foo, Bar); }\n        struct Foo;\n        struct Bar;\n        impl FooTrait for Foo {}\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with a nested macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n\n        macro_rules! bar {\n            ($ i:ident, $ j:ty) => { foo!($ i, $ j); }\n        }\n\n        struct Foo;\n        struct Bar;\n        impl Foo { bar!(foo, Bar); }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand impl members with infinite recursive nested macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { foo!($ i, $ j) }\n        }\n\n        struct Foo;\n        struct Bar;\n        impl Foo { bar!(foo, Bar); }\n        impl Bar { fn bar(&self) {} }\n        fn main() {\n            Foo.foo().bar();\n        }           //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar in same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n        }     //X\n\n        macro_rules! foo {\n            () => { fn foo() -> $ crate::Foo { unimplemented!() } }\n        }\n        foo!();\n\n        fn main() {\n            foo().bar()\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar in same crate (macro expanded to import)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {}\n         //X\n\n        macro_rules! foo {\n            () => { use $ crate::func; }\n        }\n\n        mod inner {\n            foo!();\n            fn main() {\n                func();\n            } //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar in same crate 1 (macro expanded to inline mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {}\n         //X\n\n        macro_rules! foo {\n            () => {\n                mod inner { pub use $ crate::func; }\n            }\n        }\n\n        foo!();\n        fn main() {\n            inner::func();\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar in same crate 2 (macro expanded to inline mod)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() {}\n         //X\n\n        macro_rules! foo1 {\n            () => {\n                mod inner { foo2!($ crate::func); }\n            }\n        }\n        macro_rules! foo2 {\n            ($ path:path) => { pub use $ path; }\n        }\n\n        foo1!();\n        fn main() {\n            inner::func();\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n                 //X\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { fn foo() -> $ crate::Foo { unimplemented!() } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        foo!();\n\n        fn main() {\n            foo().bar()\n        }       //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar (macro expanded to import)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo {\n            () => { use $ crate::func; }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        foo!();\n\n        fn main() {\n            func();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar (dollar crate in path of macro call)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo0 {\n            () => { use $ crate::func; }\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { $ crate::foo0!(); }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package;\n\n        foo!();\n\n        fn main() {\n            func();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar with alias",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n                 //X\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { fn foo() -> $ crate::Foo { unimplemented!() } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as package;\n\n        foo!();\n\n        fn main() {\n            foo().bar()\n        }       //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar with alias (macro expanded to import)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo {\n            () => { use $ crate::func; }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as package;\n\n        foo!();\n\n        fn main() {\n            func();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar with alias (macro expanded to import with group)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo {\n            () => { use $ crate::{func}; }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as package;\n\n        foo!();\n\n        fn main() {\n            func();\n        } //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar with macro call not in crate root",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n                 //X\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { fn foo() -> $ crate::Foo { unimplemented!() } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as package;\n\n        mod a {\n            foo!();\n\n            fn main() {\n                foo().bar()\n            }       //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar with macro call not in crate root (macro expanded to import)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo {\n            () => { use $ crate::func; }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate test_package as package;\n\n        mod a {\n            foo!();\n\n            fn main() {\n                func()\n            } //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar passed to another macro in a different crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        #[macro_export]\n        macro_rules! def_fn {\n            ($ ret_ty:ty) => { fn foo() -> $ ret_ty { unimplemented!() } }\n        }\n    //- dep-lib/lib.rs\n        #[macro_use]\n        extern crate trans_lib;\n        pub use trans_lib::def_fn;\n        pub struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n                 //X\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { def_fn! { $ crate::Foo } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n\n        foo!(); // def_fn! { IntellijRustDollarCrate_dep_lib::Foo }\n\n        fn main() {\n            foo().bar()\n        }       //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar passed to another macro in a different crate 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib-2/lib.rs\n        #[macro_export]\n        macro_rules! def_fn_2 {\n            ($ ret_ty:ty) => { $ crate::def_fn_3! { $ ret_ty  } }\n        }\n        #[macro_export]\n        macro_rules! def_fn_3 {\n            ($ ret_ty:ty) => {\n                use $ crate::def_fn_4;\n                def_fn_4! { $ ret_ty  }\n            }\n        }\n        #[macro_export]\n        macro_rules! def_fn_4 {\n            ($ ret_ty:ty) => { fn foo() -> $ ret_ty { unimplemented!() } }\n        }\n    //- trans-lib/lib.rs\n        #[macro_use]\n        extern crate trans_lib_2;\n        pub use trans_lib_2::def_fn_2;\n\n        #[macro_export]\n        macro_rules! def_fn {\n            ($ ret_ty:ty) => { def_fn_2! { $ ret_ty  } }\n        }\n    //- dep-lib/lib.rs\n        #[macro_use]\n        extern crate trans_lib;\n        pub use trans_lib::{def_fn, def_fn_2};\n\n        pub struct Foo;\n        impl Foo {\n            pub fn bar(&self) {}\n                 //X\n        }\n        #[macro_export]\n        macro_rules! foo {\n            () => { def_fn! { $ crate::Foo } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n\n        foo!();\n\n        fn main() {\n            foo().bar()\n        }       //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'crate' metavar passed to another macro in a different crate (macro expanded to import)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        #[macro_export]\n        macro_rules! def_fn {\n            ($ path:path) => { use $ path; }\n        }\n    //- dep-lib/lib.rs\n        #[macro_use]\n        extern crate trans_lib;\n        pub use trans_lib::def_fn;\n        pub fn func() {}\n             //X\n        #[macro_export]\n        macro_rules! foo {\n            () => { def_fn! { $ crate::func } }\n        }\n    //- main.rs\n        #[macro_use]\n        extern crate dep_lib_target;\n\n        foo!(); // def_fn! { IntellijRustDollarCrate_dep_lib::func }\n\n        fn main() {\n            func();\n        } //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand macro inside stubbed file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- bar.rs\n        pub struct S;\n        impl S { pub fn bar(&self) {} }\n        foo!();\n    //- main.rs\n        macro_rules! foo {\n            () => {\n                fn foo() -> S {}\n            }\n        }\n        mod bar;\n        fn main() {\n            bar::foo().bar();\n        }            //^ bar.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl defined by macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => {\n                impl $ i {\n                    fn foo(&self) -> Bar {}\n                }\n            }\n        }\n\n        struct Foo;\n        struct Bar;\n        foo!(Foo);\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl defined by macro with method defined by nested macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar {\n            ($ i:ident, $ j:ty) => { fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n\n        macro_rules! foo {\n            ($ i:ident) => {\n                impl $ i {\n                    bar!(foo, Bar);\n                }\n            }\n        }\n\n        struct Foo;\n        struct Bar;\n        foo!(Foo);\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl defined by macro inside a function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => {\n                impl $ i {\n                    fn foo(&self) -> Bar {}\n                }\n            }\n        }\n\n        struct Foo;\n        struct Bar;\n        fn main() {\n            foo!(Foo);\n            impl Bar { fn bar(&self) {} }\n                        //X\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl defined by macro inside a parent function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => {\n                impl $ i {\n                    fn foo(&self) -> Bar {}\n                }\n            }\n        }\n\n        struct Foo;\n        struct Bar;\n        fn main() {\n            foo!(Foo);\n            fn bar() {\n                impl Bar { fn bar(&self) {} }\n                            //X\n                Foo.foo().bar();\n            }           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod declared with macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo {\n            () => { mod child; };\n        }\n\n        foo!();\n\n        pub struct S;\n    //- child.rs\n        use super::S;\n                 //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod declared with macro inside inline expanded mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! gen_mod_decl_item {\n            () => { mod foo2; };\n        }\n        macro_rules! gen_mod_item {\n            () => { mod foo1 { gen_mod_decl_item!(); } };\n        }\n\n        gen_mod_item!();\n\n        use foo1::foo2::S;\n        fn func(_: S) {}\n                 //^ foo1/foo2.rs\n    //- foo1/foo2.rs\n        pub struct S;\n                 //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod with path attribute declared with macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo {\n            () => { #[path=\"foo.rs\"] mod child; };\n        }\n\n        foo!();\n    //- foo.rs\n        fn func() {}\n             //X\n        mod inner {\n            use super::func;\n            fn main() {\n                func();\n            } //^ foo.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve item expanded from stmt context macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:item) => ( $ i )\n        }\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n        fn main() {\n            foo! {\n                fn foo() -> Foo { Foo }\n            }\n            foo().bar();\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve binding from stmt context macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:stmt) => ( $ i )\n        }\n        fn main() {\n            foo! {\n                let a = 0;\n            }     //X\n            let _ = a;\n        }         //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => ( let a = 0; )\n        }\n        fn main() {\n            foo!();\n            let _ = a;\n        }         //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident) => ( let $ i = 0; )\n        }\n        macro_rules! bar {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            bar! {\n                foo!(a);\n                   //X\n                let _ = a;\n            }         //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => ( let a = 0; )\n        }\n        macro_rules! bar {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            bar! {\n                foo!();\n                let _ = a;\n            }         //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            () => ( let a = 0; )\n        }\n        macro_rules! bar {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            let a = 1;\n              //X\n            bar! {\n                foo!();\n                let _ = a;\n            }         //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hygiene 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! bar {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        fn main() {\n            let a = 1;\n              //X\n            bar! {\n                let _ = a;\n            }         //^\n            let a = 2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve generic impl from impl trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($($ t:tt)*) => { $($ t)* };\n        }\n        trait Foo {}\n        trait Bar { fn bar(&self) {} }\n                     //X\n        foo! { impl<T: Foo> Bar for T {} }\n        fn foo() -> impl Foo { unimplemented!() }\n        fn main() {\n            foo().bar();\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve module under macro chain",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! if_std {\n            ($ i:item) => (\n                $ i\n            )\n        }\n        if_std! { pub mod foo; }\n        fn main() {\n            let a = foo::bar::baz::Baz;\n                                  //^ foo/bar/baz.rs\n        }\n    //- foo/mod.rs\n        if_std! { pub mod bar; }\n    //- foo/bar/mod.rs\n        if_std! { pub mod baz; }\n    //- foo/bar/baz.rs\n        if_std! {\n            pub struct Baz;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "BothEditions"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        extern crate test_package;\n        use test_package::foo;\n        macro_rules! bar {\n            () => { use Bar as Baz; };\n        }\n\n        foo! { bar!{} } // Expands to `use Foo as Bar; use Bar as Baz;`\n\n        struct Foo; // <-- resolves here\n        type T = Baz;\n               //^ main.rs\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            ($ i:item) => { bar!{} $ i };\n        }\n\n        #[macro_export]\n        macro_rules! bar {\n            () => { use Foo as Bar; };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local_inner_macros expanded to extern crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::foo;\n        foo!();\n        //^ lib.rs\n        fn main() {}\n    //- lib.rs\n        #[macro_export(local_inner_macros)]\n        macro_rules! foo {\n            () => {\n                extern crate foo;\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expand macro with incomplete path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! gen_func {\n            () => { fn func() {} };\n        }\n\n        gen_func::!();\n\n        fn main() {\n            // here we just check that incomplete path doesn't cause exceptions\n            func();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            #[macro_export]\n            macro_rules! as_is_ {\n                ($ i:item) => { $ i }\n            }\n            pub use as_is_ as as_is;\n        }\n\n        inner::as_is! { fn foo() {} }\n                         //X\n\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test legacy textual macro reexported as macro 2 (no macro_export)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            macro_rules! as_is_ { ($ i:item) => { $ i } }\n            pub(crate) use as_is_ as as_is;\n        }\n\n        use inner::as_is;\n        as_is! { fn foo() {} }\n                         //X\n\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call expanded to macro def and macro call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => { $($ t)* }; }\n        as_is! {\n            macro_rules! foo { () => {}; }\n                       //X\n            foo!();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call expanded to macro def and macro call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            (1) => {\n                macro_rules! foo {\n                    (2) => { use inner::func; };\n                }\n                foo!(2);\n            };\n            (2) => {};\n        }\n\n        mod inner {\n            pub fn func() {}\n        }        //X\n        foo!(1);\n\n        fn main() {\n            func();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test propagate expanded macro def to grandparent mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            #[macro_use]\n            mod mod1 {\n                #[macro_use]\n                mod mod2 {\n                    macro_rules! gen {\n                        ($ name:ident) => {\n                            macro_rules! $ name { () => {} }\n                        };\n                    }\n                    gen!(foo);\n                       //X\n                }\n            }\n            foo!();\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursion_limit (unresolved when recursion more then limit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![recursion_limit = \"3\"]\n\n        macro_rules! a {\n            (0) => { a!(1); };\n            (1) => { a!(2); };\n            (2) => { a!(3); };\n            (3) => { fn func() {} };\n        }\n        a!(0);\n\n        fn main() {\n            func();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursion_limit (resolved when limit is more then default limit)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![recursion_limit = \"256\"]\n\n        macro_rules! a {\n            ($ base:expr) => { use foo::func; };\n            ($ x:expr, $($ rest:expr),+) => { a!($($ rest),+); };\n        }\n\n        a! { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135 }\n\n        mod foo {\n            pub fn func() {}\n        }        //X\n\n        fn main() {\n            func();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call in a module with duplicate name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo {\n            () => { struct Foo; };\n        }\n        mod bar {\n            foo! {}\n        }\n        mod bar {\n            foo! {}\n            type T = Foo;\n                   //^ unresolved\n        }\n        mod bar {\n            foo! {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expansion in pattern context",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! var {\n            ($ i:ident) => { $ i };\n        }\n\n        fn foo() {\n            let var!(a) = 1;\n                   //X\n            a;\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val followMacroExpansions: Boolean get() = true"
+ ]
+}

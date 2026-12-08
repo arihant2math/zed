@@ -1,0 +1,33 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/ssr/RsSSRTestBase.kt",
+ "package": "org.rust.ide.ssr",
+ "class": "RsSSRTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "SSBasedInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(@Language(\"Rust\") code: String, pattern: String) {\n        runWithEnabledFeatures(RsExperiments.SSR) {\n            val configuration = SearchConfiguration().apply {\n                matchOptions.setFileType(RsFileType)\n                matchOptions.fillSearchCriteria(pattern.trimIndent())\n            }\n            StructuralSearchProfileActionProvider.createNewInspection(configuration, project)\n            checkWarnings(code)\n        }\n    }"
+ ]
+}

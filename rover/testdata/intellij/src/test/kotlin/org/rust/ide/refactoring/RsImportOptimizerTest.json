@@ -1,0 +1,1094 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsImportOptimizerTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsImportOptimizerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "WithEnabledInspections",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsUnusedImportInspection::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test should do nothing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crates should be sorted",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate b;\n        extern crate a;\n        extern crate c;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate a;\n        extern crate b;\n        extern crate c;\n\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crates should be sorted after inner attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        extern crate b;\n        extern crate a;\n        extern crate c;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        extern crate a;\n        extern crate b;\n        extern crate c;\n\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //! test\n        extern crate log;\n\n        fn test() {}\n        use foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //! test\n        extern crate log;\n\n        use foo;\n\n        fn test() {}\n\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be after inner attributes 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        extern crate log;\n\n        use foo;\n        use bar;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n        extern crate log;\n\n        use bar;\n        use foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should be after inner attributes 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n\n        use foo;\n        use bar;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #![allow(non_snake_case)]\n\n        use bar;\n        use foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical of useItem",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo;\n        use bar;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use bar;\n        use foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical of multi layer paths",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test::foo;\n        use test::bar;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test::bar;\n        use test::foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical of useSpeck",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{test, foo, bar};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::{bar, foo, test};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical with self at start",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{test, foo, bar, self};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::{self, bar, foo, test};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical with self at star",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{test, foo, bar, *};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::{*, bar, foo, test};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical with multiple layer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar;\n        use bar::bar;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use bar::bar;\n        use foo::bar;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort alphabetical with multiple layer of groups",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{\n            baz::{Test, quux::Bar},\n            bar::{Foo, Bar},\n        };\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::{\n            bar::{Bar, Foo},\n            baz::{quux::Bar, Test},\n        };\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should sort mod areas by its own",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo;\n        use bar;\n\n        mod test {\n            use test2;\n            use deep;\n\n            mod level2 {\n                use foo;\n                use bar;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use bar;\n        use foo;\n\n        mod test {\n            use deep;\n            use test2;\n\n            mod level2 {\n                use bar;\n                use foo;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{mem};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::mem;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces with no path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use {std};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces longer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::baz::{qux};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::bar::baz::qux;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces extra",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        pub use /*comment*/ std::{mem};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_use]\n        pub use /*comment*/ std::mem;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove braces if single import with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{A as B};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use getopts::A as B;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove braces if single import with alias and comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{A as B,};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use getopts::A as B;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if single import with alias with left comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{/*comment*/A as B};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if single import with alias with right comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{A as B/*comment*/};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if single import with alias with inner left comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{A /*comment*/as B};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if single import with alias with inner right comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{A as /*comment*/ B};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove braces if single import with extra comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{optopt,};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use getopts::optopt;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if import with left comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{/*comment*/optopt};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces if import with right comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{optopt/*comment*/};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wont remove braces if multi import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{optarg, optopt};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test won't remove braces for single self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{self};\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove braces with multiple imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use getopts::{optopt};\n        use getopts::{A as B};\n        use std::io::{self, Read, Write};\n        use std::Vec::{Vec};\n        use std::Vec::{Vec,};\n\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use getopts::optopt;\n        use getopts::A as B;\n        use std::io::{self, Read, Write};\n        use std::Vec::Vec;\n        use std::Vec::Vec;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty use item 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty use item 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::foo;\n        use bbb::{};\n        use ccc::foo;\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa::foo;\n        use ccc::foo;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty use group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa1::{zzz::{}};\n        use aaa2::{zzz::{{}}};\n        use aaa3::{zzz::{}, bbb};\n        use aaa4::{bbb, zzz::{}};\n        use aaa5::{bbb, zzz::{}, ccc};\n        use aaa6::{bbb, yyy::{}, zzz::{}, ccc};\n        use aaa7::{bbb, yyy::{}, ccc, zzz::{}, ddd};\n        use aaa8::{bbb::{ccc::{}, ddd::{{}}}, zzz, eee::{}};\n        use aaa9::{bbb::{ccc::{}, ddd::{{}}}, eee::{}};\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use aaa3::bbb;\n        use aaa4::bbb;\n        use aaa5::{bbb, ccc};\n        use aaa6::{bbb, ccc};\n        use aaa7::{bbb, ccc, ddd};\n        use aaa8::zzz;\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not move use items from test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::io::Read;\n\n        #[cfg(test)]\n        mod test {\n            use std::io::Write;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::io::Read;\n\n        #[cfg(test)]\n        mod test {\n            use std::io::Write;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test sort inner modules if parent module does not have use items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            use foo;\n            use bar;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod baz {\n            use bar;\n            use foo;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not move use items before mod block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            use std::time;\n            use std::io;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            use std::io;\n            use std::time;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group imports by semantics",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n    //- lib.rs\n        /*caret*/\n        extern crate dep_lib_target;\n\n        use bbb::{fff, eee};\n        use aaa::bbb::ccc;\n        use std::string;\n        use std::{mem, io};\n        use dep_lib_target;\n\n        fn foo(_: string::String, _: mem::ManuallyDrop<u32>, _: io::ErrorKind) {}\n\n        fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- dep-lib/lib.rs\n    //- lib.rs\n        extern crate dep_lib_target;\n\n        use std::{io, mem};\n        use std::string;\n\n        use dep_lib_target;\n\n        use aaa::bbb::ccc;\n        use bbb::{eee, fff};\n\n        fn foo(_: string::String, _: mem::ManuallyDrop<u32>, _: io::ErrorKind) {}\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group imports by semantics with mod",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use bbb::{fff, eee};\n        use super::ccc::bbb;\n        use aaa::bbb;\n        use crate::bbb::ccc;\n        use crate::aaa::bbb;\n        use self::aaa;\n        use sss::aaa;\n        use std::{mem, string, io};\n        mod aaa {\n            use bbb::*;\n            use xxx::yyy;\n            use super::aaa::bbb::ccc;\n            use std::io;\n            pub mod bbb {\n                pub mod ccc {}\n            }\n\n            fn usage(p1: ccc::S, p2: io::S) {}\n        }\n\n        fn usage(p1: ccc::S, p2: mem::S, p3: string:S, p4: io::S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{io, mem, string};\n\n        use aaa::bbb;\n        use bbb::{eee, fff};\n        use sss::aaa;\n\n        use crate::aaa::bbb;\n        use crate::bbb::ccc;\n\n        use super::ccc::bbb;\n\n        use self::aaa;\n\n        mod aaa {\n            use std::io;\n\n            use bbb::*;\n            use xxx::yyy;\n\n            use super::aaa::bbb::ccc;\n\n            pub mod bbb {\n                pub mod ccc {}\n            }\n\n            fn usage(p1: ccc::S, p2: io::S) {}\n        }\n\n        fn usage(p1: ccc::S, p2: mem::S, p3: string:S, p4: io::S) {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test group imports by semantics remove extra newlines",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use aaa::bbb;\n        mod aaa {\n            pub mod bbb {\n            }\n        }\n\n        use ccc;\n        use std::{mem, string, io};\n\n\n        mod ccc {}\n\n        fn usage(p1: bbb::S, p2: mem::S, p3: string:S, p4: io::S) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{io, mem, string};\n\n        use aaa::bbb;\n        use ccc;\n\n        mod aaa {\n            pub mod bbb {\n            }\n        }\n\n        mod ccc {}\n\n        fn usage(p1: bbb::S, p2: mem::S, p3: string:S, p4: io::S) {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove unused use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove unused use speck at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::{S, T};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove unused use speck in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::{R, S, T};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::{R, T};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove multiple unused use specks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {\n            use crate::{R, S1, S2, T};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {\n            use crate::{R, T};\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove unused use speck at the end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::{T, S};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {\n            use crate::T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty group after unused specks are removed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {\n            use crate::{S1, S2};\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove multiple unused use items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {\n            use crate::S1;\n            use crate::S2;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        struct S2;\n\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not remove cfg-disabled import",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {}\n        }\n\n        mod bar {\n            #[cfg(not(intellij_rust))]\n            use crate::foo::S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep unused import with allow lint",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused_imports)]\n        use foo::S;\n\n        mod foo {\n            pub struct S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore reexport of legacy macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotChanged",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo1 { () => {} }\n        macro_rules! foo2 { () => {} }\n        macro_rules! foo3 { () => {} }\n        pub(crate) use foo1;\n        pub(crate) use foo2 as foo_alias;\n        pub(crate) use {foo3, inner::func};\n        mod inner {\n            pub fn func() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove unused import inside function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func1() {}\n            pub fn func2() {}\n        }\n        fn test1() {\n            use inner::func1;\n        }\n        fn test2() {\n            use inner::func1;\n            use inner::func2;\n            func1();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func1() {}\n            pub fn func2() {}\n        }\n        fn test1() {}\n        fn test2() {\n            use inner::func1;\n            func1();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keep used import in order inside function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func1() {}\n            pub fn func2() {}\n        }\n        fn main() {\n            use inner::func1;\n            func1();\n\n            use inner::func2;\n            func2();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn func1() {}\n            pub fn func2() {}\n        }\n        fn main() {\n            use inner::func1;\n            func1();\n\n            use inner::func2;\n            func2();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImportOptimizerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Rust\") excepted: String) =\n        checkEditorAction(code, excepted, \"OptimizeImports\")",
+  "private fun checkNotChanged(@Language(\"Rust\") code: String) = doTest(code, code)"
+ ]
+}

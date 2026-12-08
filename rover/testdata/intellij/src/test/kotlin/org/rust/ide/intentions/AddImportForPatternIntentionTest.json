@@ -1,0 +1,185 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddImportForPatternIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddImportForPatternIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddImportForPatternIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn main() {\n            match 0 {\n                /*caret*/C => {}\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::inner::C;\n\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn main() {\n            match 0 {\n                C => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn func(e: E) {\n            match e {\n                /*caret*/A => {}\n                B => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::E::A;\n\n        enum E { A, B }\n        fn func(e: E) {\n            match e {\n                A => {}\n                B => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn main() {\n            match (0, 0) {\n                (/*caret*/C, _) => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::inner::C;\n\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn main() {\n            match (0, 0) {\n                (C, _) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant and constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAutoImportVariantsByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n        enum E { C }\n        fn func(e: E) {\n            match e {\n                /*caret*/C => {}\n                _ => {}\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "crate::E::C"
+        },
+        {
+         "kind": "string",
+         "value": "crate::inner::C"
+        }
+       ]
+      }
+     ],
+     "defined_in": "AddImportForPatternIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for ref pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn main() {\n            match 0 {\n                ref /*caret*/C => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for field binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        struct Foo { C: i32 }\n        fn func(foo: Foo) {\n            match foo {\n                Foo { /*caret*/C } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for let declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        fn func(foo: Foo) {\n            let /*caret*/C = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable for resolved path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub const C: i32 = 0;\n        }\n\n        pub const C: i32 = 0;\n        fn main() {\n            match 0 {\n                /*caret*/C => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkAutoImportVariantsByText(\n        @Language(\"Rust\") before: String,\n        expectedElements: List<String>\n    ) = checkAutoImportWithMultipleChoice(expectedElements, choice = null) {\n        InlineFile(before.trimIndent()).withCaret()\n        val previewChecker = launchAction()\n        testWrappingUnwrapper?.unwrap()\n        myFixture.checkResult(replaceCaretMarker(before.trimIndent()))\n        previewChecker.checkPreview()\n    }"
+ ]
+}

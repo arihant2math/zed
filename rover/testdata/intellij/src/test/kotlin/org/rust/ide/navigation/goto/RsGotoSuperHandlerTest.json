@@ -1,0 +1,245 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/navigation/goto/RsGotoSuperHandlerTest.kt",
+ "package": "org.rust.ide.navigation.goto",
+ "class": "RsGotoSuperHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test module from function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod /*caret_after*/foo {\n            mod bar {\n                fn foo() { /*caret_before*/ }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method declaration from impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn /*caret_after*/foo(); // <- should go here\n        }\n        impl T for () {\n            fn foo/*caret_before*/() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constant declaration from impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            const /*caret_after*/Z: u32; // <- should go here\n        }\n        impl T for () {\n            const /*caret_before*/Z: u32 = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias declaration from impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n             type /*caret_after*/Z; // <- should go here\n        }\n        impl T for () {\n            type /*caret_before*/Z = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module from method definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod /*caret_after*/foo {\n            mod bar {\n                struct S;\n                impl S { fn foo(&self) { /*caret_before*/} }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module from method in trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod /*caret_after*/foo {\n            mod bar {\n                trait T { fn foo(&self) { /*caret_before*/} }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test on file level",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        /*caret*/    // only comment\n\n        //- main.rs\n            mod foo;\n        "
+      },
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "string",
+        "value": "mod foo;"
+       }
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with path attribute 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        /*caret*/    // only comment\n\n        //- main.rs\n            #[path=\"foo.rs\"]\n            mod bar;\n\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "string",
+        "value": "\n        #[path=\"foo.rs\"]\n        mod bar;\n    "
+       }
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with path attribute 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- mod.rs\n        /*caret*/    // only comment\n\n        //- main.rs\n            #[path=\"mod.rs\"]\n            mod bar;\n\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "string",
+        "value": "\n        #[path=\"mod.rs\"]\n        mod bar;\n    "
+       }
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with path attribute in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/qqq.rs\n        /*caret*/    // only comment\n\n        //- main.rs\n        mod foo {\n            #[path=\"qqq.rs\"]\n            mod bar;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "string",
+        "value": "\n        #[path=\"qqq.rs\"]\n            mod bar;\n    "
+       }
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple mod declarations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkMultiNavigationInFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        /*caret*/    // only comment\n\n        //- main.rs\n        #[path=\"foo.rs\"] mod foo1;\n        #[path=\"foo.rs\"] mod foo2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "#[path=\"foo.rs\"] mod foo1;"
+      },
+      {
+       "kind": "string",
+       "value": "#[path=\"foo.rs\"] mod foo2;"
+      }
+     ],
+     "defined_in": "RsGotoSuperHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkNavigationInFiles(@Language(\"Rust\") fileTreeText: String, expected: String) {\n        checkMultiNavigationInFiles(fileTreeText, expected)\n    }",
+  "private fun checkMultiNavigationInFiles(@Language(\"Rust\") fileTreeText: String, vararg expected: String) {\n        fileTreeFromText(fileTreeText).createAndOpenFileWithCaretMarker()\n        val targets = gotoSuperTargets(myFixture.file)\n        assertEquals(expected.toList().map { it.trimIndent() }.sorted(), targets.map { it.text }.sorted())\n    }",
+  "private fun checkNavigation(@Language(\"Rust\") code: String) = checkCaretMove(code) {\n        val handler = CodeInsightActions.GOTO_SUPER.forLanguage(RsLanguage)\n            ?: error(\"GotoSuperHandler for Rust was not found.\")\n        handler.invoke(project, myFixture.editor, myFixture.file)\n    }"
+ ]
+}

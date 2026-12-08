@@ -1,0 +1,239 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RemoveRedundantParenthesesFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RemoveRedundantParenthesesFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test simple parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let i = (/*caret*/1 + 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test receiver parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            (/*caret*/1..2).contains(&3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let _ = ((4 + 3)/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            let _ = (4 + 3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested parentheses on nested necessary parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn total() -> u64 {\n            ((-1 + (2 +/*caret*/ 3).pow(64))) as u64\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub fn total() -> u64 {\n            (-1 + (2 + 3).pow(64)) as u64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test predicate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            if (1 < 2/*caret*/) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            if 1 < 2 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn add(x: i32, y: i32) -> i32 {\n            return (x + y/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn add(x: i32, y: i32) -> i32 {\n            return x + y;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            match (x/*caret*/) {\n                | 0\n                | 1 => 0,\n                | _ => 42,\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            match x {\n                | 0\n                | 1 => 0,\n                | _ => 42,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            for i in (0..1/*caret*/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn test() {\n            for i in 0..1 {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test for with struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parentheses from expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct SomeIter {\n            foo: ()\n        }\n        impl Iterator for SomeIter {\n            type Item = u32;\n            fn next(&mut self) -> Option<<Self as Iterator>::Item> {\n                Some(1)\n            }\n        }\n        fn test() {\n            for val in (SomeIter { foo: () }/*caret*/) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

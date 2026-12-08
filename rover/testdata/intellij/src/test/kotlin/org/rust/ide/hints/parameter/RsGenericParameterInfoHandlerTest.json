@@ -1,0 +1,1010 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/parameter/RsGenericParameterInfoHandlerTest.kt",
+ "package": "org.rust.ide.hints.parameter",
+ "class": "RsGenericParameterInfoHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsParameterInfoHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "call",
+   "callee": "RsGenericParameterInfoHandler",
+   "args": []
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn no params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn one param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn before lbrace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: T) {}\n        fn main() { foo::/*caret*/<>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn after rbrace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: T) {}\n        fn main() { foo::<>/*caret*/(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn between colons",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: T) {}\n        fn main() { foo:/*caret*/:<>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn second param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, P>(x: T) {}\n        fn main() { foo::<i32,/*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T, P"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn const param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, const P: usize>(x: T) {}\n        fn main() { foo::<i32,/*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T, const P: usize"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn param out of bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(x: T) {}\n        fn main() { foo::<i32, /*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounded",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo<T: Trait>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn multiple bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait OtherTrait {}\n        fn foo<T: Trait + OtherTrait>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: Trait + OtherTrait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounds with supertraits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        trait OtherTrait : Trait{}\n        fn foo<T: OtherTrait>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: OtherTrait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounds with qSized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait {}\n        fn foo<T: Trait + ?Sized>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: ?Sized + Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounds with Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait {}\n        fn foo<T: Trait + Sized>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounds with qSized and Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"]\n        pub trait Sized {}\n        fn foo<T: Sized + ?Sized>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: ?Sized"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn bounds with qSized and derived Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"]\n        pub trait Sized {}\n        pub trait Trait : Sized {}\n        fn foo<T: Trait + ?Sized>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: ?Sized + Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn with simple where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait {}\n        fn foo<T>(x: T) where T: Trait {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn with complicated where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait ConvertTo<T> {}\n        fn foo<T>(x: T) where i32: ConvertTo<T> {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "where i32: ConvertTo<T>"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn with complicated where 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { Foo(T), }\n        pub trait SuperTrait {}\n        fn foo<T>(x: T) where E<T>: SuperTrait {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "where E<T>: SuperTrait"
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn with bounds and simple where",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait {}\n        pub trait OtherTrait {}\n        fn foo<T: OtherTrait>(x: T) where T: Trait {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: OtherTrait + Trait"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E<T> { Foo(T) }\n        fn main() { E::</*caret*/>::Foo(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { field: T, }\n        fn main() { S::</*caret*/> { field: }; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { field: T, }\n        fn foo<P>(x: T) {}\n        fn main() { foo::<S</*caret*/>>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested generics 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> { field: T, }\n        fn foo<P, K>(x: T) {}\n        fn main() { foo::<S<i32>, /*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "P, K"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parametrized bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait<T> {}\n        struct S<T> { x: T, }\n        fn foo<T: Trait<S<i32>>>(x: T) {}\n        fn main() { foo::</*caret*/>(); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T: Trait<S<i32>>"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dotted method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl<T> S { fn foo<T>(&self, x: T) {} }\n        fn main() {\n        let s = S{};\n        s.foo::</*caret*/>(5); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit self method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl<T> S { fn foo<T>(&self, x: T) {} }\n        fn main() {\n        let s = S{};\n        S::foo::</*caret*/>(&s, 5); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn in_trait<T>(&self, x: T) {}\n            fn another<T>(y: T) {}\n        }\n        struct S;\n        impl Trait for S {}\n        fn main() {\n            let s = S {};\n            s.in_trait::</*caret*/>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait method 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn in_trait<T>(&self, x: T) {}\n            fn another<T>(y: T) {}\n        }\n        struct S;\n        impl Trait for S {}\n        fn main() {\n            let s = S {};\n            S::another::</*caret*/>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in fn declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo</*caret*/>(x: T) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in struct declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S</*caret*/> { field: T, }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in enum declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E</*caret*/> { Foo(T), }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in trait declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait</*caret*/> {\n            fn foo(x: T);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait<T> {}\n        struct S;\n        impl</*caret*/> Trait<T> for S { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": -1
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in impl block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Trait<T> {}\n        struct S<K> {x: K}\n        impl<P> Trait</*caret*/> for S<P> { }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      }
+     ],
+     "defined_in": "RsGenericParameterInfoHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkByText(@Language(\"Rust\") code: String, hint: String, where: String, index: Int) {\n        val hints = if (where.isEmpty()) {\n            arrayOf(hint to index)\n        } else {\n            arrayOf(\n                hint to index,\n                where to 0\n            )\n        }\n        checkByText(code, *hints)\n    }"
+ ]
+}

@@ -1,0 +1,162 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/ide/lineMarkers/CargoTestLineMarkerStatusTest.kt",
+ "package": "org.rustSlowTests.ide.lineMarkers",
+ "class": "CargoTestLineMarkerStatusTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTestRunnerTestBase",
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test show a green mark for a passed test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn passing_test() {\n            assert!(true);\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST_GREEN"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show a red mark for a failed test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn failing_test() {\n            assert!(false);\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST_RED"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show a mark for an ignored test",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        #[ignore]\n        fn ignored_test() {}\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show a green mark for a passed mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod tests {\n            #[test]\n            fn passing_test() {\n                assert!(true);\n            }\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST_GREEN"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show a red mark for a failed mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod tests {\n            #[test]\n            fn failing_test() {\n                assert!(false);\n            }\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST_RED"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show a mark for an ignored mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestStateIcon",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod tests {\n            #[test]\n            #[ignore]\n            fn ignored_test() {}\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "CargoIcons.TEST"
+      }
+     ],
+     "defined_in": "CargoTestLineMarkerStatusTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private inline fun <reified E : RsElement> checkTestStateIcon(@Language(\"Rust\") code: String, expected: Icon) {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    /*caret*/$code\n                \"\"\")\n            }\n        }\n        val file = myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        val configuration = createTestRunConfigurationFromContext()\n        executeAndGetTestRoot(configuration)\n        val element = file.descendantOfTypeStrict<E>() ?: error(\"No ${E::class.java} in\\n$code\")\n        val actual = getTestStateIcon(element)\n        assertEquals(expected, actual)\n    }"
+ ]
+}

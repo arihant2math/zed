@@ -1,0 +1,823 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/console/RsConsoleCompletionTest.kt",
+ "package": "org.rust.ide.console",
+ "class": "RsConsoleCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsConsoleCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test initial completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "let"
+         },
+         {
+          "kind": "string",
+          "value": "fn"
+         },
+         {
+          "kind": "string",
+          "value": "struct"
+         },
+         {
+          "kind": "string",
+          "value": "Some"
+         },
+         {
+          "kind": "string",
+          "value": "None"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables (primitive types)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let var1 = 1;\n        let var2 = var1 + 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = var/*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "var1"
+         },
+         {
+          "kind": "string",
+          "value": "var2"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables (type from prelude)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let frobnicate = Some(1);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = frobn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = frobnicate/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test methods (type from prelude)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let var1 = Some(1);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = var1./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "unwrap"
+         },
+         {
+          "kind": "string",
+          "value": "map"
+         },
+         {
+          "kind": "string",
+          "value": "and_then"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fields (custom struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { frobnicate: u32 }\n        let foo = Foo { frobnicate: 1 };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = foo.frobn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        let x = foo.frobnicate/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        frobn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        frobnicate()/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables with dependant types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo1 { field1: i32 }\n        struct Foo2 { field2: Foo1 }\n        let foo2 = Foo2 { field2: Foo1 { field1: 0 } };\n        let foo1 = foo2.field2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo1.fie/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo1.field1/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test variables with unspecified type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let s = \"foo\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        s./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "len"
+         },
+         {
+          "kind": "string",
+          "value": "chars"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vector",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let v = Vec::<i32>::new();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        v.i/*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "insert"
+         },
+         {
+          "kind": "string",
+          "value": "is_empty"
+         },
+         {
+          "kind": "string",
+          "value": "index"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test after statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn nop() {}\n        let frobnicate = 1;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        nop();\n        let x = frobn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        nop();\n        let x = frobnicate/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn nop() {}\n        let var1 = 1;\n        let var2 = 2;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        nop();\n        if true {\n            for i in 0..10 {\n                let x = var/*caret*/\n            }\n        }\n        nop();\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "var1"
+         },
+         {
+          "kind": "string",
+          "value": "var2"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test child module without import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 { pub fn frobnicate() {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod1::frobn/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod1::frobnicate()/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test child module with import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkSingleCompletion(\"\"\"\n        mod mod1 { pub fn frobnicate() {} }\n        use mod1::frobnicate;\n    \"\"\", \"\"\"\n        frobn/*caret*/\n    \"\"\", \"\"\"\n        frobnicate()/*caret*/\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test child module with import`() = expect<IllegalStateException> {\n    checkSingleCompletion(\"\"\"\n        mod mod1 { pub fn frobnicate() {} }\n        use mod1::frobnicate;\n    \"\"\", \"\"\"\n        frobn/*caret*/\n    \"\"\", \"\"\"\n        frobnicate()/*caret*/\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test imports 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        collections::/*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "HashMap"
+         },
+         {
+          "kind": "string",
+          "value": "BTreeSet"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test imports 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use collections::hash_map;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        hash_map::/*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "HashMap"
+         },
+         {
+          "kind": "string",
+          "value": "Iter"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import f32 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::f32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        f32::consts::/*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "PI"
+         },
+         {
+          "kind": "string",
+          "value": "E"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import f32 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let foo = f32::log2(2f32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::f32;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "sin"
+         },
+         {
+          "kind": "string",
+          "value": "cos"
+         },
+         {
+          "kind": "string",
+          "value": "log"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test redefine function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { Some(1) }\n        let var = foo();\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        var./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "unwrap"
+         },
+         {
+          "kind": "string",
+          "value": "expect"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test redefine function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 { 1 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Option<i32> { Some(1) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo()./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "unwrap"
+         },
+         {
+          "kind": "string",
+          "value": "expect"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test redefine struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { field1: i32, field2: i32 }\n        let var1 = Foo { field1: 0, field2: 0 };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Bar { field3: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { field4: i32 }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        var1./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "field1"
+         },
+         {
+          "kind": "string",
+          "value": "field2"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test redefine struct from prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        let foo = Some(1);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Some(i32, i32);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        foo./*caret*/\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "unwrap"
+         },
+         {
+          "kind": "string",
+          "value": "expect"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test last expression is RsBlock",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func1() {}\n        fn func2() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        { func/*caret*/ }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "variants",
+       "value": {
+        "kind": "call",
+        "callee": "listOf",
+        "args": [
+         {
+          "kind": "string",
+          "value": "func1"
+         },
+         {
+          "kind": "string",
+          "value": "func2"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsConsoleCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

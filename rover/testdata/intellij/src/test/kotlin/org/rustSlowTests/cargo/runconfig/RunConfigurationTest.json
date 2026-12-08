@@ -1,0 +1,338 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/RunConfigurationTest.kt",
+ "package": "org.rustSlowTests.cargo.runconfig",
+ "class": "RunConfigurationTest",
+ "kind": "class",
+ "base_classes": [
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test application configuration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Hello, world!\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test application configuration`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n                \"\"\")\n            }\n        }.create()\n        val configuration = createConfiguration()\n        val result = executeAndGetOutput(configuration)\n\n        check(\"Hello, world!\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test single test configuration 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single test configuration 1`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[test]\n                    fn foo() {\n                        /*caret*/\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createTestRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"foo\" }\"\"\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test single bench configuration 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"bench\", \"name\": \"foo\", \"median\": 0, \"deviation\": 0 }\"\"\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single bench configuration 1`() {\n        if (channel != RustChannel.NIGHTLY) return\n\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #![feature(test)]\n\n                    extern crate test;\n\n                    use test::Bencher;\n\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[bench]\n                    fn foo(b: &mut Bencher) {\n                        /*caret*/\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createBenchRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"foo\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"bench\", \"name\": \"foo\", \"median\": 0, \"deviation\": 0 }\"\"\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test single test configuration 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::bar\" }\"\"\" !in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single test configuration 2`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[cfg(test)]\n                    mod tests {\n                        #[test]\n                        fn foo() {\n                            /*caret*/\n                        }\n\n                        #[test]\n                        fn bar() {}\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createTestRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::foo\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::bar\" }\"\"\" !in result.stdout)\n    }"
+  },
+  {
+   "name": "test single bench configuration 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::bar\" }\"\"\" !in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"suite\", \"event\": \"ok\", \"passed\": 0, \"failed\": 0, \"ignored\": 0, \"measured\": 1, \"filtered_out\": 1, \"exec_time\": \"\"\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test single bench configuration 2`() {\n        if (channel != RustChannel.NIGHTLY) return\n\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #![feature(test)]\n\n                    extern crate test;\n\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[cfg(test)]\n                    mod benches {\n                        use test::Bencher;\n\n                        #[bench]\n                        fn foo(b: &mut Bencher) {\n                            /*caret*/\n                        }\n\n                        #[bench]\n                        fn bar(b: &mut Bencher) {}\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createBenchRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::foo\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::bar\" }\"\"\" !in result.stdout)\n        check(\"\"\"{ \"type\": \"suite\", \"event\": \"ok\", \"passed\": 0, \"failed\": 0, \"ignored\": 0, \"measured\": 1, \"filtered_out\": 1, \"exec_time\": \"\"\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test mod test configuration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::bar\" }\"\"\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test mod test configuration`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[cfg(test)]\n                    mod tests {\n                        /*caret*/\n                        #[test]\n                        fn foo() {}\n\n                        #[test]\n                        fn bar() {}\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createTestRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::foo\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"tests::bar\" }\"\"\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test mod bench configuration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::foo\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::bar\" }\"\"\" in result.stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"{ \"type\": \"suite\", \"event\": \"ok\", \"passed\": 0, \"failed\": 0, \"ignored\": 0, \"measured\": 2, \"filtered_out\": 0, \"exec_time\": \"\"\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test mod bench configuration`() {\n        if (channel != RustChannel.NIGHTLY) return\n\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #![feature(test)]\n\n                    extern crate test;\n\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n\n                    #[cfg(test)]\n                    mod benches {\n                        use test::Bencher;\n                        /*caret*/\n\n                        #[bench]\n                        fn foo(b: &mut Bencher) {}\n\n                        #[bench]\n                        fn bar(b: &mut Bencher) {}\n                    }\n                \"\"\")\n            }\n        }.create()\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        val configuration = createBenchRunConfigurationFromContext()\n        val result = executeAndGetOutput(configuration)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::foo\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"test\", \"event\": \"started\", \"name\": \"benches::bar\" }\"\"\" in result.stdout)\n        check(\"\"\"{ \"type\": \"suite\", \"event\": \"ok\", \"passed\": 0, \"failed\": 0, \"ignored\": 0, \"measured\": 2, \"filtered_out\": 0, \"exec_time\": \"\"\" in result.stdout)\n    }"
+  },
+  {
+   "name": "test redirect input (absolute path)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"1. aaa\" in stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"2. bbb\" in stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"3. ccc\" !in stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test redirect input (absolute path)`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    use std::io::{self, BufRead};\n\n                    fn main() {\n                        let stdin = io::stdin();\n                        let mut iter = stdin.lock().lines();\n                        println!(\"{}\", iter.next().unwrap().unwrap());\n                        println!(\"{}\", iter.next().unwrap().unwrap());\n                    }\n                \"\"\")\n            }\n\n            file(\"in.txt\", \"\"\"\n                1. aaa\n                2. bbb\n                3. ccc\n            \"\"\")\n        }.create()\n\n        val configuration = createConfiguration()\n            .apply {\n                isRedirectInput = true\n                redirectInputPath = workingDirectory?.resolve(\"in.txt\").toString()\n            }\n\n        val result = executeAndGetOutput(configuration)\n        val stdout = result.stdout\n        check(\"1. aaa\" in stdout)\n        check(\"2. bbb\" in stdout)\n        check(\"3. ccc\" !in stdout)\n    }"
+  },
+  {
+   "name": "test redirect input (relative path)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"1. aaa\" in stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"2. bbb\" in stdout"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"3. ccc\" !in stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test redirect input (relative path)`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    use std::io::{self, BufRead};\n\n                    fn main() {\n                        let stdin = io::stdin();\n                        let mut iter = stdin.lock().lines();\n                        println!(\"{}\", iter.next().unwrap().unwrap());\n                        println!(\"{}\", iter.next().unwrap().unwrap());                    }\n                \"\"\")\n            }\n\n            file(\"in.txt\", \"\"\"\n                1. aaa\n                2. bbb\n                3. ccc\n            \"\"\")\n        }.create()\n\n        val configuration = createConfiguration()\n            .apply {\n                isRedirectInput = true\n                redirectInputPath = \"in.txt\"\n            }\n\n        val result = executeAndGetOutput(configuration)\n        val stdout = result.stdout\n        check(\"1. aaa\" in stdout)\n        check(\"2. bbb\" in stdout)\n        check(\"3. ccc\" !in stdout)\n    }"
+  },
+  {
+   "name": "test toolchain override",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"Hello, world!\" in result.stdout"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test toolchain override`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    #![feature(if_let)]\n\n                    fn main() {\n                        println!(\"Hello, world!\");\n                    }\n                \"\"\")\n            }\n        }.create()\n        val configuration = createConfiguration(\"+nightly run\")\n        val result = executeAndGetOutput(configuration)\n\n        check(\"Hello, world!\" in result.stdout)\n    }"
+  }
+ ],
+ "helpers": []
+}

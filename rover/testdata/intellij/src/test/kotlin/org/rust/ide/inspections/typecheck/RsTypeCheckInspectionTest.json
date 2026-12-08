@@ -1,0 +1,1146 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/RsTypeCheckInspectionTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "RsTypeCheckInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test type mismatch E0308 primitive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: u8 = <error>1u16</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test typecheck in constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: u8 = <error>1u16</error>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test typecheck in array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: [u8; <error>1u8</error>] = [0];\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test typecheck in const argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(const_generics)]\n        #![feature(const_generics_defaults)]\n        struct S<const N: usize = <error>1u8</error>>;\n        trait T<const N: usize = <error>1u8</error>> {\n            type Item<const N: usize>;\n            fn foo<const N: usize>(&self) -> S<N>;\n        }\n        impl T<<error>1u8</error>> for S<<error>1u8</error>> {\n            type Item<const N: usize> = ();\n            fn foo<const N: usize>(self) -> S<<error>1u8</error>> { self }\n        }\n        fn bar(x: S<<error>1u8</error>>, y: &dyn T<Item<<error>1u8</error>>=u8>) -> S<<error>1u8</error>> {\n            let s: S<<error>1u8</error>> = S::<<error>1u8</error>>;\n            s.foo::<<error>1u8</error>>()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test typecheck in enum variant discriminant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BAR = <error>1u8</error> }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 coerce ptr mutability",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fn_const(p: *const u8) { }\n        fn fn_mut(p: *mut u8) { }\n\n        fn main () {\n            let mut ptr_const: *const u8;\n            let mut ptr_mut: *mut u8;\n\n            fn_const(ptr_const);\n            fn_const(ptr_mut);\n            fn_mut(<error>ptr_const</error>);\n            fn_mut(ptr_mut);\n\n            ptr_const = ptr_mut;\n            ptr_mut = <error>ptr_const</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 coerce reference to ptr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn fn_const(p: *const u8) { }\n        fn fn_mut(p: *mut u8) { }\n\n        fn main () {\n            let const_u8 = &1u8;\n            let mut_u8 = &mut 1u8;\n            fn_const(const_u8);\n            fn_const(mut_u8);\n            fn_mut(<error>const_u8</error>);\n            fn_mut(mut_u8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X; struct Y;\n        fn main () {\n            let _: X = <error>Y</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: (u8, ) = (<error>1u16</error>, );\n            let _: (u8, ) = <error>(1, 1)</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: [u8; 1] = <error>[1u16]</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 array size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main () {\n            let _: [u8; 1] = <error>[1, 2]</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        fn main () {\n            S { f: <error>1u16</error> };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 struct shorthand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { f: u8 }\n        fn main () {\n            let f = \"42\";\n            S { <error>f</error> };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 function parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u8) {}\n        fn main () {\n            foo(<error>1u16</error>)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch same type name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Foo;\n        }\n        struct Foo;\n        fn foo() -> Foo {\n            <error descr=\"mismatched types [E0308]expected `Foo`, found `test_package::a::Foo`\">a::Foo</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch same type name behind alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Foo {}\n            pub type Bar = Foo;\n            impl Bar {\n                pub fn new() -> Bar { Foo {} }\n            }\n        }\n        struct Bar;\n        fn foo() -> Bar {\n            <error descr=\"mismatched types [E0308]expected `Bar`, found `test_package::a::Bar`\">a::Bar::new()</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 unconstrained integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main () {\n            let mut a = 0;\n            a = <error>S</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type mismatch E0308 for multiple impls of the same trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait From<T> { fn from(_: T) -> Self; }\n        struct A; struct B; struct C;\n        impl From<B> for A { fn from(_: B) -> A { unimplemented!() } }\n        impl From<C> for A { fn from(_: C) -> A { unimplemented!() } }\n        fn main() {\n            A::from(C);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not type mismatch E0308 with unknown size array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            v: [usize; COUNT]\n        }\n\n        fn main() {\n            let x = Foo { v: [10, 20] };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type mismatch E0308 on struct argument reference coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        struct Wrapper<T>(T);\n        struct RefWrapper<'a, T : 'a>(&'a T);\n\n        impl<T> Deref for Wrapper<T> { type Target = T; }\n\n        fn foo(w: &Wrapper<u32>) {\n            let _: RefWrapper<u32> = RefWrapper(w);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type mismatch E0308 when matching with string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match \"\" {\n                \"\" => {}\n                _ => {}\n            }\n            match &(\"\", \"\") {\n                (\"\", \"\") => {},\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type mismatch E0308 when matching with string constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub const A: &str = \"\";\n        }\n        fn main() {\n            match \"\" {\n                a::A => {}\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 2482",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let string: String = \"string\".to_owned();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 2460",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f64compare(x: &f64, y: &f64) -> ::std::cmp::Ordering {\n            x.partial_cmp(y).unwrap()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 2713",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() { u64::from(0u8); }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc fn of type param with multiple bounds of the same trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait From<T> { fn from(_: T) -> Self; }\n        fn foo<T: From<u8> + From<i8>>(_: T) {\n            T::from(0u8);\n            T::from(0i8);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue 3125",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Trait {\n            type Item;\n            fn foo() -> Self::Item;\n        }\n\n        impl Trait for S {\n            type Item = &'static str;\n            fn foo() -> Self::Item { <error>0</error> }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 yield expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || {\n                yield 0;\n                yield <error>\"string\"</error>;\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ! unification",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn unify<T>(_: T, _: T) {}\n\n        fn main() {\n            unify(0, panic!());\n            unify(panic!(), 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test question mark expression in closure with different error types",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct ErrorTo;\n        struct ErrorFrom;\n        impl From<ErrorFrom> for ErrorTo {\n            fn from(_: ErrorFrom) -> Self { ErrorTo }\n        }\n        fn main() {\n            let a: Result<(), ErrorTo> = (|| {\n                Err(ErrorFrom)?;\n                Ok(())\n            })();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type mismatch E0308 partially unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A<T>(T);\n        struct B<T>(T);\n\n        fn foo() -> A<i32> {\n            return <error>B(Unknown)</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no type mismatch E0308 on reference coercion of partially unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar;\n        fn foo(a: &Bar) {}\n\n        fn main() {\n            foo(&Unknown);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async block expr expected",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn foo() -> impl Future<Output=i32> {\n            async { <error>42.0</error> }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async block expr return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"core::future::future::Future\"]\n        trait Future { type Output; }\n        fn main() {\n            async {\n                return 1;\n                return 2;\n                return <error>3.0</error>;\n                <error>\"4\"</error>\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong ref mutability with unknown generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl<T> S<T> {\n            fn new() -> Self { unreachable!() }\n        }\n\n        fn foo(t: &mut S<u64>) {}\n        fn bar() {\n            let mut s = S::new();\n            foo(<error>&s</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correctly match const arguments with const parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<const N: u8, const S: bool>(u32);\n\n        impl<const N: u8> From<u32> for Foo<N, true> {\n                                            // ^^^^ the error should not appear here\n            fn from(val: u32) -> Self { Foo(val) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let else block",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(let_else)]\n\n        fn main() {\n            let _x = 0 else { <error descr=\"mismatched types [E0308]expected `!`, found `i32`\">0</error> };\n            let _y = 0 else { return <error descr=\"mismatched types [E0308]expected `()`, found `i32`\">0</error> };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T, const C: i32>() {}\n        const C1: i32 = 1;\n        const C2: bool = true;\n        struct S;\n\n        fn main() {\n            foo::<i32, 1>;\n            foo::<i32, <error descr=\"mismatched types [E0308]expected `i32`, found `bool`\">true</error>>;\n            foo::<S, C1>;\n            foo::<S, <error descr=\"mismatched types [E0308]expected `i32`, found `bool`\">C2</error>>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const arguments with associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1;\n        trait T { type Item; }\n        impl T for S1 { type Item = i32; }\n\n        fn foo<T, const C: i32>() {}\n        const C1: <S1 as T>::Item = 1;\n        struct S;\n\n        fn main() {\n            foo::<i32, 1>;\n            foo::<i32, <error descr=\"mismatched types [E0308]expected `i32`, found `bool`\">true</error>>;\n            foo::<S, C1>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const arguments in path exprs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n\n        impl <const N: usize> S<N> {\n            fn foo() {}\n            fn bar(&self) {}\n        }\n\n        fn main() {\n            S::<<error descr=\"mismatched types [E0308]expected `usize`, found `&str`\">\"\"</error>>::foo();\n            S::<<error descr=\"mismatched types [E0308]expected `usize`, found `&str`\">\"\"</error>>.bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no errors about unsizing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(unsized_tuple_coercion)]\n\n        #[lang = \"sized\"]  pub trait Sized {}\n        #[lang = \"unsize\"] pub trait Unsize<T: ?Sized> {}\n        #[lang = \"coerce_unsized\"] pub trait CoerceUnsized<T: ?Sized> {}\n        impl<'a, T: ?Sized + Unsize<U>, U: ?Sized> CoerceUnsized<&'a U> for &'a T {}\n\n        struct S<T: ?Sized> {\n            head: i32,\n            tail: T,\n        }\n\n        fn main() {\n            let _: &S<[i32]> = &S { head: 0, tail: [1, 2] };\n            let _: &(i32, [u8]) = &(1, [2, 3]);\n            foo(&bar([1, 2, 3]));\n        }\n        fn foo(_: &[u8]) {}\n        fn bar<T>(t: T) -> T { t }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = |x: i32| x;\n            a = /*error*/|x: i32| x/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn(i32) -> i32 = |x: i32| x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to unsafe function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: unsafe fn(i32) -> i32 = |x: i32| x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure to function def",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let mut a = foo;\n            a = /*error*/|| {}/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function def to function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = foo;\n        }\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe function def to normal function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = /*error descr=\"mismatched types [E0308]expected `fn()`, found `unsafe fn() {foo}`\"*/foo/*error**/;\n        }\n        unsafe fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function def to unsafe function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: unsafe fn() = foo;\n        }\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = foo;\n            a = /*error*/bar/*error**/;\n        }\n        fn foo() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function to closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = foo;\n            let mut b = || {};\n            b = /*error*/a/*error**/;\n        }\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normal function pointer to unsafe function pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let a: fn() = foo;\n            let b: unsafe fn() = a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function pointer mismatch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: fn() = /*error descr=\"mismatched types [E0308]expected `fn()`, found `fn(i32) {f_a}`\"*/f_a/*error**/;\n            let b: fn() = /*error descr=\"mismatched types [E0308]expected `fn()`, found `fn() -> i64 {f_b}`\"*/f_b/*error**/;\n            let c: fn(i8) = /*error descr=\"mismatched types [E0308]expected `fn(i8)`, found `fn() {f_c}`\"*/f_c/*error**/;\n            let d: fn(i8) = /*error descr=\"mismatched types [E0308]expected `fn(i8)`, found `fn(i32) {f_a}`\"*/f_a/*error**/;\n        }\n        fn f_a(b: i32) {}\n        fn f_b() -> i64 { 1i64 }\n        fn f_c() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test capturing closure",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "ComparisonFailure::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 1;\n            let a = || x;\n            let b: fn() -> i32 = /*error*/a/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test intrinsics don't coerce to function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(core_intrinsics)]\n\n        use std::intrinsics::breakpoint;\n\n        fn main() {\n            let a: unsafe fn() = /*error*/breakpoint/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe target_feature function coerces to unsafe function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[target_feature(enable = \"avx2\")]\n        unsafe fn foo_avx2() {}\n\n        fn main() {\n            let a: unsafe fn() = foo_avx2;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normal target_feature function doesn't coerce to normal function pointer",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[target_feature(enable = \"avx2\")]\n        fn foo_avx2() {}\n\n        fn main() {\n            let a: fn() = /*error*/foo_avx2/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant to function pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum X {\n            A,\n            B(i32),\n            C(u8, i64)\n        }\n        fn main() {\n            let a: fn() -> X = /*error descr=\"mismatched types [E0308]expected `fn() -> X`, found `X`\"*/X::A/*error**/;\n            let b: fn(i32) -> X = X::B;\n            let c: fn(u8, i64) -> X = X::C;\n\n            let d: fn(i32) -> X = /*error descr=\"mismatched types [E0308]expected `fn(i32) -> X`, found `X`\"*/X::A/*error**/;\n            let e: fn() -> X = /*error descr=\"mismatched types [E0308]expected `fn() -> X`, found `fn(i32) -> X {B}`\"*/X::B/*error**/;\n            let f: fn(i64) -> X = /*error descr=\"mismatched types [E0308]expected `fn(i64) -> X`, found `fn(u8, i64) -> X {C}`\"*/X::C/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct constructor to function pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        struct B(i32);\n        struct C(u8, i64);\n        fn main() {\n            let a: fn() -> A = /*error descr=\"mismatched types [E0308]expected `fn() -> A`, found `A`\"*/A/*error**/;\n            let b: fn(i32) -> B = B;\n            let c: fn(u8, i64) -> C = C;\n\n            let d: fn(i32) -> A = /*error descr=\"mismatched types [E0308]expected `fn(i32) -> A`, found `A`\"*/A/*error**/;\n            let e: fn() -> B = /*error descr=\"mismatched types [E0308]expected `fn() -> B`, found `fn(i32) -> B {B}`\"*/B/*error**/;\n            let f: fn(i64) -> C = /*error descr=\"mismatched types [E0308]expected `fn(i64) -> C`, found `fn(u8, i64) -> C {C}`\"*/C/*error**/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl item to function pointer coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        impl S {\n            fn new() {\n                let a: fn(i32) -> S = Self;\n                let b: fn() -> S = /*error descr=\"mismatched types [E0308]expected `fn() -> S`, found `fn(i32) -> S {S}`\"*/Self/*error**/;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self constructor substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>([u8; N]);\n        trait From<T> {\n            fn from(value: T) -> Self;\n        }\n        impl<const N: usize> From<[u8; N]> for S<N> {\n            fn from(value: [u8; N]) -> Self {\n                Self(value)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

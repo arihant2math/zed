@@ -1,0 +1,1231 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsIntroduceVariableHandlerTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsIntroduceVariableHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            foo(5 + /*caret*/10);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        },
+        {
+         "kind": "string",
+         "value": "foo(5 + 10)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            let i = 10;\n            foo(5 + i);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret just after the expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top level in block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {\n                1/*caret*/\n            };\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {\n                let i = 1;\n                i\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit selection works",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1 + <selection>1</selection>;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = 1;\n            1 + i;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract block expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> u32 {\n            /*caret*/{ 4 }\n            5\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> u32 {\n            let i = { 4 };\n            5\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extract block expr return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> u32 {\n            /*caret*/{ 4 }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f() -> u32 {\n            let i = { 4 };\n            i\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace occurrences forward",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            foo(5 + /*caret*/10);\n            foo(5 + 10);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        },
+        {
+         "kind": "string",
+         "value": "foo(5 + 10)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            let i = 5 + 10;\n            foo(i);\n            foo(i);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace occurrences backward",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a + 1;\n            let c = a + /*caret*/1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "a + 1"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let i = a + 1;\n            let b = i;\n            let c = i;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace occurrences backward for expr stmt",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let b = a + 1;\n            a + /*caret*/1;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "a + 1"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 1;\n            let i = a + 1;\n            let b = i;\n            i;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace occurrences backward for returned expr",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {\n                let a = 1;\n                let b = a + 1;\n                a + /*caret*/1\n            };\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1"
+        },
+        {
+         "kind": "string",
+         "value": "a + 1"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {\n                let a = 1;\n                let i = a + 1;\n                let b = i;\n                i\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            foo(5 + /*caret*/10);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "10"
+        },
+        {
+         "kind": "string",
+         "value": "5 + 10"
+        },
+        {
+         "kind": "string",
+         "value": "foo(5 + 10)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 2
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn hello() {\n            let foo1 = foo(5 + 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {\n            /*caret*/match 5 {\n                2 => 2,\n                _ => 8,\n            };\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {\n            let i = match 5 {\n                2 => 2,\n                _ => 8,\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn read_file() -> Result<File, io::Error> {\n            File::/*caret*/open(\"res/input.txt\")?\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "File::open(\"res/input.txt\")"
+        },
+        {
+         "kind": "string",
+         "value": "File::open(\"res/input.txt\")?"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 1
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn read_file() -> Result<File, io::Error> {\n            let x = File::open(\"res/input.txt\")?;\n            x\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn read_file() -> Result<String, Error> {\n            let file = File::open(\"res/input.txt\")?;\n\n            file.read_to_string(&mut String:/*caret*/:new())\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "String::new()"
+        },
+        {
+         "kind": "string",
+         "value": "&mut String::new()"
+        },
+        {
+         "kind": "string",
+         "value": "file.read_to_string(&mut String::new())"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn read_file() -> Result<String, Error> {\n            let file = File::open(\"res/input.txt\")?;\n\n            let mut string = String::new();\n            file.read_to_string(&mut string)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo((a, b): (u32, u32)) {}\n        fn bar() -> (u32, u32) {\n            (1, 2)\n        }\n        fn main() {\n            foo(/*caret*/bar());\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar()"
+        },
+        {
+         "kind": "string",
+         "value": "foo(bar())"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo((a, b): (u32, u32)) {}\n        fn bar() -> (u32, u32) {\n            (1, 2)\n        }\n        fn main() {\n            let bar1 = bar();\n            foo(bar1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "IntroduceVariableTestmarks.InvalidNamePart::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct NodeType(pub u32);\n\n        pub struct Token {\n            pub ty: NodeType,\n        }\n\n        fn main(t: Token) {\n            foo(t./*caret*/ty)\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "t.ty"
+        },
+        {
+         "kind": "string",
+         "value": "foo(t.ty)"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct NodeType(pub u32);\n\n        pub struct Token {\n            pub ty: NodeType,\n        }\n\n        fn main(t: Token) {\n            let node_type = t.ty;\n            foo(node_type)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue2919",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i1 = 1;\n            let i2 = 1;\n            let i3 = 1;\n            let (i, x) = (1, 2);\n\n            let z = /*caret*/3 + 4;\n            let w = x + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "3"
+        },
+        {
+         "kind": "string",
+         "value": "3 + 4"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i1 = 1;\n            let i2 = 1;\n            let i3 = 1;\n            let (i, x) = (1, 2);\n\n            let i4 = 3;\n            let z = i4 + 4;\n            let w = x + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test patterns 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (i, x) = (1, 2);\n            let z = /*caret*/3 + 4;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "3"
+        },
+        {
+         "kind": "string",
+         "value": "3 + 4"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let (i, x) = (1, 2);\n            let i1 = 3;\n            let z = i1 + 4;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test patterns 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn main() {\n            let s = S { a: 0 };\n            match s {\n                S { i } => {\n                    let x = /*caret*/5 + i;\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "5"
+        },
+        {
+         "kind": "string",
+         "value": "5 + i"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn main() {\n            let s = S { a: 0 };\n            match s {\n                S { i } => {\n                    let i1 = 5;\n                    let x = i1 + i;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested scopes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            { { let i = 1; } }\n            let i1 = /*caret*/3 + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "3"
+        },
+        {
+         "kind": "string",
+         "value": "3 + 5"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            { { let i = 1; } }\n            let i2 = 3;\n            let i1 = i2 + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test functions and static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn i() -> i32 { 42 }\n        static i1: i32 = 1;\n        fn main() {\n            let x = i1 + i() + /*caret*/3 + 5;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "3"
+        },
+        {
+         "kind": "string",
+         "value": "i1 + i() + 3"
+        },
+        {
+         "kind": "string",
+         "value": "i1 + i() + 3 + 5"
+        }
+       ]
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn i() -> i32 { 42 }\n        static i1: i32 = 1;\n        fn main() {\n            let i2 = 3;\n            let x = i1 + i() + i2 + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test first anchor inside block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x1 = if true { { 7 } } else { 0 };\n            let x2 = /*caret*/7;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let i = 7;\n            let x1 = if true { { i } } else { 0 };\n            let x2 = i;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test newline before anchor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            const C: i32 = 1;\n\n            let x = /*caret*/7;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            const C: i32 = 1;\n\n            let i = 7;\n            let x = i;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda has no braces 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| <selection>x</selection> + 1);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| {\n                let x1 = x;\n                x1 + 1\n            });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda has no braces 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|_| <selection>x</selection> + 1);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|_| {\n                let x1 = x;\n                x1 + 1\n            });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda has no braces multiple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| <selection>x</selection> + x);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| {\n                let x1 = x;\n                x1 + x1\n            });\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda scoping 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = <selection>false</selection>;\n            || false;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = false;\n            let _ = x;\n            || x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda scoping 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = false;\n            || <selection>false</selection>;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = false;\n            let _ = x;\n            || x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda scoping 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || false;\n            let _ = <selection>false</selection>;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = false;\n            || x;\n            let _ = x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda scoping 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            || <selection>false</selection>;\n            let _ = false;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = false;\n            || x;\n            let _ = x;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "replaceAll",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda has no braces with match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| match <selection>x</selection> {\n                _ => 0,\n            });\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "emptyList",
+       "args": []
+      },
+      {
+       "kind": "literal",
+       "value": 0
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            Some(1).map(|x| {\n                let x1 = x;\n                match x1 {\n                    _ => 0,\n                }\n            });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntroduceVariableHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(\n        @Language(\"Rust\") before: String,\n        expressions: List<String>,\n        target: Int,\n        @Language(\"Rust\") after: String,\n        replaceAll: Boolean = false,\n    ) {\n        var shownTargetChooser = false\n        withMockTargetExpressionChooser(object : ExtractExpressionUi {\n            override fun chooseTarget(exprs: List<RsExpr>): RsExpr {\n                shownTargetChooser = true\n                assertEquals(exprs.map { it.text }, expressions)\n                return exprs[target]\n            }\n\n            override fun chooseOccurrences(expr: RsExpr, occurrences: List<RsExpr>): List<RsExpr> =\n                if (replaceAll) occurrences else listOf(expr)\n        }) {\n            checkEditorAction(before, after, \"IntroduceVariable\")\n            check(expressions.isEmpty() || shownTargetChooser) {\n                \"Chooser isn't shown\"\n            }\n        }\n    }"
+ ]
+}

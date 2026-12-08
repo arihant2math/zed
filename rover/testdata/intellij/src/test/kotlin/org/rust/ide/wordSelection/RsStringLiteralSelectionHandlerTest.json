@@ -1,0 +1,123 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/wordSelection/RsStringLiteralSelectionHandlerTest.kt",
+ "package": "org.rust.ide.wordSelection",
+ "class": "RsStringLiteralSelectionHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSelectionHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test select whole string literal value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"st<caret>ring literal\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"<selection>string</selection> literal\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"<selection>string literal</selection>\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = <selection>\"string literal\"</selection>;\n    "
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select string literal escape symbols",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"foo <caret>\\u{2D} baz\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = \"foo <selection><caret>\\u{2D}</selection> baz\";\n    "
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select whole raw string literal value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = r#\"raw <caret>string literal\"#;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = r#\"raw <selection><caret>string</selection> literal\"#;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = r#\"<selection>raw <caret>string literal</selection>\"#;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &str = <selection>r#\"raw <caret>string literal\"#</selection>;\n    "
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select whole byte string literal value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const C: &[u8] = b\"byte st<caret>ring literal\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &[u8] = b\"byte <selection>string</selection> literal\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &[u8] = b\"<selection>byte string literal</selection>\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const C: &[u8] = <selection>b\"byte string literal\"</selection>;\n    "
+      }
+     ],
+     "defined_in": "RsSelectionHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

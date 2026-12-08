@@ -1,0 +1,277 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/type/RsChainMethodTypeHintsProviderTest.kt",
+ "package": "org.rust.ide.hints.type",
+ "class": "RsChainMethodTypeHintsProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInlayTypeHintsTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsChainMethodTypeHintsProvider::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test result and option",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo: Result<Option<i32>, &str> = Ok(Some(10i32));\n            foo\n              .map_err(|_| 0_u32)/*hint text=\"[:  [Result [< [[Option [< i32 >]] ,  u32] >]]]\"*/\n              .unwrap()/*hint text=\"[:  [Option [< i32 >]]]\"*/\n              .and_then(|_| Some(\"foo\"))/*hint text=\"[:  [Option [< [& str] >]]]\"*/\n              .unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show only last type on a line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \n\n        fn main() {\n            let foo = A;\n            foo\n              .clone()/*hint text=\"[:  A]\"*/\n              .clone().change()/*hint text=\"[:  B]\"*/\n              .clone();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show only last type on a line with comment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \n\n        fn main() {\n            let foo = A;\n            foo\n              .change()/**/.change()/*hint text=\"[:  A]\"*/\n              .change() .change()/*hint text=\"[:  A]\"*//**/\n              .change().change()/*hint text=\"[:  A]\"*/ /**/\n              .change().change()/*hint text=\"[:  A]\"*///\n              .clone();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "showSameConsecutiveTypes",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test respect last type on a previous line",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \n\n        fn main() {\n            let foo = A;\n            foo\n              .clone()/*hint text=\"[:  A]\"*/\n              .change().change()\n              .change()/*hint text=\"[:  B]\"*/\n              .change();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "showSameConsecutiveTypes",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore repeated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \n\n        fn main() {\n            let foo = A;\n            foo\n              .clone()/*hint text=\"[:  A]\"*/\n              .clone()\n              .change()/*hint text=\"[:  B]\"*/\n              .clone()\n              .change();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "showSameConsecutiveTypes",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not show hints for a single method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo() -> u32 { 0 }\n        }\n\n        fn main() {\n            let s = S;\n            s.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not show hints for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = S;\n            s.bar()\n             .foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator special case",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            vec![1, 2, 3]\n                .into_iter()/*hint text=\"[:  [impl  [Iterator [< [Item = i32] >]] ]]\"*/\n                .map(|x| x as u8)/*hint text=\"[:  [impl  [Iterator [< [Item = u8] >]] ]]\"*/\n                .map(|x| x as u16)/*hint text=\"[:  [impl  [Iterator [< [Item = u16] >]] ]]\"*/\n                .filter(|x| x % 2 == 0)/*hint text=\"[:  [impl  [Iterator [< [Item = u16] >]] ]]\"*/\n                .for_each(|x| {})\n            ;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator consecutive types",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl<T> std::iter::Iterator for S<T> {\n            type Item = ();\n\n            fn next(&self) -> Option<Self::Item> { None }\n        }\n\n        impl<T> S<T> {\n            fn foo(self) -> S<Self> { unreachable!(); }\n        }\n\n        fn main() {\n            S(0)\n                .foo()/*hint text=\"[:  [impl  [Iterator [< [Item = ()] >]] ]]\"*/\n                .foo()\n                .foo()\n                .foo();\n            ;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "showSameConsecutiveTypes",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside attribute macro call body",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \n\n        #[test_proc_macros::attr_as_is]\n        fn main() {\n            let foo = A;\n            foo\n                .clone()/*hint text=\"[:  A]\"*/\n                .clone().clone()/*hint text=\"[:  A]\"*/\n                .change()/*hint text=\"[:  B]\"*/\n                .clone().clone()/*hint text=\"[:  B]\"*/\n                .clone();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsChainMethodTypeHintsProviderTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "@Suppress(\"UnstableApiUsage\")\n    private fun doTest(@Language(\"Rust\") code: String, showSameConsecutiveTypes: Boolean = true) {\n        val service = InlayHintsSettings.instance()\n        val key = RsChainMethodTypeHintsProvider.KEY\n        val settings = RsChainMethodTypeHintsProvider.Settings(showSameConsecutiveTypes = showSameConsecutiveTypes)\n        val originalSettings = service.findSettings(key, RsLanguage) { settings }\n        try {\n            service.storeSettings(key, RsLanguage, settings)\n            checkByText(code)\n        } finally {\n            service.storeSettings(key, RsLanguage, originalSettings)\n        }\n    }"
+ ],
+ "properties": [
+  "private val types = \"\"\"\n        struct A;\n        struct B;\n\n        impl A {\n            fn clone(&self) -> A { A }\n            fn change(&self) -> B { B }\n        }\n\n        impl B {\n            fn clone(&self) -> B { B }\n            fn change(&self) -> A { A }\n        }\n    \"\"\""
+ ]
+}

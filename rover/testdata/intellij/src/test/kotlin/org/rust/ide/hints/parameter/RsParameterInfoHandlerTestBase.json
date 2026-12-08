@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/parameter/RsParameterInfoHandlerTestBase.kt",
+ "package": "org.rust.ide.hints.parameter",
+ "class": "RsParameterInfoHandlerTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun checkByText(code: String, hint: String, index: Int) =\n        checkByText(code, hint to index)",
+  "protected fun checkByText(code: String, vararg hintWithIndex: Pair<String, Int>) {\n        myFixture.configureByText(\"main.rs\", replaceCaretMarker(code))\n        val createContext = MockCreateParameterInfoContext(myFixture.editor, myFixture.file)\n\n        // Check hint\n        val elt = handler.findElementForParameterInfo(createContext)\n        if (hintWithIndex.isNotEmpty() && hintWithIndex[0].first.isNotEmpty()) {\n            elt ?: error(\"Hint not found\")\n            handler.showParameterInfo(elt, createContext)\n            val items = createContext.itemsToShow ?: error(\"Parameters are not shown\")\n            if (items.isEmpty()) error(\"Parameters are empty\")\n            assertEquals(hintWithIndex.size, items.size)\n            hintWithIndex.forEachIndexed { i, (hint, index) ->\n                val context = MockParameterInfoUIContext(elt)\n                @Suppress(\"UNCHECKED_CAST\")\n                handler.updateUI(items[i] as B, context)\n                assertEquals(hint, context.text)\n\n                // Check parameter index\n                val updateContext = MockUpdateParameterInfoContext(myFixture.editor, myFixture.file, createContext.itemsToShow)\n                updateContext.parameterOwner = elt\n                val element = handler.findElementForUpdatingParameterInfo(updateContext) ?: error(\"Parameter not found\")\n                handler.updateParameterInfo(element, updateContext)\n                assertEquals(index, updateContext.currentParameter)\n            }\n        } else if (elt != null) {\n            error(\"Unexpected hint found\")\n        }\n    }"
+ ]
+}

@@ -1,0 +1,365 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsSortImplTraitMembersInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsSortImplTraitMembersInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSortImplTraitMembersInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test same order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {\n            i: i32\n        }\n\n        struct T;\n\n        trait Trait {\n            const ID1: i32;\n            const ID2: i32;\n            type T1;\n            type T2;\n            fn test1(&self) -> i32;\n            fn test2(&self) -> i32;\n            fn test3(&self) -> i32;\n        }\n\n        /*caret*/impl Trait for Struct {\n            const ID1: i32 = 1;\n            const ID2: i32 = 2;\n            type T1 = T;\n            type T2 = T;\n            fn test1(&self) -> i32 {\n                self.i\n            }\n            fn test2(&self) -> i32 {\n                self.i * 2\n            }\n            fn test3(&self) -> i32 {\n                self.i * 3\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n        }\n\n        /*caret*/impl Foo for () {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type x;\n        }\n\n        /*caret*/impl Foo for () {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n        }\n\n        /*caret*/impl Foo for () {\n            type x = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type x;\n        }\n        /*caret*/impl Foo for () {\n            type y = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl with unknown members",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsSortImplTraitMembersInspection.Testmarks.ImplMemberNotInTrait::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn f();\n            fn g();\n        }\n        /*caret*/impl Foo for () {\n            fn g() {}\n            fn f() {}\n            fn h() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {\n            i: i32\n        }\n\n        struct T;\n\n        trait Trait {\n            const ID1: i32;\n            const ID2: i32;\n            type T1;\n            type T2;\n            fn test1(&self) -> i32;\n            fn test2(&self) -> i32;\n            fn test3(&self) -> i32;\n        }\n\n        /*weak_warning descr=\"Different impl member order from the trait\"*//*caret*/impl Trait for Struct/*weak_warning**/ {\n            type T2 = T;\n            const ID2: i32 = 2;\n            fn test3(&self) -> i32 {\n                self.i * 3\n            }\n            fn test1(&self) -> i32 {\n                self.i\n            }\n            fn test2(&self) -> i32 {\n                self.i * 2\n            }\n            type T1 = T;\n            const ID1: i32 = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {\n            i: i32\n        }\n\n        struct T;\n\n        trait Trait {\n            const ID1: i32;\n            const ID2: i32;\n            type T1;\n            type T2;\n            fn test1(&self) -> i32;\n            fn test2(&self) -> i32;\n            fn test3(&self) -> i32;\n        }\n\n        /*caret*/impl Trait for Struct {\n            const ID1: i32 = 1;\n            const ID2: i32 = 2;\n            type T1 = T;\n            type T2 = T;\n            fn test1(&self) -> i32 {\n                self.i\n            }\n            fn test2(&self) -> i32 {\n                self.i * 2\n            }\n            fn test3(&self) -> i32 {\n                self.i * 3\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different order with same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type bar;\n            fn bar();\n        }\n\n        /*weak_warning descr=\"Different impl member order from the trait\"*//*caret*/impl Foo for ()/*weak_warning**/ {\n            fn bar() {}\n            type bar = ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type bar;\n            fn bar();\n        }\n\n        impl Foo for () {\n            type bar = ();\n            fn bar() {}\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight unsafe keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Foo {\n            fn foo();\n            fn bar();\n        }\n\n        /*weak_warning descr=\"Different impl member order from the trait\"*//*caret*/unsafe impl Foo for ()/*weak_warning**/ {\n            fn bar() {\n            }\n            fn foo() {\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test highlight default keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        unsafe trait Foo {\n            fn foo();\n            fn bar();\n        }\n\n        /*weak_warning descr=\"Different impl member order from the trait\"*//*caret*/default unsafe impl Foo for ()/*weak_warning**/ {\n            fn bar() {\n            }\n            fn foo() {\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight comments and attributes for impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo();\n            fn bar();\n        }\n\n        // Some comment\n        #[allow(something)]\n        <weak_warning descr=\"Different impl member order from the trait\">/*caret*/impl Foo for ()</weak_warning> {\n            fn bar() {\n            }\n            fn foo() {\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test different order with different files",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        pub trait Trait {\n            const ID1: i32;\n            const ID2: i32;\n            type T1;\n            type T2;\n            fn test1(&self) -> i32;\n            fn test2(&self) -> i32;\n            fn test3(&self) -> i32;\n        }\n\n        //- main.rs\n        mod foo;\n\n        use foo::Trait;\n\n        struct Struct {\n            i: i32\n        }\n\n        struct T;\n\n        <weak_warning descr=\"Different impl member order from the trait\">/*caret*/impl Trait for Struct</weak_warning> {\n            type T2 = T;\n            const ID2: i32 = 2;\n            fn test3(&self) -> i32 {\n                self.i * 3\n            }\n            fn test1(&self) -> i32 {\n                self.i\n            }\n            fn test2(&self) -> i32 {\n                self.i * 2\n            }\n            type T1 = T;\n            const ID1: i32 = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        mod foo;\n\n        use foo::Trait;\n\n        struct Struct {\n            i: i32\n        }\n\n        struct T;\n\n        /*caret*/impl Trait for Struct {\n            const ID1: i32 = 1;\n            const ID2: i32 = 2;\n            type T1 = T;\n            type T2 = T;\n            fn test1(&self) -> i32 {\n                self.i\n            }\n            fn test2(&self) -> i32 {\n                self.i * 2\n            }\n            fn test3(&self) -> i32 {\n                self.i * 3\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test does the right thing when the impl is missing some of the members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Apply same member order"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type T;\n            const C: i32;\n            fn foo();\n        }\n\n        struct S;\n\n        <weak_warning descr=\"Different impl member order from the trait\">impl Foo for S/*caret*/</weak_warning> {\n            fn foo() { unimplemented!() }\n            const C: i32 = unimplemented!();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type T;\n            const C: i32;\n            fn foo();\n        }\n\n        struct S;\n\n        impl Foo for S {\n            const C: i32 = unimplemented!();\n            fn foo() { unimplemented!() }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

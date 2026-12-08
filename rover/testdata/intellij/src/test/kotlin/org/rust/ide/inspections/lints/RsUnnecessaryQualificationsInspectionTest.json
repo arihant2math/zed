@@ -1,0 +1,591 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsUnnecessaryQualificationsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsUnnecessaryQualificationsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnnecessaryQualificationsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable for single segment path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn foo() {\n            let _: S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple segment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple path necessary qualified",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        fn foo() {\n            let _: bar::baz::/*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple segments whole path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        use bar::baz::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar::baz::/*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        use bar::baz::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple segments partial path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        use bar::baz;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>baz::S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub mod baz {\n                pub struct S;\n            }\n        }\n\n        use bar::baz;\n\n        fn foo() {\n            let _: /*caret*/baz::S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n            impl S {\n                fn new() -> S { S }\n            }\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _ = <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>S::new();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n            impl S {\n                fn new() -> S { S }\n            }\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _ = /*caret*/S::new();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression context with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S<T>(T);\n            impl <T> S<T> {\n                fn new(t: T) -> S<T> { S(t) }\n            }\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _ = <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>S::<u32>::new(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S<T>(T);\n            impl <T> S<T> {\n                fn new(t: T) -> S<T> { S(t) }\n            }\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _ = /*caret*/S::<u32>::new(0);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test crate prefix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">crate::/*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bare colon colon",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CargoWorkspace.Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">::/*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bare colon colon with nested path",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "CargoWorkspace.Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">::bar::/*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bare colon colon necessary qualification",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-lib/lib.rs\n        pub mod bar {\n            pub struct S;\n        }\n\n        //- main.rs\n        pub mod dep_lib {\n            pub mod bar {\n                pub struct S;\n            }\n        }\n\n        fn foo() {\n            let _: ::dep_lib::bar::/*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test spaces in path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar ::   /*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comments in path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar/*foo*/ :: /*bar*//*caret*/</weak_warning>S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: /*caret*/S;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path in value namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            A,\n            B\n        }\n\n        use Foo::B;\n\n        fn foo() {\n            let _ = <weak_warning descr=\"Unnecessary qualification\">Foo::/*caret*/</weak_warning>B;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            A,\n            B\n        }\n\n        use Foo::B;\n\n        fn foo() {\n            let _ = /*caret*/B;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path with type arguments 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<T> {\n            A(T),\n            B\n        }\n\n        use Foo::B;\n\n        fn foo() {\n            let _ = Foo::<()>::B;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path with type arguments 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove unnecessary path prefix"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub enum Foo<T> {\n                A(T),\n                B\n            }\n        }\n\n        use bar::Foo;\n\n        fn foo() {\n            let _ = <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>Foo::<()>::B;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod bar {\n            pub enum Foo<T> {\n                A(T),\n                B\n            }\n        }\n\n        use bar::Foo;\n\n        fn foo() {\n            let _ = /*caret*/Foo::<()>::B;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![allow(unused_qualifications)]\n\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: bar::S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused_qualifications)]\n\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <error descr=\"Unnecessary qualification\">bar::/*caret*/</error>S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deny 'unused' does not make the unused_qualifications a hard error",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkWarnings",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![deny(unused)]\n\n        mod bar {\n            pub struct S;\n        }\n\n        use bar::S;\n\n        fn foo() {\n            let _: <weak_warning descr=\"Unnecessary qualification\">bar::/*caret*/</weak_warning>S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

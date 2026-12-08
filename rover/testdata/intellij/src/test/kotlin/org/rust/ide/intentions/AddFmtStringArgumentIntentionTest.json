@@ -1,0 +1,249 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddFmtStringArgumentIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddFmtStringArgumentIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddFmtStringArgumentIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test no args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"x = /*caret*/\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"x = {}\", x);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test single arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, x = /*caret*/\", a);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, x = {}\", a, x);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple args add at the end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, b = {}, x = /*caret*/\", a, b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, b = {}, x = {}\", a, b, x);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple args add at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"x = /*caret*/, a = {}, b = {}\", a, b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"x = {}, a = {}, b = {}\", x, a, b);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple args add at the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, x = /*caret*/, b = {}\", a, b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, x = {}, b = {}\", a, x, b);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple args add complex expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, complex = /*caret*/, b = {}\", a, b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"a = {}, complex = {}, b = {}\", a, x.foo(a, b) * (5 + 7), b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x.foo(a, b) * (5 + 7)"
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable before literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(/*caret*/\"x = \");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable after literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"x = \"/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable outside fmt macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            foo(/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test write",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(f, \"x = /*caret*/\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(f, \"x = {}\", x);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple args write",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(f, \"a = {}, x = /*caret*/, b = {}\", a, b);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(f, \"a = {}, x = {}, b = {}\", a, x, b);\n        }\n    "
+      }
+     ],
+     "defined_in": "AddFmtStringArgumentIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String, fragmentText: String = \"x\") {\n        AddFmtStringArgumentIntention.CODE_FRAGMENT_TEXT = fragmentText\n        doAvailableTest(before, after)\n    }"
+ ],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

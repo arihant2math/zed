@@ -1,0 +1,84 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsDoctestInjectionCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsDoctestInjectionCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "string",
+   "value": "lib.rs"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// fn foo() {}\n        /// fn main() {\n        ///     fo/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// fn foo() {}\n        /// fn main() {\n        ///     foo()/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test out of scope same crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doSingleCompletion(\"\"\"\n        /// ```\n        /// mod inner {\n        ///     pub fn foo() {}\n        /// }\n        /// fn main() {\n        ///     fo/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    \"\"\", \"\"\"\n        /// ```\n        /// use inner::foo;\n        /// mod inner {\n        ///     pub fn foo() {}\n        /// }\n        /// fn main() {\n        ///     foo()/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test out of scope same crate`() = expect<IllegalStateException> {\n    doSingleCompletion(\"\"\"\n        /// ```\n        /// mod inner {\n        ///     pub fn foo() {}\n        /// }\n        /// fn main() {\n        ///     fo/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    \"\"\", \"\"\"\n        /// ```\n        /// use inner::foo;\n        /// mod inner {\n        ///     pub fn foo() {}\n        /// }\n        /// fn main() {\n        ///     foo()/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test out of scope different crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// fn main() {\n        ///     fo/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n        pub fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// fn main() {\n        ///     use test_package::foo;\n        /// foo()/*caret*/\n        /// }\n        /// ```\n        fn func() {}\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

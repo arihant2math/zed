@@ -1,0 +1,1531 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/CargoExternalSystemProjectAwareTest.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": "CargoExternalSystemProjectAwareTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "Suppress",
+   "args": [
+    {
+     "kind": "string",
+     "value": "UnstableApiUsage"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "RsExperiments.PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test modifications",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "after project creation"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.lock"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/Cargo.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "proc_macro_lib/src/custom_lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "proc_macro_lib/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/bin/bin.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/this-is-a-dir.rs/not-a-test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/bin/bin.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileModification",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test modifications`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                edition = \"2018\"\n\n                [workspace]\n                members = [ \"subproject\", \"custom_build_script\", \"proc_macro_lib\" ]\n            \"\"\")\n            configs()\n            allTargets()\n\n            dir(\"subproject\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"subproject\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                \"\"\")\n                allTargets()\n            }\n            dir(\"custom_build_script\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"custom_build_script\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                    build = \"build/main.rs\"\n                \"\"\")\n\n                dir(\"build\") {\n                    rust(\"main.rs\", \"\"\"\n                        mod foo;\n                        fn main() {}\n                    \"\"\")\n                    rust(\"foo.rs\", \"\")\n                }\n                dir(\"src\") {\n                    rust(\"main.rs\", \"fn main() {}\")\n                }\n                rust(\"build.rs\", \"fn main() {}\")\n            }\n            dir(\"proc_macro_lib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"proc_macro_lib\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n\n                    [lib]\n                    path = \"src/custom_lib.rs\"\n                    proc-macro = true\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"custom_lib.rs\", \"\"\"\n                        mod foo;\n                    \"\"\")\n                    rust(\"foo.rs\", \"\")\n                }\n            }\n        }.create()\n\n        assertNotificationAware(event = \"after project creation\")\n        // Configs\n        testProject.checkFileModification(\"Cargo.toml\", triggered = true)\n        testProject.checkFileModification(\"Cargo.lock\", triggered = true)\n        testProject.checkFileModification(\"rust-toolchain\", triggered = true)\n        testProject.checkFileModification(\"rust-toolchain.toml\", triggered = true)\n        testProject.checkFileModification(\".cargo/config\", triggered = true)\n        testProject.checkFileModification(\".cargo/config.toml\", triggered = true)\n        testProject.checkFileModification(\"subproject/Cargo.toml\", triggered = true)\n        // Build scripts\n        testProject.checkFileModification(\"build.rs\", triggered = true)\n        testProject.checkFileModification(\"subproject/build.rs\", triggered = true)\n        testProject.checkFileModification(\"custom_build_script/build/main.rs\", triggered = true)\n        // TODO: Ideally, we need to detect changes of children modules of build scripts as well\n        testProject.checkFileModification(\"custom_build_script/build/foo.rs\", triggered = false)\n        testProject.checkFileModification(\"custom_build_script/build.rs\", triggered = false)\n        // Proc macro lib\n        testProject.checkFileModification(\"proc_macro_lib/src/custom_lib.rs\", triggered = true)\n        // TODO: Ideally, we need to detect change of children modules of proc macro lib as well\n        testProject.checkFileModification(\"proc_macro_lib/src/foo.rs\", triggered = false)\n        // Implicit crate roots\n        testProject.checkFileModification(\"src/lib.rs\", triggered = false)\n        testProject.checkFileModification(\"src/main.rs\", triggered = false)\n        testProject.checkFileModification(\"src/bin/bin.rs\", triggered = false)\n        testProject.checkFileModification(\"examples/example.rs\", triggered = false)\n        testProject.checkFileModification(\"benches/bench.rs\", triggered = false)\n        testProject.checkFileModification(\"tests/test.rs\", triggered = false)\n        testProject.checkFileModification(\"tests/this-is-a-dir.rs/not-a-test.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/src/lib.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/src/main.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/src/bin/bin.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/examples/example.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/benches/bench.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/tests/test.rs\", triggered = false)\n        // Regular Rust files\n        testProject.checkFileModification(\"src/foo.rs\", triggered = false)\n        testProject.checkFileModification(\"subproject/src/foo.rs\", triggered = false)\n    }"
+  },
+  {
+   "name": "test files deletion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "after project creation"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Cargo.lock"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/Cargo.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "proc_macro_lib/src/custom_lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "proc_macro_lib/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/this-is-a-dir.rs/not-a-test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileDeletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test files deletion`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                edition = \"2018\"\n\n                [workspace]\n                members = [ \"subproject\", \"custom_build_script\", \"proc_macro_lib\" ]\n            \"\"\")\n            configs()\n            allTargets()\n\n            dir(\"subproject\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"subproject\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                \"\"\")\n                allTargets()\n            }\n            dir(\"custom_build_script\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"custom_build_script\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                    build = \"build/main.rs\"\n                \"\"\")\n\n                dir(\"build\") {\n                    rust(\"main.rs\", \"\"\"\n                        mod foo;\n                        fn main() {}\n                    \"\"\")\n                    rust(\"foo.rs\", \"\")\n                }\n                dir(\"src\") {\n                    rust(\"main.rs\", \"fn main() {}\")\n                }\n                rust(\"build.rs\", \"fn main() {}\")\n            }\n            dir(\"proc_macro_lib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"proc_macro_lib\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n\n                    [lib]\n                    path = \"src/custom_lib.rs\"\n                    proc-macro = true\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"custom_lib.rs\", \"\"\"\n                        mod foo;\n                    \"\"\")\n                    rust(\"foo.rs\", \"\")\n                }\n            }\n        }.create()\n\n        assertNotificationAware(event = \"after project creation\")\n        // Configs\n        testProject.checkFileDeletion(\"Cargo.toml\", triggered = true)\n        testProject.checkFileDeletion(\"Cargo.lock\", triggered = true)\n        testProject.checkFileDeletion(\"rust-toolchain\", triggered = true)\n        testProject.checkFileDeletion(\"rust-toolchain.toml\", triggered = true)\n        testProject.checkFileDeletion(\".cargo/config\", triggered = true)\n        testProject.checkFileDeletion(\".cargo/config.toml\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/Cargo.toml\", triggered = true)\n        // Build scripts\n        testProject.checkFileDeletion(\"build.rs\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/build.rs\", triggered = true)\n        testProject.checkFileDeletion(\"custom_build_script/build/main.rs\", triggered = true)\n        // TODO: Ideally, we need to detect changes of children modules of build scripts as well\n        testProject.checkFileDeletion(\"custom_build_script/build/foo.rs\", triggered = false)\n        testProject.checkFileDeletion(\"custom_build_script/build.rs\", triggered = false)\n        // Proc macro lib\n        testProject.checkFileDeletion(\"proc_macro_lib/src/custom_lib.rs\", triggered = true)\n        // TODO: Ideally, we need to detect change of children modules of proc macro lib as well\n        testProject.checkFileDeletion(\"proc_macro_lib/src/foo.rs\", triggered = false)\n        // Implicit crate roots\n        testProject.checkFileDeletion(\"src/main.rs\", triggered = true)\n        testProject.checkFileDeletion(\"src/lib.rs\", triggered = true)\n        testProject.checkFileDeletion(\"examples/example.rs\", triggered = true)\n        testProject.checkFileDeletion(\"benches/bench.rs\", triggered = true)\n        testProject.checkFileDeletion(\"tests/test.rs\", triggered = true)\n        testProject.checkFileDeletion(\"tests/this-is-a-dir.rs/not-a-test.rs\", triggered = false)\n        testProject.checkFileDeletion(\"subproject/src/main.rs\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/src/lib.rs\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/examples/example.rs\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/benches/bench.rs\", triggered = true)\n        testProject.checkFileDeletion(\"subproject/tests/test.rs\", triggered = true)\n        // Regular Rust files\n        testProject.checkFileDeletion(\"src/foo.rs\", triggered = false)\n        testProject.checkFileDeletion(\"subproject/src/foo.rs\", triggered = false)\n    }"
+  },
+  {
+   "name": "test files creation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "initial project creation"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "rust-toolchain.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".cargo/config.toml"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "custom_build_script/build.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "proc_macro_lib/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "tests/this-is-a-dir.rs/not-a-test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/lib.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/examples/example.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/benches/bench.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/tests/test.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    },
+    {
+     "callee": "testProject.checkFileCreation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "subproject/src/foo.rs"
+      },
+      {
+       "kind": "named",
+       "name": "triggered",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test files creation`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                edition = \"2018\"\n\n                [workspace]\n                members = [ \"subproject\", \"custom_build_script\", \"proc_macro_lib\" ]\n            \"\"\")\n            noTargets()\n\n            dir(\"subproject\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"subproject\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                \"\"\")\n                noTargets()\n            }\n            dir(\"custom_build_script\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"custom_build_script\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                    build = \"build/main.rs\"\n                \"\"\")\n\n                dir(\"build\") {\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n                    \"\"\")\n                }\n                dir(\"src\") {\n                    rust(\"main.rs\", \"fn main() {}\")\n                }\n            }\n            dir(\"proc_macro_lib\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"proc_macro_lib\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n\n                    [lib]\n                    path = \"src/custom_lib.rs\"\n                    proc-macro = true\n                \"\"\")\n                dir(\"src\") {\n                    rust(\"custom_lib.rs\", \"\"\"\n                        mod foo;\n                    \"\"\")\n                }\n            }\n        }.create()\n        assertNotificationAware(event = \"initial project creation\")\n\n        // Configs\n        testProject.checkFileCreation(\"rust-toolchain\", triggered = true)\n        testProject.checkFileCreation(\"rust-toolchain.toml\", triggered = true)\n        testProject.checkFileCreation(\".cargo/config\", triggered = true)\n        testProject.checkFileCreation(\".cargo/config.toml\", triggered = true)\n        // Build scripts\n        testProject.checkFileCreation(\"build.rs\", triggered = true)\n        testProject.checkFileCreation(\"subproject/build.rs\", triggered = true)\n        testProject.checkFileCreation(\"custom_build_script/build.rs\", triggered = false)\n        // Proc macro lib\n        // TODO: Ideally, we need to detect change of children modules of proc macro lib as well\n        testProject.checkFileCreation(\"proc_macro_lib/src/foo.rs\", triggered = false)\n        // Implicit crate roots\n        testProject.checkFileCreation(\"src/main.rs\", triggered = true)\n        testProject.checkFileCreation(\"src/lib.rs\", triggered = true)\n        testProject.checkFileCreation(\"examples/example.rs\", triggered = true)\n        testProject.checkFileCreation(\"benches/bench.rs\", triggered = true)\n        testProject.checkFileCreation(\"tests/test.rs\", triggered = true)\n        testProject.checkFileCreation(\"tests/this-is-a-dir.rs/not-a-test.rs\", triggered = false)\n        testProject.checkFileCreation(\"subproject/src/main.rs\", triggered = true)\n        testProject.checkFileCreation(\"subproject/src/lib.rs\", triggered = true)\n        testProject.checkFileCreation(\"subproject/examples/example.rs\", triggered = true)\n        testProject.checkFileCreation(\"subproject/benches/bench.rs\", triggered = true)\n        testProject.checkFileCreation(\"subproject/tests/test.rs\", triggered = true)\n        // Regular Rust files\n        testProject.checkFileCreation(\"src/foo.rs\", triggered = false)\n        testProject.checkFileCreation(\"subproject/src/foo.rs\", triggered = false)\n    }"
+  },
+  {
+   "name": "test reloading",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "initial project creation"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "testProject.checkReferenceIsResolved",
+     "type_args": [
+      "RsPath"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "shouldNotResolve",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "runWriteAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            VfsUtil.saveText(cargoToml, VfsUtil.loadText(cargoToml).replace(\"#\", \"\"))\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "code",
+       "text": "cargoSystemId"
+      },
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "modification in Cargo.toml"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "scheduleProjectReload",
+     "args": [],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "assertNotificationAware",
+     "args": [
+      {
+       "kind": "named",
+       "name": "event",
+       "value": {
+        "kind": "string",
+        "value": "project reloading"
+       }
+      }
+     ],
+     "defined_in": "CargoExternalSystemProjectAwareTest"
+    },
+    {
+     "callee": "runWithInvocationEventsDispatching",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Failed to resolve the reference"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            testProject.findElementInFile<RsPath>(\"src/main.rs\").reference?.resolve() != null\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test reloading`() {\n        val testProject = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                edition = \"2018\"\n\n                [dependencies]\n                #foo = { path = \"./foo\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n\n                    fn main() {\n                        foo::hello();\n                    }       //^\n                \"\"\")\n            }\n\n            dir(\"foo\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"foo\"\n                    version = \"0.1.0\"\n                    edition = \"2018\"\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        pub fn hello() {}\n                    \"\"\")\n                }\n            }\n        }.create()\n        assertNotificationAware(event = \"initial project creation\")\n\n        testProject.checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n\n        val cargoToml = testProject.file(\"Cargo.toml\")\n        runWriteAction {\n            VfsUtil.saveText(cargoToml, VfsUtil.loadText(cargoToml).replace(\"#\", \"\"))\n        }\n        assertNotificationAware(cargoSystemId, event = \"modification in Cargo.toml\")\n\n        scheduleProjectReload()\n        assertNotificationAware(event = \"project reloading\")\n\n        runWithInvocationEventsDispatching(\"Failed to resolve the reference\") {\n            testProject.findElementInFile<RsPath>(\"src/main.rs\").reference?.resolve() != null\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        AutoImportProjectTracker.enableAutoReloadInTests(testRootDisposable)\n    }",
+  "private fun TestProject.checkFileModification(path: String, triggered: Boolean) {\n        val file = file(path)\n        val initialText = VfsUtil.loadText(file)\n        checkModification(\"modifying of\", path, triggered,\n            apply = { VfsUtil.saveText(file, \"$initialText\\nsome text\") },\n            revert = { VfsUtil.saveText(file, initialText) }\n        )\n    }",
+  "private fun TestProject.checkFileDeletion(path: String, triggered: Boolean) {\n        val file = file(path)\n        val initialText = VfsUtil.loadText(file)\n        checkModification(\"removing of \", path, triggered,\n            apply = { file.delete(file.fileSystem) },\n            revert = { createFile(root, path, initialText) }\n        )\n    }",
+  "private fun TestProject.checkFileCreation(path: String, triggered: Boolean) {\n        checkModification(\"creation of\", path, triggered,\n            apply = { createFile(root, path) },\n            revert = {\n                val file = file(path)\n                file.delete(file.fileSystem)\n            }\n        )\n    }",
+  "private fun checkModification(\n        eventName: String,\n        path: String,\n        triggered: Boolean,\n        apply: () -> Unit,\n        revert: () -> Unit\n    ) {\n        runWriteAction {\n            apply()\n        }\n        val externalSystems = if (triggered) arrayOf(cargoSystemId) else arrayOf()\n        assertNotificationAware(*externalSystems, event = \"$eventName $path\")\n\n        runWriteAction {\n            revert()\n        }\n        assertNotificationAware(event = \"revert $eventName $path\")\n    }",
+  "private fun scheduleProjectReload() {\n        val newDisposable = Disposer.newDisposable()\n        val startLatch = CountDownLatch(1)\n        val endLatch = CountDownLatch(1)\n        project.messageBus.connect(newDisposable).subscribe(\n            CargoProjectsService.CARGO_PROJECTS_REFRESH_TOPIC,\n            object : CargoProjectsService.CargoProjectsRefreshListener {\n                override fun onRefreshStarted() {\n                    startLatch.countDown()\n                }\n\n                override fun onRefreshFinished(status: CargoProjectsService.CargoRefreshStatus) {\n                    endLatch.countDown()\n                }\n            }\n        )\n\n        try {\n            projectTracker.scheduleProjectRefresh()\n\n            if (!startLatch.waitFinished(1000)) error(\"Cargo project reloading hasn't started\")\n            if (!endLatch.waitFinished(5000)) error(\"Cargo project reloading hasn't finished\")\n        } finally {\n            Disposer.dispose(newDisposable)\n        }\n    }",
+  "private fun assertNotificationAware(vararg projects: ExternalSystemProjectId, event: String) {\n        val message = if (projects.isEmpty()) \"Notification must be expired\" else \"Notification must be notified\"\n        assertEquals(\"$message on $event\", projects.toSet(), notificationAware.getProjectsWithNotification())\n    }",
+  "@Throws(IOException::class)\n    private fun createFile(root: VirtualFile, path: String, text: String = \"\"): VirtualFile {\n        val name = PathUtil.getFileName(path)\n        val parentPath = PathUtil.getParentPath(path)\n        var parent = root\n        if (parentPath.isNotEmpty()) {\n            parent = VfsUtil.createDirectoryIfMissing(root, parentPath) ?: error(\"Failed to create $parentPath directory\")\n        }\n        val file = parent.createChildData(parent.fileSystem, name)\n        VfsUtil.saveText(file, text)\n        return file\n    }",
+  "private fun FileTreeBuilder.allTargets() {\n        dir(\"src\") {\n            dir(\"bin\") {\n                rust(\"bin.rs\", \"\"\"\n                    fn main() {}\n                \"\"\")\n            }\n            rust(\"lib.rs\", \"\")\n            rust(\"main.rs\", \"\"\"\n                mod foo;\n                fn main() {}\n            \"\"\")\n            rust(\"foo.rs\", \"\")\n        }\n        dir(\"examples\") {\n            rust(\"example.rs\", \"\"\"\n                fn main() {}\n            \"\"\")\n        }\n        dir(\"benches\") {\n            rust(\"bench.rs\", \"\")\n        }\n        dir(\"tests\") {\n            rust(\"test.rs\", \"\")\n            dir(\"this-is-a-dir.rs\") {\n                rust(\"not-a-test.rs\", \"\")\n            }\n        }\n        rust(\"build.rs\", \"\"\"\n            fn main() {}\n        \"\"\")\n    }",
+  "private fun FileTreeBuilder.configs() {\n        dir(\".cargo\") {\n            // Note, cargo reads only `config` file if both `config` and `config.toml` exist in `.config` dir.\n            // But it's OK for tests to have both of them\n            toml(\"config\", \"\")\n            toml(\"config.toml\", \"\")\n        }\n        // Note, cargo reads only `rust-toolchain` file if both `rust-toolchain` and `rust-toolchain.toml` exist.\n        // But it's OK for tests to have both of them\n        toml(\"rust-toolchain\", \"\"\"\n            [toolchain]\n            channel = \"nightly\"\n        \"\"\")\n        toml(\"rust-toolchain.toml\", \"\"\"\n            [toolchain]\n            channel = \"nightly\"\n        \"\"\")\n    }",
+  "private fun FileTreeBuilder.noTargets() {\n        dir(\"src\") {\n            dir(\"bin\") {\n                // `cargo metadata` fails if package doesn't contain any target at all\n                file(\"binary.rs\")\n            }\n        }\n        dir(\"examples\") {}\n        dir(\"benches\") {}\n        dir(\"tests\") {}\n    }"
+ ],
+ "properties": [
+  "private val notificationAware get() = AutoImportProjectNotificationAware.getInstance(project)",
+  "private val projectTracker get() = AutoImportProjectTracker.getInstance(project)",
+  "private val cargoSystemId: ExternalSystemProjectId get() = projectTracker.getActivatedProjects()\n        .first { it.systemId == CargoExternalSystemProjectAware.CARGO_SYSTEM_ID }"
+ ]
+}

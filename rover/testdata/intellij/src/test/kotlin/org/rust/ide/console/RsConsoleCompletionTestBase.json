@@ -1,0 +1,31 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/console/RsConsoleCompletionTestBase.kt",
+ "package": "org.rust.ide.console",
+ "class": "RsConsoleCompletionTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        completionFixture = RsConsoleCompletionTestFixture(myFixture)\n        completionFixture.setUp()\n    }",
+  "override fun tearDown() {\n        completionFixture.tearDown()\n        super.tearDown()\n    }",
+  "protected fun checkContainsCompletion(vararg commands: String, variants: List<String>) {\n        val previousCommands = commands.slice(0 until commands.size - 1)\n        val lastCommand = commands.last()\n\n        completionFixture.checkContainsCompletion(Before(previousCommands, lastCommand), variants)\n\n        if (previousCommands.size == 1) {\n            val allCommands = previousCommands[0] + lastCommand\n            completionFixture.checkContainsCompletion(Before(listOf(\"\"), allCommands), variants)\n            completionFixture.checkContainsCompletion(Before(listOf(\"\"), \"if true { $allCommands }\"), variants)\n            completionFixture.checkContainsCompletion(Before(listOf(\"\"), \"fn main() { $allCommands }\"), variants)\n        }\n    }",
+  "protected fun checkSingleCompletion(previousCommands: String, lastCommandBefore: String, lastCommandAfter: String) {\n        completionFixture.doSingleCompletion(Before(listOf(previousCommands), lastCommandBefore), lastCommandAfter)\n    }"
+ ],
+ "properties": [
+  "private lateinit var completionFixture: RsConsoleCompletionTestFixture"
+ ]
+}

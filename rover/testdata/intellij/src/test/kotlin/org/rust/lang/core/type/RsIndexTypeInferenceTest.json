@@ -1,0 +1,136 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsIndexTypeInferenceTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsIndexTypeInferenceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test index",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Index<i32> for S {\n            type Output = i32;\n            fn index(&self, index: i32) -> &i32 {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: S) {\n            let x = s[0];\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl<T> Index<i32> for S<T> {\n            type Output = T;\n            fn index(&self, index: i32) -> &T {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: S<i64>) {\n            let x = s[0];\n            x;\n          //^ i64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic index and output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Key<K>(K);\n        struct S<K, V>(Key<K>, V);\n\n        impl<K, V> Index<Key<K>> for S<K, V> {\n            type Output = V;\n            fn index(&self, index: Key<K>) -> &V {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: S<i32, f64>) {\n            let x = s[Key(10)];\n            x;\n          //^ f64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl Index<f64> for S {\n            type Output = f32;\n            fn index(&self, index: f64) -> &f32 {\n                unimplemented!()\n            }\n        }\n\n        impl Index<i64> for S {\n            type Output = i32;\n            fn index(&self, index: i64) -> &i32 {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: S) {\n            let x = s[0i64];\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implicit usize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec<T>;\n\n        impl<T> Index<usize> for Vec<T> {\n            type Output = T;\n            fn index(&self, index: usize) -> &T {\n                unimplemented!()\n            }\n        }\n\n        fn foo(s: Vec<i32>) {\n            let x = s[0];\n            x;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dereference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Vec<T>;\n\n        impl<T> Index<usize> for Vec<T> {\n            type Output = T;\n            fn index(&self, index: usize) -> &T { unimplemented!() }\n        }\n\n        fn foo(v: Vec<u32>) {\n            let p = &v;\n            let m = p[0];\n            m;\n          //^ u32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test transitive coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"deref\"]\n        pub trait Deref {\n            type Target: ?Sized;\n            fn deref(&self) -> &Self::Target;\n        }\n\n        struct A;\n        struct B;\n\n        impl Index<usize> for A {\n            type Output = i32;\n            fn index(&self, index: usize) -> &Self::Output { unimplemented!() }\n        }\n\n        impl Deref for B {\n            type Target = A;\n            fn deref(&self) -> &Self::Target { unimplemented!() }\n        }\n\n        fn main() {\n            let b = B;\n            let r = &b;\n            let v = r[0];\n            v;\n          //^ i32\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIndexTypeInferenceTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        val indexLangItem = \"\"\"\n            #[lang = \"index\"]\n            pub trait Index<Idx: ?Sized> {\n                type Output: ?Sized;\n                fn index(&self, index: Idx) -> &Self::Output;\n            }\n        \"\"\"\n        testExpr(\"$indexLangItem\\n\\n$code\")\n    }"
+ ]
+}

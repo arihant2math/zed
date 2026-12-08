@@ -1,0 +1,103 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/RemoveSelfFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "RemoveSelfFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTraitImplementationInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test remove self from trait function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove self from trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo(&self);\n        }\n\n        impl T for S {\n            fn foo/*error*/(/*caret*/)/*error**/ {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove self from function declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove self from function"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*error*/&self/*caret*//*error**/) {\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait T {\n            fn foo();\n        }\n\n        impl T for S {\n            fn foo(/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove self not available if trait is in another crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailableByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove self from trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- dep-trait/lib.rs\n        pub trait T {\n            fn foo();\n        }\n\n        //- main.rs\n        extern crate dep_trait;\n        use dep_trait::T;\n\n        struct S;\n        impl T for S {\n            fn foo(self: Pin<Arc<Rc<Box<Self>>>>/*caret*/) {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

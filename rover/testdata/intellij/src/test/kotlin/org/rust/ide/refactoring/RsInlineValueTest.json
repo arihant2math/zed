@@ -1,0 +1,663 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/RsInlineValueTest.kt",
+ "package": "org.rust.ide.refactoring",
+ "class": "RsInlineValueTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test cannot inline decl without expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "cannot inline variable without an expression"
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cannot inline const without expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkError",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            const /*caret*/a: u32;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "cannot inline constant without an expression"
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 5;\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const /*caret*/CONST: u32 = 5;\n\n        fn foo() {\n            let a = CONST;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline all usages",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 5;\n            let b = a;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 5;\n            let c = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline all usages from reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 5;\n            let b = /*caret*/a;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 5;\n            let c = 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline single usage only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 5;\n            let b = a/*caret*/;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 5;\n            let b = 5;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "mode",
+       "value": {
+        "kind": "symbol",
+        "name": "InlineValueMode.InlineThisOnly"
+       }
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline and keep original",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 5;\n            let b = a;\n            let c = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 5;\n            let b = 5;\n            let c = 5;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "mode",
+       "value": {
+        "kind": "symbol",
+        "name": "InlineValueMode.InlineAllAndKeepOriginal"
+       }
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline usage inside expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 5;\n            let b = 2 * a + 1 + a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = 2 * 5 + 1 + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> u32 { 0 }\n\n        fn foo() {\n            let /*caret*/a = bar();\n            let b = a + a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> u32 { 0 }\n\n        fn foo() {\n            let b = bar() + bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u64\n        }\n\n        fn foo() {\n            let /*caret*/a = S { a: 0, b: 0 };\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u64\n        }\n\n        fn foo() {\n            let b = S { a: 0, b: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u64\n        }\n\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn foo() {\n            let /*caret*/a = S { a: 0, b: 0 };\n            let b = a.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n            b: u64\n        }\n\n        impl S {\n            fn foo(&self) {}\n        }\n\n        fn foo() {\n            let b = S { a: 0, b: 0 }.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline into field init",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n        }\n\n        fn foo() {\n            let /*caret*/a = 10;\n            S { a: a };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n        }\n\n        fn foo() {\n            S { a: 10 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline into field shorthand init",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n        }\n\n        fn foo() {\n            let /*caret*/a = 10;\n            S { a };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32,\n        }\n\n        fn foo() {\n            S { a: 10 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline into tuple struct init",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32);\n\n        fn foo() {\n            let /*caret*/a = 10;\n            S { 0: a };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32);\n\n        fn foo() {\n            S { 0: 10 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize binary expression inlined into binary expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let /*caret*/a = 2 - 3;\n            5 - a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            5 - (2 - 3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize binary expression inlined into method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {}\n        }\n\n        impl Foo for i32 {}\n\n        fn foo() {\n            let /*caret*/a = 2 - 3;\n            a.foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {}\n        }\n\n        impl Foo for i32 {}\n\n        fn foo() {\n            (2 - 3).foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize match expression inline into cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            let x/*caret*/ = match true {\n                true => 0,\n                false => 1\n            };\n            x as u64\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            (match true {\n                true => 0,\n                false => 1\n            }) as u64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize block expression inline into cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            let x/*caret*/ = {\n                0\n            };\n            x as u64\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            ({\n                0\n            }) as u64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize loop expression inline into cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            let x/*caret*/ = loop {\n                break 0\n            };\n            x as u64\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> u64 {\n            (loop {\n                break 0\n            }) as u64\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parenthesize while expression inline into cast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x/*caret*/ = while true {\n                break;\n            };\n            x as ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            (while true {\n                break;\n            }) as ();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal inlined into match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let a/*caret*/ = S { a: 0 };\n            let b = match a {\n                S { .. } => {}\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let b = match (S { a: 0 }) {\n                S { .. } => {}\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal inlined into for",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let a/*caret*/ = S { a: 0 };\n            for _ in a {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            for _ in (S { a: 0 }) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal inlined into while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let a/*caret*/ = S { a: 0 };\n            while let S { .. } = a {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            while let S { .. } = (S { a: 0 }) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal inlined into if let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let a/*caret*/ = S { a: 0 };\n            if let S { .. } = a {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            if let S { .. } = (S { a: 0 }) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test range expr field access",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 0..1;\n            let b = a.end;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = (0..1).end;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expression try expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 1 + 2;\n            let b = a?;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = (1 + 2)?;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expression unary operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 1 + 2;\n            let b = &a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = &(1 + 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test binary expression cast operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = 1 + 2;\n            let b = a as usize;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = (1 + 2) as usize;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda call operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a/*caret*/ = || 1;\n            let b = a();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = (|| 1)();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlineValueTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String,\n                       mode: InlineValueMode = InlineValueMode.InlineAllAndRemoveOriginal) {\n        withMockInlineValueMode(mode) {\n            checkEditorAction(before, after, \"Inline\")\n        }\n    }",
+  "private fun checkError(@Language(\"Rust\") code: String, errorMessage: String) {\n        try {\n            checkEditorAction(code, code, \"Inline\")\n            error(\"no error found, expected $errorMessage\")\n        } catch (e: Exception) {\n            assertEquals(errorMessage, e.message)\n        }\n    }"
+ ]
+}

@@ -1,0 +1,1364 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/LocalCargoTomlDependencyVersionCompletionTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "LocalCargoTomlDependencyVersionCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "LocalCargoTomlCompletionTestBase",
+  "CargoTomlCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test complete version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"0.1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete highest by semver version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.0.1"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete sorted by semver versions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "completeBasic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "0.4.7"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.6"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.5"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.4"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.3"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.2"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.1"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.0"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.0-rc.2"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.0-rc.1"
+        },
+        {
+         "kind": "string",
+         "value": "0.4.0-rc"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.17"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.16"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.15"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.14"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.13"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.12"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.11"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.10"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.9"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.8"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.7"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.6"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.5"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.4"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.3"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.2"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.1"
+        },
+        {
+         "kind": "string",
+         "value": "0.3.0"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.11"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.10"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.9"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.8"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.7"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.6"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.5"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.4"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.3"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.2"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.1"
+        },
+        {
+         "kind": "string",
+         "value": "0.2.0"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.6"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.5"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.4"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.3"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.2"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.1"
+        },
+        {
+         "kind": "string",
+         "value": "0.1.0"
+        }
+       ]
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.4"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.3"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.0"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.0"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.5"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.0-rc.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.0"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.2"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.3"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.4"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.3"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.5"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.8"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.6"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.6"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.5"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.11"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.2"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.5"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.16"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.6"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.10"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.4"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.12"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.9"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.10"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.6"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.14"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.4"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.2"
+         },
+         {
+          "kind": "string",
+          "value": "0.1.2"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.17"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.9"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.0-rc.2"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.15"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.7"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.0-rc"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.7"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.3"
+         },
+         {
+          "kind": "string",
+          "value": "0.4.7"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.11"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.8"
+         },
+         {
+          "kind": "string",
+          "value": "0.3.13"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete sorted order minor, major and patch sections",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "completeBasic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "2.1.1"
+        },
+        {
+         "kind": "string",
+         "value": "2.1.0"
+        },
+        {
+         "kind": "string",
+         "value": "2.0.0"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0"
+        }
+       ]
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.1.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.1.1"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete sorted by semver with pre-release sections",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "completeBasic",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "1.0.0"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-rc.1"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-beta.11"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-beta.2"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-beta"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-alpha.beta"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-alpha.1"
+        },
+        {
+         "kind": "string",
+         "value": "1.0.0-alpha"
+        }
+       ]
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0-alpha.1"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-beta"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-beta.2"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-rc.1"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-beta.11"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-alpha"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         },
+         {
+          "kind": "string",
+          "value": "1.0.0-alpha.beta"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without '=' and quotes 1_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without quotes 1_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete without quotes 1_0_0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete inside quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test partial value complete inside quotes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete inside quotes without '='",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test key completion inside inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { vers<caret> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"<caret>\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test key completion with existing value inside inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { vers<caret> = \"1.0\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"<caret>1.0\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty value complete after unclosed quote",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1.0<caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when caret after string literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"\" <caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion when caret after inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"1.0.0\" } <caret>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion for value when caret inside inline table value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = <caret> }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete inside inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"<caret>\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { version = \"1.0<caret>\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete inside inline table when another key exists",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { features = [], version = \"<caret>\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = { features = [], version = \"1.0<caret>\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version with another existing key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        features = []\n        version = \"<caret>\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        features = []\n        version = \"1.0<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version empty key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "version"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        <caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete specific dependency version partial key",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        ver<caret>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo]\n        version = \"<caret>\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "LocalCargoTomlCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

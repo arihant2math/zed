@@ -1,0 +1,550 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/NewCrateVersionAvailableInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "NewCrateVersionAvailableInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCrateInspectionTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "NewCrateVersionAvailableInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test do not warn about missing crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not warn about invalid version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"=2.3.4\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test newer version available",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <weak_warning descr=\"A newer version is available for crate foo1: 2.1.0\">\"1.2.3\"</weak_warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.1.0"
+         },
+         {
+          "kind": "string",
+          "value": "1.2.3"
+         },
+         {
+          "kind": "string",
+          "value": "2.1.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test newer version available with major version 0",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <weak_warning descr=\"A newer version is available for crate foo1: 0.2.0\">\"0.1.1\"</weak_warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "0.1.1"
+         },
+         {
+          "kind": "string",
+          "value": "0.2.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test major version required",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"2\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.1.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.2.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore yanked higher version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"1.2\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate",
+        "args": [
+         {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.0"
+             },
+             {
+              "kind": "literal",
+              "value": false
+             },
+             {
+              "kind": "call",
+              "callee": "emptyList",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "2.0.0"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "emptyList",
+              "args": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore yanked same version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"2.0.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate",
+        "args": [
+         {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "1.2.0"
+             },
+             {
+              "kind": "literal",
+              "value": false
+             },
+             {
+              "kind": "call",
+              "callee": "emptyList",
+              "args": []
+             }
+            ]
+           },
+           {
+            "kind": "call",
+            "callee": "CargoRegistryCrateVersion",
+            "args": [
+             {
+              "kind": "string",
+              "value": "2.0.0"
+             },
+             {
+              "kind": "literal",
+              "value": true
+             },
+             {
+              "kind": "call",
+              "callee": "emptyList",
+              "args": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore pinned version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"=1.2\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore unstable version",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"1.2\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0-beta3"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unstable version required",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"2.0.0-beta3\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0-beta3"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix update to new version inline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Update version to 2.0.0"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = <weak_warning descr=\"A newer version is available for crate foo1: 2.0.0\">\"1.2<caret>\"</weak_warning>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = \"2.0.0\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix update to new version expanded",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFix",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Update version to 2.0.0"
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = { version = <weak_warning descr=\"A newer version is available for crate foo1: 2.0.0\">\"1.2<caret>\"</weak_warning> }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = { version = \"2.0.0\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo1"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1.2.0"
+         },
+         {
+          "kind": "string",
+          "value": "2.0.0"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

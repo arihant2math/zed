@@ -1,0 +1,425 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/RsRealProjectAnalysisTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "RsRealProjectAnalysisTest",
+ "kind": "open class",
+ "base_classes": [
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test analyze rustc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "named",
+         "name": "name",
+         "value": {
+          "kind": "string",
+          "value": "rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "path",
+         "value": {
+          "kind": "string",
+          "value": "rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "repository",
+         "value": {
+          "kind": "string",
+          "value": "https://github.com/rust-lang/rust"
+         }
+        },
+        {
+         "kind": "named",
+         "name": "exclude",
+         "value": {
+          "kind": "call",
+          "callee": "listOf",
+          "args": [
+           {
+            "kind": "string",
+            "value": "src/llvm"
+           },
+           {
+            "kind": "string",
+            "value": "src/llvm-emscripten"
+           },
+           {
+            "kind": "string",
+            "value": "src/binaryen"
+           },
+           {
+            "kind": "string",
+            "value": "src/test"
+           },
+           {
+            "kind": "string",
+            "value": "src/ci"
+           },
+           {
+            "kind": "string",
+            "value": "src/rt"
+           },
+           {
+            "kind": "string",
+            "value": "src/compiler-rt"
+           },
+           {
+            "kind": "string",
+            "value": "src/jemalloc"
+           },
+           {
+            "kind": "string",
+            "value": "build"
+           },
+           {
+            "kind": "string",
+            "value": "tmp"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze Cargo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "cargo"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-lang/cargo"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze mysql_async",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "mysql_async"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/blackbeam/mysql_async"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze tokio",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "tokio"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/tokio-rs/tokio"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze bevy",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bevy"
+        },
+        {
+         "kind": "string",
+         "value": "bevy"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/bevyengine/bevy"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze clap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "clap"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/clap-rs/clap"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze diesel",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "diesel"
+        },
+        {
+         "kind": "string",
+         "value": "diesel"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/diesel-rs/diesel"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze rust_analyzer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "rust-analyzer"
+        },
+        {
+         "kind": "string",
+         "value": "rust-analyzer"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/rust-analyzer/rust-analyzer"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze xi_editor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "xi-editor"
+        },
+        {
+         "kind": "string",
+         "value": "xi-editor/rust"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/xi-editor/xi-editor"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test analyze juniper",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RealProjectInfo",
+       "args": [
+        {
+         "kind": "string",
+         "value": "juniper"
+        },
+        {
+         "kind": "string",
+         "value": "juniper"
+        },
+        {
+         "kind": "string",
+         "value": "https://github.com/graphql-rust/juniper"
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "protected fun doTest(info: RealProjectInfo, failOnFirstFileWithErrors: Boolean = false) {\n        val errorConsumer = if (failOnFirstFileWithErrors) FAIL_FAST else COLLECT_ALL_EXCEPTIONS\n        doTest(info, errorConsumer)\n    }",
+  "protected fun doTest(info: RealProjectInfo, consumer: AnnotationConsumer) {\n        Disposer.register(\n            earlyTestRootDisposable,\n            project.macroExpansionManager.setUnitTestExpansionModeAndDirectory(MacroExpansionScope.ALL, name)\n        )\n        AnnotatorBase.enableAnnotator(RsErrorAnnotator::class.java, testRootDisposable)\n        setUpInspections()\n\n        println(\"Opening the project `${info.name}`\")\n        val base = openRealProject(info) ?: return\n\n        println(\"Collecting files to analyze\")\n\n        val crates = project.getCratesToAnalyze(info)\n        val files = crates.flatMap { getFilesToAnalyze(it) }\n\n        project.defMapService.getOrUpdateIfNeeded(crates.mapNotNull { it.id })\n\n        for ((index, file) in files.withIndex()) {\n            val path = if (VfsUtil.isAncestor(base, file, true)) {\n                file.path.substring(base.path.length + 1)\n            } else {\n                file.path\n            }\n            println(\"Analyzing $index/${files.size} $path\")\n            myFixture.openFileInEditor(file)\n            val infos = myFixture.doHighlighting(HighlightSeverity.ERROR)\n            val text = myFixture.editor.document.text\n            for (highlightInfo in infos) {\n                val position = myFixture.editor.offsetToLogicalPosition(highlightInfo.startOffset)\n                val annotation = Annotation(\n                    path,\n                    // Use 1-based indexing to be compatible with editor UI and `Go to Line/Column` action\n                    position.line + 1,\n                    position.column + 1,\n                    text.substring(highlightInfo.startOffset, highlightInfo.endOffset),\n                    highlightInfo.description,\n                    highlightInfo.inspectionToolId\n                )\n                consumer.consumeAnnotation(annotation)\n            }\n            FileEditorManager.getInstance(project).closeFile(file)\n        }\n        consumer.finish()\n    }",
+  "private fun Project.getCratesToAnalyze(info: RealProjectInfo): List<Crate> {\n        val isStdlib = info.name == STDLIB\n        val crates = crateGraph.topSortedCrates.reversed()\n        return crates.filter {\n            if (!isStdlib && it.origin in listOf(PackageOrigin.STDLIB, PackageOrigin.STDLIB_DEPENDENCY)) return@filter false\n            if (!analyzeDependencies && it.origin != PackageOrigin.WORKSPACE) return@filter false\n            val crateRoot = it.rootModFile ?: return@filter false\n            shouldIndexFile(this, crateRoot)\n        }\n    }",
+  "private fun getFilesToAnalyze(crate: Crate): List<VirtualFile> {\n        val result = mutableListOf<VirtualFile>()\n        fun go(mod: RsMod) {\n            if (mod is RsFile) result += mod.virtualFile\n            mod.childModules.forEach(::go)\n        }\n\n        val crateRoot = crate.rootMod ?: return emptyList()\n        go(crateRoot)\n        return result\n    }",
+  "private fun setUpInspections() {\n        val inspections = InspectionToolRegistrar.getInstance().createTools()\n            .map { it.tool }\n            .filterIsInstance<RsLocalInspectionTool>()\n\n        for (inspection in inspections) {\n            setUpInspection(inspection)\n        }\n\n        myFixture.enableInspections(*inspections.toTypedArray())\n\n        // Make some inspections with \"WARNING\" level to be also included in report\n        val profile = InspectionProjectProfileManager.getInstance(project).currentProfile\n        for (inspection in forciblyEnabledInspections) {\n            profile.getTools(inspection, project).level = HighlightDisplayLevel.ERROR\n        }\n    }",
+  "protected open fun setUpInspection(inspection: RsLocalInspectionTool) {\n        when (inspection) {\n            is RsUnresolvedReferenceInspection -> inspection.ignoreWithoutQuickFix = false\n        }\n    }",
+  "override fun tearDown() {\n        Disposer.dispose(earlyTestRootDisposable)\n        super.tearDown()\n    }"
+ ],
+ "properties": [
+  "private val earlyTestRootDisposable = Disposer.newDisposable()",
+  "private const val STDLIB = \"stdlib\"",
+  "val FAIL_FAST = object : AnnotationConsumer {\n            override fun consumeAnnotation(annotation: Annotation) {\n                error(annotation.toString())\n            }\n            override fun finish() {}\n        }",
+  "val COLLECT_ALL_EXCEPTIONS = object : AnnotationConsumer {\n\n            val annotations = mutableListOf<String>()\n\n            override fun consumeAnnotation(annotation: Annotation) {\n                annotations += annotation.toString()\n            }\n\n            override fun finish() {\n                if (annotations.isNotEmpty()) {\n                    error(\"Error annotations found (${annotations.size}):\\n\\n\" + annotations.joinToString(\"\\n\\n\"))\n                }\n            }\n        }",
+  "private val forciblyEnabledInspections: List<String> = listOf(RsUnusedImportInspection.SHORT_NAME)"
+ ],
+ "other_classes": [
+  {
+   "class": "RsRealProjectAnalysisTest.AnnotationConsumer",
+   "kind": "interface",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "fun consumeAnnotation(annotation: Annotation)",
+    "fun finish()"
+   ]
+  },
+  {
+   "class": "RsRealProjectAnalysisTest.Annotation",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun toString(): String {\n            val suffix = if (inspectionToolId != null) \" by $inspectionToolId\" else \"\"\n            return \"$filePath:$line:$column '$highlightedText' ($error)$suffix\"\n        }"
+   ]
+  }
+ ]
+}

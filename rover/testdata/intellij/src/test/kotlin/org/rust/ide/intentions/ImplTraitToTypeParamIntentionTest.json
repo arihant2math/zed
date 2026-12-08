@@ -1,0 +1,262 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ImplTraitToTypeParamIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ImplTraitToTypeParamIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ImplTraitToTypeParamIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test(arg: impl/*caret*/ Trait) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test<T: Trait>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested inner",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test(arg: impl Trait<impl/*caret*/ Trait>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<T: Trait>(arg: impl Trait<T>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with existing type parameter list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>>(arg: impl/*caret*/ Trait<X>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>, T: Trait<X>>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with existing empty type parameter list",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<>(arg: impl/*caret*/ Trait<X>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<T: Trait<X>>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with existing type parameter list with trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>,>(arg: impl/*caret*/ Trait<X>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>, T: Trait<X>>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with existing const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<const N: usize>(arg: impl/*caret*/ Trait<X>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<T: Trait<X>, const N: usize>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with existing type and const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>, const N: usize>(arg: impl/*caret*/ Trait<X>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test<X: Trait<u32>, T: Trait<X>, const N: usize>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested outer",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "OuterImplTestMark::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test(arg: impl/*caret*/ Trait<impl Trait>) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T>{}\n        fn test(arg: impl Trait<impl Trait>) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test<'a>(arg: impl/*caret*/ Trait + 'a) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test<'a, T: Trait + 'a>(arg: T) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable in return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test() -> impl/*caret*/ Trait {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple with rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test(arg: impl/*caret*/ Trait) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Z\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait{}\n        fn test<Z: Trait>(arg: Z) {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

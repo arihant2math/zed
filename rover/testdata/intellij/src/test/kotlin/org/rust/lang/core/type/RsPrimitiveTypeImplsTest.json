@@ -1,0 +1,246 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsPrimitiveTypeImplsTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsPrimitiveTypeImplsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test Sized types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Sized"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Sized types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE, \"Sized\")"
+  },
+  {
+   "name": "test Clone types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Clone"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Clone types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE, \"Clone\")"
+  },
+  {
+   "name": "test Copy types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Copy"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Copy types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE, \"Copy\")"
+  },
+  {
+   "name": "test Default types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Default"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Default types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE, \"Default\")"
+  },
+  {
+   "name": "test Debug types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "std::fmt::Debug"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Debug types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE, \"std::fmt::Debug\")"
+  },
+  {
+   "name": "test PartialEq types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "PartialEq"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test PartialEq types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE, \"PartialEq\")"
+  },
+  {
+   "name": "test Eq types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Eq"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Eq types`() = doTest(TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE, \"Eq\")"
+  },
+  {
+   "name": "test PartialOrd types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "PartialOrd"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test PartialOrd types`() = doTest(TyInteger.VALUES + TyFloat.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE, \"PartialOrd\")"
+  },
+  {
+   "name": "test Ord types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "Ord"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Ord types`() = doTest(TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyUnit.INSTANCE + TyStr.INSTANCE, \"Ord\")"
+  },
+  {
+   "name": "test Hash types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyStr.INSTANCE"
+      },
+      {
+       "kind": "string",
+       "value": "std::hash::Hash"
+      }
+     ],
+     "defined_in": "RsPrimitiveTypeImplsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Hash types`() = doTest(TyInteger.VALUES + TyBool.INSTANCE + TyChar.INSTANCE + TyStr.INSTANCE, \"std::hash::Hash\")"
+  }
+ ],
+ "helpers": [
+  "private fun doTest(primitiveTypes: List<TyPrimitive>, trait: String) {\n        InlineFile(\"\"\"\n            fn foo<T: $trait>(x: T) {}\n                    //^\n        \"\"\")\n        val typeBounds = findElementInEditor<RsTypeParamBounds>()\n        val traitItems = typeBounds.polyboundList.map {\n            it.bound.traitRef?.path?.reference?.resolve() as? RsTraitItem ?: error(\"Can't find type bounds\")\n        }\n\n        val lookup = ImplLookup.relativeTo(typeBounds)\n        for (type in primitiveTypes) {\n            for (traitItem in traitItems) {\n                check(lookup.canSelect(TraitRef(type, traitItem.withSubst(type)))) {\n                    \"`$type` should implement `${traitItem.name}` trait\"\n                }\n            }\n        }\n    }"
+ ]
+}

@@ -1,0 +1,840 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsImplicitTraitsTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsImplicitTraitsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test primitive types are Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkPrimitiveTypes",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Sized"
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> [i32; 2] { unimplemented!() }\n                  //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Box<[i32]> { unimplemented!() }\n                      //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Box<str> { unimplemented!() }\n                      //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo() -> Box<Foo> { unimplemented!() }\n                       //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum FooBar { Foo, Bar }\n        fn foo() -> FooBar { unimplemented!() }\n                      //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { foo: i32 }\n        fn foo() -> Foo { unimplemented!() }\n                    //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with DST field is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { foo: i32, bar: [i32] }\n        fn foo() -> Box<Foo> { unimplemented!() }\n                       //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32);\n        fn foo() -> Foo { unimplemented!() }\n                    //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with DST field is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, [i32]);\n        fn foo() -> Box<Foo> { unimplemented!() }\n                       //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty struct is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        fn foo() -> Foo { unimplemented!() }\n                    //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> (i32, bool) { unimplemented!() }\n                  //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple with DST field is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> Box<(i32, [i32])> { unimplemented!() }\n                      //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> &i32 { unimplemented!() }\n                  //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> *const u32 { unimplemented!() }\n                   //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter is Sized by default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() -> T { unimplemented!() }\n                     //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with Sized bound is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: Sized>() -> T { unimplemented!() }\n                            //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with qSized bound is not Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T: ?Sized>() -> Box<T> { unimplemented!() }\n                                 //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with qSized bound is not Sized 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>() -> Box<T> where T: ?Sized { unimplemented!() }\n                         //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with Sized bound on impl member function is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl<T: ?Sized> Box<T> {\n            fn foo() -> Box<T> where T: Sized { unimplemented!() }\n        }                 //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type parameter with Sized bound on triat member function is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tra<T: ?Sized> {\n            fn foo() -> T where T: Sized { todo!() }\n        }             //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self is qSized by default",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(self: Self);\n                        //^ !Sized\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self is Sized if trait is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo : Sized {\n            fn foo(self: Self);\n                        //^ Sized\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self is Sized if trait is Sized (vie where clause)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo where Self: Sized {\n            fn foo(self: Self);\n                        //^ Sized\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self is Sized in Sized type impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(self: Self);\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo(self: Self) { unimplemented!() }\n                        //^ Sized\n        }\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RPIT is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo() -> impl Foo { todo!() }\n                  //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test RPIT is not Sized if qSized unbound is present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n        fn foo() -> impl Foo+?Sized { todo!() }\n                  //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with DST field is not Sized with associated type projection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type Item: ?Sized;\n        }\n        struct S<T: Trait> {\n            last: T::Item\n        }\n        struct X;\n        impl Trait for X {\n            type Item = [u8]; // !Sized\n        }\n        type T = S<X>;\n               //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive for generic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X; // Not `Copy`\n        #[derive(Copy, Clone)]\n        struct S<T>(T);\n        type T = S<X>;\n               //^ !Copy\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type projection is Sized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Item;\n        }\n        fn foo<T: Foo>() -> T::Item { todo!() }\n                             //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type projection is not Sized when qSized bound is present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Item: ?Sized;\n        }\n        fn foo<T: Foo>() -> T::Item { todo!() }\n                             //^ !Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple of 'Copy' types is 'Copy'",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = ((), ());\n               //^ Copy\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple of not 'Copy' types is not 'Copy'",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        type T = (i32, X);\n               //^ !Copy\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid self-containing struct 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            field: Self\n        }\n        type T = S;\n               //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid self-containing struct 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Rc<T>(T);\n        struct S {\n            field: Rc<Self>\n        }\n        type T = S;\n               //^ Sized\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize array to slice",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.UnsizeArrayToSlice::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [i32; 2];\n               //^ Unsize<[i32]>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unsize array to slice if element types mismatch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [i32; 2];\n               //^ !Unsize<[u8]>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct to trait object",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.UnsizeToTraitObject::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait Foo {}\n        impl Foo for S {}\n        type T = S;\n               //^ Unsize<dyn Foo>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize tuple with unsize last field",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.UnsizeTuple::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = (i32, [i32; 2]);\n               //^ Unsize<(i32, [i32])>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unsize tuple with different size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = (i32, i32, [i32; 2]);\n               //^ !Unsize<(i32, [i32])>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unsize tuple with different types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = (i32, [i32; 2]);\n               //^ !Unsize<(u8, [i32])>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsize struct with unsize last field",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.UnsizeStruct::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T: ?Sized> {\n            head: i32,\n            tail: T,\n        }\n        type T = S<[i32; 2]>;\n               //^ Unsize<S<[i32]>>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unsize struct with different types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<H, T: ?Sized> {\n            head: H,\n            tail: T,\n        }\n        type T = S<i32, [i32; 2]>;\n               //^ !Unsize<u32, S<[i32]>>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't unsize struct with multiple fields affected",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T: ?Sized> {\n            head: T,\n            tail: T,\n        }\n        type T = S<[i32; 2]>;\n               //^ !Unsize<S<[i32]>>\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a type is automatically Sync",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type T = S;\n               //^ Sync\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test a type is not Sync if a negative impl present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl !Sync for S {}\n        type T = S;\n               //^ !Sync\n    "
+      }
+     ],
+     "defined_in": "RsImplicitTraitsTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkPrimitiveTypes(traitName: String) {\n        val allIntegers = TyInteger.VALUES.toTypedArray()\n        val allFloats = TyFloat.VALUES.toTypedArray()\n        for (ty in listOf(TyBool, TyChar, TyUnit, TyNever, *allIntegers, *allFloats)) {\n            doTest(\"\"\"\n                fn foo() -> $ty { unimplemented!() }\n                          //^ $traitName\n            \"\"\")\n        }\n    }",
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        val fullTestCode = \"\"\"\n            #[lang = \"sized\"]  pub trait Sized {}\n            #[lang = \"copy\"]   pub trait Copy {}\n            #[lang = \"unsize\"] pub trait Unsize<T: ?Sized> {}\n            #[lang = \"sync\"]   pub unsafe auto trait Sync {}\n\n            $code\n        \"\"\"\n\n        InlineFile(fullTestCode)\n\n        val (typeRef, data) = findElementAndDataInEditor<RsTypeReference>()\n        val (traitName, mustHaveImpl) = if (data.startsWith('!')) {\n            data.drop(1) to false\n        } else {\n            data to true\n        }\n\n        val lookup = ImplLookup.relativeTo(typeRef)\n        val traitPath = RsCodeFragmentFactory(project).createPath(traitName, myFixture.file as RsFile, TYPE, TYPES)\n            ?: error(\"Cannot parse path `$traitName`\")\n        val trait = traitPath.reference?.advancedResolve()?.downcast<RsTraitItem>()\n            ?: error(\"Cannot resolve path `traitName` to a trait\")\n        val hasImpl = lookup.canSelect(TraitRef(typeRef.rawType, trait))\n\n        check(mustHaveImpl == hasImpl) {\n            if (mustHaveImpl) {\n                \"The trait `$traitName` must be implemented for the type `${typeRef.rawType}`, but it actually doesn't\"\n            } else {\n                \"The trait `$traitName` must NOT be implemented for the type `${typeRef.rawType}`, but it is actually implemented\"\n            }\n        }\n    }"
+ ]
+}

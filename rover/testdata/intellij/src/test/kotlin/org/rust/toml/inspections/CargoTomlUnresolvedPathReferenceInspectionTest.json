@@ -1,0 +1,304 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/CargoTomlUnresolvedPathReferenceInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "CargoTomlUnresolvedPathReferenceInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "TomlUnresolvedReferenceInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test build script found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        fn main() {}\n\n        //- foo.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [package]\n        name = \"example\"\n        build = \"foo.rs\"/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build script not found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        fn main() {}\n\n        //- Cargo.toml\n        [package]\n        name = \"example\"\n        build = \"<warning descr=\"Cannot resolve file 'foo.rs'\">foo.rs</warning>\"/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test build script directory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n        fn main() {}\n\n        //- bar/foo.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [package]\n        name = \"example\"\n        build = \"bar\"/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test workspace member found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/Cargo.toml\n        [package]\n        name = \"foo\"\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo\"/*caret*/\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test workspace member not found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"<warning descr=\"Cannot resolve file 'foo'\">foo</warning>\"/*caret*/\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test workspace member file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo.rs\"/*caret*/\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency member found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/Cargo.toml\n        [package]\n        name = \"foo\"\n\n        //- Cargo.toml\n        [dependencies]\n        foo = { path = \"foo\" }/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency member not found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- Cargo.toml\n        [dependencies]\n        foo = { path = \"<warning descr=\"Cannot resolve file 'foo'\">foo</warning>\" }/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency member file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [dependencies]\n        foo = { path = \"foo.rs\" }/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard inside path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/Cargo.toml\n        [package]\n        name = \"foo\"\n\n        //- Cargo.toml\n        [dependencies]\n        foo = { path = \"foo/<warning descr=\"Cannot resolve directory '*'\">*</warning>/<warning descr=\"Cannot resolve file 'main.rs'\">main.rs</warning>\" }/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard inside workspace members path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo/*/bar.rs\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple wildcards",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo/*/*/bar.rs\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard inside workspace default members path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        default-members = [\n            \"foo/*/bar.rs\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test question mark wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo/?/bar.rs\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test brackets wildcard",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        members = [\n            \"foo/[a-z]/bar.rs\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard inside workspace exclude path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- foo/bar.rs\n        fn foo() {}\n\n        //- Cargo.toml\n        [workspace]\n        exclude = [\n            \"foo/<warning descr=\"Cannot resolve directory '*'\">*</warning>/<warning descr=\"Cannot resolve file 'bar.rs'\">bar.rs</warning>\"/*caret*/,\n        ]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

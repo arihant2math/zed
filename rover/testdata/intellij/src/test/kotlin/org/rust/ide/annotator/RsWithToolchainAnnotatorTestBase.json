@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsWithToolchainAnnotatorTestBase.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsWithToolchainAnnotatorTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainAnnotationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun createAnnotationFixture(): RsAnnotationTestFixture<C> =\n        RsAnnotationTestFixture(this, myFixture, annotatorClasses = listOf(annotatorClass))"
+ ]
+}

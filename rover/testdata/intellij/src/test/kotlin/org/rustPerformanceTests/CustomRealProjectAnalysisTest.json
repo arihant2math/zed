@@ -1,0 +1,76 @@
+{
+ "file": "src/test/kotlin/org/rustPerformanceTests/CustomRealProjectAnalysisTest.kt",
+ "package": "org.rustPerformanceTests",
+ "class": "CustomRealProjectAnalysisTest",
+ "kind": "class",
+ "base_classes": [
+  "RsRealProjectAnalysisTest",
+  "RsRealProjectTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "analyzeDependencies"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "code",
+       "text": "info"
+      },
+      {
+       "kind": "code",
+       "text": "consumer"
+      }
+     ],
+     "defined_in": "RsRealProjectAnalysisTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() {\n        val consumer = JsonConsumer(info)\n        doTest(info, consumer)\n    }"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{0}\")\n        @JvmStatic\n        fun data(): Collection<Array<Any>> {\n            val projectsStr = System.getenv(\"PROJECTS\") ?: error(\"Can't find `PROJECTS` env variable\")\n            val projects = JsonMapper().registerKotlinModule().readValue<List<RealProjectInfo>>(projectsStr)\n            val analyzeDependencies = System.getenv(\"ANALYZE_DEPENDENCIES\").toBooleanStrict()\n            return projects.map { arrayOf(it.name, it, analyzeDependencies) }\n        }"
+ ],
+ "other_classes": [
+  {
+   "class": "CustomRealProjectAnalysisTest.JsonConsumer",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun consumeAnnotation(annotation: Annotation) {\n            annotations += annotation\n        }",
+    "override fun finish() {\n            val testDir = File(\"regressions\")\n            testDir.mkdirs()\n            val resultSuffix = System.getenv(\"RESULT_SUFFIX\").orEmpty()\n            JsonMapper().writerWithDefaultPrettyPrinter()\n                .writeValue(File(testDir, \"${info.name}$resultSuffix.json\"), annotations.sortedWith(\n                    Comparator.comparing(Annotation::filePath)\n                        .thenComparingInt(Annotation::line)\n                        .thenComparingInt(Annotation::column)\n                ))\n        }"
+   ],
+   "properties": [
+    "private val annotations = mutableListOf<Annotation>()"
+   ]
+  }
+ ]
+}

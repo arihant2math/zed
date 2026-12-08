@@ -1,0 +1,174 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/typecheck/ChangeReprAttributeFixTest.kt",
+ "package": "org.rust.ide.inspections.typecheck",
+ "class": "ChangeReprAttributeFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsTypeCheckInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test add repr on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(u16)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            FooVariant = <error>1u16/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u16)]\n        enum Foo {\n            FooVariant = 1u16\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change repr on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(u16)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u8)]\n        enum Foo {\n            FooVariant = <error>1u16/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[repr(u16)]\n        enum Foo {\n            FooVariant = 1u16\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change cfg_attr repr on enum",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(u16)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, repr(u8))]\n        enum Foo {\n            FooVariant = <error>1u16/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, repr(u16))]\n        enum Foo {\n            FooVariant = 1u16\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test aliased types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(u8)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        type A = u8;\n\n        enum Foo {\n            FooVariant = <error>1 as A/*caret*/</error>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        type A = u8;\n\n        #[repr(u8)]\n        enum Foo {\n            FooVariant = 1 as A\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't offer the fix for non-integral types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(char)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            FooVariant = <error>'a'/*caret*/</error>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't offer the fix for nested expressions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change representation of enum `Foo` to `#[repr(u8)]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            FooVariant = {\n                let x: isize = <error>1u8/*caret*/</error>;\n                2\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

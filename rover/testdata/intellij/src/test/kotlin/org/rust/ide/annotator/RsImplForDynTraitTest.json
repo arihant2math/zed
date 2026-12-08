@@ -1,0 +1,192 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsImplForDynTraitTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsImplForDynTraitTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0785 error when impl for dyn auto trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait AutoTrait {}\n\n        impl <error descr=\"Cannot define inherent `impl` for a dyn auto trait [E0785]\">dyn AutoTrait</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0785 no error when impl for dyn trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        impl dyn Trait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0785 error when impl for dyn multiple auto traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait Foo {}\n        auto trait Bar {}\n\n        impl <error descr=\"Cannot define inherent `impl` for a dyn auto trait [E0785]\">dyn Foo + Bar</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0785 no error when impl for dyn multiple auto traits and one regular trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait Foo {}\n        auto trait Bar {}\n        trait Baz {}\n\n        impl dyn Foo + Bar + Baz {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0785 no error when impl for dyn multiple auto traits and multiple regular traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait Foo {}\n        auto trait Bar {}\n        trait Baz {}\n        trait Zab {}\n\n        impl dyn Foo + Bar + Baz + /*error descr=\"Only auto traits can be used as additional traits in a trait object [E0225]\"*/Zab/*error**/ {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0785 no error when impl trait for dyn auto trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait Foo {}\n        trait Bar {}\n\n        impl Bar for dyn Foo {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0785 when one trait is unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait AutoTrait {}\n\n        impl dyn Unresolved + AutoTrait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0785 when one trait is unresolved and the type is in parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait AutoTrait {}\n\n        impl dyn Unresolved + AutoTrait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0785 when one trait is unresolved through a type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait AutoTrait {}\n        type AliasedTrait = dyn Unresolved + AutoTrait;\n        impl AliasedTrait {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0785 in impl for non-normalized associated type projection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        auto trait AutoTrait {}\n        trait Foo {\n            type Item;\n        }\n        struct S;\n        impl Foo for S {\n            type Item = dyn AutoTrait;\n        }\n\n        impl <error descr=\"Can impl only `struct`s, `enum`s, `union`s and trait objects [E0118]\"><S as Foo>::Item</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

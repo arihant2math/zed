@@ -1,0 +1,463 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsIncludeMacroResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsIncludeMacroResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve struct to included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo.rs\");\n        fn main() {\n            println(\"{:?}\", Foo);\n                           //^ foo.rs\n        }\n    //- foo.rs\n        #[derive(Debug)]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve method to included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo.rs\");\n        fn main() {\n            Foo.foo();\n                //^ foo.rs\n        }\n    //- foo.rs\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve function from included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"foo.rs\");\n        fn bar() {}\n    //- foo.rs\n        pub fn foo() {\n            bar();\n           //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve method from included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"foo.rs\");\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }\n    //- foo.rs\n        pub fn foo() {\n            Bar.bar();\n               //^ lib.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve to correct included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo/baz.rs\");\n\n        fn foo(f: Foo) {}\n                 //^ foo/baz.rs\n    //- lib.rs\n        include!(\"bar/baz.rs\");\n    //- foo/baz.rs\n        struct Foo;\n    //- bar/baz.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include in inline module 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo {\n            include!(\"bar.rs\");\n        }\n        fn foo(f: foo::Foo) {}\n                      //^ bar.rs\n    //- foo/bar.rs\n        pub struct Foo;\n    //- bar.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include in inline module 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        mod foo {\n            struct Foo;\n            include!(\"bar.rs\");\n        }\n    //- bar.rs\n        fn bar(x: Foo) {}\n                  //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include in function local module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkResolve(\"\"\"\n    //- lib.rs\n        fn foo() {\n            mod foo {\n                include!(\"bar.rs\");\n            }\n            foo::Foo;\n                //^ bar.rs\n        }\n    //- bar.rs\n        struct Foo;\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test include in function local module`() = expect<IllegalStateException> {\n    checkResolve(\"\"\"\n    //- lib.rs\n        fn foo() {\n            mod foo {\n                include!(\"bar.rs\");\n            }\n            foo::Foo;\n                //^ bar.rs\n        }\n    //- bar.rs\n        struct Foo;\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test include file in included file 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"foo.rs\");\n        fn foo(x: Foo) {}\n                 //^ bar.rs\n    //- foo.rs\n        include!(\"bar.rs\");\n    //- bar.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include file in included file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"foo.rs\");\n        struct Foo;\n    //- foo.rs\n        include!(\"bar.rs\");\n    //- bar.rs\n        fn foo(x: Foo) {}\n                //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include file in included file 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"inner/foo.rs\");\n        fn foo(x: Foo) {}\n                //^ inner/bar.rs\n    //- inner/foo.rs\n        include!(\"bar.rs\");\n    //- inner/bar.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include file in included file in included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"foo.rs\");\n        fn foo(x: Foo) {}\n                 //^ baz.rs\n    //- foo.rs\n        mod aaa {}\n        include!(\"bar.rs\");\n    //- bar.rs\n        mod bbb {}\n        mod ccc {}\n        include!(\"baz.rs\");\n    //- baz.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl in included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"inner/foo.rs\");\n        fn foo(x: bar::Struct) {}\n                     //^ inner/bar.rs\n    //- inner/foo.rs\n        mod bar;\n    //- inner/bar.rs\n        pub struct Struct;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include macro in macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        macro_rules! generate_include {\n            ($ package: tt) => {\n                include!($ package);\n            };\n        }\n        generate_include!(\"bar.rs\");\n        pub struct Foo;\n    //- bar.rs\n        pub fn foo(x: Foo) {}\n                    //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include macro in macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        macro_rules! generate_include {\n            ($ package: tt) => {\n                include!($ package);\n            };\n        }\n        generate_include!(\"bar.rs\");\n        pub fn foo(x: Foo) {}\n                     //^ bar.rs\n    //- bar.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test include macro in macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        macro_rules! generate_include {\n            ($ package: tt) => {\n                include!($ package);\n            };\n        }\n        macro_rules! generate_generate_include {\n            ($ mod: ident, $ package: tt) => {\n                pub mod $ mod {\n                    generate_include!($ package);\n                }\n            };\n        }\n        generate_generate_include!(bar, \"bar.rs\");\n        pub fn foo(x: bar::Foo) {}\n                          //^ bar.rs\n    //- bar.rs\n        pub struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call in included file 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! foo {\n            () => {};\n        }\n        include!(\"foo.rs\");\n    //- foo.rs\n        foo!();\n        //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro call in included file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        macro_rules! gen_use {\n            () => { use inner::func; };\n        }\n\n        mod inner {\n            pub fn func() {}\n        }        //X\n        include!(\"foo.rs\");\n\n        fn main() {\n            func();\n        } //^ main.rs\n    //- foo.rs\n        gen_use!();\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro def in included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo.rs\");\n        mod other {\n            foo!();\n        } //^ foo.rs\n    //- foo.rs\n        macro_rules! foo { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test concat in include 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            include!(concat!(\"foo.rs\"));\n            fn main() {\n                Foo.foo();\n                    //^ foo.rs\n            }\n        //- foo.rs\n            struct Foo;\n            impl Foo {\n                fn foo(&self) {}\n            }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test concat in include 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            include!(concat!(\"bar/foo.rs\"));\n            fn bar() {}\n        //- bar/foo.rs\n            fn foo() {\n                bar();\n            }  //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test concat in include 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- main.rs\n            include!(concat!(\"bar\", \"/foo.rs\"));\n            fn main() {\n                Foo.foo();\n                    //^ bar/foo.rs\n            }\n        //- bar/foo.rs\n            struct Foo;\n            impl Foo {\n                fn foo(&self) {}\n            }\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive concat in include",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- lib.rs\n            include!(concat!(concat!(\"bar\"), \"/foo.rs\"));\n            fn bar() {}\n        //- bar/foo.rs\n            fn foo() {\n                bar();\n            }  //^ lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn include",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        std::include!(\"foo.rs\");\n        fn main() {\n            println(\"{:?}\", Foo);\n                           //^ foo.rs\n        }\n    //- foo.rs\n        #[derive(Debug)]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn include and concat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        std::include!(std::concat!(\"bar\", \"/foo.rs\"));\n        fn main() {\n            println(\"{:?}\", Foo);\n                           //^ bar/foo.rs\n        }\n    //- bar/foo.rs\n        #[derive(Debug)]\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test illegal included file path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        include!(\"inner/fo<>\\0.rs\");\n        type T = Foo;\n               //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsIncludeMacroResolveTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkResolve(@Language(\"Rust\") code: String) {\n        stubOnlyResolve(code) { element -> element.containingFile.virtualFile }\n    }"
+ ]
+}

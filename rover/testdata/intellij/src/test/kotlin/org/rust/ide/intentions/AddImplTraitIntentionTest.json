@@ -1,0 +1,349 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/AddImplTraitIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "AddImplTraitIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "AddImplTraitIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test empty trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n\n        struct S;\n\n        impl Foo/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore method with default implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {}\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) {}\n        }\n\n        struct S;\n\n        impl Foo/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self);\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self);\n        }\n\n        struct S;\n\n        impl Foo for S {\n            fn foo(&self) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            const FOO: u32;\n        }\n\n        struct S;\n\n        impl Foo for S { const FOO: u32 = <selection>0</selection>; }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Type;\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Type;\n        }\n\n        struct S;\n\n        impl Foo for S { type Type = (); }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with multiple items",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Type;\n\n            const FOO: u32;\n\n            fn foo(&self);\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Type;\n\n            const FOO: u32;\n\n            fn foo(&self);\n        }\n\n        struct S;\n\n        impl Foo for S {\n            type Type = <selection>()</selection>;\n            const FOO: u32 = 0;\n\n            fn foo(&self) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with method and 1 type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {\n            fn foo(&self) -> T;\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\ti32\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T> {\n            fn foo(&self) -> T;\n        }\n\n        struct S;\n\n        impl Foo<i32/*caret*/> for S {\n            fn foo(&self) -> i32 {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with 1 const parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<const N: usize> {\n            fn foo(&self) -> [i32; N];\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t1\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<const N: usize> {\n            fn foo(&self) -> [i32; N];\n        }\n\n        struct S;\n\n        impl Foo<1/*caret*/> for S {\n            fn foo(&self) -> [i32; 1] {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait with method and 2 generic parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<A, const N: usize> {\n            fn foo(&self) -> [A; N];\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\ti32\t1\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<A, const N: usize> {\n            fn foo(&self) -> [A; N];\n        }\n\n        struct S;\n\n        impl Foo<i32, 1/*caret*/> for S {\n            fn foo(&self) -> [i32; 1] {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) -> u32;\n        }\n\n        struct S<'a, R, T>(R, &'a T)/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) -> u32;\n        }\n\n        struct S<'a, R, T>(R, &'a T);\n\n        impl<'a, R, T> Foo for S<'a, R, T> {\n            fn foo(&self) -> u32 {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct with where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) -> u32;\n        }\n\n        struct S<'a, R, T>(R, &'a T) where R: Foo/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self) -> u32;\n        }\n\n        struct S<'a, R, T>(R, &'a T) where R: Foo;\n\n        impl<'a, R, T> Foo for S<'a, R, T> where R: Foo {\n            fn foo(&self) -> u32 {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import trait from module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                fn foo(&self) -> u32;\n            }\n        }\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::foo::Foo;\n\n        mod foo {\n            pub trait Foo {\n                fn foo(&self) -> u32;\n            }\n        }\n\n        struct S;\n\n        impl Foo for S {\n            fn foo(&self) -> u32 {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid trait name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTestWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        struct S/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        struct S;\n\n        impl Foo/*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val previewExpected: Boolean get() = false"
+ ]
+}

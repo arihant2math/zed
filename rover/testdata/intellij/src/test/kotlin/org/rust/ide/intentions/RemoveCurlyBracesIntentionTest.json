@@ -1,0 +1,181 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/RemoveCurlyBracesIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "RemoveCurlyBracesIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RemoveCurlyBracesIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable on groups with more than one element",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::{f/*caret*/oo, bar};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable on speck without a group",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::f/*caret*/oo;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::{m/*caret*/em};"
+      },
+      {
+       "kind": "string",
+       "value": "use std::m/*caret*/em;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces longer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use foo::bar::/*caret*/baz::{qux};"
+      },
+      {
+       "kind": "string",
+       "value": "use foo::bar::/*caret*/baz::qux;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use std::{mem as mem/*caret*/ory};"
+      },
+      {
+       "kind": "string",
+       "value": "use std::mem as mem/*caret*/ory;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove curly braces extra",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "#[macro_use] pub use /*comment*/ std::{me/*caret*/m};"
+      },
+      {
+       "kind": "string",
+       "value": "#[macro_use] pub use /*comment*/ std::me/*caret*/m;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nested",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use foo::{bar::{baz/*caret*/}};"
+      },
+      {
+       "kind": "string",
+       "value": "use foo::{bar::baz/*caret*/};"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "use foo::{bar::baz/*caret*/};"
+      },
+      {
+       "kind": "string",
+       "value": "use foo::bar::baz/*caret*/;"
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

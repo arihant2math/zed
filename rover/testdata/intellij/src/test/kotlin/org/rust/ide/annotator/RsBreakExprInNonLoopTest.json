@@ -1,0 +1,124 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsBreakExprInNonLoopTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsBreakExprInNonLoopTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSyntaxErrorsAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0571 loop break value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            'while_loop: while true {\n                <error descr=\"`break` with value from a `while` loop [E0571]\">break ()</error>;\n                loop {\n                    <error descr=\"`break` with value from a `while` loop [E0571]\">break 'while_loop 123</error>;\n                };\n            }\n\n            while let Some(_) = Some(()) {\n                if <error descr=\"`break` with value from a `while` loop [E0571]\">break ()</error> {\n                }\n            }\n\n            while let Some(_) = Some(()) {\n                <error descr=\"`break` with value from a `while` loop [E0571]\">break None</error>;\n            }\n\n            'while_let_loop: while let Some(_) = Some(()) {\n                loop {\n                    <error descr=\"`break` with value from a `while` loop [E0571]\">break 'while_let_loop \"nope\"</error>;\n                };\n            }\n\n            for _ in &[1,2,3] {\n                <error descr=\"`break` with value from a `for` loop [E0571]\">break ()</error>;\n                <error descr=\"`break` with value from a `for` loop [E0571]\">break [()]</error>;\n            }\n\n            'for_loop: for _ in &[1,2,3] {\n                loop {\n                    break Some(3);\n                    <error descr=\"`break` with value from a `for` loop [E0571]\">break 'for_loop Some(17)</error>;\n                };\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0571 labeled block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 0..1 {\n                let a = 'block: {\n                    if true != false { break 'block 1; } // OK\n                    0\n                };\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0571 return label not found",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            for i in 0..1 {\n                break 'foobar 1; // E0426, no E0571 since label wasn't found\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0571 nested break",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for i in 0..1 {\n                fn bar() {\n                    // E0268, no E0571 error since `break` is not connected to any loop-like block\n                    break 2\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0571 break with only label in condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            fn f2() {\n                'foo: while break 'foo {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0571 break with only label in condition and block inside while",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            'foo: while true {\n                <error descr=\"`break` with value from a `while` loop [E0571]\">break 'foo {}</error>;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

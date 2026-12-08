@@ -1,0 +1,312 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/inspections/CrateNotFoundInspectionTest.kt",
+ "package": "org.rust.toml.inspections",
+ "class": "CrateNotFoundInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTomlCrateInspectionTestBase",
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "CrateNotFoundInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test missing crate in dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <warning descr=\"Crate foo not found\">foo</warning> = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing crate in dev-dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dev-dependencies]\n        <warning descr=\"Crate foo not found\">foo</warning> = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing crate complex dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [x86.dependencies]\n        <warning descr=\"Crate foo not found\">foo</warning> = \"1\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing crate in specific dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.<warning descr=\"Crate foo not found\">foo</warning>]\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test existing crate in dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo = \"1\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple missing crates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <warning descr=\"Crate foo1 not found\">foo1</warning> = \"1\"\n        foo = \"1\"\n        <warning descr=\"Crate foo2 not found\">foo2</warning> = \"2\"\n        bar = \"1\"\n        <warning descr=\"Crate bar1 not found\">bar1</warning> = \"1\"\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "bar"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dependency inline table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        <warning descr=\"Crate foo1 not found\">foo1</warning> = { version = \"1\" }\n        foo = { version = \"1\" }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not check dependencies with local, custom, git property",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = { version = \"1\", git = \"https://foo.bar\" }\n        foo2 = { version = \"1\", path = \"../foo/bar\" }\n        foo3 = { version = \"1\", registry = \"foo\" }\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not check specific dependency with local, custom, git property",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo1]\n        version = \"1\"\n        git = \"https://foo.bar\"\n\n        [dependencies.foo2]\n        version = \"1\"\n        path = \"../foo/bar\"\n\n        [dependencies.foo3]\n        version = \"1\"\n        registry = \"foo\"\n    "
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test renamed package inline",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies]\n        foo1 = { version = \"1\", package = \"foo\" }\n        foo2 = { version = \"1\", package = <warning descr=\"Crate bar not found\">\"bar\"</warning> }\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test renamed package table",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        [dependencies.foo1]\n        package = \"foo\"\n\n        [dependencies.foo2]\n        package = <warning descr=\"Crate bar not found\">\"bar\"</warning>\n    "
+      },
+      {
+       "kind": "pair",
+       "first": {
+        "kind": "string",
+        "value": "foo"
+       },
+       "second": {
+        "kind": "call",
+        "callee": "CargoRegistryCrate.of",
+        "args": [
+         {
+          "kind": "string",
+          "value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "CargoTomlCrateInspectionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

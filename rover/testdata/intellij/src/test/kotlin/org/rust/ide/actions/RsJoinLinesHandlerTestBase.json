@@ -1,0 +1,16 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/RsJoinLinesHandlerTestBase.kt",
+ "package": "org.rust.ide.actions",
+ "class": "RsJoinLinesHandlerTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTestRaw(before: String, after: String) {\n        checkEditorAction(before, after, IdeActions.ACTION_EDITOR_JOIN_LINES, false)\n    }",
+  "protected fun doTest(\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = doTestRaw(before.trimIndent(), after.trimIndent())"
+ ]
+}

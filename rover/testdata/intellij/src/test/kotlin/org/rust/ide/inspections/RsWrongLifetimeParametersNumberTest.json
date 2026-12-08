@@ -1,0 +1,175 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsWrongLifetimeParametersNumberTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsWrongLifetimeParametersNumberInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsWrongLifetimeParametersNumberInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0106 missing lifetime in struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a> {\n            a: &'a str,\n            b: (bool, (u8, &'a f64)),\n            c: Option<Box<&'a u32>>,\n            f: &'a Fn (&u32) -> &u32,\n        }\n        struct Bar<'a> {\n            a: <error descr=\"Missing lifetime specifier [E0106]\">&</error>str,\n            b: (bool, (u8, <error>&</error>f64)),\n            c: Result<Box<<error>&</error>u32>, u8>,\n            f: <error>&</error>Fn (&u32) -> &u32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in tuple struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<'a> (\n            &'a str,\n            (bool, (u8, &'a f64)),\n            &'a Fn (&u32) -> &u32);\n        struct Bar<'a> (\n            <error descr=\"Missing lifetime specifier [E0106]\">&</error>str,\n            (bool, (u8, <error>&</error>f64)),\n            <error>&</error>Fn (&u32) -> &u32);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo<'a> {\n            A(&'a str),\n            B(bool, (u8, &'a f64)),\n            F(&'a Fn (&u32) -> &u32),\n        }\n        enum Bar<'a> {\n            A(<error descr=\"Missing lifetime specifier [E0106]\">&</error>str),\n            B(bool, (u8, <error>&</error>f64)),\n            F(<error>&</error>Fn (&u32) -> &u32),\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Str = &'static str;\n        type Foo<'a> = &'a Fn (&u32) -> &u32;\n\n        type U32 = <error descr=\"Missing lifetime specifier [E0106]\">&</error>u32;\n        type Tuple = (bool, (u8, <error>&</error>f64));\n        type Func = <error>&</error>Fn (&u32) -> &u32;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime ignores raw pointers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            raw: *const i32   // Must not be highlighted\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in base types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo1<'a>(&'a str);\n        struct Foo2<'a, 'b> { a: &'a u32, b: &'b str }\n\n        type Err1 = <error descr=\"Missing lifetime specifier [E0106]\">Foo1</error>;\n        struct Err2<'a> { a: <error>Foo2<></error> }\n        enum Err3<'d> { A(&'d Box<<error>Foo1</error>> ) }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in associated constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait TErr {\n            const C: <error descr=\"Missing lifetime specifier [E0106]\">&</error>str;\n        }\n\n        struct SErr;\n        impl SErr {\n            const C: <error descr=\"Missing lifetime specifier [E0106]\">&</error>str = \"foo\";\n        }\n\n        enum EErr {}\n        impl EErr {\n            const C: <error descr=\"Missing lifetime specifier [E0106]\">&</error>str = \"foo\";\n        }\n\n        // There should be no error for non-associated constant.\n        const C: &str = \"foo\";\n\n        // These should have no errors since they declare a lifetime.\n        trait TOk<'a> {\n            const C: &'a str;\n        }\n\n        struct SOk;\n        impl <'a> SOk {\n            const C: &'a str = \"foo\";\n        }\n\n        enum EOk {}\n        impl <'a> EOk {\n            const C: &'a str = \"foo\";\n        }\n\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0106 missing lifetime in function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func1() {}\n        fn func2(a: &i32) -> &i32 { unimplemented!() }\n        fn func3(a: &i32, b: &i32) {}\n        fn func4() -> fn(&i32) { |_| {} }\n        fn func5() -> impl Fn(&i32) { |_| {} }\n\n        fn func6() -> /*error descr=\"Missing lifetime specifier [E0106]\"*/&/*error**/i32 { unimplemented!() }\n        fn func7(a: &i32, b: &i32) -> /*error descr=\"Missing lifetime specifier [E0106]\"*/&/*error**/i32 { unimplemented!() }\n\n        struct Foo {}\n        impl Foo {\n            fn method1(&self, a: &i32, b: &i32) -> &i32 { &0 }\n            fn method2(self: &Self, a: &i32, b: &i32) -> &i32 { &0 }\n            fn method3(self: Box<&Self>, a: &i32, b: &i32) -> &i32 { &0 }\n\n            fn method4(self, a: &i32, b: &i32) -> /*error descr=\"Missing lifetime specifier [E0106]\"*/&/*error**/i32 { &0 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0107 wrong number of lifetime parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo0;\n        struct Foo1<'a>(&'a str);\n        struct Foo2<'a, 'b> { a: &'a u32, b: &'b str }\n\n        struct Ok<'a> { a: Foo0, b: Foo1<'a>, c: Foo2<'a, 'a> }\n\n        struct Err<'a, 'b, 'c> {\n            a: <error descr=\"Wrong number of lifetime arguments: expected 0, found 2 [E0107]\">Foo0<'a, 'b></error>,\n            b: <error descr=\"Wrong number of lifetime arguments: expected 1, found 3 [E0107]\">Foo1<'a, 'b, 'c></error>,\n            c: <error descr=\"Wrong number of lifetime arguments: expected 2, found 1 [E0107]\">Foo2<'a></error>,\n        }\n        type TErr<'a> = <error descr=\"Wrong number of lifetime arguments: expected 2, found 1 [E0107]\">Foo2<'a></error>;\n        enum EErr<'a> { E(Box<<error descr=\"Wrong number of lifetime arguments: expected 1, found 2 [E0107]\">Foo1<'a, 'a></error>>) }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

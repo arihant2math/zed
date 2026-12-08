@@ -1,0 +1,155 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/RustProjectSettingsServiceTest.kt",
+ "package": "org.rust.cargo.project",
+ "class": "RustProjectSettingsServiceTest",
+ "kind": "class",
+ "base_classes": [
+  "RsProjectSettingsServiceTestBase",
+  "LightPlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test serialization",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "service.loadStateAndCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        "
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RsLocalToolchain",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "Paths.get",
+         "args": [
+          {
+           "kind": "string",
+           "value": "/"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "code",
+       "text": "service.toolchain"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "service.autoUpdateEnabled"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/stdlib"
+      },
+      {
+       "kind": "code",
+       "text": "service.explicitPathToStdlib"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "service.compileAllTargets"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      },
+      {
+       "kind": "code",
+       "text": "service.useOffline"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionEngine.DISABLED"
+      },
+      {
+       "kind": "code",
+       "text": "service.macroExpansionEngine"
+      }
+     ]
+    },
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "literal",
+       "value": false
+      },
+      {
+       "kind": "code",
+       "text": "service.doctestInjectionEnabled"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test serialization`() {\n        val service = RustProjectSettingsService(project)\n        service.loadStateAndCheck(\"\"\"\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        \"\"\")\n        assertEquals(RsLocalToolchain(Paths.get(\"/\")), service.toolchain)\n        assertEquals(false, service.autoUpdateEnabled)\n        assertEquals(\"/stdlib\", service.explicitPathToStdlib)\n        assertEquals(false, service.compileAllTargets)\n        assertEquals(true, service.useOffline)\n        assertEquals(MacroExpansionEngine.DISABLED, service.macroExpansionEngine)\n        assertEquals(false, service.doctestInjectionEnabled)\n    }"
+  },
+  {
+   "name": "test serialization with old fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "service.loadStateAndCheck",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"externalLinter\" value=\"Clippy\" />\n              <option name=\"externalLinterArguments\" value=\"--no-default-features\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"runExternalLinterOnTheFly\" value=\"true\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        "
+      },
+      {
+       "kind": "string",
+       "value": "\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        "
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test serialization with old fields`() {\n        val service = RustProjectSettingsService(project)\n        service.loadStateAndCheck(\"\"\"\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"externalLinter\" value=\"Clippy\" />\n              <option name=\"externalLinterArguments\" value=\"--no-default-features\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"runExternalLinterOnTheFly\" value=\"true\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        \"\"\", \"\"\"\n            <RustProjectSettings>\n              <option name=\"autoUpdateEnabled\" value=\"false\" />\n              <option name=\"compileAllTargets\" value=\"false\" />\n              <option name=\"doctestInjectionEnabled\" value=\"false\" />\n              <option name=\"explicitPathToStdlib\" value=\"/stdlib\" />\n              <option name=\"macroExpansionEngine\" value=\"DISABLED\" />\n              <option name=\"toolchainHomeDirectory\" value=\"/\" />\n              <option name=\"useOffline\" value=\"true\" />\n            </RustProjectSettings>\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

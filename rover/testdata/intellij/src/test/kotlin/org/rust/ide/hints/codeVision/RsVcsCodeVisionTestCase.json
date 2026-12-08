@@ -1,0 +1,202 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/codeVision/RsVcsCodeVisionTestCase.kt",
+ "package": "org.rust.ide.hints.codeVision",
+ "class": "RsVcsCodeVisionTestCase",
+ "kind": "class",
+ "base_classes": [
+  "CodeVisionTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        struct S {\n            field: i32,\n        }\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        enum E {\n            V1,\n            V2\n        }\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        struct S;\n\n        /*<# block [John Smith +2] #>*/\n        impl S {\n        /*<# block [John Smith +2] #>*/\n            fn foo() {}\n        /*<# block [John Smith +2] #>*/\n            fn bar(&self) {}\n        /*<# block [John Smith +2] #>*/\n            const C: i32 = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        trait Trait {\n        /*<# block [John Smith +2] #>*/\n            fn foo();\n        /*<# block [John Smith +2] #>*/\n            fn bar(&self);\n        /*<# block [John Smith +2] #>*/\n            const C: i32;\n        /*<# block [John Smith +2] #>*/\n            type T;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inline mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        macro_rules! foo {}\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        macro foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        static S: i32 = 1;\n        /*<# block [John Smith +2] #>*/\n        static mut M: i32 = 1;\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*<# block [John Smith +2] #>*/\n        const S: i32 = 1;\n    "
+      }
+     ],
+     "defined_in": "RsVcsCodeVisionTestCase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") text: String) {\n        testProviders(text.trimIndent(), \"main.rs\", VcsCodeVisionProvider().groupId)\n    }"
+ ]
+}

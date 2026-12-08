@@ -1,0 +1,321 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsConstArgumentResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsConstArgumentResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test disambiguate type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        struct Foo<T>(T);\n        type T = Foo<A>;\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disambiguate type argument when parent path is unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        type T = Unknown<A>;\n                       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve const parameter that looks like a type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n            //X\n        struct Foo<const S: i32>();\n        type T = Foo<A>;\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in the case of ambiguity const argument is resolved to a type 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        struct Foo<const S: i32>();\n        type T = Foo<A>;\n                   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in the case of ambiguity const argument is resolved to a type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n             //X\n        fn S() {}\n        struct Foo<const C: i32>();\n        type Bar = Foo<S>;\n                     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in the case of ambiguity const argument is resolved to a type 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner { pub fn S() {} }\n        struct S {}\n             //X\n\n        use inner::*;\n        struct Foo<const C: i32>();\n        type Bar = Foo<S>;\n                     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disambiguate type argument in expr path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        fn foo<T>() {}\n        fn main() {\n            foo::<A>();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disambiguate type argument in expr path when parent path is unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        fn main() {\n            unknown::<A>();\n                    //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve const parameter that looks like a type parameter in expr path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n            //X\n        fn foo<const S: i32>() {}\n        fn main() {\n            foo::<A>();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in the case of ambiguity const argument is resolved to a type in expr path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        fn foo<const S: i32>() {}\n        fn main() {\n            foo::<A>();\n                //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type is preferred in an upper scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct N { f: i32 }\n             //X\n        fn foo<const N: i32>() {\n            foo::<N>();\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type is preferred in an upper scope (unit struct)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct N;\n             //X\n        fn bar<T>() {}\n        fn foo<const N: i32>() {\n            bar::<N>();\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type namespace is shadowed 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct S;\n        }\n        use a::*;\n        struct S {}\n             //X\n        trait Trait<T> {}\n        impl Trait<S> for S {}\n                 //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type namespace is shadowed 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct S;\n        fn main() {\n            struct S {}\n                 //X\n            trait Trait<T> {}\n            impl Trait<S> for S {}\n                     //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disambiguate type argument in method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        struct S;\n        impl S {\n            fn foo<const S: i32>(&self) {}\n        }\n        fn main() {\n            S.foo::<A>();\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test disambiguate type argument in method call when parent path is unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        struct S;\n        fn main() {\n            S.unknown::<A>();\n                      //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve const parameter that looks like a type parameter in method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n            //X\n        struct S;\n        impl S {\n            fn foo<const S: i32>(&self) {}\n        }\n        fn main() {\n            s.foo::<A>();\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test in the case of ambiguity const argument is resolved to a type in method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const A: i32 = 0;\n        type A = i32;\n           //X\n        struct S;\n        impl S {\n            fn foo<const S: i32>(&self) {}\n        }\n        fn main() {\n            s.foo::<A>();\n                  //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

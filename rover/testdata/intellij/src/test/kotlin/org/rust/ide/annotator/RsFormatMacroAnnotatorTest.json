@@ -1,0 +1,1238 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsFormatMacroAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsFormatMacroAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsFormatMacroAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test missing argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<error descr=\"Invalid reference to positional argument 0 (no arguments were given)\">{}</error>\");\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">1</error>}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<error descr=\"Invalid reference to positional argument 3 (there are 2 arguments)\">3</error>}</FORMAT_PARAMETER>\", 1, 1);\n            println!(\"Hello <FORMAT_PARAMETER>{:<error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">1$</error>}</FORMAT_PARAMETER>\", 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing explicit arguments 1",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.57.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(format_args_capture)]\n\n        println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\");\n        println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>foo$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing explicit arguments 2",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.58.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\");\n        println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>foo$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1);\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implicit named arguments 1",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.50.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(format_args_capture)]\n\n        fn main() {\n            let foo = 1;\n            println!(\"Hello <FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implicit named arguments 2",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.58.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = 1;\n            println!(\"Hello <FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"\", <error descr=\"Argument never used\">1.2</error>);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, <error descr=\"Argument never used\">1.2</error>);\n            println!(\"\", <error descr=\"Named argument never used\">foo=1.2</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid parameter type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{:<error descr=\"Unknown format trait `u`\">u</error>}</FORMAT_PARAMETER>\", 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test argument matches parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Debug;\n        impl std::fmt::Debug for Debug {\n            fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", foo=1);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER><FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", 1, 1);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", foo=1);\n\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", foo=1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, Debug);\n\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", foo=1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>bar</FORMAT_SPECIFIER>:<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", foo=1, bar=Debug);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>foo</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", foo=1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid syntax 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<error descr=\"Invalid format string: } expected.\nIf you intended to print `{` symbol, you can escape it using `{{`\">{</error>\");\n            //~^ ERROR invalid format string: expected `'}'` but string was terminated\n            println!(\"<FORMAT_PARAMETER>{{</FORMAT_PARAMETER><FORMAT_PARAMETER>}}</FORMAT_PARAMETER>\");\n            println!(\"<error descr=\"Invalid format string: unmatched '}'\">}</error>\");\n            //~^ ERROR invalid format string: unmatched `}` found\n//            let _ = format!(\"{_foo}\", _foo = 6usize);\n            //~^ ERROR invalid format string: invalid argument name `_foo`\n//            let _ = format!(\"{_}\", _ = 6usize);\n            //~^ ERROR invalid format string: invalid argument name `_`\n            let _ = format!(\"<error descr=\"Invalid format string: } expected.\nIf you intended to print `{` symbol, you can escape it using `{{`\">{</error>\");\n            //~^ ERROR invalid format string: expected `'}'` but string was terminated\n            let _ = format!(\"<error descr=\"Invalid format string: unmatched '}'\">}</error>\");\n            //~^ ERROR invalid format string: unmatched `}` found\n            let _ = format!(\"<FORMAT_PARAMETER>{<error descr=\"Invalid format string\">\\</error>\\}</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string: expected `'}'`, found `'\\\\'`\n            let _ = format!(\"\\n\\n\\n<FORMAT_PARAMETER>{\\n\\n<error descr=\"Invalid format string: } expected.\nIf you intended to print `{` symbol, you can escape it using `{{`\">\\</error></FORMAT_PARAMETER>n\");\n            //~^ ERROR invalid format string\n            let _ = format!(r###\"\n            <error descr=\"Invalid format string: } expected.\nIf you intended to print `{` symbol, you can escape it using `{{`\">{</error>\"###);\n            //~^ ERROR invalid format string\n            let _ = format!(r###\"\n            <error descr=\"Invalid format string: unmatched '}'\">}</error>\n            \"###);\n            //~^^^ ERROR invalid format string: unmatched `}` found\n        }     "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid syntax 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            format!(\"<FORMAT_PARAMETER>{\n           <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>a</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string\n            format!(\"<FORMAT_PARAMETER>{<error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>\\\n            b</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string\n            format!(r#\"<FORMAT_PARAMETER>{<error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>\\\n            rawc</FORMAT_PARAMETER>\"#);\n            //~^^^ ERROR invalid format string\n            format!(r#\"<FORMAT_PARAMETER>{<error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>\\n\n        \\n\n           rawd</FORMAT_PARAMETER>\"#);\n            //~^^^ ERROR invalid format string\n            format!(\"<FORMAT_PARAMETER>{ \\n\n        \\n\n           <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>e</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string\n            format!(\"\n            <FORMAT_PARAMETER>{\n           <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>a</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string\n            format!(\"\n            <FORMAT_PARAMETER>{\n           <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>a\n            </FORMAT_PARAMETER>\");\n            //~^^ ERROR invalid format string\n            format!(r#\"\n        raw  <FORMAT_PARAMETER>{<error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>\\\n            c</FORMAT_PARAMETER>\"#);\n            //~^^^ ERROR invalid format string\n            format!(r#\"\n        raw  <FORMAT_PARAMETER>{<error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>\\n\n        \\n\n           d</FORMAT_PARAMETER>\"#);\n            //~^^^ ERROR invalid format string\n            format!(\"\n          <FORMAT_PARAMETER>{ \\n\n        \\n\n           <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\"> </error>e</FORMAT_PARAMETER>\");\n            //~^ ERROR invalid format string\n\n            format!(\"\n            <FORMAT_PARAMETER>{<FORMAT_SPECIFIER>asdf</FORMAT_SPECIFIER>\n            }</FORMAT_PARAMETER>\n            \", asdf=1);\n            // ok - this is supported\n            format!(\"\n            <FORMAT_PARAMETER>{\n            <error descr=\"Invalid format string\">asdf</error>}</FORMAT_PARAMETER>\n            \", asdf=1);\n            //~^^ ERROR invalid format string\n\n            // note: `\\x7B` is `{`\n            println!(\"<FORMAT_PARAMETER>\\x7B}</FORMAT_PARAMETER>\\u{8} <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\">{</error>\", 1);\n            //~^ ERROR invalid format string: expected `'}'` but string was terminated\n\n            println!(\"<FORMAT_PARAMETER>\\x7B}</FORMAT_PARAMETER>\\u8 {\", 1);\n            //~^ ERROR incorrect unicode escape sequence\n\n            // note: raw strings don't escape `\\xFF` and `\\u{FF}` sequences\n            println!(r#\"\\x7B<error descr=\"Invalid format string: unmatched '}'\">}</error>\\u<FORMAT_PARAMETER>{8}</FORMAT_PARAMETER> <error descr=\"Invalid format string: } expected.\n        If you intended to print `{` symbol, you can escape it using `{{`\">{</error>\"#, 1);\n            //~^ ERROR invalid format string: unmatched `}` found\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid inner syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{3<error descr=\"Invalid format string\">a</error>}</FORMAT_PARAMETER>\");\n            println!(\"<FORMAT_PARAMETER>{:<error descr=\"Invalid format string\">|</error>}</FORMAT_PARAMETER>\");\n            println!(\"<FORMAT_PARAMETER>{:>><error descr=\"Invalid format string\">></error>}</FORMAT_PARAMETER>\");\n            println!(\"<FORMAT_PARAMETER>{<error descr=\"Invalid format string\">!:?</error>}</FORMAT_PARAMETER>\");\n            println!(\"<FORMAT_PARAMETER>{:?<error descr=\"Invalid format string\">?</error>}</FORMAT_PARAMETER>\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test valid syntax",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::Debug for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::LowerExp for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::LowerHex for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main(){\n            println!(\"<FORMAT_PARAMETER>{{</FORMAT_PARAMETER><FORMAT_PARAMETER>}}</FORMAT_PARAMETER>\");\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:#<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>e</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>x</FORMAT_SPECIFIER>:}</FORMAT_PARAMETER>\", x=S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FUNCTION>x?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:0<}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>0$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:0<FORMAT_SPECIFIER>0$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>10</FORMAT_SPECIFIER><FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>10</FORMAT_SPECIFIER><FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", S, 1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>a$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>b$</FORMAT_SPECIFIER><FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", S, a=2, b=3);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>number</FORMAT_SPECIFIER>:*>+#0<FORMAT_SPECIFIER>width$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>10</FORMAT_SPECIFIER><FUNCTION>x?</FUNCTION>}</FORMAT_PARAMETER>\", number=S, width=1);\n            println!(\"<FORMAT_PARAMETER>{:-}</FORMAT_PARAMETER> <FORMAT_PARAMETER>{:#}</FORMAT_PARAMETER> <FORMAT_PARAMETER>{:+#}</FORMAT_PARAMETER>\", S, S, S);\n            println!(\"\");\n            println!(\"<FORMAT_PARAMETER>\\x7B}</FORMAT_PARAMETER>\", S);\n            let mut w = Vec::new();\n            write!(&mut w, \"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            format_args!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format trait is not implemented",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s = S;\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Display` (required by {}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Debug` (required by {:?}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>x?</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Debug` (required by {:x?}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>X?</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Debug` (required by {:X?}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:#<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Debug` (required by {:#?}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>o</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Octal` (required by {:o}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `LowerHex` (required by {:x}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>X</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `UpperHex` (required by {:X}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>p</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Pointer` (required by {:p}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>b</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `Binary` (required by {:b}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>e</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `LowerExp` (required by {:e}) [E0277]\">s</error>);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:<FUNCTION>E</FUNCTION>}</FORMAT_PARAMETER>\", <error descr=\"`S` doesn't implement `UpperExp` (required by {0:E}) [E0277]\">s</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format trait is implemented",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::Debug for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::Octal for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::LowerHex for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::UpperHex for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::Pointer for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::Binary for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::LowerExp for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        impl fmt::UpperExp for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>x?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>X?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:#<FUNCTION>?</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>o</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>x</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>X</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>p</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>b</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>e</FUNCTION>}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{:<FUNCTION>E</FUNCTION>}</FORMAT_PARAMETER>\", S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format trait is implemented behind deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n        use std::ops::Deref;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { unimplemented!() }\n        }\n\n        struct W { s: S }\n\n        impl Deref for W {\n            type Target = S;\n            fn deref(&self) -> &Self::Target { &self.s }\n        }\n\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", *W { s: S });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test format trait is implemented behind reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s = S;\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", &1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match format parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 5;\n            println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, a);\n\n            println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, 5);\n            println!(\"Hello <FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>0$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 5, 1);\n            println!(\"Hello <FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:<FORMAT_SPECIFIER>0$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>2$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, 1, 4);\n            println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>width$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, width = 5);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check format parameters type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, <error descr=\"Width specifier must be of type `usize`\">\"asd\"</error>);\n            println!(\"Hello <FORMAT_PARAMETER>{:.<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, <error descr=\"Precision specifier must be of type `usize`\">2.0</error>);\n            println!(\"Hello <FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>1$</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 1, <error descr=\"Precision specifier must be of type `usize`\"><error descr=\"Width specifier must be of type `usize`\">2.0</error></error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check precision asterisk",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, 2);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>name</FORMAT_SPECIFIER>:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, 3, name=2);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>2</FORMAT_SPECIFIER>:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>\", 1, 5, 2);\n            println!(\"<FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>a$</FORMAT_SPECIFIER>.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", 5, 1, a=3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check precision after dot omitted",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{:.}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:.}</FORMAT_PARAMETER>\", 1);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>name</FORMAT_SPECIFIER>:.}</FORMAT_PARAMETER>\", 1, name=2);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER><FORMAT_PARAMETER>{<FORMAT_SPECIFIER>1</FORMAT_SPECIFIER>:.}</FORMAT_PARAMETER>\", 1, 2);\n            println!(\"<FORMAT_PARAMETER>{:<FORMAT_SPECIFIER>a$</FORMAT_SPECIFIER>.}</FORMAT_PARAMETER>!\", 5, a=3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test check precision asterisk wrong parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", <error descr=\"Precision specifier must be of type `usize`\">\"asd\"</error>, S);\n            println!(\"<FORMAT_PARAMETER>{<FORMAT_SPECIFIER>0</FORMAT_SPECIFIER>:.<FORMAT_SPECIFIER>*</FORMAT_SPECIFIER>}</FORMAT_PARAMETER>!\", <error descr=\"Precision specifier must be of type `usize`\">S</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore unknown types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct G<T>(T);\n        impl<T> fmt::Display for G<T> {\n            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            let g: G<S> = G(S);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", g);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore never type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn never() -> ! { unimplemented!() }\n\n        fn main() {\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", never());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight non stdlib macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! println {\n            ($ e:expr, $ i:ident) => {};\n        }\n        fn main() {\n            println!(\"Hello\", x);\n            println!(\"{} Hello {}\", x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw format string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(r\"\\<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>!\", 1);\n            println!(r\"\\u<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>!\", 1);\n            println!(r##\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\n\n            <error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">{}</error>\"##, 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte format string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(/*error descr=\"Format argument must be a string literal\"*/b\"format\"/*error**/, 1);\n            println!(/*error descr=\"Format argument must be a string literal\"*/br\"format\"/*error**/, 1);\n            println!(/*error descr=\"Format argument must be a string literal\"*/br##\"format\"##/*error**/, 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test only errors in batch mode",
+   "annotations": [
+    {
+     "name": "BatchMode"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            let s = S;\n            println!(\"{}\", <error descr=\"`S` doesn't implement `Display` (required by {}) [E0277]\">s</error>);\n            println!(\"{:?}\", <error descr=\"`S` doesn't implement `Debug` (required by {:?}) [E0277]\">s</error>);\n            println!(\"{:x?}\", <error descr=\"`S` doesn't implement `Debug` (required by {:x?}) [E0277]\">s</error>);\n            println!(\"{:X?}\", <error descr=\"`S` doesn't implement `Debug` (required by {:X?}) [E0277]\">s</error>);\n            println!(\"{:#?}\", <error descr=\"`S` doesn't implement `Debug` (required by {:#?}) [E0277]\">s</error>);\n            println!(\"{:o}\", <error descr=\"`S` doesn't implement `Octal` (required by {:o}) [E0277]\">s</error>);\n            println!(\"{:x}\", <error descr=\"`S` doesn't implement `LowerHex` (required by {:x}) [E0277]\">s</error>);\n            println!(\"{:X}\", <error descr=\"`S` doesn't implement `UpperHex` (required by {:X}) [E0277]\">s</error>);\n            println!(\"{:p}\", <error descr=\"`S` doesn't implement `Pointer` (required by {:p}) [E0277]\">s</error>);\n            println!(\"{:b}\", <error descr=\"`S` doesn't implement `Binary` (required by {:b}) [E0277]\">s</error>);\n            println!(\"{:e}\", <error descr=\"`S` doesn't implement `LowerExp` (required by {:e}) [E0277]\">s</error>);\n            println!(\"{0:E}\", <error descr=\"`S` doesn't implement `UpperExp` (required by {0:E}) [E0277]\">s</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore format string macro argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        fn main() {\n            println!(concat!(\"{}\", \"{}\", \"{}\"), S, S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n        fn main() {\n            std::println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            std::println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER> <error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">{}</error>\", S);\n            std::println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S, <error descr=\"Argument never used\">S</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom debug macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! debug {\n            ($a:expr, $b:expr) => {}\n        }\n\n        fn main() {\n            debug!(\"{}\", 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER> <error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">{}</error>\", S);\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S, <error descr=\"Argument never used\">S</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic with single literal",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2018"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            panic!(\"{}\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test panic macro 2021",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2021"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt;\n\n        struct S;\n        impl fmt::Display for S {\n            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { unimplemented!() }\n        }\n\n        fn main() {\n            panic!(\"<error descr=\"Invalid reference to positional argument 0 (no arguments were given)\">{}</error>\");\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S);\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER> <error descr=\"Invalid reference to positional argument 1 (there is 1 argument)\">{}</error>\", S);\n            panic!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", S, <error descr=\"Argument never used\">S</error>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*}; }\n        fn main() {\n            as_is! {\n                println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", 1);\n                println!(\"\", <error descr=\"Argument never used\">1</error>);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no highlighting in cfg-disabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        fn foo() {\n            println!(\"{}\");\n            println!(\"{0}{1}\", 1);\n            println!(\"{0}{1}{3}\", 1, 1);\n            println!(\"Hello {:1$}\", 1);\n        }\n\n        fn bar() {\n            #[cfg(not(intellij_rust))]\n            println!(\"{}\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect format string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(/*error descr=\"Format argument must be a string literal\"*/1/*error**/);\n            println!(/*error descr=\"Format argument must be a string literal\"*/x/*error**/);\n            println!(/*error descr=\"Format argument must be a string literal\"*/foo=1/*error**/);\n            panic!(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test missing format string",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!();\n            /*error descr=\"Requires at least a format string argument\"*/print!()/*error**/;\n            eprintln!();\n            /*error descr=\"Requires at least a format string argument\"*/eprint!()/*error**/;\n            /*error descr=\"Requires at least a format string argument\"*/format!()/*error**/;\n            /*error descr=\"Requires at least a format string argument\"*/format_args!()/*error**/;\n            /*error descr=\"Requires at least a format string argument\"*/format_args_nl!()/*error**/;\n            panic!();\n            /*error descr=\"Requires at least a format string argument\"*/write!(x)/*error**/;\n            writeln!(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add format string to print! macro without arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add format string"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(\"\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add format string to print! macro with 1 argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add format string"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(/*caret*/1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(\"{}\", 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add format string to print! macro with 2 arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add format string"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(/*caret*/1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            print!(\"{} {}\", 1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add format string to write! macro without arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add format string"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(x/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(x, \"\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test add format string to write! macro with 1 argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add format string"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(x, /*caret*/1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            write!(x, \"{}\", 1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive debug fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add #[derive(Debug)] to `Foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        fn func(foo: Foo) {\n            println!(\"{:?}\", /*caret*/foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo {}\n        fn func(foo: Foo) {\n            println!(\"{:?}\", foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive debug fix (reference)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add #[derive(Debug)] to `Foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        fn func(foo: &Foo) {\n            println!(\"{:?}\", /*caret*/foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo {}\n        fn func(foo: &Foo) {\n            println!(\"{:?}\", foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive debug fix (slice)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add #[derive(Debug)] to `Foo`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        fn func(foos: &[Foo]) {\n            println!(\"{:?}\", /*caret*/foos[0]);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo {}\n        fn func(foos: &[Foo]) {\n            println!(\"{:?}\", foos[0]);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change Display to Debug 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change format parameter to `{:?}`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo {}\n        fn func(foo: Foo) {\n            println!(\"{}\", /*caret*/foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct Foo {}\n        fn func(foo: Foo) {\n            println!(\"{:?}\", foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test change Display to Debug 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change format parameter to `{:?}`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        fn func(foo: Foo) {\n            println!(\"/*FORMAT_PARAMETER*/{}/*FORMAT_PARAMETER**/\", /*error descr=\"`Foo` doesn't implement `Display` (required by {}) [E0277]\"*/foo/*error**/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement Display",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `S2`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Display, Formatter};\n\n        struct S2 { a: i32, b: u8, }\n\n        impl Display for S2 {\n            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {\n                <selection><caret>todo!()</selection>\n            }\n        }\n\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement Display with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `S`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Iterator {}\n        trait Clone {}\n        struct S<Iter: Iterator, C> where C: Clone { iter: Iter, c: C }\n        fn foo<A: Iterator, B: Clone>(s: S<A, B>) {\n            println!(\"{}\", s/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Display, Formatter};\n\n        trait Iterator {}\n        trait Clone {}\n        struct S<Iter: Iterator, C> where C: Clone { iter: Iter, c: C }\n\n        impl<Iter: Iterator, C> Display for S<Iter, C> where C: Clone {\n            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {\n                <selection><caret>todo!()</selection>\n            }\n        }\n\n        fn foo<A: Iterator, B: Clone>(s: S<A, B>) {\n            println!(\"{}\", s)\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement Display with Display structs in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `S2`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Display;\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Formatter;\n\n        struct Display;\n        struct S2 { a: i32, b: u8, }\n\n        impl std::fmt::Display for S2 {\n            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {\n                <selection><caret>todo!()</selection>\n            }\n        }\n\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement Display with Display & Formatter structs in scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `S2`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Display {}\n        struct Formatter<'a>;\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Display {}\n        struct Formatter<'a>;\n        struct S2 { a: i32, b: u8, }\n\n        impl std::fmt::Display for S2 {\n            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n                <selection><caret>todo!()</selection>\n            }\n        }\n\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement Display with Display imported",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `S2`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::Display;\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::fmt::{Display, Formatter};\n        struct S2 { a: i32, b: u8, }\n\n        impl Display for S2 {\n            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {\n                <selection><caret>todo!()</selection>\n            }\n        }\n\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive Debug and format display to debug",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive `Debug` for `S2` and replace `{}` with `{:?}`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{}\", my_struct/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Debug)]\n        struct S2 { a: i32, b: u8, }\n        fn main() {\n            let my_struct = S2 { a: 5, b: 5 };\n            println!(\"{:?}\", my_struct/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no derive Debug for external dependency",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Derive `Debug` for `Vec` and replace `{}` with `{:?}`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S2 { a: i32, b: u8, }\n\n        fn main() {\n            let v = vec![S2 { a: 0, b: 0 }];\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", /*error descr=\"`Vec<S2>` doesn't implement `Display` (required by {}) [E0277]\"*/v/*error**//*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no implement Display for external dependency",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Implement `Display` trait for `Vec`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S2 { a: i32, b: u8, }\n\n        fn main() {\n            let v = vec![S2 { a: 0, b: 0 }];\n            println!(\"<FORMAT_PARAMETER>{}</FORMAT_PARAMETER>\", /*error descr=\"`Vec<S2>` doesn't implement `Display` (required by {}) [E0277]\"*/v/*error**//*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        super.annotationFixture.registerSeverities(RsColor.values().map(RsColor::testSeverity))\n    }"
+ ]
+}

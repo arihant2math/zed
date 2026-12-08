@@ -1,0 +1,188 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsPathStatementsInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsPathStatementsInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsPathStatementsInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test path statement with no effect",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let n = 0;\n            /*weak_warning descr=\"Path statement with no effect\"*/n;/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path statement with no effect in block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let n = 0;\n            let _m = {\n                /*weak_warning descr=\"Path statement with no effect\"*/n;/*weak_warning**/\n                n\n            };\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow redundant_semicolons",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(path_statements)]\n        fn main() {\n            let n = 0;\n            n;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix by removing statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove `n;`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let n = 0;\n            /*caret*//*weak_warning descr=\"Path statement with no effect\"*/n;/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let n = 0;\n        /*caret*/}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path statement drops value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"drop\"]   pub trait Drop {}\n        struct Droppable;\n        impl Drop for Droppable {}\n\n        fn main() {\n            let n = Droppable {};\n            /*weak_warning descr=\"Path statement drops value\"*/n;/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix by replacing with drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Use `drop` to clarify the intent: `drop(n);`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"drop\"] pub trait Drop {}\n        struct Droppable;\n        impl Drop for Droppable {}\n\n        fn main() {\n            let n = Droppable {};\n            /*caret*//*weak_warning descr=\"Path statement drops value\"*/n;/*weak_warning**/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"drop\"] pub trait Drop {}\n        struct Droppable;\n        impl Drop for Droppable {}\n\n        fn main() {\n            let n = Droppable {};\n            /*caret*/drop(n);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

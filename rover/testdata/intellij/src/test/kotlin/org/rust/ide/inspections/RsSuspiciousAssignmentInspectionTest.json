@@ -1,0 +1,208 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsSuspiciousAssignmentInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsSuspiciousAssignmentInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsSuspiciousAssignmentInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test minus",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 12;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= 1` or `a = -1`?\"> =- </warning>1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = &32;\n            let b;\n            b<warning descr=\"Suspicious assignment. Did you mean `b *= a` or `b = *a`?\"> =* </warning>a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = true;\n            a<warning descr=\"Suspicious assignment. Did you mean `a != true` or `a = !true`?\"> =! </warning>true;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            let b = 47;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= b - 19` or `a = -b - 19`?\"> =- </warning>b - 19;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no left space",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 72;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= 10` or `a = -10`?\">=- </warning>10;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test compact left part",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut foo_bar_baz = 7;\n            foo_bar_baz<warning descr=\"Suspicious assignment. Did you mean `.. -= 1` or `.. = -1`?\"> =- </warning>1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test compact right part",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 7;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= ..` or `a = (-..)`?\"> =- </warning>10000 * a^2 + 714;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not applied",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 7;\n            a =-3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to `a -= 1`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= 1` or `a = -1`?\"> =<caret>- </warning>1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            a -= 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Change to `a = -12 + 3`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            a<warning descr=\"Suspicious assignment. Did you mean `a -= 12 + 3` or `a = -12 + 3`?\"> =<caret>- </warning>12 + 3;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 10;\n            a = -12 + 3;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

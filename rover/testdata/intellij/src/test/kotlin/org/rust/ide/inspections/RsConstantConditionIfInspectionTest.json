@@ -1,0 +1,597 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsConstantConditionIfInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsConstantConditionIfInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsConstantConditionIfInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test always true, empty branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {} else {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always false, empty branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {} else {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always true, simple branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                println!(\"1\");\n            } else {\n                println!(\"2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"1\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always false, simple branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                println!(\"1\");\n            } else {\n                println!(\"2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"2\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always true, complex branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                println!(\"1\");\n                println!(\"1\");\n            } else {\n                println!(\"2\");\n                println!(\"2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"1\");\n            println!(\"1\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always false, complex branches",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                println!(\"1\");\n                println!(\"1\");\n            } else {\n                println!(\"2\");\n                println!(\"2\");\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"2\");\n            println!(\"2\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always true, without else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test always false, without else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Delete expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                1;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used as expression, simple branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                1\n            } else {\n                2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used as expression, complex branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                println!(\"1\");\n                1\n            } else {\n                2\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {\n                println!(\"1\");\n                1\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used as tail expression, simple branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                1\n            } else {\n                2\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test used as tail expression, complex branch",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                println!(\"1\");\n                1\n            } else {\n                2\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"1\");\n            1\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if is not last in function 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {} else {}\n            println!(\"3\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"3\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if is not last in function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                println!(\"1\");\n            } else {\n                println!(\"2\");\n            }\n            println!(\"3\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println!(\"1\");\n            println!(\"3\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if is not last in function 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                1\n            } else {\n                2\n            }\n            println!(\"3\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            1;\n            println!(\"3\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, first true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                1;\n            } else if a {\n                2;\n            } else {\n                3;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, first false",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                1;\n            } else if a {\n                2;\n            } else {\n                3;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/if a {\n                2;\n            } else {\n                3;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, middle true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                2;\n            } else if b {\n                3;\n            } else {\n                4;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else /*caret*/{\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, middle false",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                2;\n            } else if b {\n                3;\n            } else {\n                4;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else /*caret*/if b {\n                3;\n            } else {\n                4;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, last true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                2;\n            } else {\n                3;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else /*caret*/{\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, last false",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                2;\n            } else {\n                3;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else /*caret*/{\n                3;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, last without else true",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Simplify expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''true''\">/*caret*/true</warning> {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else /*caret*/{\n                2;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cascade if, last without else false",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Delete expression"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            } else if <warning descr=\"Condition is always ''false''\">/*caret*/false</warning> {\n                2;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if a {\n                1;\n            }/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

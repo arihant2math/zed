@@ -1,0 +1,669 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/suggested/RsChangeSignatureSuggestedRefactoringTest.kt",
+ "package": "org.rust.ide.refactoring.suggested",
+ "class": "RsChangeSignatureSuggestedRefactoringTest",
+ "kind": "class",
+ "base_classes": [
+  "RsSuggestedRefactoringTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unavailable when changing function modifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/fn foo() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"async \") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable when changing function modifiers`() = doUnavailableTest(\"\"\"\n        /*caret*/fn foo() {}\n    \"\"\") { myFixture.type(\"async \") }"
+  },
+  {
+   "name": "test unavailable when changing return type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo()/*caret*/ {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\" -> u32\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable when changing return type`() = doUnavailableTest(\"\"\"\n        fn foo()/*caret*/ {}\n    \"\"\") { myFixture.type(\" -> u32\") }"
+  },
+  {
+   "name": "test unavailable when changing function parameter type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: /*caret*/u32) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"i\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable when changing function parameter type`() = doUnavailableTest(\"\"\"\n        fn foo(a: /*caret*/u32) {}\n    \"\"\") {\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"i\")\n    }"
+  },
+  {
+   "name": "test unavailable on inner binding change",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo(S { a/*caret*/ }: S) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\": b\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable on inner binding change`() = doUnavailableTest(\"\"\"\n        struct S {\n            a: u32\n        }\n\n        fn foo(S { a/*caret*/ }: S) {}\n    \"\"\") {\n        myFixture.type(\": b\")\n    }"
+  },
+  {
+   "name": "test unavailable when changing a parameter without a binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        fn foo(/*caret*/s: S) {}\n\n        fn bar() {\n            foo(S {});\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"S {}\")\n    }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable when changing a parameter without a binding`() = doUnavailableTest(\"\"\"\n        struct S {}\n\n        fn foo(/*caret*/s: S) {}\n\n        fn bar() {\n            foo(S {});\n        }\n    \"\"\") {\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"S {}\")\n    }"
+  },
+  {
+   "name": "test unavailable on function with cfg-disabled parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(#[cfg(feature = \"foo\")] a: u32, /*caret*/) {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"b: u32\") }"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test unavailable on function with cfg-disabled parameters`() = doUnavailableTest(\"\"\"\n        fn foo(#[cfg(feature = \"foo\")] a: u32, /*caret*/) {}\n    \"\"\") { myFixture.type(\"b: u32\") }"
+  },
+  {
+   "name": "test rename and modify signature",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foox(a: u32) {}\n\n        fn bar() {\n            foox();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foox"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"x\")\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n        myFixture.type(\"a: u32\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo' (modified)\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foox' (modified)\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename and modify signature`() = doTestChangeSignature(\"\"\"\n        fn foo/*caret*/() {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foox(a: u32) {}\n\n        fn bar() {\n            foox();\n        }\n    \"\"\", \"foox\", {\n        myFixture.type(\"x\")\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n        myFixture.type(\"a: u32\")\n    }, \"\"\"\nOld:\n  'foo' (modified)\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foox' (modified)\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n  \"\"\".trimIndent())"
+  },
+  {
+   "name": "test add parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/) {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"a: u32\") }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add parameter`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/) {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32) {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"foo\", { myFixture.type(\"a: u32\") }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test add two parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/) {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n\n        fn bar() {\n            foo(, );\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"a: u32, b: u32\") }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (added):\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add two parameters`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/) {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: u32) {}\n\n        fn bar() {\n            foo(, );\n        }\n    \"\"\", \"foo\", { myFixture.type(\"a: u32, b: u32\") }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (added):\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test prepend parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/b: &str) {}\n\n        fn bar() {\n            foo(\"\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str) {}\n\n        fn bar() {\n            foo(, \"\");\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"a: u32, \")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    '&str'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    '&str'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test prepend parameter`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/b: &str) {}\n\n        fn bar() {\n            foo(\"\");\n        }\n    \"\"\", \"\"\"\n        fn foo(a: u32, b: &str) {}\n\n        fn bar() {\n            foo(, \"\");\n        }\n    \"\"\", \"foo\", {\n        myFixture.type(\"a: u32, \")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    '&str'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    '&str'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test rename parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a/*caret*/: u32) {\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(ax: u32) {\n            let b = ax;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'ax' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename parameter`() = doTestChangeSignature(\"\"\"\n        fn foo(a/*caret*/: u32) {\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        fn foo(ax: u32) {\n            let b = ax;\n        }\n    \"\"\", \"foo\", { myFixture.type(\"x\") }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'ax' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test rename parameter while other parameter has no binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        fn foo(a/*caret*/: u32, S {}: S) {\n            let b = a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        fn foo(ax: u32, S {}: S) {\n            let b = ax;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{ myFixture.type(\"x\") }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'S {}'\n    ': '\n    'S'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'ax' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'S {}'\n    ': '\n    'S'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test rename parameter while other parameter has no binding`() = doTestChangeSignature(\"\"\"\n        struct S {}\n\n        fn foo(a/*caret*/: u32, S {}: S) {\n            let b = a;\n        }\n    \"\"\", \"\"\"\n        struct S {}\n\n        fn foo(ax: u32, S {}: S) {\n            let b = ax;\n        }\n    \"\"\", \"foo\", { myFixture.type(\"x\") }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'S {}'\n    ': '\n    'S'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'ax' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'S {}'\n    ': '\n    'S'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test remove parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/a: u32) {}\n\n        fn bar() {\n            foo(0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        repeat(6) {\n            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        }\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (removed):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove parameter`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/a: u32) {}\n\n        fn bar() {\n            foo(0);\n        }\n    \"\"\", \"\"\"\n        fn foo() {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"foo\", {\n        repeat(6) {\n            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        }\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (removed):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test remove and swap parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, /*caret*/b: u32, c: u32) {}\n\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(c: u32, a: u32) {}\n\n        fn bar() {\n            foo(3, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        repeat(8) {\n            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        }\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (removed):\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'c'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'c'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test remove and swap parameters`() = doTestChangeSignature(\"\"\"\n        fn foo(a: u32, /*caret*/b: u32, c: u32) {}\n\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    \"\"\", \"\"\"\n        fn foo(c: u32, a: u32) {}\n\n        fn bar() {\n            foo(3, 1);\n        }\n    \"\"\", \"foo\", {\n        repeat(8) {\n            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        }\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (removed):\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'c'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'c'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test swap parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/a: u32, b: u32) {}\n\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, a: u32) {}\n\n        fn bar() {\n            foo(1, 0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap parameters`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/a: u32, b: u32) {}\n\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, a: u32) {}\n\n        fn bar() {\n            foo(1, 0);\n        }\n    \"\"\", \"foo\", {\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test swap and rename parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(/*caret*/a: u32, b: u32) {}\n\n        fn bar() {\n            foo(0, 1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(b: u32, xa: u32) {}\n\n        fn bar() {\n            foo(1, 0);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)\n        myFixture.type(\"x\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'xa' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test swap and rename parameters`() = doTestChangeSignature(\"\"\"\n        fn foo(/*caret*/a: u32, b: u32) {}\n\n        fn bar() {\n            foo(0, 1);\n        }\n    \"\"\", \"\"\"\n        fn foo(b: u32, xa: u32) {}\n\n        fn bar() {\n            foo(1, 0);\n        }\n    \"\"\", \"foo\", {\n        myFixture.performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)\n        myFixture.type(\"x\")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (moved):\n    'a' (modified)\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (moved):\n    'xa' (modified)\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test add lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo/*caret*/() {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a>(a: &'a str) {}\n\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\"<'a>\")\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n        myFixture.type(\"a: &'a str\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    '&'a str'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test add lifetime`() = doTestChangeSignature(\"\"\"\n        fn foo/*caret*/() {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"\"\"\n        fn foo<'a>(a: &'a str) {}\n\n        fn bar() {\n            foo();\n        }\n    \"\"\", \"foo\", {\n        myFixture.type(\"<'a>\")\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n        myFixture.type(\"a: &'a str\")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    '&'a str'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test change method impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self/*caret*/);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self, a: u32);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: u32) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\", a: u32\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change method impl`() = doTestChangeSignature(\"\"\"\n        trait Trait {\n            fn foo(&self/*caret*/);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self) {}\n        }\n    \"\"\", \"\"\"\n        trait Trait {\n            fn foo(&self, a: u32);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: u32) {}\n        }\n    \"\"\", \"foo\", {\n        myFixture.type(\", a: u32\")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test change method impl with explicit self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self: &Self/*caret*/);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self: &Self) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self: &Self, a: u32);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self: &Self, a: u32) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.type(\", a: u32\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change method impl with explicit self type`() = doTestChangeSignature(\"\"\"\n        trait Trait {\n            fn foo(&self: &Self/*caret*/);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self: &Self) {}\n        }\n    \"\"\", \"\"\"\n        trait Trait {\n            fn foo(&self: &Self, a: u32);\n        }\n\n        struct S;\n        impl Trait for S {\n            fn foo(&self: &Self, a: u32) {}\n        }\n    \"\"\", \"foo\", {\n        myFixture.type(\", a: u32\")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  },
+  {
+   "name": "test default value only parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "withMockedDefaultValues",
+     "args": [
+      {
+       "kind": "code",
+       "text": "exprs"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            doTestChangeSignature(\"\"\"\n                fn foo(/*caret*/) {}\n\n                fn bar() {\n                    foo();\n                }\n            \"\"\", \"\"\"\n                fn foo(a: u32) {}\n\n                fn bar() {\n                    foo(42);\n                }\n            \"\"\", \"foo\", {\n                myFixture.type(\"a: u32\")\n            }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())\n        }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureSuggestedRefactoringTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test default value only parameter`() {\n        val factory = RsPsiFactory(project)\n        val exprs = listOf(\n            factory.createExpression(\"42\")\n        )\n\n        withMockedDefaultValues(exprs) {\n            doTestChangeSignature(\"\"\"\n                fn foo(/*caret*/) {}\n\n                fn bar() {\n                    foo();\n                }\n            \"\"\", \"\"\"\n                fn foo(a: u32) {}\n\n                fn bar() {\n                    foo(42);\n                }\n            \"\"\", \"foo\", {\n                myFixture.type(\"a: u32\")\n            }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())\n        }\n    }"
+  },
+  {
+   "name": "test default value multiple parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "withMockedDefaultValues",
+     "args": [
+      {
+       "kind": "code",
+       "text": "exprs"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            doTestChangeSignature(\"\"\"\n                fn foo(/*caret*/b: u32) {}\n\n                fn bar() {\n                    foo(2);\n                }\n            \"\"\", \"\"\"\n                fn foo(a: u32, b: u32, c: u32) {}\n\n                fn bar() {\n                    foo(1, 2, 3);\n                }\n            \"\"\", \"foo\", {\n                myFixture.type(\"a: u32, \")\n                repeat(6) {\n                    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n                }\n                myFixture.type(\", c: u32\")\n            }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (added):\n    'c'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())\n        }"
+      }
+     ],
+     "defined_in": "RsChangeSignatureSuggestedRefactoringTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test default value multiple parameters`() {\n        val factory = RsPsiFactory(project)\n        val exprs = listOf(\n            factory.createExpression(\"1\"),\n            factory.createExpression(\"3\")\n        )\n\n        withMockedDefaultValues(exprs) {\n            doTestChangeSignature(\"\"\"\n                fn foo(/*caret*/b: u32) {}\n\n                fn bar() {\n                    foo(2);\n                }\n            \"\"\", \"\"\"\n                fn foo(a: u32, b: u32, c: u32) {}\n\n                fn bar() {\n                    foo(1, 2, 3);\n                }\n            \"\"\", \"foo\", {\n                myFixture.type(\"a: u32, \")\n                repeat(6) {\n                    myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_RIGHT)\n                }\n                myFixture.type(\", c: u32\")\n            }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group (added):\n    'a'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group:\n    'b'\n    ': '\n    'u32'\n  ','\n  LineBreak(' ', true)\n  Group (added):\n    'c'\n    ': '\n    'u32'\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())\n        }\n    }"
+  },
+  {
+   "name": "test change trait method parameter type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestChangeSignature",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self, a: /*caret*/u32);\n        }\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: u32) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&self, a: i32);\n        }\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: i32) {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"i\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "Old:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a'\n    ': '\n    'u32' (modified)\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a'\n    ': '\n    'i32' (modified)\n  LineBreak('', false)\n  ')'"
+      }
+     ],
+     "defined_in": "RsSuggestedRefactoringTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test change trait method parameter type`() = doTestChangeSignature(\"\"\"\n        trait Trait {\n            fn foo(&self, a: /*caret*/u32);\n        }\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: u32) {}\n        }\n    \"\"\", \"\"\"\n        trait Trait {\n            fn foo(&self, a: i32);\n        }\n        struct S;\n        impl Trait for S {\n            fn foo(&self, a: i32) {}\n        }\n    \"\"\", \"foo\", {\n        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_DELETE)\n        myFixture.type(\"i\")\n    }, \"\"\"\nOld:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a'\n    ': '\n    'u32' (modified)\n  LineBreak('', false)\n  ')'\nNew:\n  'foo'\n  '('\n  LineBreak('', true)\n  Group:\n    'a'\n    ': '\n    'i32' (modified)\n  LineBreak('', false)\n  ')'\n    \"\"\".trimIndent())"
+  }
+ ],
+ "helpers": [
+  "private fun withMockedDefaultValues(expressions: List<RsExpr>, action: () -> Unit) {\n        val originalValue = _suggestedChangeSignatureNewParameterValuesForTests\n        try {\n            _suggestedChangeSignatureNewParameterValuesForTests = {\n                SuggestedRefactoringExecution.NewParameterValue.Expression(expressions[it])\n            }\n            action()\n        } finally {\n            _suggestedChangeSignatureNewParameterValuesForTests = originalValue\n        }\n    }"
+ ]
+}

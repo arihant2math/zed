@@ -1,0 +1,163 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsLiteralOffsetsTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsNumericLiteralOffsetsTest",
+ "kind": "class",
+ "base_classes": [
+  "LiteralOffsetsTestBase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "code",
+   "text": "type"
+  },
+  {
+   "kind": "code",
+   "text": "text"
+  },
+  {
+   "kind": "code",
+   "text": "::offsetsForNumber"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LiteralOffsetsTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: {1}\")\n        @JvmStatic\n        fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(INT, \"||123||i32\"),\n            arrayOf(INT, \"||0||u\"),\n            arrayOf(INT, \"||0||\"),\n            arrayOf(FLT, \"||-12||f32\"),\n            arrayOf(FLT, \"||-12.124||f32\"),\n            arrayOf(FLT, \"||1.0e10||\"),\n            arrayOf(FLT, \"||1.0e||\"),\n            arrayOf(FLT, \"||1.0e||e\"),\n            arrayOf(INT, \"||0xABC||\"),\n            arrayOf(INT, \"||0xABC||i64\"),\n            arrayOf(FLT, \"||2.||\"),\n            arrayOf(INT, \"||0x||\"),\n            arrayOf(INT, \"||1_______||\"),\n            arrayOf(INT, \"||1_______||i32\")\n        )"
+ ],
+ "other_classes": [
+  {
+   "class": "RsStringLiteralOffsetsTest",
+   "kind": "class",
+   "base_classes": [
+    "LiteralOffsetsTestBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "type"
+    },
+    {
+     "kind": "code",
+     "text": "text"
+    },
+    {
+     "kind": "code",
+     "text": "::offsetsForText"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "RunWith",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Parameterized::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test",
+     "annotations": [
+      {
+       "name": "Test"
+      }
+     ],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [],
+       "defined_in": "LiteralOffsetsTestBase"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": [
+    "@Parameterized.Parameters(name = \"{index}: {1}\")\n        @JvmStatic\n        fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(CHR, \"|'|a|'|suf\"),\n            arrayOf(BCH, \"b|'|a|'|\"),\n            arrayOf(BCH, \"b|'|a|'|suf\"),\n            arrayOf(CHR, \"|'|a||\"),\n            arrayOf(CHR, \"|'||'|\"),\n            arrayOf(CHR, \"|'|\\\\\\\\|'|\"),\n            arrayOf(CHR, \"|'|\\\\'||\"),\n            arrayOf(CHR, \"|'||'|a\"),\n            arrayOf(CHR, \"|'|\\\\\\\\|'|a\"),\n            arrayOf(CHR, \"|'|\\\\'a||\"),\n            arrayOf(CHR, \"|'|\\\\\\\\\\\\'a||\")\n        )"
+   ]
+  },
+  {
+   "class": "RsRawStringLiteralOffsetsTest",
+   "kind": "class",
+   "base_classes": [
+    "LiteralOffsetsTestBase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "code",
+     "text": "type"
+    },
+    {
+     "kind": "code",
+     "text": "text"
+    },
+    {
+     "kind": "code",
+     "text": "::offsetsForText"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "RunWith",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Parameterized::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test",
+     "annotations": [
+      {
+       "name": "Test"
+      }
+     ],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [],
+       "defined_in": "LiteralOffsetsTestBase"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": [
+    "@Parameterized.Parameters(name = \"{index}: {1}\")\n        @JvmStatic\n        fun data(): Collection<Array<Any>> = listOf(\n            arrayOf(RAW, \"r|\\\"|a|\\\"|suf\"),\n            arrayOf(BRW, \"br|\\\"|a|\\\"|suf\"),\n            arrayOf(RAW, \"r|\\\"|a|\\\"|\"),\n            arrayOf(RAW, \"r|###\\\"|aaa||\"),\n            arrayOf(RAW, \"r|###\\\"|aaa\\\"##||\"),\n            arrayOf(RAW, \"r|###\\\"||\\\"###|\"),\n            arrayOf(RAW, \"r|###\\\"|a\\\"##a|\\\"###|s\")\n        )"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/runconfig/filters/RsBacktraceFilterCargoTest.kt",
+ "package": "org.rust.cargo.runconfig.filters",
+ "class": "RsBacktraceFilterCargoTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve cargo crate git registry",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.69.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": " at /cargo/registry/src/github.com-1ecc6299db9ec823/left-pad-1.0.1/src/lib.rs:21"
+      },
+      {
+       "kind": "string",
+       "value": " at [/cargo/registry/src/github.com-1ecc6299db9ec823/left-pad-1.0.1/src/lib.rs:21 -> lib.rs]"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MaxRustcVersion(\"1.69.0\")\n    fun `test resolve cargo crate git registry`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                left-pad = \"=1.0.1\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }.create()\n\n        checkHighlights(\n            filter,\n            \" at /cargo/registry/src/github.com-1ecc6299db9ec823/left-pad-1.0.1/src/lib.rs:21\",\n            \" at [/cargo/registry/src/github.com-1ecc6299db9ec823/left-pad-1.0.1/src/lib.rs:21 -> lib.rs]\"\n        )\n    }"
+  },
+  {
+   "name": "test resolve cargo crate sparse registry",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkHighlights",
+     "args": [
+      {
+       "kind": "code",
+       "text": "filter"
+      },
+      {
+       "kind": "string",
+       "value": " at /cargo/registry/src/index.crates.io-6f17d22bba15001f/left-pad-1.0.1/src/lib.rs:21"
+      },
+      {
+       "kind": "string",
+       "value": " at [/cargo/registry/src/index.crates.io-6f17d22bba15001f/left-pad-1.0.1/src/lib.rs:21 -> lib.rs]"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.70.0-nightly\")\n    fun `test resolve cargo crate sparse registry`() {\n        fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                left-pad = \"=1.0.1\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }.create()\n\n        checkHighlights(\n            filter,\n            \" at /cargo/registry/src/index.crates.io-6f17d22bba15001f/left-pad-1.0.1/src/lib.rs:21\",\n            \" at [/cargo/registry/src/index.crates.io-6f17d22bba15001f/left-pad-1.0.1/src/lib.rs:21 -> lib.rs]\"\n        )\n    }"
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val filter: RsBacktraceFilter\n        get() = RsBacktraceFilter(project, cargoProjectDirectory, project.cargoProjects.singleWorkspace())"
+ ]
+}

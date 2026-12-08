@@ -1,0 +1,30 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/TestSeverityProvider.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "TestSeverityProvider",
+ "kind": "class",
+ "base_classes": [
+  "SeveritiesProvider"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun getSeveritiesHighlightInfoTypes(): List<HighlightInfoType> = severities.map(::TestHighlightingInfoType)"
+ ],
+ "other_classes": [
+  {
+   "class": "TestHighlightingInfoType",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun getAttributesKey(): TextAttributesKey = DEFAULT_TEXT_ATTRIBUTES",
+    "override fun getSeverity(psiElement: PsiElement?): HighlightSeverity = severity"
+   ],
+   "properties": [
+    "private val DEFAULT_TEXT_ATTRIBUTES = TextAttributesKey.createTextAttributesKey(\"DEFAULT_TEXT_ATTRIBUTES\")"
+   ]
+  }
+ ]
+}

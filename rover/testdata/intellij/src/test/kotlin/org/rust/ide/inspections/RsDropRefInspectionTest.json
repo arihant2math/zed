@@ -1,0 +1,251 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsDropRefInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsDropRefInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsDropRefInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test drop ref simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(10);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(&val1)</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref full path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(20);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">std::mem::drop(&val1)</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref aliased",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::mem::drop as free;\n        fn main() {\n            let val1 = Box::new(30);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">free(&val1)</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref ref type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn main() {\n            let val = &foo();\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(val)</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref shadowed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn drop(val: &Box<u32>) {}\n        fn main() {\n            let val = Box::new(84);\n            drop(&val); // This must not be highlighted\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop manually drop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::mem::ManuallyDrop;\n        fn main() {\n            let mut drop = ManuallyDrop::new(\"nodrop\");\n            unsafe {\n                ManuallyDrop::drop(&mut drop); // This must not be highlighted\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            pub fn drop(&self, val: &Foo) {}\n        }\n        fn main() {\n            let f = Foo;\n            f.drop(&f); // This must not be highlighted\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove &"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(&va<caret>l1)</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            drop(val1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test drop ref fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove &"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(&   va<caret>l1)</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            drop(val1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref mut drop fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove &mut"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(&mut<caret> val1)</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            drop(val1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ref mut drop fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove &mut"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            <warning descr=\"Call to std::mem::drop with a reference argument. Dropping a reference does nothing\">drop(&  mut<caret>  val1)</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let val1 = Box::new(40);\n            drop(val1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

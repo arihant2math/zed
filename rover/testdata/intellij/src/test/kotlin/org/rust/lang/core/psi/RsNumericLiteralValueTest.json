@@ -1,0 +1,90 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/psi/RsNumericLiteralValueTest.kt",
+ "package": "org.rust.lang.core.psi",
+ "class": "RsNumericLiteralValueTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "Parameterized::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "assertEquals",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expectedOutput"
+      },
+      {
+       "kind": "code",
+       "text": "elem.value"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@Test\n    fun test() {\n        val elem = constructor(input)\n        assertEquals(expectedOutput, elem.value)\n    }"
+  }
+ ],
+ "helpers": [
+  "@Parameterized.Parameters(name = \"{index}: {1}\")\n        @JvmStatic fun data(): Collection<Array<out Any?>> = listOf(\n            arrayOf(f64, \"1.0\", 1.0),\n            arrayOf(f64, \"1.0_1\", 1.01),\n            arrayOf(f64, \"2.4e8\", 2.4e8),\n            arrayOf(f64, \"10_E-6\", 10e-6),\n            arrayOf(f64, \"9.\", 9.0)\n        )"
+ ],
+ "properties": [
+  "val f64 = { s: String -> RsLiteralKind.Float(LeafPsiElement(FLOAT_LITERAL, s)) }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsNumericLiteralValueFuzzyTest",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "test fuzzy floats",
+     "annotations": [
+      {
+       "name": "Test"
+      }
+     ],
+     "calls": [
+      {
+       "callee": "repeat",
+       "args": [
+        {
+         "kind": "literal",
+         "value": 10000
+        },
+        {
+         "kind": "code",
+         "text": "{\n            doTest(randomLiteral())\n        }"
+        }
+       ]
+      }
+     ],
+     "fully_literal": false,
+     "body": "@Test\n    fun `test fuzzy floats`() {\n        repeat(10000) {\n            doTest(randomLiteral())\n        }\n    }"
+    }
+   ],
+   "helpers": [
+    "private fun doTest(text: String) {\n        try {\n            RsLiteralKind.Float(LeafPsiElement(FLOAT_LITERAL, text)).value\n        } catch(e: Exception) {\n            fail(\"exception thrown by $text\")\n        }\n    }",
+    "private fun randomLiteral(): String {\n        val random = Random()\n        val length = random.nextInt(10)\n        val chars = \"0123456789abcdefABCDEFxo._eE-+\"\n        val xs = CharArray(length) {\n            chars[random.nextInt(chars.length)]\n        }\n        return String(xs)\n    }"
+   ]
+  }
+ ]
+}

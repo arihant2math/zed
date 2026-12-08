@@ -1,0 +1,440 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsThreadRngGenInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsThreadRngGenInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsThreadRngGenInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithRandDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test warning simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::*;\n        fn main() {/*caret*/\n            let x: i32 = /*weak_warning descr=\"Can be replaced with 'random()'\"*/thread_rng().gen()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::*;\n        fn main() {\n            let x: i32 = thread_rng().gen()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::*;\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix separate imports",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::{thread_rng, Rng};\n        fn main() {\n            let x: i32 = thread_rng().gen()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::random;\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use rand::{thread_rng, Rng};\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix separate imports with extra",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::{thread_rng, Rng, Error};\n        fn main() {\n            let x: i32 = thread_rng().gen()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::{Error, random};\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use rand::{thread_rng, Rng, Error};\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix with weird import",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::*;\n        pub mod foo {\n            pub use rand::thread_rng as tr;\n        }\n        use foo::tr;\n        fn main() {\n            let x: i32 = tr().gen()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::*;\n        pub mod foo {\n            pub use rand::thread_rng as tr;\n        }\n\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use rand::*;\n        pub mod foo {\n            pub use rand::thread_rng as tr;\n        }\n        use foo::tr;\n        fn main() {\n            let x: i32 = random();\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix with another random in scope",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `rand::random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::{thread_rng, Rng};\n        fn random() -> i32 { unimplemented!() }\n        fn main() {\n            let x: i32 = thread_rng().gen()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn random() -> i32 { unimplemented!() }\n        fn main() {\n            let x: i32 = rand::random();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use rand::{thread_rng, Rng};\n        fn random() -> i32 { unimplemented!() }\n        fn main() {\n            let x: i32 = rand::random();\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix does not change imports in another mod",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": [
+      {
+       "kind": "named",
+       "name": "expected",
+       "value": {
+        "kind": "symbol",
+        "name": "Throwable::class"
+       }
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::{thread_rng, Rng};\n        mod foo {\n            use rand::{thread_rng, Rng};\n            fn foo() {\n                let x: i32 = thread_rng().gen()/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::{thread_rng, Rng};\n        mod foo {\n            use rand::random;\n            fn foo() {\n                let x: i32 = random()/*caret*/;\n            }\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        use rand::{thread_rng, Rng};\n        mod foo {\n            use rand::{thread_rng, Rng};\n            fn foo() {\n                let x: i32 = random();\n            }\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test warning with type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::*;\n        fn main() {/*caret*/\n            let x = /*weak_warning descr=\"Can be replaced with 'random::<i32>()'\"*/thread_rng().gen::<i32>()/*weak_warning**/;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix with type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `random::<i32>()`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        use rand::*;\n        fn main() {\n            let x = thread_rng().gen::<i32>()/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use rand::*;\n        fn main() {\n            let x = random::<i32>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test warning missing when wrong functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\n    //- main.rs\n        struct S;\n        fn thread_rng() -> S { S }\n        impl S {\n            fn gen() -> i32 { 0 }\n        }\n        fn main() {/*caret*/\n            let x: i32 = thread_rng().gen();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "checkWeakWarn",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "WithRandDependencyRustProjectDescriptor",
+   "kind": "object",
+   "base_classes": [
+    "RustProjectDescriptorBase"
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun createTestCargoWorkspace(project: Project, contentRoot: String): CargoWorkspace {\n        val rand = externalPackage(\"$contentRoot/rand\", \"lib.rs\", \"rand\")\n        val testPackage = testCargoPackage(contentRoot)\n        val packages = listOf(testPackage, rand)\n        return CargoWorkspace.deserialize(\n            Paths.get(\"${Urls.newFromIdea(contentRoot).path}/workspace/Cargo.toml\"),\n            CargoWorkspaceData(\n                packages,\n                mapOf(testPackage.id to setOf(dep(rand.id))),\n                emptyMap(),\n                contentRoot\n            ),\n        )\n    }",
+    "private fun dep(id: PackageId): CargoWorkspaceData.Dependency = CargoWorkspaceData.Dependency(\n        id = id,\n        name = null,\n        depKinds = listOf(CargoWorkspace.DepKindInfo(CargoWorkspace.DepKind.Normal))\n    )"
+   ]
+  }
+ ],
+ "top_level": [
+  "@Language(\"Rust\")\nprivate const val RAND_CRATE_MOCK = \"\"\"\n    //- rand/lib.rs\n        pub mod rand_core {\n            pub trait RngCore {}\n            pub struct Error;\n        }\n\n        pub use crate::rngs::thread::*;\n        pub use crate::rand_core::{RngCore, Error};\n        pub use crate::rng::Rng;\n\n        pub fn random<T>() -> T { todo!() }\n        pub mod rngs {\n            use crate::rand::RngCore;\n\n            pub mod thread {\n                use crate::rand_core::RngCore;\n\n                pub struct ThreadRng;\n                pub fn thread_rng() -> ThreadRng { todo!() }\n                impl RngCore for ThreadRng {}\n            }\n        }\n\n        mod rng {\n            pub trait Rng: RngCore {\n                fn gen<T>(&mut self) -> T { todo!() }\n            }\n            impl<R: RngCore + ?Sized> Rng for R {}\n        }\n\"\"\""
+ ]
+}

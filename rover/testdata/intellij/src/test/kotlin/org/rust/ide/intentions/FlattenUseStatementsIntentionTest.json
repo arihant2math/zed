@@ -1,0 +1,416 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/FlattenUseStatementsIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "FlattenUseStatementsIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "FlattenUseStatementsIntention::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test use statement with alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::collections::{\n            /*caret*/HashMap as HM,\n            HashSet as HS\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/std::collections::HashMap as HM;\n        use std::collections::HashSet as HS;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes and visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(foo)]\n        pub use std::collections::{/*caret*/HashMap, HashSet};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(foo)]\n        pub use /*caret*/std::collections::HashMap;\n        #[cfg(foo)]\n        pub use std::collections::HashSet;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[a]\n        #[b]\n        #[c]\n        use std::collections::{/*caret*/HashMap, HashSet};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[a]\n        #[b]\n        #[c]\n        use /*caret*/std::collections::HashMap;\n        #[a]\n        #[b]\n        #[c]\n        use std::collections::HashSet;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple use statements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/error,\n            io\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/std::error;\n        use std::io;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret last path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            error,\n            /*caret*/io\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/std::error;\n        use std::io;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test example use statements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/error::Error,\n            io::Write,\n            path::PathBuf\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/std::error::Error;\n        use std::io::Write;\n        use std::path::PathBuf;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test nest statements which only be able to nested with selected one",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/error::Error,\n            io::Write\n        };\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/std::error::Error;\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            sync::{\n                /*caret*/mpsc,\n                Arc\n            }\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/sync::mpsc,\n            sync::Arc,\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner path caret after comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            sync::{\n                mpsc,/*caret*/\n                Arc\n            },\n            fmt\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/sync::mpsc,\n            sync::Arc,\n            fmt\n        };\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner path without last comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            sync::{\n                /*caret*/mpsc,\n                Arc\n            }\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/sync::mpsc,\n            sync::Arc,\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner path with last position of caret",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            sync::{\n                /*caret*/mpsc,\n                Arc\n            }\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/sync::mpsc,\n            sync::Arc,\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inner path with many useSpeck",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            sync::{\n                /*caret*/mpsc,\n                Arc,\n                B,\n                C,\n                D,\n                E,\n                F,\n                G\n            }\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/sync::mpsc,\n            sync::Arc,\n            sync::B,\n            sync::C,\n            sync::D,\n            sync::E,\n            sync::F,\n            sync::G,\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test very nested inner path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            b1::{\n                c1::{\n                    d1::{\n                        f::{\n                            /*caret*/x,\n                            y\n                        }\n                    },\n                    d2\n                },\n                c2\n            },\n            b2\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            b1::{\n                c1::{\n                    d1::{\n                        /*caret*/f::x,\n                        f::y,\n                    },\n                    d2\n                },\n                c2\n            },\n            b2\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test very nested inner path but caret is middle of it",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            b1::{\n                c1::{\n                    d1::{\n                        /*caret*/f::g1,\n                        f::g2\n                    },\n                    d2,\n                    d3,\n                    d4\n                },\n                c2::d5\n            },\n            b2\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            b1::{\n                c1::{\n                    d1::f::g1,\n                    d1::f::g2,\n                    d2,\n                    d3,\n                    d4\n                },\n                c2::d5\n            },\n            b2\n        };\n        use std::io::Write;\n        use quux::spam;\n        use quux::eggs;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test cannot nest if non common base path exist",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use a1::/*caret*/b::c;\n        use a2::b::c;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test starts with colon colon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use ::a1::{\n            /*caret*/b1::c,\n            b2::c\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use /*caret*/::a1::b1::c;\n        use ::a1::b2::c;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test starts with colon colon with no colon colon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use ::a1/*caret*/::b::c;\n        use a1::b::c;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test converts self to module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{\n            /*caret*/self,\n            foo,\n            bar\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo;\n        use foo::foo;\n        use foo::bar;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test flatten simple statements and nested statements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::{\n            /*caret*/a,\n            b::b1,\n            c::{c1, c2},\n            d::{\n                d1,\n                d2::{d21, d22}\n            }\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::a;\n        use std::b::b1;\n        use std::c::c1;\n        use std::c::c2;\n        use std::d::d1;\n        use std::d::d2::d21;\n        use std::d::d2::d22;\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

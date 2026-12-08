@@ -1,0 +1,20 @@
+{
+ "file": "src/test/kotlin/org/rust/MockServerFixture.kt",
+ "package": "org.rust",
+ "class": "MockServerFixture",
+ "kind": "class",
+ "base_classes": [
+  "BaseFixture"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun withHandler(handler: ResponseHandler) {\n        this.handler = handler\n    }",
+  "override fun tearDown() {\n        mockWebServer.shutdown()\n        super.tearDown()\n    }"
+ ],
+ "properties": [
+  "private var handler: ResponseHandler? = null",
+  "private val mockWebServer = MockWebServer().apply {\n        dispatcher = object : Dispatcher() {\n            override fun dispatch(request: RecordedRequest): MockResponse {\n                Assert.assertEquals(USER_AGENT, request.getHeader(\"User-Agent\"))\n                return handler?.invoke(request) ?: MockResponse().setResponseCode(404)\n            }\n        }\n    }",
+  "val baseUrl: String get() = mockWebServer.url(\"/\").toString()"
+ ]
+}

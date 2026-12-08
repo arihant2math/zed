@@ -1,0 +1,125 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsArithmeticOpsTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsArithmeticOpsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test same type of lhs and rhs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n\n        impl $traitName for Foo {\n            type Output = Foo;\n            fn $fnName(self, rhs: Foo) -> Foo { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: Foo) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Foo\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test same type of lhs and rhs`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n\n        impl $traitName for Foo {\n            type Output = Foo;\n            fn $fnName(self, rhs: Foo) -> Foo { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: Foo) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Foo\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test same type of lhs and rhs with 'Self' output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n\n        impl $traitName for Foo {\n            type Output = Self;\n            fn $fnName(self, rhs: Self) -> Self { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: Foo) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Foo\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test same type of lhs and rhs with 'Self' output`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n\n        impl $traitName for Foo {\n            type Output = Self;\n            fn $fnName(self, rhs: Self) -> Self { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: Foo) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Foo\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test different types of lhs, rhs and output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<i32> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: i32) -> Bar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: i32) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Bar\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test different types of lhs, rhs and output`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        impl $traitName<i32> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: i32) -> Bar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: i32) {\n            let x = lhs $sign rhs;\n            x;\n          //^ Bar\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test multiple impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n        struct FooBar;\n\n        impl $traitName<f64> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: f64) -> Bar { unimplemented!() }\n        }\n\n        impl $traitName<i32> for Foo {\n            type Output = FooBar;\n            fn $fnName(self, rhs: i32) -> FooBar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: i32) {\n            let x = lhs $sign rhs;\n            x;\n          //^ FooBar\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multiple impls`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n        struct FooBar;\n\n        impl $traitName<f64> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: f64) -> Bar { unimplemented!() }\n        }\n\n        impl $traitName<i32> for Foo {\n            type Output = FooBar;\n            fn $fnName(self, rhs: i32) -> FooBar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: i32) {\n            let x = lhs $sign rhs;\n            x;\n          //^ FooBar\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test with rhs reference coercion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        struct X; struct Y;\n        impl Deref for X { type Target = Y; }\n\n        impl $traitName<&Y> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: &Y) -> Bar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: X) {\n            let x = lhs $sign &rhs;\n            x;\n          //^ Bar\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test with rhs reference coercion`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"deref\"]\n        trait Deref { type Target; }\n\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo;\n        struct Bar;\n\n        struct X; struct Y;\n        impl Deref for X { type Target = Y; }\n\n        impl $traitName<&Y> for Foo {\n            type Output = Bar;\n            fn $fnName(self, rhs: &Y) -> Bar { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo, rhs: X) {\n            let x = lhs $sign &rhs;\n            x;\n          //^ Bar\n        }\n        \"\"\"\n    }"
+  },
+  {
+   "name": "test generic lhs and output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExprWithAllOps",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{ traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo<T1>(T1);\n        struct Bar;\n        struct FooBar<T2>(T2);\n\n        impl<T> $traitName<Bar> for Foo<T> {\n            type Output = FooBar<T>;\n            fn $fnName(self, rhs: Bar) -> FooBar<T> { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo<i32>, rhs: Bar) {\n            let x = lhs $sign rhs;\n            x;\n          //^ FooBar<i32>\n        }\n        \"\"\"\n    }"
+      }
+     ],
+     "defined_in": "RsArithmeticOpsTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test generic lhs and output`() = testExprWithAllOps { traitName, itemName, fnName, sign ->\n        \"\"\"\n        #[lang = \"$itemName\"]\n        pub trait $traitName<RHS=Self> {\n            type Output;\n            fn $fnName(self, rhs: RHS) -> Self::Output;\n        }\n\n        struct Foo<T1>(T1);\n        struct Bar;\n        struct FooBar<T2>(T2);\n\n        impl<T> $traitName<Bar> for Foo<T> {\n            type Output = FooBar<T>;\n            fn $fnName(self, rhs: Bar) -> FooBar<T> { unimplemented!() }\n        }\n\n        fn foo(lhs: Foo<i32>, rhs: Bar) {\n            let x = lhs $sign rhs;\n            x;\n          //^ FooBar<i32>\n        }\n        \"\"\"\n    }"
+  }
+ ],
+ "helpers": [
+  "private inline fun testExprWithAllOps(codeGenerator: (String, String, String, String) -> String) {\n        for ((traitName, itemName, fnName, sign) in ArithmeticOp.values()) {\n            testExpr(codeGenerator(traitName, itemName, fnName, sign))\n        }\n    }"
+ ]
+}

@@ -1,0 +1,793 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsResolveLinkTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsResolveLinkTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n              //X\n        fn foo(s: Foo) {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n             //X\n        fn foo_bar() -> Foo<Bar> { unimplemented!() }\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Bar"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test full path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n                      //X\n        }\n\n        fn foo(f: foo::Foo) {}\n           //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "foo::Foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n             //X\n\n        fn foo<T: Foo>(t: T) {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "Foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n                //X\n        }\n\n        fn foo<T>(t: T) where T: Foo, T::Bar: Into<String> {}\n          //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "T::Bar"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type with type qual",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo1 {\n            type Bar;\n        }\n\n        trait Foo2 {\n            type Bar;\n        }\n\n        struct S;\n\n        impl Foo1 for S {\n            type Bar = ();\n        }      //X\n\n        impl Foo2 for S {\n            type Bar = <Self as Foo1>::Bar;\n                //^\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "<Self as Foo1>::Bar"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fqn link 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n              //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n              //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test union fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        union Foo { x: i32, y: f32 }\n              //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/union.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { V }\n            //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/enum.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() { }\n          //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/fn.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bang proc macro fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro]\n        pub fn foo(_item: TokenStream) -> TokenStream {}\n             //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive proc macro fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro_derive(Derive)]\n        pub fn foo(_item: TokenStream) -> TokenStream {}\n             //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/derive.Derive.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute proc macro fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro_attribute]\n        pub fn foo(_attr: TokenStream, _item: TokenStream) -> TokenStream {}\n             //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/attr.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const FOO: i32 = 0;\n            //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/constant.FOO.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = i32;\n            //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/type.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {}\n             //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/trait.Foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait alias fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait Foo {}\n        pub trait Bar {}\n        pub trait FooBar = Foo + Bar;\n                  //X\n        struct Qwe;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/traitalias.FooBar.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/index.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro fqn link 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo {\n                    //X\n            () => {};\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            #[macro_export]\n            macro_rules! bar {\n                       //X\n                () => {};\n            }\n        }\n        struct Foo;\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/macro.bar.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 fqn link 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub macro foo() {}\n                 //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/macro.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro 2 fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            pub macro bar() {}\n                     //X\n        }\n        struct Foo;\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/macro.bar.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n              //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Foo.html#method.foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tymethod fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo(&self);\n               //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/trait.Foo.html#tymethod.foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo {\n            Var1,\n            //X\n            Var2\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/enum.Foo.html#variant.Var1"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            foo: i32\n            //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Foo.html#structfield.foo"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant field fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub enum Foo {\n            Bar {\n                baz: i32\n            }  //X\n        }\n\n        struct S;\n             //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/enum.Foo.html#variant.Bar.field.baz"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type fqn link 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n                //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/trait.Foo.html#associatedtype.Bar"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc type fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n        }\n\n        struct Bar;\n              //^\n        impl Foo for Bar {\n            type Bar = i32;\n                //X\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Bar.html#associatedtype.Bar"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc const fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            const FOO: i32 = 123;\n                 //X\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.Foo.html#associatedconstant.FOO"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complex fqn link",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod baz {\n                trait foo {\n                    type foo;\n                }\n            }\n            mod bar {\n                struct foo;\n                      //X\n                impl foo {\n                    const foo: i32 = 123;\n                }\n            }\n            fn foo() {}\n        }\n\n        enum Baz {\n            foo\n        }\n\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/bar/struct.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn link with direct reexports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub struct Baz;\n                          //X\n            }\n            pub use crate::foo::bar::Baz;\n        }\n\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/struct.Baz.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn link with module reexports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct Baz;\n                              //X\n                }\n            }\n            pub use crate::foo::bar::baz;\n        }\n\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/baz/struct.Baz.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fqn link with wildcard reexport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar {\n                pub mod baz {\n                    pub struct Baz;\n                              //X\n                }\n            }\n            pub use crate::foo::bar::*;\n        }\n\n        struct Foo;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/foo/baz/struct.Baz.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct vs function fqn link 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo {}\n              //X\n        fn foo() {}\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/struct.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct vs function fqn link 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo {}\n        fn foo() {}\n          //X\n        struct Bar;\n              //^\n    "
+      },
+      {
+       "kind": "string",
+       "value": "test_package/fn.foo.html"
+      }
+     ],
+     "defined_in": "RsResolveLinkTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, link: String) {\n        InlineFile(code, \"lib.rs\")\n        val context = findElementInEditor<RsNamedElement>(\"^\")\n        val expectedElement = findElementInEditor<RsNamedElement>(\"X\")\n        val actualElement = RsDocumentationProvider()\n            .getDocumentationElementForLink(PsiManager.getInstance(project), link, context)\n        assertEquals(expectedElement, actualElement)\n    }"
+ ]
+}

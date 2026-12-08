@@ -1,0 +1,69 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/model/impl/CargoTomlWatcherIntegrationTest.kt",
+ "package": "org.rust.cargo.project.model.impl",
+ "class": "CargoTomlWatcherIntegrationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test Cargo toml is refreshed",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "p.checkReferenceIsResolved",
+     "type_args": [
+      "RsPath"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      },
+      {
+       "kind": "named",
+       "name": "shouldNotResolve",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "callee": "project.testCargoProjects.discoverAndRefreshSync",
+     "args": []
+    },
+    {
+     "callee": "runWriteAction",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            VfsUtil.saveText(toml, VfsUtil.loadText(toml).replace(\"#\", \"\"))\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "runWithInvocationEventsDispatching",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Failed to resolve the reference"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            p.findElementInFile<RsPath>(\"src/main.rs\").reference?.resolve() != null\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test Cargo toml is refreshed`() {\n        val watcher = CargoTomlWatcher(project.cargoProjects, fun() {\n            project.cargoProjects.refreshAllProjects()\n        })\n        project.messageBus.connect(testRootDisposable).subscribe(VirtualFileManager.VFS_CHANGES, watcher)\n\n        val p = fileTree {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                #foo = { path = \"./foo\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n\n                    fn main() {\n                        foo::hello();\n                    }       //^\n                \"\"\")\n            }\n\n\n            dir(\"foo\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"foo\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        pub fn hello() {}\n                    \"\"\")\n                }\n            }\n        }.create()\n\n        p.checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n        project.testCargoProjects.discoverAndRefreshSync()\n\n        val toml = p.file(\"Cargo.toml\")\n        runWriteAction {\n            VfsUtil.saveText(toml, VfsUtil.loadText(toml).replace(\"#\", \"\"))\n        }\n\n\n        runWithInvocationEventsDispatching(\"Failed to resolve the reference\") {\n            p.findElementInFile<RsPath>(\"src/main.rs\").reference?.resolve() != null\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

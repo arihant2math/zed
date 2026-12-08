@@ -1,0 +1,225 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/actions/RsJoinRawLinesHandlerTest.kt",
+ "package": "org.rust.ide.actions",
+ "class": "RsJoinRawLinesHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsJoinLinesHandlerTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = /*caret*/{\n                42\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = /*caret*/42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unsafe block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = unsafe /*caret*/{\n                42\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = unsafe {/*caret*/ 42\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = async /*caret*/{\n                42\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = async {/*caret*/ 42\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try block expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = try /*caret*/{\n                42\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = try {/*caret*/ 42\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match expression last arm",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match n {\n                1 => /*caret*/{\n                    ()\n                }\n                2 => {\n                    ()\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match n {\n                1 => (),\n                2 => {\n                    ()\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match block arm with comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match current.parent() {\n                Some(p) => /*caret*/{\n                    current = p\n                },\n                None => break,\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match current.parent() {\n                Some(p) => current = p,\n                None => break,\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: Vec<()> = xs.iter()\n              /*caret*/.map(|x| {\n                x*x\n              }).collect();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: Vec<()> = xs.iter()\n              .map(|x| /*caret*/x*x).collect();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't loose comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = /*caret*/{\n                // The ultimate answer\n                92\n            };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = {/*caret*/ // The ultimate answer\n                92\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true /*caret*/{\n                92\n            } else {\n                62\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true /*caret*/{ 92 } else {\n                62\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true /*caret*/{ 92 } else {\n                62\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            if true { 92 } else /*caret*/{ 62 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsJoinLinesHandlerTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

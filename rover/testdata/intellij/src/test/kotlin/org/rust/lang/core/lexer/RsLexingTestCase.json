@@ -1,0 +1,198 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/RsLexingTestCase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "RsLexingTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsLexingTestCaseBase",
+  "LexerTestCaseBase",
+  "LexerTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shebang",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shebang 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shebang 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shebang 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shebang 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numbers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test identifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test char literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test byte literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test c string literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test invalid escape",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc comment merging",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun getTestDataPath(): String = \"org/rust/lang/core/lexer/fixtures\"",
+  "override fun createLexer(): Lexer = RsLexer()"
+ ]
+}

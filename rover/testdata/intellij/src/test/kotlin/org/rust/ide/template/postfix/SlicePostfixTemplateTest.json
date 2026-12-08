@@ -1,0 +1,243 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/template/postfix/SlicePostfixTemplateTest.kt",
+ "package": "org.rust.ide.template.postfix",
+ "class": "SlicePostfixTemplateTest",
+ "kind": "class",
+ "base_classes": [
+  "SlicePostfixTemplateTestBase",
+  "RsPostfixTemplateTest",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "string",
+   "value": "slice"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "SlicePostfixTemplateTestBase",
+   "kind": "abstract class",
+   "base_classes": [
+    "RsPostfixTemplateTest",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "SlicePostfixTemplate::class"
+    },
+    {
+     "kind": "code",
+     "text": "key"
+    }
+   ],
+   "class_annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "methods": [
+    {
+     "name": "test non index expr",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTestNotApplicable",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n            let v = 0;\n            v.$key/*caret*/\n    \"\"\""
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test non index expr`() = doTestNotApplicable(\"\"\"\n            let v = 0;\n            v.$key/*caret*/\n    \"\"\")"
+    },
+    {
+     "name": "test vec",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main() {\n            let v = vec![1, 2, 3];\n            &v[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test vec`() = doTest(\"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            &v[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test array",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main() {\n            let v = [1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main() {\n            let v = [1, 2, 3];\n            &v[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test array`() = doTest(\"\"\"\n        fn main() {\n            let v = [1, 2, 3];\n            v.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let v = [1, 2, 3];\n            &v[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test str",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main() {\n            let v = \"123\";\n            v.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main() {\n            let v = \"123\";\n            &v[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test str`() = doTest(\"\"\"\n        fn main() {\n            let v = \"123\";\n            v.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let v = \"123\";\n            &v[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test slice",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            let vs = &v[0..2];\n            vs.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main() {\n            let v = vec![1, 2, 3];\n            let vs = &v[0..2];\n            &vs[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test slice`() = doTest(\"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            let vs = &v[0..2];\n            vs.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let v = vec![1, 2, 3];\n            let vs = &v[0..2];\n            &vs[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test refs",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        fn main() {\n            let v = \"123\";\n            let vrrr = &&&v;\n            vrrr.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        fn main() {\n            let v = \"123\";\n            let vrrr = &&&v;\n            &vrrr[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test refs`() = doTest(\"\"\"\n        fn main() {\n            let v = \"123\";\n            let vrrr = &&&v;\n            vrrr.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        fn main() {\n            let v = \"123\";\n            let vrrr = &&&v;\n            &vrrr[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test indexable 1",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<Range<usize>> for S {\n            type Output = ();\n            fn index(&self, index: Range<usize>) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            v.$key/*caret*/\n        }\n    \"\"\""
+        },
+        {
+         "kind": "string",
+         "value": "\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<Range<usize>> for S {\n            type Output = ();\n            fn index(&self, index: Range<usize>) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            &v[i..j]/*caret*/\n        }\n    "
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test indexable 1`() = doTest(\"\"\"\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<Range<usize>> for S {\n            type Output = ();\n            fn index(&self, index: Range<usize>) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            v.$key/*caret*/\n        }\n    \"\"\", \"\"\"\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<Range<usize>> for S {\n            type Output = ();\n            fn index(&self, index: Range<usize>) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            &v[i..j]/*caret*/\n        }\n    \"\"\")"
+    },
+    {
+     "name": "test indexable 2",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTestNotApplicable",
+       "args": [
+        {
+         "kind": "code",
+         "text": "\"\"\"\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<usize> for S {\n            type Output = ();\n            fn index(&self, index: usize) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            v.$key/*caret*/\n        }\n    \"\"\""
+        }
+       ],
+       "defined_in": "RsPostfixTemplateTest"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test indexable 2`() = doTestNotApplicable(\"\"\"\n        use std::ops::{Index, Range};\n        struct S;\n        impl Index<usize> for S {\n            type Output = ();\n            fn index(&self, index: usize) -> &Self::Output { todo!() }\n        }\n        fn main() {\n            let v = S;\n            v.$key/*caret*/\n        }\n    \"\"\")"
+    }
+   ],
+   "helpers": []
+  },
+  {
+   "class": "SublistPostfixTemplateTest",
+   "kind": "class",
+   "base_classes": [
+    "SlicePostfixTemplateTestBase",
+    "RsPostfixTemplateTest",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "string",
+     "value": "sublist"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

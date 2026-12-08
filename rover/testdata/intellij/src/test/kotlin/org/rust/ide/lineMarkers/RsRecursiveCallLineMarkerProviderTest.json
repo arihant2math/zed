@@ -1,0 +1,157 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/RsRecursiveCallLineMarkerProviderTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "RsRecursiveCallLineMarkerProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            foo();      // - Recursive call\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {} // - Has implementations\n        impl Foo {\n            fn foo() {\n                Foo::foo();      // - Recursive call\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {} // - Has implementations\n        impl Foo {\n            fn foo(&self) {\n                self.foo();      // - Recursive call\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test names collision",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        struct Foo {} // - Has implementations\n        impl Foo {\n            fn foo() {\n                foo();  // It's the high-level function, no marker\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore transitive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar();      // Doesn't count\n        }\n        fn bar() {\n            foo();      // Doesn't count\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn increment(v: u32) -> u32 {\n            increment(increment(1))     // - Recursive call\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "Throwable"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    doTestByText(\"\"\"\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        fn foo() {\n            foo();      // - Recursive call\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(RsExperiments.PROC_MACROS)\n    @ProjectDescriptor(WithProcMacroRustProjectDescriptor::class)\n    fun `test function under a proc macro attribute`() = expect<Throwable> {\n    doTestByText(\"\"\"\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        fn foo() {\n            foo();      // - Recursive call\n        }\n    \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

@@ -1,0 +1,35 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsMatchArmCommaFormatProcessorTest.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsMatchArmCommaFormatProcessorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsFormatterTestBase",
+  "FormatterTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test removes commas in match arms with blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTextTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 1,\n                2 => { 2 },\n                3 => { 3 }\n                92 => unsafe { 3 },\n                4 => loop {},\n                5 => 5,\n                6 => if true {} else {},\n                7 => 7\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            match x {\n                1 => 1,\n                2 => { 2 }\n                3 => { 3 }\n                92 => unsafe { 3 },\n                4 => loop {},\n                5 => 5,\n                6 => if true {} else {},\n                7 => 7\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsFormatterTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

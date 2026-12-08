@@ -1,0 +1,626 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/FillFunctionArgumentsFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "FillFunctionArgumentsFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test availability range one parameter no arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo<selection>(<error>)</error></selection>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test availability range multiple parameters single argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixAvailableInSelectionOnly",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: &str) {}\n\n        fn main() {\n            foo<selection>(1<error>)</error></selection>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32) {}\n\n        fn main() {\n            foo(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: &str) {}\n\n        fn main() {\n            foo(1<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32, c: &str) {}\n\n        fn main() {\n            foo(1, 0, \"\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ufcs self value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(S, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ufcs self ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(&S, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ufcs self mut ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&mut self, a: u32) {}\n        }\n        fn foo() {\n            S::foo(&mut S, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ufcs generic trait bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&mut self, a: u32) {}\n        }\n        fn foo<T: Trait>() {\n            T::foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn foo(&mut self, a: u32) {}\n        }\n        fn foo<T: Trait>() {\n            T::foo(&mut (), 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, a: u32, b: u32) {}\n        }\n        fn foo(s: S) {\n            s.foo(1<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, a: u32, b: u32) {}\n        }\n        fn foo(s: S) {\n            s.foo(1, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n        fn foo() {\n            S(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(u32, u32);\n        fn foo() {\n            S(0, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure known parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let closure = |x: i32| (x);\n            closure(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let closure = |x: i32| (x);\n            closure(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure unknown parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let closure = |x| (x);\n            closure(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let closure = |x| (x);\n            closure(());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter turbofish",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(a: T) {}\n        fn main() {\n            foo::<bool>(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<T>(a: T) {}\n        fn main() {\n            foo::<bool>(false);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic parameter method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl<R> S<R> {\n            fn foo(&self, a: R) {}\n        }\n        fn foo(s: S<u32>) {\n            s.foo(<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        impl<R> S<R> {\n            fn foo(&self, a: R) {}\n        }\n        fn foo(s: S<u32>) {\n            s.foo(0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(0,<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(0, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty argument in the middle",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: u32) {}\n        fn main() {\n            foo(0,<error>,</error> 2<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: u32) {}\n        fn main() {\n            foo(0, \"\", 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty arguments in the middle",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(0,<error>,</error>,2<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(0, \"\", false, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty arguments at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(<error>,</error>,true<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(0, \"\", true, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty arguments at the end 1",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(1,<error>,</error>,<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(1, \"\", false, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty arguments at the end 2",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(1,<error>,</error><error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(1, \"\", false, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test interleaved empty arguments",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(<error>,</error>\"\",<error>,</error> 2<error>/*caret*/)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: &str, c: bool, d: u32) {}\n        fn main() {\n            foo(0, \"\", false, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test too many empty arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(1,<error>,</error>,,,/*caret*/<error>)</error>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(1, 0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct number of arguments trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(0, 0,/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct number of arguments too many trailing commas",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fill missing arguments"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(a: u32, b: u32) {}\n        fn main() {\n            foo(0, 0,<error>,</error>,/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

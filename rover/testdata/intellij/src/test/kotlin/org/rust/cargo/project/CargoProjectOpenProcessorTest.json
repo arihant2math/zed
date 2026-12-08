@@ -1,0 +1,52 @@
+{
+ "file": "src/test/kotlin/org/rust/cargo/project/CargoProjectOpenProcessorTest.kt",
+ "package": "org.rust.cargo.project",
+ "class": "CargoProjectOpenProcessorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test open project via Cargo toml file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFileCanBeOpenedAsProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "crateDir"
+      }
+     ],
+     "defined_in": "CargoProjectOpenProcessorTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test open project via Cargo toml file`() {\n        val testDir = fileTree {\n            dir(\"crate\") {\n                toml(\"Cargo.toml\", \"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n        }.create(project, LightPlatformTestCase.getSourceRoot())\n\n        val crateDir = testDir.file(\"crate/Cargo.toml\")\n        checkFileCanBeOpenedAsProject(crateDir)\n    }"
+  },
+  {
+   "name": "test open project via directory with Cargo toml file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFileCanBeOpenedAsProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "crateDir"
+      }
+     ],
+     "defined_in": "CargoProjectOpenProcessorTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test open project via directory with Cargo toml file`() {\n        val testDir = fileTree {\n            dir(\"crate\") {\n                toml(\"Cargo.toml\", \"\")\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\")\n                }\n            }\n        }.create(project, LightPlatformTestCase.getSourceRoot())\n\n        val crateDir = testDir.file(\"crate\")\n        checkFileCanBeOpenedAsProject(crateDir)\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkFileCanBeOpenedAsProject(file: VirtualFile) {\n        val processor = ProjectOpenProcessor.EXTENSION_POINT_NAME.extensionList.find { it is CargoProjectOpenProcessor }\n            ?: error(\"CargoProjectOpenProcessor is not registered in plugin.xml\")\n        check(processor.canOpenProject(file)) {\n            \"Cargo project cannot be opened via `$file`\"\n        }\n    }"
+ ]
+}

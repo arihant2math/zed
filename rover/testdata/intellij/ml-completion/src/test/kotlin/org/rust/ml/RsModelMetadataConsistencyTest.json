@@ -1,0 +1,22 @@
+{
+ "file": "ml-completion/src/test/kotlin/org/rust/ml/RsModelMetadataConsistencyTest.kt",
+ "package": "org.rust.ml",
+ "class": "RsModelMetadataConsistencyTest",
+ "kind": "class",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test model metadata consistency",
+   "annotations": [
+    {
+     "name": "Test"
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@Test\n    fun `test model metadata consistency`() = RsMLRankingProvider().assertModelMetadataConsistent()"
+  }
+ ],
+ "helpers": []
+}

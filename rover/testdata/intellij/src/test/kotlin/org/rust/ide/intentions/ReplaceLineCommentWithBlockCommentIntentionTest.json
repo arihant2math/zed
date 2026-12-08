@@ -1,0 +1,126 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ReplaceLineCommentWithBlockCommentIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ReplaceLineCommentWithBlockCommentIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ReplaceLineCommentWithBlockCommentIntention::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test convert single line comment to block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // /*caret*/Hello, World!\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /* /*caret*/Hello, World! */\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert multiple line comments to block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // First\n\t\t// /*caret*/Second\n\t\t// Third\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*\n        First\n        Second\n        Third\n        *//*caret*/\n        \n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert multiple line comments with spaces to block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        // First\n        \n\t\t// /*caret*/Second\n        \n        // Third\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*\n        First\n        Second\n        Third\n        *//*caret*/\n        \n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert multiple line comments with indent to block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doAvailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            // First\n            // Second/*caret*/\n            let x = 1;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            /*\n            First\n            Second\n            */\n            /*caret*/let x = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test convert multiple line comments with indent members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        doAvailableTest(\"\"\"\n        trait Foo {\n            // First\n            // Second/*caret*/\n            fn foo() {}\n        }\n    \"\"\", \"\"\"\n        trait Foo {\n            /*\n            First\n            Second\n            */\n            /*caret*/fn foo() {}\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test convert multiple line comments with indent members`() = expect<AssertionError> {\n        doAvailableTest(\"\"\"\n        trait Foo {\n            // First\n            // Second/*caret*/\n            fn foo() {}\n        }\n    \"\"\", \"\"\"\n        trait Foo {\n            /*\n            First\n            Second\n            */\n            /*caret*/fn foo() {}\n        }\n    \"\"\")\n    }"
+  }
+ ],
+ "helpers": []
+}

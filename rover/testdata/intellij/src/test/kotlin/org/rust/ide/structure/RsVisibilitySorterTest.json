@@ -1,0 +1,362 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsVisibilitySorterTest.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsVisibilitySorterTest",
+ "kind": "class",
+ "base_classes": [
+  "RsStructureViewToggleableActionTest",
+  "RsStructureViewTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test visibility sort on fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod too {\n                mod bar {}\n                struct Struct {\n                    my_hidden: bool,\n                    pub(super) my_super: bool,\n                    pub(self) my_self: bool,\n                    pub(crate) my_crate: bool,\n                    pub(in self::bar) my_invalid: bool,\n                    pub(in super::super) my_double_sup: bool,\n                    pub(in crate::foo) my_path: bool,\n                    pub my_pub: bool,\n                    pub my_rec: &'static Struct,\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | -foo visibility=private\n        |  -too visibility=private\n        |   bar visibility=private\n        |   -Struct visibility=private\n        |    my_hidden: bool visibility=private\n        |    my_super: bool visibility=restricted\n        |    my_self: bool visibility=restricted\n        |    my_crate: bool visibility=restricted\n        |    my_invalid: bool visibility=restricted\n        |    my_double_sup: bool visibility=restricted\n        |    my_path: bool visibility=restricted\n        |    my_pub: bool visibility=public\n        |    my_rec: &'static Struct visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-main.rs visibility=none\n        | -foo visibility=private\n        |  -too visibility=private\n        |   bar visibility=private\n        |   -Struct visibility=private\n        |    my_pub: bool visibility=public\n        |    my_rec: &'static Struct visibility=public\n        |    my_super: bool visibility=restricted\n        |    my_self: bool visibility=restricted\n        |    my_crate: bool visibility=restricted\n        |    my_invalid: bool visibility=restricted\n        |    my_double_sup: bool visibility=restricted\n        |    my_path: bool visibility=restricted\n        |    my_hidden: bool visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsStructureViewToggleableActionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with hidden structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct HiddenStruct {\n            invisible: bool,\n            pub(super) semi_visible: bool,\n            pub(crate) restricted: bool,\n            pub visible: bool,\n        }\n\n        struct Hidden;\n\n        struct HiddenTuple(usize, pub u32, pub(crate) bool);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-HiddenStruct visibility=private\n        | invisible: bool visibility=private\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | visible: bool visibility=public\n        |Hidden visibility=private\n        |HiddenTuple visibility=private\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-HiddenStruct visibility=private\n        | visible: bool visibility=public\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | invisible: bool visibility=private\n        |Hidden visibility=private\n        |HiddenTuple visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with restricted structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub(super) struct RestrictedStruct {\n            invisible: bool,\n            pub(super) semi_visible: bool,\n            pub(crate) restricted: bool,\n            pub visible: bool,\n        }\n\n        pub(super) struct Restricted;\n\n        pub(crate) struct RestrictedTuple(usize, pub u32, pub(crate) bool);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-RestrictedStruct visibility=restricted\n        | invisible: bool visibility=private\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | visible: bool visibility=public\n        |Restricted visibility=restricted\n        |RestrictedTuple visibility=restricted\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-RestrictedStruct visibility=restricted\n        | visible: bool visibility=public\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | invisible: bool visibility=private\n        |Restricted visibility=restricted\n        |RestrictedTuple visibility=restricted\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with public structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct VisibleStruct {\n            invisible: bool,\n            pub(super) semi_visible: bool,\n            pub(crate) restricted: bool,\n            pub visible: bool,\n        }\n\n        pub struct Visible;\n\n        pub struct VisibleTuple(usize, pub u32, pub(crate) bool);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-VisibleStruct visibility=public\n        | invisible: bool visibility=private\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | visible: bool visibility=public\n        |Visible visibility=public\n        |VisibleTuple visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-VisibleStruct visibility=public\n        | visible: bool visibility=public\n        | semi_visible: bool visibility=restricted\n        | restricted: bool visibility=restricted\n        | invisible: bool visibility=private\n        |Visible visibility=public\n        |VisibleTuple visibility=public\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with enums",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Hidden;\n\n        enum EnumHidden {\n            First,\n            Second { foo: Hidden, bar: usize },\n            Third(Hidden),\n        }\n\n        pub(super) enum EnumRestricted {\n            First,\n            Second { foo: Hidden, bar: usize },\n            Third(Hidden),\n        }\n\n        pub enum EnumVisible {\n            First,\n            Second { foo: Hidden, bar: usize },\n            Third(Hidden),\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Hidden visibility=private\n        |-EnumHidden visibility=private\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n        |-EnumRestricted visibility=restricted\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n        |-EnumVisible visibility=public\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-EnumVisible visibility=public\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n        |-EnumRestricted visibility=restricted\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n        |Hidden visibility=private\n        |-EnumHidden visibility=private\n        | First visibility=none\n        | -Second visibility=none\n        |  foo: Hidden visibility=none\n        |  bar: usize visibility=none\n        | Third(Hidden) visibility=none\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Hidden;\n\n        fn private_fn(x: Hidden, y: u8) {}\n\n        pub(crate) fn restricted_fn(x: Hidden) -> bool { unimplemented!() }\n\n        pub fn foo(arg: bool, grarg: Hidden) -> Hidden { unimplemented!() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Hidden visibility=private\n        |private_fn(Hidden, u8) visibility=private\n        |restricted_fn(Hidden) -> bool visibility=restricted\n        |foo(bool, Hidden) -> Hidden visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |foo(bool, Hidden) -> Hidden visibility=public\n        |restricted_fn(Hidden) -> bool visibility=restricted\n        |Hidden visibility=private\n        |private_fn(Hidden, u8) visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait HiddenTrait {\n            fn foo(&self) {}\n        }\n\n        pub trait VisibleTrait {\n            fn foo(&self);\n            fn bar(self) -> bool where Self: Sized { unimplemented!()}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-HiddenTrait visibility=private\n        | foo() visibility=none\n        |-VisibleTrait visibility=public\n        | foo() visibility=none\n        | bar() -> bool visibility=none\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-VisibleTrait visibility=public\n        | foo() visibility=none\n        | bar() -> bool visibility=none\n        |-HiddenTrait visibility=private\n        | foo() visibility=none\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Hidden {\n            fn new() -> Self { Self }\n            pub fn old() -> Self { Self }\n        }\n\n        impl Restricted {\n            fn new() -> Self { Self }\n            pub fn old() -> Self { Self }\n        }\n\n        impl Visible {\n            fn new() -> Self { Self }\n            pub fn old() -> Self { Self }\n        }\n\n        impl HiddenTrait for Visible {}\n\n        impl Clone for Visible {\n            fn clone(&self) -> Self { Visible }\n        }\n\n        struct Hidden;\n\n        trait HiddenTrait {}\n\n        pub(super) struct Restricted;\n\n        pub struct Visible;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-Hidden visibility=none\n        | new() -> Self visibility=private\n        | old() -> Self visibility=public\n        |-Restricted visibility=none\n        | new() -> Self visibility=private\n        | old() -> Self visibility=public\n        |-Visible visibility=none\n        | new() -> Self visibility=private\n        | old() -> Self visibility=public\n        |HiddenTrait for Visible visibility=none\n        |-Clone for Visible visibility=none\n        | clone() -> Self visibility=none\n        |Hidden visibility=private\n        |HiddenTrait visibility=private\n        |Restricted visibility=restricted\n        |Visible visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Visible visibility=public\n        |Restricted visibility=restricted\n        |-Hidden visibility=none\n        | old() -> Self visibility=public\n        | new() -> Self visibility=private\n        |-Restricted visibility=none\n        | old() -> Self visibility=public\n        | new() -> Self visibility=private\n        |-Visible visibility=none\n        | old() -> Self visibility=public\n        | new() -> Self visibility=private\n        |HiddenTrait for Visible visibility=none\n        |-Clone for Visible visibility=none\n        | clone() -> Self visibility=none\n        |Hidden visibility=private\n        |HiddenTrait visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with consts",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const PRIV: bool = false;\n\n        pub(super) const SUP: u8 = 0;\n\n        pub const PUB: u8 = {\n            const INNER_PRIV: u32 = 2;\n            pub const INNER_PUB: u32 = 1;\n\n            INNER_PRIV as _\n        };\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |PRIV: bool visibility=private\n        |SUP: u8 visibility=restricted\n        |PUB: u8 visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |PUB: u8 visibility=public\n        |SUP: u8 visibility=restricted\n        |PRIV: bool visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Private = bool;\n\n        pub(super) type Sup = bool;\n\n        pub type Pub = Private;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Private visibility=private\n        |Sup visibility=restricted\n        |Pub visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Pub visibility=public\n        |Sup visibility=restricted\n        |Private visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        macro_rules! mac {\n            ($ v: vis $ T: ident) => {\n                $ v struct $ T;\n            };\n        }\n\n        mac!(Private);\n        mac!(pub(super) Super);\n        mac!(pub Pub);\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Foo visibility=private\n        |mac visibility=none\n        |Private visibility=private\n        |Super visibility=restricted\n        |Pub visibility=public\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |Pub visibility=public\n        |Super visibility=restricted\n        |Foo visibility=private\n        |Private visibility=private\n        |mac visibility=none\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility sort with modules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "test",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod priv_mod {\n            mod inner_priv_mod {\n                const C: bool = true;\n\n                pub type T = u8;\n            }\n\n            pub mod inner_pub_mod {}\n\n            pub(crate) mod inner_crate_mod {}\n        }\n\n        pub(crate) mod crate_mod {\n            mod inner_priv_mod {\n                const C: bool = true;\n\n                pub type T = u8;\n            }\n\n            pub mod inner_pub_mod {}\n\n            pub(crate) mod inner_crate_mod {}\n        }\n\n        pub mod pub_mod {\n            mod inner_priv_mod {\n                const C: bool = true;\n\n                pub type T = u8;\n            }\n\n            pub mod inner_pub_mod {}\n\n            pub(crate) mod inner_crate_mod {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-priv_mod visibility=private\n        | -inner_priv_mod visibility=private\n        |  C: bool visibility=private\n        |  T visibility=public\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n        |-crate_mod visibility=restricted\n        | -inner_priv_mod visibility=private\n        |  C: bool visibility=private\n        |  T visibility=public\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n        |-pub_mod visibility=public\n        | -inner_priv_mod visibility=private\n        |  C: bool visibility=private\n        |  T visibility=public\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        |-pub_mod visibility=public\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n        | -inner_priv_mod visibility=private\n        |  T visibility=public\n        |  C: bool visibility=private\n        |-crate_mod visibility=restricted\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n        | -inner_priv_mod visibility=private\n        |  T visibility=public\n        |  C: bool visibility=private\n        |-priv_mod visibility=private\n        | inner_pub_mod visibility=public\n        | inner_crate_mod visibility=restricted\n        | -inner_priv_mod visibility=private\n        |  T visibility=public\n        |  C: bool visibility=private\n    "
+      }
+     ],
+     "defined_in": "RsVisibilitySorterTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun test(@Language(\"Rust\") code: String, disabled: String, enabled: String) {\n        val wrapTree = { tree: String ->\n            val withIndentAndMargin = tree.trimMargin().prependIndent(\"|  \")\n            \"\"\"\n            |-main.rs visibility=none\n            | -foo visibility=private\n            $withIndentAndMargin\n            \"\"\"\n        }\n        doTest(\"mod foo { ${code.trimIndent()} }\", wrapTree(disabled), wrapTree(enabled))\n    }"
+ ],
+ "properties": [
+  "override val actionId: String = RsVisibilitySorter.ID"
+ ],
+ "other_classes": [
+  {
+   "class": "RsCombinedVisibilityAlphaSorterTest",
+   "kind": "class",
+   "base_classes": [
+    "RsStructureViewTestBase",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "test visibility and alpha sort together",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTestSingleAction",
+       "args": [
+        {
+         "kind": "string",
+         "value": "\n        struct Foo;\n        pub struct ZarPub;\n        pub struct BarPub {\n            foo: bool,\n            pub foo_pub: bool,\n            pub bar_pub: bool,\n            bar: bool,\n            pub omnomnom: (),\n        }\n        struct Zar;\n        struct Bar;\n        pub struct FooPub;\n    "
+        },
+        {
+         "kind": "string",
+         "value": "\n        |-main.rs visibility=none\n        | -BarPub visibility=public\n        |  bar_pub: bool visibility=public\n        |  foo_pub: bool visibility=public\n        |  omnomnom: () visibility=public\n        |  bar: bool visibility=private\n        |  foo: bool visibility=private\n        | FooPub visibility=public\n        | ZarPub visibility=public\n        | Bar visibility=private\n        | Foo visibility=private\n        | Zar visibility=private\n    "
+        },
+        {
+         "kind": "code",
+         "text": "{\n        setActionActive(RsVisibilitySorter.ID, true)\n        setActionActive(Sorter.ALPHA_SORTER_ID, true)\n    }"
+        }
+       ],
+       "defined_in": "RsStructureViewTestBase"
+      }
+     ],
+     "fully_literal": false,
+     "body": "fun `test visibility and alpha sort together`() = doTestSingleAction(\"\"\"\n        struct Foo;\n        pub struct ZarPub;\n        pub struct BarPub {\n            foo: bool,\n            pub foo_pub: bool,\n            pub bar_pub: bool,\n            bar: bool,\n            pub omnomnom: (),\n        }\n        struct Zar;\n        struct Bar;\n        pub struct FooPub;\n    \"\"\", \"\"\"\n        |-main.rs visibility=none\n        | -BarPub visibility=public\n        |  bar_pub: bool visibility=public\n        |  foo_pub: bool visibility=public\n        |  omnomnom: () visibility=public\n        |  bar: bool visibility=private\n        |  foo: bool visibility=private\n        | FooPub visibility=public\n        | ZarPub visibility=public\n        | Bar visibility=private\n        | Foo visibility=private\n        | Zar visibility=private\n    \"\"\") {\n        setActionActive(RsVisibilitySorter.ID, true)\n        setActionActive(Sorter.ALPHA_SORTER_ID, true)\n    }"
+    }
+   ],
+   "helpers": []
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsProjectViewTestBase.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsProjectViewTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test external library node",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "checkExternalLibrariesNode",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -External Libraries\n             +stdlib $presentableStdlibVersion\n        \"\"\""
+      }
+     ],
+     "defined_in": "RsProjectViewTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test external library node`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n        }\n\n        checkExternalLibrariesNode(\"\"\"\n            -External Libraries\n             +stdlib $presentableStdlibVersion\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test external library node with external dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                code-generation-example = \"^0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RsWithToolchainTestBase"
+    },
+    {
+     "callee": "checkExternalLibrariesNode",
+     "args": [
+      {
+       "kind": "code",
+       "text": "\"\"\"\n            -External Libraries\n             +code-generation-example 0.1.0\n             +stdlib $presentableStdlibVersion\n        \"\"\""
+      }
+     ],
+     "defined_in": "RsProjectViewTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test external library node with external dependencies`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                code-generation-example = \"^0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\")\n            }\n        }\n\n        checkExternalLibrariesNode(\"\"\"\n            -External Libraries\n             +code-generation-example 0.1.0\n             +stdlib $presentableStdlibVersion\n        \"\"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        ProjectViewTestUtil.setupImpl(project, true)\n    }",
+  "private fun checkExternalLibrariesNode(expected: String) {\n        val projectView = ProjectView.getInstance(project)\n        projectView.changeView(ProjectViewPane.ID)\n        projectView.refresh()\n        val tree = projectView.currentProjectViewPane.tree\n\n        val path = getExternalLibraries(tree)\n        tree.expandPath(path)\n        PlatformTestUtil.waitWhileBusy(tree)\n\n        assertTreeNodeEqual(tree, path, expected)\n    }",
+  "private fun getExternalLibraries(tree: JTree): TreePath {\n        PlatformTestUtil.waitWhileBusy(tree)\n        val root = tree.model.root\n        for (index in 0 until tree.model.getChildCount(root)) {\n            val childNode = tree.model.getChild(root, index) as? DefaultMutableTreeNode ?: continue\n            if (childNode.userObject is ExternalLibrariesNode) {\n                return TreePath(arrayOf(root, childNode))\n            }\n        }\n        error(\"Failed to find External Library node\")\n    }",
+  "private fun assertTreeNodeEqual(tree: JTree, path: TreePath, expected: String) {\n        val actual = PlatformTestUtil.print(tree, path, null, false)\n        assertEquals(expected.trimIndent(), actual)\n    }"
+ ],
+ "properties": [
+  "override val fetchActualStdlibMetadata: Boolean get() = true",
+  "private val presentableStdlibVersion: String\n        get() = project.cargoProjects.allProjects.first().rustcInfo!!.version!!.semver.parsedVersion"
+ ]
+}

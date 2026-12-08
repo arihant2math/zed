@@ -1,0 +1,175 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsImplCopyRestrictionsTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsImplCopyRestrictionsTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test E0206 error when impl Copy for non-ADT",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        struct Bar;\n\n        impl Copy for /*error descr=\"The trait `Copy` may not be implemented for this type [E0206]\"*/&'static mut Bar/*error**/ { }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 error when impl Copy for trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        trait Bar {}\n\n        impl Copy for /*error descr=\"The trait `Copy` may not be implemented for this type [E0206]\"*/dyn Bar/*error**/ {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        struct Bar {}\n\n        impl Copy for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        enum Bar {}\n\n        impl Copy for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for unknown type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        impl Copy for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for primitive type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        impl Copy for i32 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 error when impl Copy for tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        impl Copy for /*error descr=\"The trait `Copy` may not be implemented for this type [E0206]\"*/(i8, i8)/*error**/ {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        struct Bar {}\n\n        impl Copy for &Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0206 no error when impl Copy for union",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"copy\"]\n        trait Copy {}\n\n        union Bar {\n            f1: u32,\n            f2: f32,\n        }\n\n        impl Copy for Bar {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

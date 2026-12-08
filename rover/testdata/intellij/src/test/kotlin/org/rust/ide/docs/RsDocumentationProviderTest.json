@@ -1,0 +1,24 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/docs/RsDocumentationProviderTest.kt",
+ "package": "org.rust.ide.docs",
+ "class": "RsDocumentationProviderTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(\n        @Language(\"Rust\") code: String,\n        @Language(\"Html\") expected: String?,\n        findElement: () -> Pair<PsiElement, Int> = { findElementAndOffsetInEditor() },\n        block: RsDocumentationProvider.(PsiElement, PsiElement?) -> String?\n    ) {\n        @Suppress(\"NAME_SHADOWING\")\n        doTest(code, expected, findElement, block) { actual, expected ->\n            assertSameLines(expected.trimIndent(), actual)\n        }\n    }",
+  "protected fun doTest(\n        @Language(\"Rust\") code: String,\n        expected: Regex?,\n        findElement: () -> Pair<PsiElement, Int> = { findElementAndOffsetInEditor() },\n        block: RsDocumentationProvider.(PsiElement, PsiElement?) -> String?\n    ) {\n        @Suppress(\"NAME_SHADOWING\")\n        doTest(code, expected, findElement, block) { actual, expected ->\n            assertTrue(actual.matches(expected))\n        }\n    }",
+  "protected fun <T> doTest(\n        @Language(\"Rust\") code: String,\n        expected: T?,\n        findElement: () -> Pair<PsiElement, Int> = { findElementAndOffsetInEditor() },\n        block: RsDocumentationProvider.(PsiElement, PsiElement?) -> String?,\n        check: (String, T) -> Unit\n    ) {\n        InlineFile(code)\n\n        val (originalElement, offset) = findElement()\n        @Suppress(\"DEPRECATION\")\n        val element = com.intellij.codeInsight.documentation.DocumentationManager.getInstance(project)\n            .findTargetElement(myFixture.editor, offset, myFixture.file, originalElement)!!\n\n        val actual = RsDocumentationProvider().block(element, originalElement)?.trim()\n        if (expected == null) {\n            check(actual == null) { \"Expected null, got `$actual`\" }\n        } else {\n            check(actual != null) { \"Expected not null result\" }\n            check(actual, expected)\n        }\n    }",
+  "protected fun doUrlTestByText(@Language(\"Rust\") text: String, expectedUrl: String?) =\n        doUrlTest(text, expectedUrl, this::configureByText)",
+  "protected fun doUrlTestByFileTree(@Language(\"Rust\") text: String, expectedUrl: String?) =\n        doUrlTest(text, expectedUrl) { configureByFileTree(it) }",
+  "private fun doUrlTest(\n        @Language(\"Rust\") text: String,\n        expectedUrl: String?,\n        configure: (String) -> Unit\n    ) {\n        configure(text)\n\n        val (originalElement, _, offset) = findElementWithDataAndOffsetInEditor<PsiElement>()\n        // BACKCOMPAT: 2022.1\n        @Suppress(\"DEPRECATION\")\n        val element = com.intellij.codeInsight.documentation.DocumentationManager.getInstance(project)\n            .findTargetElement(myFixture.editor, offset, myFixture.file, originalElement)!!\n\n        val actualUrls = RsDocumentationProvider().getUrlFor(element, originalElement)\n        assertEquals(listOfNotNull(expectedUrl), actualUrls)\n    }",
+  "protected fun String.hideSpecificStyles(): String = replace(STYLE_REGEX, \"\"\"style=\"...\"\"\"\")"
+ ],
+ "properties": [
+  "private val STYLE_REGEX = Regex(\"\"\"style=\".*?\"\"\"\")"
+ ]
+}

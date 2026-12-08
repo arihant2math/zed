@@ -1,0 +1,68 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/AnnotationTestFixtureBase.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "AnnotationTestFixtureBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "BaseFixture"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        annotatorClasses.forEach { AnnotatorBase.enableAnnotator(it.java, testRootDisposable) }\n        enabledInspections = InspectionTestUtil.instantiateTools(inspectionClasses.map { it.java })\n        codeInsightFixture.enableInspections(*enabledInspections.toTypedArray())\n        if (testCase.findAnnotationInstance<BatchMode>() != null) {\n            enableBatchMode()\n        }\n    }",
+  "@Suppress(\"UnstableApiUsage\")\n    private fun enableBatchMode() {\n        // Unfortunately, `DefaultHighlightVisitor` has package private visibility\n        // so use reflection to create its instance\n        val visitorClass = Class.forName(\"com.intellij.codeInsight.daemon.impl.DefaultHighlightVisitor\")\n        val constructor = visitorClass.getDeclaredConstructor(\n            Project::class.java,\n            Boolean::class.java,\n            Boolean::class.java,\n            Boolean::class.java\n        )\n        constructor.isAccessible = true\n        val visitor = constructor.newInstance(\n            project,\n            /* highlightErrorElements = */ true,\n            /* runAnnotators = */ true,\n            /* batchMode = */ true\n        ) as HighlightVisitor\n        ExtensionTestUtil.maskExtensions(HighlightVisitor.EP_HIGHLIGHT_VISITOR, listOf(visitor), testRootDisposable, true, project)\n    }",
+  "protected fun replaceCaretMarker(text: String) = text.replace(\"/*caret*/\", \"<caret>\")",
+  "fun checkHighlighting(text: String, ignoreExtraHighlighting: Boolean) = checkByText(\n        text,\n        checkWarn = false,\n        checkWeakWarn = false,\n        checkInfo = false,\n        ignoreExtraHighlighting = ignoreExtraHighlighting\n    )",
+  "fun checkInfo(text: String) = checkByText(text, checkWarn = false, checkWeakWarn = false, checkInfo = true)",
+  "fun checkWarnings(text: String) = checkByText(text, checkWarn = true, checkWeakWarn = true, checkInfo = false)",
+  "fun checkErrors(text: String) = checkByText(text, checkWarn = false, checkWeakWarn = false, checkInfo = false)",
+  "protected open fun configureByText(text: String) {\n        codeInsightFixture.configureByText(baseFileName, replaceCaretMarker(text.trimIndent()))\n        codeInsightFixture.project.macroExpansionManagerIfCreated?.updateInUnitTestMode()\n    }",
+  "fun checkByText(\n        text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n    ) = check(\n        text,\n        checkWarn = checkWarn,\n        checkInfo = checkInfo,\n        checkWeakWarn = checkWeakWarn,\n        ignoreExtraHighlighting = ignoreExtraHighlighting,\n        configure = this::configureByText,\n    )",
+  "fun checkFixByText(\n        fixName: String,\n        before: String,\n        after: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        preview: Preview? = SamePreviewAsResult,\n    ) = checkFix(\n        fixName,\n        before,\n        after,\n        configure = this::configureByText,\n        checkBefore = {\n            checkWarningFlags(before, checkWarn, checkWeakWarn)\n            checkHighlighting(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting = false)\n        },\n        checkAfter = this::checkByText,\n        preview = preview,\n    )",
+  "fun checkFixPartial(\n        fixName: String,\n        before: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false\n    ) = checkFix(fixName, before, before,\n        configure = this::configureByText,\n        checkBefore = {\n            checkWarningFlags(before, checkWarn, checkWeakWarn)\n            checkHighlighting(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting = false)\n        },\n        checkAfter = { },\n        preview = SamePreviewAsResult,\n    )",
+  "fun checkFixIsUnavailable(\n        fixName: String,\n        text: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n        ignoreExtraHighlighting: Boolean = false,\n    ) = checkFixIsUnavailable(\n        fixName,\n        text,\n        checkWarn = checkWarn,\n        checkInfo = checkInfo,\n        checkWeakWarn = checkWeakWarn,\n        ignoreExtraHighlighting = ignoreExtraHighlighting,\n        configure = this::configureByText,\n    )",
+  "protected fun checkFixIsUnavailable(\n        fixName: String,\n        text: String,\n        checkWarn: Boolean,\n        checkInfo: Boolean,\n        checkWeakWarn: Boolean,\n        ignoreExtraHighlighting: Boolean,\n        configure: (String) -> Unit,\n    ) {\n        check(text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting, configure)\n        check(codeInsightFixture.filterAvailableIntentions(fixName).isEmpty()) {\n            \"Fix $fixName should not be possible to apply.\"\n        }\n    }",
+  "fun checkFixByTextWithoutHighlighting(\n        fixName: String,\n        before: String,\n        after: String,\n        preview: Preview? = SamePreviewAsResult,\n    ) = checkFix(\n        fixName,\n        before,\n        after,\n        configure = this::configureByText,\n        checkBefore = {},\n        checkAfter = this::checkByText,\n        preview = preview,\n    )",
+  "open fun checkFixAvailableInSelectionOnly(\n        fixName: String,\n        before: String,\n        checkWarn: Boolean = true,\n        checkInfo: Boolean = false,\n        checkWeakWarn: Boolean = false,\n    ) {\n        if (ApplicationInfo.getInstance().build.baselineVersion == 233) {\n            // BACKCOMPAT: 2023.2; in 233 a quick-fix is available withing the whole line, so\n            //   `checkFixAvailableInSelectionOnly` tests start behaving differently.\n            //   Also, because of that we probably should stop care about QF availability ranges\n            //   and just remove all tests that use `checkFixAvailableInSelectionOnly`\n            return // Pass\n        }\n        configureByText(before.replace(\"<selection>\", \"<selection><caret>\"))\n        checkHighlighting(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting = false)\n        val selections = codeInsightFixture.editor.selectionModel.let { model ->\n            model.blockSelectionStarts.zip(model.blockSelectionEnds)\n                .map { TextRange(it.first, it.second + 1) }\n        }\n        for (pos in codeInsightFixture.file.text.indices) {\n            codeInsightFixture.editor.caretModel.moveToOffset(pos)\n            val expectAvailable = selections.any { it.contains(pos) }\n            val isAvailable = codeInsightFixture.filterAvailableIntentions(fixName).size == 1\n            check(isAvailable == expectAvailable) {\n                \"Expect ${if (expectAvailable) \"available\" else \"unavailable\"}, \" +\n                    \"actually ${if (isAvailable) \"available\" else \"unavailable\"} \" +\n                    \"at `${StringBuilder(codeInsightFixture.file.text).insert(pos, \"/*caret*/\")}`\"\n            }\n        }\n    }",
+  "protected open fun <T> check(\n        content: T,\n        checkWarn: Boolean,\n        checkInfo: Boolean,\n        checkWeakWarn: Boolean,\n        ignoreExtraHighlighting: Boolean,\n        configure: (T) -> Unit,\n    ) {\n        if (content is String) {\n            checkWarningFlags(content, checkWarn, checkWeakWarn)\n        }\n        configure(content)\n        checkHighlighting(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)\n    }",
+  "private fun checkWarningFlags(content: String, checkWarn: Boolean, checkWeakWarn: Boolean) {\n        if (\"</warning>\" in content || \"/*warning**/\" in content) {\n            check(checkWarn) { \"Use `checkWarn = true`\" }\n        }\n        if (\"</weak_warning>\" in content || \"/*weak_warning**/\" in content) {\n            check(checkWeakWarn) { \"Use `checkWeakWarn = true`\" }\n        }\n    }",
+  "protected open fun checkFix(\n        fixName: String,\n        before: String,\n        after: String,\n        configure: (String) -> Unit,\n        checkBefore: () -> Unit,\n        checkAfter: (String) -> Unit,\n        preview: Preview?,\n    ) {\n        configure(before)\n        checkBefore()\n        val previewChecker = applyQuickFix(fixName, preview)\n        checkAfter(after)\n        previewChecker.checkPreview()\n    }",
+  "protected open fun checkHighlighting(\n        checkWarn: Boolean,\n        checkInfo: Boolean,\n        checkWeakWarn: Boolean,\n        ignoreExtraHighlighting: Boolean,\n    ) {\n        codeInsightFixture.checkHighlighting(checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)\n    }",
+  "open fun checkByText(text: String) {\n        codeInsightFixture.checkResult(replaceCaretMarker(text.trimIndent()))\n    }",
+  "fun applyQuickFix(name: String, preview: Preview?): DeferredPreviewCheck {\n        val action = codeInsightFixture.findSingleIntention(name)\n        return if (!skipPreview(action)) {\n            if (preview != null) {\n                val previewText = (preview as? ExplicitPreview)?.text\n                codeInsightFixture.checkPreviewAndLaunchAction(action, previewText, isWrappingActive)\n            } else {\n                val previewChecker = codeInsightFixture.checkNoPreview(action)\n                codeInsightFixture.launchAction(action)\n                previewChecker\n            }\n        } else {\n            codeInsightFixture.launchAction(action)\n            DeferredPreviewCheck.IgnorePreview\n        }\n    }",
+  "private fun skipPreview(intention: IntentionAction): Boolean {\n        val unwrapped = IntentionActionDelegate.unwrap(intention)\n        return unwrapped is SuppressIntentionActionFromFix\n    }",
+  "open fun registerSeverities(severities: List<HighlightSeverity>) {\n        val testSeverityProvider = TestSeverityProvider(severities)\n        SeveritiesProvider.EP_NAME.point.registerExtension(testSeverityProvider, testRootDisposable)\n    }"
+ ],
+ "properties": [
+  "val project: Project get() = codeInsightFixture.project",
+  "lateinit var enabledInspections: List<InspectionProfileEntry>",
+  "protected abstract val baseFileName: String",
+  "protected open val isWrappingActive: Boolean get() = false"
+ ],
+ "other_classes": [
+  {
+   "class": "Preview",
+   "kind": "sealed interface",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "SamePreviewAsResult",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  },
+  {
+   "class": "ExplicitPreview",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

@@ -1,0 +1,1716 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/type/RsTypeResolvingTest.kt",
+ "package": "org.rust.lang.core.type",
+ "class": "RsTypeResolvingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTypificationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Spam;\n\n        fn main() {\n            let _: Spam = Spam;\n                 //^ Spam\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unit",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _: () = ();\n                 //^ ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct T;\n        fn main() {\n            let _: (S, T) = (S, T);\n                 //^ (S, T)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple of size 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: (S,) = (S,);\n                 //^ (S,)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type in parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: ((S));\n                 //^ S\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type of unclosed paren",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let _: (;\n                 //^ <unknown>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type Assoc;\n        }\n\n        struct S;\n\n        impl T for S {\n            type Assoc = S;\n        }\n\n        fn main() {\n            let _: <S as T>::Assoc = S;\n                 //^ <S as T>::Assoc\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type path normalized",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type Assoc;\n        }\n\n        struct S;\n\n        impl T for S {\n            type Assoc = S;\n        }\n\n        fn main() {\n            let _: <S as T>::Assoc = S;\n                 //^ S\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "normalize",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X }\n\n        fn main() {\n            let _: E = E::X;\n                 //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X }\n\n        type A = E;\n\n        fn main() {\n            let _: E = A::X;\n                 //^ E\n        }\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn new() -> Self; }\n\n        impl T for S { fn new() -> Self { S } }\n                                  //^ S\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Self type inside impl for primitive type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Clone { fn clone(&self) -> Self; }\n        impl Clone for i32 {\n            fn clone(&self) -> Self { *self }\n        }                    //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = bool;\n                  //^ bool\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive char",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = char;\n                  //^ char\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive f32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = f32;\n                 //^ f32\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive f64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = f64;\n                 //^ f64\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive i8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = i8;\n                //^ i8\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive i16",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = i16;\n                 //^ i16\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive i32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = i32;\n                 //^ i32\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive i64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = i64;\n                 //^ i64\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive isize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = isize;\n                   //^ isize\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive u8",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = u8;\n                //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive u16",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = u16;\n                 //^ u16\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive u32",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = u32;\n                 //^ u32\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive u64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = u64;\n                 //^ u64\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive usize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = usize;\n                   //^ usize\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = str;\n                 //^ str\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive str ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = &'static str;\n                 //^ &str\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = fn(i32) -> i32;\n               //^ fn(i32) -> i32\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [i32; 2];\n               //^ [i32; 2]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [i32; 2 + 2];\n               //^ [i32; 4]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2;\n        type T = [i32; COUNT];\n               //^ [i32; 2]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with complex size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2;\n        type T = [i32; (2 * COUNT + 3) << (4 / 2)];\n               //^ [i32; 28]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with negative size",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = [i32; 2 - 3];\n               //^ [i32; <unknown>]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with not usize size expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: i32 = 2;\n        type T = [i32; COUNT];\n               //^ [i32; <unknown>]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array with recursive expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const COUNT: usize = 2 + COUNT;\n        type T = [i32; COUNT];\n               //^ [i32; <unknown>]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            type Item;\n        }\n        fn foo<B: Trait<u8>>(_: B) {\n            let a: B::Item;\n        }           //^ <B as Trait<u8>>::Item\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type is not normalized when not possible",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {\n            type Item;\n        }\n        fn foo<B: Trait<u8>>(_: B) {\n            let a: B::Item;\n        }           //^ <B as Trait<u8>>::Item\n    "
+      },
+      {
+       "kind": "named",
+       "name": "normalize",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated types for impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type Item;\n            fn foo(self) -> Self::Item;\n        }\n        struct S;\n        impl A for S {\n            type Item = S;\n            fn foo(self) -> Self::Item { S }\n        }                         //^ <S as A>::Item\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherited associated types for impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A { type Item; }\n        trait B: A {\n            fn foo(self) -> Self::Item;\n        }\n        struct S;\n        impl A for S { type Item = S; }\n        impl B for S {\n            fn foo(self) -> Self::Item { S }\n        }                         //^ <S as A>::Item\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<A> {}\n        fn foo(_: &Trait<u8>) { unimplemented!() }\n                  //^ dyn Trait<u8>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic 'dyn Trait' trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<A> {}\n        fn foo(_: &dyn Trait<u8>) { unimplemented!() }\n                  //^ dyn Trait<u8>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object with bound associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn foo(_: &Trait<Item=u8>) { unimplemented!() }\n                  //^ dyn Trait<Item=u8>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl Trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        fn foo() -> impl Trait { unimplemented!() }\n                  //^ impl Trait\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic impl Trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<T> {}\n        fn foo() -> impl Trait<u8> { unimplemented!() }\n                  //^ impl Trait<u8>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 'impl Trait' with bound associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn foo() -> impl Trait<Item=u8> { unimplemented!() }\n                  //^ impl Trait<Item=u8>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl Trait1+Trait2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait1 {}\n        trait Trait2 {}\n\n        fn foo() -> impl Trait1+Trait2 { unimplemented!() }\n                  //^ impl Trait1+Trait2\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive str ref with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T = &'static str;\n                //^ &'static str\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str ref with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T<'a> = &'a str;\n                    //^ &'a str\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test str mut ref with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type T<'a> = &'a mut str;\n                    //^ &'a mut str\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a> {\n            field: &'a i32,\n        }         //^ &'a i32\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn id<'a>(x: &'a str) -> &'a str { x }\n                    //^ &'a str\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<'a> {\n            fn foo(x: &'a str);\n        }\n        struct Struct {}\n        impl<'b> Trait<'b> for Struct {\n            fn foo(a: &'b str) {\n                     //^ &'b str\n            }\n        }\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deep generic struct with lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a, T>(&'a Struct<'a, Struct<'a, &'a str>>);\n                            //^ &'a Struct<'a, Struct<'a, &'a str>>\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deep generic struct with static lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a, T>(&'static Struct<'static, Struct<'static, &'a str>>);\n                            //^ &'static Struct<'static, Struct<'static, &'a str>>\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deep generic struct with undeclared lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Struct<'a, T>(&'b Struct<'b, Struct<'b, &'a str>>);\n                            //^ &Struct<'_, Struct<'_, &'a str>>\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_LIFETIMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on 'impl Self' 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Self {}\n           //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on 'impl Self' 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        impl S<Self> {}\n           //^ S<<unknown>>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on cyclic type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = B;\n        type B = A;\n               //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on cyclic type array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = [B; 2];\n        type B = A;\n               //^ [<unknown>; 2]\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on cyclic type tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = (B, B);\n        type B = A;\n               //^ (<unknown>, <unknown>)\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on cyclic type fn pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type A = fn(B);\n        type B = A;\n               //^ fn(<unknown>)\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no infinite recursion on cyclic type with type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        type A = S<B>;\n        type B = A;\n               //^ S<<unknown>>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test alias for T",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type S<T> = T;\n        type A = S<u8>;\n               //^ u8\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type Foo = S;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type Foo = (S, S);\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = fn(u32) -> u32;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n\n        type Foo = dyn T;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = &'static u32;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = *const u32;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = [u32; 3];\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = [u32];\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias char",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = char;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = str;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias bool",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = bool;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias integer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = u32;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias float",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        type Foo = f32;\n        type Bar = Foo;\n                 //^ Foo\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test render alias name with generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B>(A, B);\n        type Foo<T> = S<T, u8>;\n        type Bar = Foo<i32>;\n                 //^ Foo<i32>\n    "
+      },
+      {
+       "kind": "symbol",
+       "name": "WITH_ALIAS_NAMES"
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test primitive when there is a mod with the same name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod u64 {}\n        type T = u64;\n                 //^ u64\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type with name f64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type f64; }\n        struct S;\n        impl Trait for S {\n            type f64 = ();\n        }\n        type A = <S as Trait>::f64;\n                             //^ <S as Trait>::f64\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved associated type with name f64",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n        struct S;\n        impl Trait for S {}\n        type A = <S as Trait>::f64;\n                             //^ <unknown>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no stack overflow when dyn trait used as a Self type in where clause",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo<T = ()> {}\n        trait Bar {}\n        fn foo<T>() where dyn Foo: Bar {}\n                        //^ dyn Foo<()>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mixed type and const arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A1;\n        const B1: i32 = 1;\n        struct C1;\n\n        struct Foo<A, const B: i32, C>(A, C);\n\n        type T = Foo<A1, B1, C1>;\n               //^ Foo<A1, 1, C1>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable Self-related associated type path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n        trait Foo<T> {\n            type Item;\n            fn foo(&self) -> Self::Item;\n        }\n        impl<T, C, R> Foo<T> for S<C> where C: Foo<R>\n        {\n            type Item = C::Item;\n            fn foo(&self) -> Self::Item { todo!() }\n        }                        //^ <C as Foo<R>>::Item\n    "
+      },
+      {
+       "kind": "named",
+       "name": "normalize",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test normalizable associated type path with nested obligations",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct W<T>(T);\n        trait Foo { type Item; }\n        impl<A, B> Foo for W<A> where A: Foo<Item=B> { type Item = B; }\n        struct S;\n        struct X;\n        impl Foo for S {\n            type Item = X;\n        }\n        type T = <W<S> as Foo>::Item;\n                              //^ X\n    "
+      },
+      {
+       "kind": "named",
+       "name": "normalize",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        struct Bar;\n        macro_rules! foo {\n            () => { Foo<Bar> }\n        }\n        type T = (foo!(), foo!());\n               //^ (Foo<Bar>, Foo<Bar>)\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect Self type in macro in impl self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo<T>(T);\n        macro_rules! foo {\n            () => { Self }\n        }\n        impl Foo<(foo!(), foo!())> {}\n           //^ Foo<(<unknown>, <unknown>)>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test recursive associated type projection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait<A> {\n            type Item;\n        }\n        type T = <T as Trait<T>>::Item;\n               //^ <<unknown> as Trait<<unknown>>>::Item\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type argument refers to another type parameter 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar<A = Foo, B = A>(A, B);\n        type T = Bar;\n               //^ Bar<Foo, Foo>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type argument refers to another type parameter 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar<A = Foo, B = A>(A, B);\n        struct Baz;\n        type T = Bar<Baz>;\n               //^ Bar<Baz, Baz>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default const argument refers to another const parameter 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<const A: i32 = 1, const B: i32 = A>();\n        type T = Bar;\n               //^ Bar<1, 1>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default const argument refers to another const parameter 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testType",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Bar<const A: i32 = 1, const B: i32 = A>();\n        type T = Bar<2>;\n               //^ Bar<2, 2>\n    "
+      }
+     ],
+     "defined_in": "RsTypeResolvingTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testType(\n        @Language(\"Rust\") code: String,\n        renderMode: RenderMode = DEFAULT,\n        normalize: Boolean = false\n    ) {\n        InlineFile(code)\n        val (typeAtCaret, expectedType) = findElementAndDataInEditor<RsTypeReference>()\n\n        checkType(normalize, typeAtCaret, renderMode, expectedType)\n\n        // Additionally test RsPsiSubstitution and PsiSubstitutingPsiRenderer\n        if (typeAtCaret is RsPathType && !typeAtCaret.rawType.containsTyOfClass(TyUnknown.javaClass)) {\n            val path = typeAtCaret.path\n            val resolved = path.reference?.resolve()\n            if (resolved is RsGenericDeclaration) {\n                val psiSubst = pathPsiSubst(path, resolved)\n                val renderedType = PsiSubstitutingPsiRenderer(PsiRenderingOptions(shortPaths = false), listOf(psiSubst))\n                    .renderTypeReference(typeAtCaret)\n                val reconstructedType = RsPsiFactory(project)\n                    .createType(renderedType)\n                    .apply { setContext(typeAtCaret) }\n\n                checkType(normalize, reconstructedType, renderMode, expectedType)\n            }\n        }\n    }",
+  "private fun checkType(\n        normalize: Boolean,\n        typeAtCaret: RsTypeReference,\n        renderMode: RenderMode,\n        expectedType: String\n    ) {\n        val ty = if (normalize) {\n            typeAtCaret.normType\n        } else {\n            typeAtCaret.rawType\n        }\n        val renderedTy = when (renderMode) {\n            DEFAULT -> ty.render(useAliasNames = false, skipUnchangedDefaultGenericArguments = false)\n            WITH_LIFETIMES -> ty.renderInsertionSafe(includeLifetimeArguments = true, skipUnchangedDefaultGenericArguments = false)\n            WITH_ALIAS_NAMES -> ty.render(useAliasNames = true, skipUnchangedDefaultGenericArguments = false)\n        }\n        check(renderedTy == expectedType) {\n            \"$renderedTy != $expectedType\"\n        }\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsTypeResolvingTest.RenderMode",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

@@ -1,0 +1,297 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/lang/resolve/CargoProjectResolveTest.kt",
+ "package": "org.rustSlowTests.lang.resolve",
+ "class": "CargoProjectResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test resolve external library which hides std crate",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test resolve external library which hides std crate`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            libc = \"=0.2.30\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate libc;\n                use libc::int8_t;\n                          //^\n            \"\"\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")"
+  },
+  {
+   "name": "test resolve external library which hides std crate in dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject.checkReferenceIsResolved",
+     "type_args": [
+      "RsPath"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo/src/lib.rs"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve external library which hides std crate in dependency`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"./foo\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n\n            dir(\"foo\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"foo\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [dependencies]\n                    libc = \"=0.2.30\"\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        extern crate libc;\n                        use libc::int8_t;\n                                  //^\n                    \"\"\")\n                }\n            }\n        }\n        testProject.checkReferenceIsResolved<RsPath>(\"foo/src/lib.rs\")\n    }"
+  },
+  {
+   "name": "test resolve local package",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test resolve local package`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                mod bar;\n\n                fn main() {\n                    foo::hello();\n                }       //^\n            \"\"\")\n\n            rust(\"bar.rs\", \"\"\"\n                use foo::hello;\n\n                pub fn bar() {\n                    hello();\n                }   //^\n            \"\"\")\n        }\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn hello() {}\n                \"\"\")\n            }\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n        checkReferenceIsResolved<RsPath>(\"src/bar.rs\")\n    }"
+  },
+  {
+   "name": "test resolve local package under symlink",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test resolve local package under symlink`() = fileTree {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                mod bar;\n\n                fn main() {\n                    foo::hello();\n                }       //^\n            \"\"\")\n\n            rust(\"bar.rs\", \"\"\"\n                use foo::hello;\n\n                pub fn bar() {\n                    hello();\n                }   //^\n            \"\"\")\n        }\n\n        symlink(\"foo\", \"foo2\")\n\n        dir(\"foo2\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn hello() {}\n                \"\"\")\n            }\n        }\n    }.let { fileTree ->\n        // Symlinks doesn't work on Windows CI for some reason\n        if (SystemInfo.isWindows) return@let\n\n        val project = fileTree.create()\n        project.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n        project.checkReferenceIsResolved<RsPath>(\"src/bar.rs\")\n    }"
+  },
+  {
+   "name": "test module relations",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test module relations`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"mods\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                mod foo;\n\n                pub struct S;\n            \"\"\")\n\n            rust(\"foo.rs\", \"\"\"\n                use S;\n                  //^\n            \"\"\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/foo.rs\")"
+  },
+  {
+   "name": "test module relations when cargo project is under symlink",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test module relations when cargo project is under symlink`() = fileTree {\n        symlink(\"foo\", \"symlink_target\")\n\n        dir(\"symlink_target\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mods\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    mod foo;\n\n                    pub struct S;\n                \"\"\")\n\n                rust(\"foo.rs\", \"\"\"\n                    use S;\n                      //^\n                \"\"\")\n            }\n        }\n    }.let { fileTree ->\n        // Symlinks doesn't work on Windows CI for some reason\n        if (SystemInfo.isWindows) return@let\n\n        val p = fileTree.create(project, cargoProjectDirectory)\n        project.testCargoProjects.attachCargoProject(cargoProjectDirectory.pathAsPath.resolve(\"foo/Cargo.toml\"))\n        excludeDirectoryFromIndex(\"symlink_target\")\n\n        p.checkReferenceIsResolved<RsPath>(\"foo/src/foo.rs\")\n    }"
+  },
+  {
+   "name": "test module relations when parent of cargo project is under symlink",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test module relations when parent of cargo project is under symlink`() = fileTree {\n        symlink(\"symlink_source\", \"symlink_target\")\n\n        dir(\"symlink_target\") {\n            dir(\"project\") {\n                toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mods\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n            \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        mod foo;\n\n                        pub struct S;\n                \"\"\")\n\n                    rust(\"foo.rs\", \"\"\"\n                        use S;\n                          //^\n                \"\"\")\n                }\n            }\n        }\n    }.let { fileTree ->\n        // Symlinks doesn't work on Windows CI for some reason\n        if (SystemInfo.isWindows) return@let\n\n        val p = fileTree.create(project, cargoProjectDirectory)\n        project.testCargoProjects.attachCargoProject(cargoProjectDirectory.pathAsPath.resolve(\"symlink_source/project/Cargo.toml\"))\n        excludeDirectoryFromIndex(\"symlink_target/project\")\n\n        p.checkReferenceIsResolved<RsPath>(\"symlink_source/project/src/foo.rs\")\n    }"
+  },
+  {
+   "name": "test kebab-case",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test kebab-case`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"kebab-case\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate kebab_case;\n\n                fn main() {\n                    kebab_case::foo();\n                }              //^\n            \"\"\")\n\n            rust(\"lib.rs\", \"pub fn foo() { }\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")"
+  },
+  {
+   "name": "test case insensitive mods",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test case insensitive mods`() {\n        if (!SystemInfo.isWindows) return\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"mods\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"mod foo; mod bar;\")\n                rust(\"FOO.rs\", \"pub struct Spam;\")\n                rust(\"BAR.rs\", \"\"\"\n                    use foo::Spam;\n                             //^\n                \"\"\")\n            }\n        }.checkReferenceIsResolved<RsPath>(\"src/BAR.rs\")\n    }"
+  },
+  {
+   "name": "test winapi torture (value)",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test winapi torture (value)`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            winapi = \"0.2\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate winapi;\n                use winapi::*;\n\n                fn main() {\n                    let _ = foo;\n                }          //^\n            \"\"\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)"
+  },
+  {
+   "name": "test winapi torture (type)",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test winapi torture (type)`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n\n            [dependencies]\n            winapi = \"0.2\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate winapi;\n                use winapi::*;\n\n                fn main() {\n                    let a: Foo;\n                }         //^\n            \"\"\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)"
+  },
+  {
+   "name": "test multiversion crate resolve",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test multiversion crate resolve`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\"hello\"]\n        \"\"\")\n        dir(\"hello\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                workspace = \"../\"\n\n                [dependencies]\n                rand = \"=0.3.14\"\n                bar = { version = \"7.0.0\", path = \"../bar\" }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate rand;\n                    extern crate bar;\n                    fn main() {\n                        let _ = rand::thread_rng();\n                                      //^\n                    }\n                \"\"\")\n            }\n        }\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"7.0.0\"\n\n                [dependencies]\n                rand = { version = \"54.0.0\", path=\"../rand\" }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    extern crate rand;\n                    fn bar() {\n                        let _ = rand::thread_rng();\n                                      //^\n                    }\n                \"\"\")\n            }\n        }\n        dir(\"rand\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"rand\"\n                version = \"54.0.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn thread_rng() -> u32 { 42 }\n            \"\"\")\n            }\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"hello/src/main.rs\", toCrate = \"rand 0.3.14\")\n        checkReferenceIsResolved<RsPath>(\"bar/src/lib.rs\", toCrate = \"rand 54.0.0\")\n    }"
+  },
+  {
+   "name": "test cargo rename",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test cargo rename`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            my_log = { package = \"log\", version = \"=0.4.7\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use my_log::Log;\n                    //^\n            \"\"\")\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\", toCrate = \"log 0.4.7\")"
+  },
+  {
+   "name": "test cargo rename of local dependency",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test cargo rename of local dependency`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            bar = { package = \"foo\", path = \"./foo\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use bar::foo;\n                    //^\n            \"\"\")\n        }\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn foo() {}\n                \"\"\")\n            }\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")"
+  },
+  {
+   "name": "test cargo rename of local dependency with custom lib target name",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test cargo rename of local dependency with custom lib target name`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"intellij-rust-test\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            bar = { package = \"foo\", path = \"./foo\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                use bar::foo;\n                    //^\n            \"\"\")\n        }\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n                authors = []\n\n                [lib]\n                name = \"lib_foo\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn foo() {}\n                \"\"\")\n            }\n        }\n    }.checkReferenceIsResolved<RsPath>(\"src/main.rs\")"
+  },
+  {
+   "name": "test custom target path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testProject.checkReferenceIsResolved",
+     "type_args": [
+      "RsPath"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "src/main.rs"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test custom target path`() {\n        val libraryDir = tempDirFixture.getFile(\".\")!!\n        val library = fileTree {\n            dir(\"cargo\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"foo\"\n                    version = \"0.1.0\"\n                    authors = []\n\n                    [lib]\n                    path = \"../lib.rs\"\n                \"\"\")\n            }\n\n            rust(\"lib.rs\", \"\"\"\n                mod qqq {\n                    pub fn baz() {}\n                }\n                pub mod bar;\n            \"\"\")\n            rust(\"bar.rs\", \"\"\"\n                pub use super::qqq::baz;\n            \"\"\")\n        }.create(project, libraryDir)\n\n        val libraryPath = FileUtil.toSystemIndependentName(library.root.pathAsPath.resolve(\"cargo\").toString())\n            .let { rustupFixture.toolchain?.toRemotePath(it) }\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"intellij-rust-test\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                foo = { path = \"$libraryPath\" }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate foo;\n\n                    use foo::bar::baz;\n\n                    fn main() {\n                        baz();\n                        //^\n                    }\n                \"\"\")\n            }\n        }\n        testProject.checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test disabled cfg feature",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test disabled cfg feature`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n\n            [dependencies]\n            foo = { path = \"./foo\", features = [] }\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    let _ = foo::bar();\n                               //^\n                }\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n\n                [features]\n                foobar = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"foobar\")]\n                    pub fn bar() -> u32 { 42 }\n                \"\"\")\n            }\n        }\n    }.run {\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureDisabled(\"foobar\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n    }"
+  },
+  {
+   "name": "test enabled cfg feature",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test enabled cfg feature`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n\n            [dependencies]\n            foo = { path = \"./foo\", features = [\"foobar\"] }\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    let _ = foo::bar();\n                               //^\n                }\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n\n                [features]\n                foobar = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"foobar\")]\n                    pub fn bar() -> u32 { 42 }\n                \"\"\")\n            }\n        }\n    }.run {\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"foobar\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test enabled cfg feature in renamed package",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test enabled cfg feature in renamed package`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            edition = \"2018\"\n\n            [dependencies]\n            foo = { path = \"./foo\", features = [\"foo_feature\"] }\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    let _ = foo::bar();\n                               //^\n                }\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [features]\n                foo_feature = [\"bar-renamed/bar_feature\"]\n\n                [dependencies.bar-renamed]\n                package = \"bar\"\n                path = \"../bar\"\n                optional = true\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"bar-renamed\")]\n                    pub use bar_renamed::bar;\n                \"\"\")\n            }\n        }\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"1.0.0\"\n\n                [features]\n                bar_feature = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"bar_feature\")]\n                    pub fn bar() -> u32 { 42 }\n                \"\"\")\n            }\n        }\n    }.run {\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"foo_feature\")\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"bar-renamed\")\n        project.cargoProjects.singlePackage(\"bar\").checkFeatureEnabled(\"bar_feature\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test duplicate dependency with and without rename with different cargo features",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test duplicate dependency with and without rename with different cargo features`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            edition = \"2018\"\n\n            [dependencies]\n            foo = { path = \"./foo\", features = [\"bar-renamed\"] }\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    let _ = foo::bar();\n                               //^\n                }\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [dependencies.bar] # Disabled\n                path = \"../bar\"\n                features = [\"bar_feature\"]\n                optional = true\n\n                [dependencies.bar-renamed] # Enabled\n                package = \"bar\"\n                path = \"../bar\"\n                optional = true\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"bar-renamed\")]\n                    pub use bar_renamed::bar;\n                \"\"\")\n            }\n        }\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"1.0.0\"\n\n                [features]\n                bar_feature = [] # Disabled\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(not(feature=\"bar_feature\"))]\n                    pub fn bar() -> u32 { 42 }\n                \"\"\")\n            }\n        }\n    }.run {\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"bar-renamed\")\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureDisabled(\"bar\")\n        project.cargoProjects.singlePackage(\"bar\").checkFeatureDisabled(\"bar_feature\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test enabled cfg feature with changed target name",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test enabled cfg feature with changed target name`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            edition = \"2018\"\n\n            [dependencies]\n            foo = { path = \"./foo\", features = [\"foo_feature\"] }\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    let _ = foo::bar();\n                               //^\n                }\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n                edition = \"2018\"\n\n                [features]\n                foo_feature = [\"bar/bar_feature\"]\n\n                [dependencies]\n                bar = { path = \"../bar\"}\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub use bar_target::bar;\n                \"\"\")\n            }\n        }\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"1.0.0\"\n\n                [lib]\n                path = \"src/lib.rs\"\n                name = \"bar_target\"\n\n                [features]\n                bar_feature = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature=\"bar_feature\")]\n                    pub fn bar() -> u32 { 42 }\n                \"\"\")\n            }\n        }\n    }.run {\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"foo_feature\")\n        project.cargoProjects.singlePackage(\"bar\").checkFeatureEnabled(\"bar_feature\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test 2 cargo projects with common dependency with different features",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test 2 cargo projects with common dependency with different features`() = fileTree {\n        dir(\"project_1\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project_1\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_dep = { path = \"../common_dep\", features = [\"foo\"] }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate common_dep;\n                    fn main() {\n                        common_dep::foo();\n                    }              //^\n                \"\"\")\n            }\n        }\n        dir(\"project_2\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"project_2\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n                common_dep = { path = \"../common_dep\", features = [\"bar\"] }\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    extern crate common_dep;\n                    fn main() {\n                        common_dep::bar();\n                    }              //^\n                \"\"\")\n            }\n        }\n        dir(\"common_dep\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"common_dep\"\n                version = \"0.1.0\"\n                authors = []\n\n                [dependencies]\n\n                [features]\n                foo = []\n                bar = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature = \"foo\")]\n                    pub fn foo() {}\n                    #[cfg(feature = \"bar\")]\n                    pub fn bar() {}\n                \"\"\")\n            }\n        }\n    }.run {\n        val prj = create(project, cargoProjectDirectory)\n        project.testCargoProjects.attachCargoProjects(\n            cargoProjectDirectory.pathAsPath.resolve(\"project_1/Cargo.toml\"),\n            cargoProjectDirectory.pathAsPath.resolve(\"project_2/Cargo.toml\"),\n        )\n        prj.checkReferenceIsResolved<RsPath>(\"project_1/src/main.rs\")\n        prj.checkReferenceIsResolved<RsPath>(\"project_2/src/main.rs\")\n    }"
+  },
+  {
+   "name": "test cargo features namespaced dependencies and weak dependency features",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.60.0"
+      }
+     ]
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@MinRustcVersion(\"1.60.0\")\n    fun `test cargo features namespaced dependencies and weak dependency features`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n\n            [features]\n            feature_foo = [\"dep:foo\"]\n            feature_baz = [\"foo?/baz\"]\n\n            [dependencies]\n            foo = { path = \"./foo\", optional = true }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    foo::foo_fn();\n                }       //^\n            \"\"\")\n        }\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n\n                [features]\n                baz = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(feature = \"baz\")]\n                    pub fn foo_fn() {}\n                \"\"\")\n            }\n        }\n\n        dir(\"bar\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"bar\"\n                version = \"0.1.0\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"pub fn bar_fn() {}\")\n            }\n        }\n    }.run {\n        val helloPkg = project.cargoProjects.singlePackage(\"hello\")\n        assertEquals(setOf(\"feature_foo\", \"feature_baz\"), helloPkg.featureState.keys)\n\n        helloPkg.checkFeatureEnabled(\"feature_foo\")\n        helloPkg.checkFeatureEnabled(\"feature_baz\")\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureEnabled(\"baz\")\n\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n\n        project.cargoProjects.disableCargoFeature(\"hello\", \"feature_foo\")\n        project.cargoProjects.disableCargoFeature(\"hello\", \"feature_baz\")\n\n        project.cargoProjects.singlePackage(\"foo\").checkFeatureDisabled(\"baz\")\n\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n    }"
+  },
+  {
+   "name": "test cyclic dev deps",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            build = \"build.rs\"\n\n            [dev-dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n        dir(\"tests\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    foo::bar();\n                }       //^\n            \"\"\")\n        }\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                pub fn bar() {}\n                #[test]\n                fn test() {\n                    extern crate foo;\n                    foo::bar();\n                }      //^\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n\n                [dependencies]\n                hello = { path = \"../\" }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    extern crate hello;\n                    pub use hello::bar;\n                \"\"\")\n            }\n        }\n    }.run {\n        CrateGraphTestmarks.CyclicDevDependency.checkHit {\n            checkReferenceIsResolved<RsPath>(\"tests/main.rs\")\n            checkReferenceIsResolved<RsPath>(\"src/lib.rs\")\n        }\n    }\n    }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test cyclic dev deps`() = expect<IllegalStateException> {\n    buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            build = \"build.rs\"\n\n            [dev-dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n        dir(\"tests\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    foo::bar();\n                }       //^\n            \"\"\")\n        }\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                pub fn bar() {}\n                #[test]\n                fn test() {\n                    extern crate foo;\n                    foo::bar();\n                }      //^\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n\n                [dependencies]\n                hello = { path = \"../\" }\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    extern crate hello;\n                    pub use hello::bar;\n                \"\"\")\n            }\n        }\n    }.run {\n        CrateGraphTestmarks.CyclicDevDependency.checkHit {\n            checkReferenceIsResolved<RsPath>(\"tests/main.rs\")\n            checkReferenceIsResolved<RsPath>(\"src/lib.rs\")\n        }\n    }\n    }"
+  },
+  {
+   "name": "test build-dependency is resolved in 'build rs' and not resolved in 'main rs'",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test build-dependency is resolved in 'build rs' and not resolved in 'main rs'`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            build = \"build.rs\"\n\n            [build-dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n        rust(\"build.rs\", \"\"\"\n            extern crate foo;\n            fn main() {\n                foo::bar();\n            }      //^\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    foo::bar();\n                }      //^\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn bar() {}\n                \"\"\")\n            }\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"build.rs\")\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n    }"
+  },
+  {
+   "name": "test normal dependency is not resolved in 'build rs' and resolved in 'main rs'",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test normal dependency is not resolved in 'build rs' and resolved in 'main rs'`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            build = \"build.rs\"\n\n            [dependencies]\n            foo = { path = \"./foo\" }\n        \"\"\")\n        rust(\"build.rs\", \"\"\"\n            extern crate foo;\n            fn main() {\n                foo::bar();\n            }      //^\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                extern crate foo;\n                fn main() {\n                    foo::bar();\n                }      //^\n            \"\"\")\n        }\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"1.0.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    pub fn bar() {}\n                \"\"\")\n            }\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"build.rs\", shouldNotResolve = true)\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test stdlib in 'build rs'",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test stdlib in 'build rs'`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            build = \"build.rs\"\n        \"\"\")\n        rust(\"build.rs\", \"\"\"\n            fn main() {\n                std::mem::size_of::<i32>();\n            }             //^\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\")\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"build.rs\")\n    }"
+  },
+  {
+   "name": "test change crate name",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test change crate name`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n\n            [lib]\n            name = \"foo1\"\n        \"\"\")\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    foo2::func();\n                }       //^\n            \"\"\")\n            rust(\"lib.rs\", \"pub fn func() {}\")\n        }\n    }.run {\n        val projectManifest = cargoProjectDirectory.findFileByRelativePath(\"Cargo.toml\")!!\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n        runWriteAction {\n            VfsUtil.saveText(projectManifest, VfsUtil.loadText(projectManifest).replace(\"foo1\", \"foo2\"))\n        }\n        project.testCargoProjects.refreshAllProjectsSync()\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test change dependency name",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test change dependency name`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n\n            [dependencies]\n            foo1 = { path = \"./foo\", package = \"foo\" }\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"main.rs\", \"\"\"\n                fn main() {\n                    foo2::func();\n                }       //^\n            \"\"\")\n        }\n\n        dir(\"foo\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo\"\n                version = \"0.1.0\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"pub fn func() {}\")\n            }\n        }\n    }.run {\n        val projectManifest = cargoProjectDirectory.findFileByRelativePath(\"Cargo.toml\")!!\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\", shouldNotResolve = true)\n        runWriteAction {\n            val textOld = \"\"\"foo1 = { path = \"./foo\", package = \"foo\" }\"\"\"\n            val textNew = \"\"\"foo2 = { path = \"./foo\", package = \"foo\" }\"\"\"\n            VfsUtil.saveText(projectManifest, VfsUtil.loadText(projectManifest).replace(textOld, textNew))\n        }\n        project.testCargoProjects.refreshAllProjectsSync()\n        checkReferenceIsResolved<RsPath>(\"src/main.rs\")\n    }"
+  },
+  {
+   "name": "test remove crate from workspace",
+   "annotations": [],
+   "calls": [],
+   "fully_literal": false,
+   "body": "fun `test remove crate from workspace`() = buildProject {\n        toml(\"Cargo.toml\", \"\"\"\n            [workspace]\n            members = [\n                \"foo1\",\n                \"foo2\"\n            ]\n        \"\"\")\n        dir(\"foo1\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo1\"\n                version = \"0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\")\n            }\n        }\n        dir(\"foo2\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"foo2\"\n                version = \"0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {\n                        func();\n                    } //^\n                    fn func() {}\n                \"\"\")\n            }\n        }\n    }.run {\n        checkReferenceIsResolved<RsPath>(\"foo2/src/main.rs\")\n        val projectManifest = cargoProjectDirectory.findFileByRelativePath(\"Cargo.toml\")!!\n        runWriteAction {\n            VfsUtil.saveText(projectManifest, VfsUtil.loadText(projectManifest).replace(\"\"\"\"foo2\"\"\"\", \"\"))\n        }\n        project.testCargoProjects.refreshAllProjectsSync()\n        checkReferenceIsResolved<RsPath>(\"foo2/src/main.rs\")\n    }"
+  },
+  {
+   "name": "test file outside of a package root",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "NameResolutionTestmarks.UpdateDefMapsForAllCratesWhenFindingModData::class"
+      }
+     ]
+    }
+   ],
+   "calls": [],
+   "fully_literal": false,
+   "body": "@CheckTestmarkHit(NameResolutionTestmarks.UpdateDefMapsForAllCratesWhenFindingModData::class)\n    fun `test file outside of a package root`() = buildProject {\n        dir(\"cargo-package\") {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"cargo-package\"\n                version = \"0.1.0\"\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    fn func() {}\n\n                    #[path = \"../../outside/foo.rs\"]\n                    mod foo;\n                \"\"\")\n            }\n        }\n        dir(\"outside\") {\n            rust(\"foo.rs\", \"\"\"\n                fn main() {\n                    crate::func();\n                }        //^\n\n            \"\"\")\n        }\n    }.run {\n        project.testCargoProjects.attachCargoProject(cargoProjectDirectory.pathAsPath.resolve(\"cargo-package/Cargo.toml\"))\n        checkReferenceIsResolved<RsPath>(\"outside/foo.rs\")\n    }"
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        tempDirFixture.setUp()\n    }",
+  "override fun tearDown() {\n        tempDirFixture.tearDown()\n        super.tearDown()\n    }",
+  "private fun excludeDirectoryFromIndex(path: String) {\n        runWriteAction {\n            ProjectRootManagerEx.getInstanceEx(project).mergeRootsChangesDuring {\n                val module = ModuleUtilCore.findModuleForFile(cargoProjectDirectory, project)!!\n                ModuleRootModificationUtil.updateModel(module) { rootModel ->\n                    rootModel.contentEntries.singleOrNull()!!\n                        .addExcludeFolder(FileUtil.join(cargoProjectDirectory.url, path))\n                }\n            }\n        }\n    }"
+ ],
+ "properties": [
+  "private val tempDirFixture = TempDirTestFixtureImpl()"
+ ]
+}

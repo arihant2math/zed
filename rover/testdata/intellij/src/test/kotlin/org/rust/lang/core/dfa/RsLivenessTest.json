@@ -1,0 +1,169 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/dfa/RsLivenessTest.kt",
+ "package": "org.rust.lang.core.dfa",
+ "class": "RsLivenessTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test one last usage 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            consume(x);\n                  //^ last\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            consume1(x);\n            consume2(x);\n                   //^ last\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            consume1(x);\n            if flag {\n                consume2(x);\n                       //^ last\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two last usages if else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            if flag {\n                consume1(x);\n                       //^ last\n            } else {\n                consume2(x);\n                       //^ last\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage after if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            if flag {\n                consume1(x);\n            }\n            consume2(x);\n                   //^ last\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage second if",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            if flag1 {\n                consume1(x);\n            }\n            if flag2 {\n                consume2(x);\n                       //^ last\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two last usages if return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            if flag {\n                consume1(x);\n                       //^ last\n                return;\n            }\n            consume2(x);\n                   //^ last\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        fn main() {\n            let s = S { x: 42 };\n            consume(s.x);\n                  //^ last\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test one last usage path if else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n        fn main() {\n            let s = S { x: 42, y: 42 };\n            consume(s);\n            consume(s.x);\n            consume(s.y);\n            if flag {\n                consume1(s.x);\n                       //^ last\n            } else {\n                consume2(s.y);\n                       //^ last\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLivenessTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun check(@Language(\"Rust\") code: String) {\n        InlineFile(code)\n\n        val expectedLastUsages = findElementsWithDataAndOffsetInEditor<RsPathExpr>().mapToSet { it.first }\n        val func = expectedLastUsages.first().ancestorStrict<RsFunction>()!!\n        val actualLastUsages = func.liveness!!.lastUsages.values.single().toSet()\n\n        if (expectedLastUsages != actualLastUsages) {\n            val expectedStmtsText = expectedLastUsages.joinToString(\"\\n\") { it.ancestorOrSelf<RsExprStmt>()!!.text }\n            val actualStmtsText = actualLastUsages.joinToString(\"\\n\") { it.ancestorOrSelf<RsExprStmt>()!!.text }\n\n            // try to show the difference in a more readable format first\n            assertEquals(expectedStmtsText, actualStmtsText)\n            // otherwise, fail with PSI comparison\n            assertEquals(expectedLastUsages, actualLastUsages)\n        }\n    }"
+ ]
+}

@@ -1,0 +1,1445 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsStdlibResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsStdlibResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "BothEditions"
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithStdlibRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test resolve fs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::fs::File;\n                    //^ ...std/src/fs.rs\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve collections",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::collections::Bound;\n                             //^ ...core/src/ops/range.rs\n\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test BTreeMap",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::collections::BTreeMap;\n                                //^ ...alloc/src/collections/btree/map.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve core",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        // FromStr is defined in `core` and reexported in `std`\n        use std::str::FromStr;\n                        //^ ...core/src/str/mod.rs|...core/src/str/traits.rs\n\n        fn main() { }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let _ = String::new();\n                    //^  ...string.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve prelude in module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod tests {\n            fn test() {\n                let _ = String::new();\n                        //^  ...string.rs\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve box",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let _ = Box::new(92);\n                   //^ ...alloc/src/boxed.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't put std in std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::std;\n                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no core excludes core",
+   "annotations": [
+    {
+     "name": "MaxRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.53.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        use core::core;\n                  //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no core excludes std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        use core::std;\n                  //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve option",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn f(i: i32) -> Option<i32> {}\n\n        fn bar() {\n            if let Some(x) = f(42) {\n                if let Some(y) = f(x) {\n                      //^ ...core/src/option.rs\n                    if let Some(z) = f(y) {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prelude visibility 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod m { }\n\n        fn main() { m::Some; }\n                      //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test prelude visibility 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod m { }\n\n        fn main() { use self::m::Some; }\n                                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test string slice resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n\n    //- main.rs\n        fn main() { \"test\".lines(); }\n                            //^ ...str/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test slice resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let x : [i32];\n            x.iter()\n             //^ ...slice/mod.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl char 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { 'Z'.is_lowercase(); }\n                      //^ ...core/src/char/methods.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl char 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { char::is_lowercase('Z'); }\n                        //^ ...core/src/char/methods.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl str 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { \"Z\".to_uppercase(); }\n                      //^ ...str.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl str 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { str::to_uppercase(\"Z\"); }\n                       //^ ...str.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl f32 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { 0.0f32.sqrt(); }\n                         //^ .../f32.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl f32 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { f32::sqrt(0.0f32); }\n                       //^ .../f32.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl f32 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { <f32>::sqrt(0.0f32); }\n                         //^ .../f32.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl f64 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { 0.0f64.sqrt(); }\n                         //^ .../f64.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl f64 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { f64::sqrt(0.0f64); }\n                       //^ .../f64.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl const ptr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let p: *const char;\n            p.is_null();\n            //^ ...core/src/ptr/const_ptr.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl const ptr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let p: *const char;\n            <*const char>::is_null(p);\n                         //^ ...core/src/ptr/const_ptr.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl const ptr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let p: *mut char;\n            <*const char>::is_null(p); //Pass a *mut pointer to a *const method\n                         //^ ...core/src/ptr/const_ptr.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl mut ptr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let p: *mut char;\n            p.is_null();\n            //^ ...core/src/ptr/mut_ptr.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl mut ptr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let p: *mut char;\n            <*mut char>::is_null(p);\n                       //^ ...core/src/ptr/mut_ptr.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            println!(\"Hello, World!\");\n        }   //^ ...std/src/macros.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test println macro inside doctest injection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        /// ```\n        /// fn main() {\n        ///     println!(\"Hello, World!\");\n        /// }   //^ ...std/src/macros.rs\n        /// ```\n        pub fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assert_eq macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            assert_eq!(\"Hello, World!\", \"\");\n        }   //^ ...core/src/macros/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test asm macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(asm)]\n\n        use std::arch::asm; // required since 1.59\n        fn main() {\n            asm!(\"nop\");\n        } //^ ...core/src/lib.rs|...core/src/arch.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterating a vec",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct FooBar;\n        impl FooBar { fn foo(&self) {} }\n\n        fn foo(xs: Vec<FooBar>) {\n            for x in xs {\n                x.foo()\n            }    //^ ...main.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve None in pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(x: Option<i32>) -> i32 {\n            match x {\n                Some(v) => V,\n                None => 0,\n            }  //^ ...core/src/option.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array indexing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct Foo(i32);\n        impl Foo { fn foo(&self) {} }\n\n        fn main() {\n            let xs = [Foo(0), Foo(123)];\n            xs[0].foo();\n                 //^ ...main.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec indexing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(xs: Vec<String>) {\n            xs[0].capacity();\n                 //^ ...string.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec slice",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(xs: Vec<i32>) {\n            xs[0..3].len();\n                     //^ ...slice/mod.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with defaulted type parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::collections::HashSet;\n\n        fn main() {\n            let things = HashSet::new();\n        }                        //^ ...hash/set.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with unsatisfied bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() { foo().unwrap(); }\n                        //^ ...core/src/result.rs\n\n        fn foo() -> Result<i32, i32> { Ok(42) }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test String plus &str",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            (String::new() + \"foo\").capacity();\n                                     //^ ...string.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Instant minus Duration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::time::{Duration, Instant};\n        fn main() {\n            (Instant::now() - Duration::from_secs(3)).elapsed();\n                                                      //^ ...time.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve assignment operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let s = String::new();\n            s += \"foo\";\n             //^ ...string.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve arithmetic operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::time::{Duration, Instant};\n        fn main() {\n            let x = Instant::now() - Duration::from_secs(3);\n                                 //^ ...time.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test autoderef Rc",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::rc::Rc;\n        struct Foo;\n        impl Foo { fn foo(&self) {} }\n\n        fn main() {\n            let x = Rc::new(Foo);\n            x.foo()\n        }    //^ ...main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test generic pattern matching",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn maybe() -> Option<String> { unimplemented!() }\n\n        fn main() {\n            if let Some(x) = maybe() {\n                x.capacity();\n                  //^ ...string.rs\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve derive traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "resolveDeriveTraits",
+     "args": [],
+     "defined_in": "RsStdlibResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve derive traits with stdlib-like dependencies",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndStdlibLikeDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "resolveDeriveTraits",
+     "args": [],
+     "defined_in": "RsStdlibResolveTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw identifier in derive trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(r#Debug)]\n                 //^ ...core/src/fmt/mod.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derive trait in cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg_attr(unix, derive(Debug))]\n                              //^ ...core/src/fmt/mod.rs\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infer lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        struct S;\n        impl S {\n            fn foo(&self) {}\n        }\n        fn main() {\n            let test: Vec<S> = Vec::new();\n            test.into_iter().map(|a| a.foo());\n        }                             //^ ...main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derivable trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(Clone)]\n        struct Foo;\n\n        fn bar(foo: Foo) {\n            let x = foo.clone();\n                         //^ ...core/src/clone.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derivable trait method with fully qualified name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(std::default::Default)]\n        struct Foo(i32);\n\n        fn main() {\n            let foo = Foo::default();\n                          //^ ...core/src/default.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple derivable trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(Debug)]\n        #[derive(Clone)]\n        #[derive(Hash)]\n        struct Foo;\n\n        fn bar(foo: Foo) {\n            let x = foo.clone();\n                         //^ ...core/src/clone.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test derivable trait method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[derive(Clone)]\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n\n        fn bar(foo: Foo) {\n            let x = foo.clone();\n            x.foo();\n              //^ ...main.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test question mark operator with result",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: u32 }\n                    //X\n        fn foo() -> Result<S, ()> { unimplemented!() }\n\n        fn main() {\n            let s = foo()?;\n            s.field;\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try operator with option",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.QuestionOperator::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: u32 }\n                    //X\n        fn foo() -> Option<S> { unimplemented!() }\n\n        fn main() {\n            let s = foo()?;\n            s.field;\n            //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try! macro with aliased Result",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod io {\n            pub struct IoError;\n            pub type IoResult<T> = Result<T, IoError>;\n\n            pub struct S { field: u32 }\n                          //X\n\n            pub fn foo() -> IoResult<S> { unimplemented!() }\n\n        }\n\n        fn main() {\n            let s = io::foo()?;\n            s.field;\n              //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined in out of scope trait from prelude",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "TypeInferenceMarks.MethodPickTraitScope::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- a.rs\n        use super::S;\n        impl Into<u8> for S { fn into(self) -> u8 { unimplemented!() } }\n    //- b.rs\n        use super::S;\n        pub trait B where Self: Sized { fn into(self) -> u8 { unimplemented!() } }\n        impl B for S {}\n    //- main.rs\n        mod a; mod b;\n        struct S;\n\n        fn main() {\n            let _: u8 = S.into();\n        }               //^ a.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test &str into String",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            let _: String = \"\".into();\n        }                    //^ ...convert/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve with no_std attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n\n        fn foo(v: Vec) {}\n                 //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve std macro with no_std attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n\n        fn foo() {\n            println!(\"{}\");\n            //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve std macro with no_std attribute in a different file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        mod foo;\n    //- foo.rs\n        fn foo() {\n            println!(\"{}\");\n            //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve core macro with no_std attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n\n        fn foo() {\n            panic!(\"{}\");\n            //^ ...core/src/macros/mod.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve core macro with no_core attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_core]\n\n        fn foo() {\n            panic!(\"{}\");\n            //^ unresolved\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl have higher priority than derived",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(Clone)]\n        struct S;\n        impl S {\n            fn clone(&self) {}\n        }    //X\n        fn main() {\n            S.clone();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path to stdlib contains symlink",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibWithSymlinkRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(x: std::rc::Rc<i32>) {}\n                         //^ ...alloc/src/rc.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test AtomicUsize",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::sync::atomic::AtomicUsize;\n        fn main() {\n            let a: AtomicUsize;\n            a.store();\n        }   //^ ...core/src/sync/atomic.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test non-absolute std-qualified path in non-root module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo {\n            fn main() {\n                std::mem::size_of::<i32>();\n            }           //^ ...core/src/mem/mod.rs\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local 'std' module wins",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod std {\n                pub mod mem {\n                    pub fn size_of<T>() {}\n                }         //X\n            }\n            fn main() {\n                std::mem::size_of::<i32>();\n            }           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test imported 'std' module wins",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            mod bar {\n                pub mod std {\n                    pub mod mem {\n                        pub fn size_of<T>() {}\n                    }         //X\n                }\n            }\n            use self::bar::std;\n            fn main() {\n                std::mem::size_of::<i32>();\n            }           //^\n        }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc doc only macro from prelude",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            format_args!(true);\n        }   //^ ...core/src/macros/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rustc doc only macro from std",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {\n            std::format_args!(true);\n        }        //^ ...core/src/macros/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test f64 INFINITY",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use std::f64;\n        fn main() {\n            let a = f64::INFINITY;\n        }              //^ ...num/f64.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve concat args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(concat!(env!(\"OUT_DIR\"), \"/bindings.rs\"));\n                        //^ ...core/src/macros/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve in os module unix",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithActualStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            //- main.rs\n            use std::os::unix;\n                        //^ ...std/src/os/unix/mod.rs\n        "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithActualStdlibRustProjectDescriptor::class)\n    fun `test resolve in os module unix`() {\n        if (!SystemInfo.isUnix && project.toolchain !is RsWslToolchain) return\n        stubOnlyResolve(\"\"\"\n            //- main.rs\n            use std::os::unix;\n                        //^ ...std/src/os/unix/mod.rs\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test resolve in os module windows",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithActualStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            //- main.rs\n            use std::os::windows;\n                        //^ ...std/src/os/windows/mod.rs\n        "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithActualStdlibRustProjectDescriptor::class)\n    fun `test resolve in os module windows`() {\n        if (!SystemInfo.isWindows || project.toolchain is RsWslToolchain) return\n        stubOnlyResolve(\"\"\"\n            //- main.rs\n            use std::os::windows;\n                        //^ ...std/src/os/windows/mod.rs\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test pick method by self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>(T);\n\n        trait T1 { fn foo(self: Box<Self>); }\n        trait T2 { fn foo(self: Rc<Self>); }\n\n        impl<T> T1 for S<T> { fn foo(self: Box<Self>) {} }\n                               //X\n        impl<T> T2 for S<T> { fn foo(self: Rc<Self>) {} }\n\n        fn main() {\n            Box::new(S(0i32)).foo();\n        }                    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test i32 checked_ilog",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.70.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn foo(i: i32) {\n            let _ = i.checked_ilog(i);\n        }           //^ ...core/src/num/mod.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun resolveDeriveTraits() {\n        val traitToPath = mapOf(\n            \"std::marker::Clone\" to \"clone.rs\",\n            \"std::marker::Copy\" to \"marker.rs\",\n            \"std::fmt::Debug\" to \"fmt/mod.rs\",\n            \"std::default::Default\" to \"default.rs\",\n            \"std::cmp::Eq\" to \"cmp.rs\",\n            \"std::hash::Hash\" to \"hash/mod.rs\",\n            \"std::cmp::Ord\" to \"cmp.rs\",\n            \"std::cmp::PartialEq\" to \"cmp.rs\",\n            \"std::cmp::PartialOrd\" to \"cmp.rs\"\n        )\n        for ((traitPath, path) in traitToPath) {\n            fun check(trait: String) {\n                stubOnlyResolve(\"\"\"\n                //- main.rs\n                    #[derive($trait)]\n                           ${\" \".repeat(trait.length - 1)}//^ ...core/src/$path\n                    struct Foo;\n                \"\"\")\n            }\n\n            check(traitPath.substringAfterLast(\"::\"))\n            check(traitPath)\n        }\n    }"
+ ]
+}

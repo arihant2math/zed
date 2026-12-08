@@ -1,0 +1,4264 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/implementMembers/ImplementMembersHandlerTest.kt",
+ "package": "org.rust.ide.refactoring.implementMembers",
+ "class": "ImplementMembersHandlerTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test available via override shortcut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "invokeVia",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        myFixture.performEditorAction(\"ImplementMethods\")\n    }"
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test available via override shortcut`() = invokeVia {\n        myFixture.performEditorAction(\"ImplementMethods\")\n    }"
+  },
+  {
+   "name": "test available via quick fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.enableInspections",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "RsTraitImplementationInspection",
+       "args": []
+      }
+     ]
+    },
+    {
+     "callee": "invokeVia",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            val action = myFixture.findSingleIntention(\"Implement members\")\n            myFixture.launchAction(action)\n        }"
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test available via quick fix`() {\n        myFixture.enableInspections(RsTraitImplementationInspection())\n        invokeVia {\n            val action = myFixture.findSingleIntention(\"Implement members\")\n            myFixture.launchAction(action)\n        }\n    }"
+  },
+  {
+   "name": "test not available outside of impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "InlineFile",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            trait T { fn f1(); }\n            struct /*caret*/S;\n            impl T for S {}\n        "
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "ImplementMembersMarks.NoImplInHandler.checkHit",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            val presentation = myFixture.testAction(ActionManagerEx.getInstanceEx().getAction(\"ImplementMethods\"))\n            check(!presentation.isEnabled)\n        }"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "myFixture.filterAvailableIntentions(\"Implement members\").isEmpty()"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not available outside of impl`() {\n        InlineFile(\"\"\"\n            trait T { fn f1(); }\n            struct /*caret*/S;\n            impl T for S {}\n        \"\"\")\n        ImplementMembersMarks.NoImplInHandler.checkHit {\n            val presentation = myFixture.testAction(ActionManagerEx.getInstanceEx().getAction(\"ImplementMethods\"))\n            check(!presentation.isEnabled)\n        }\n        check(myFixture.filterAvailableIntentions(\"Implement members\").isEmpty())\n    }"
+  },
+  {
+   "name": "test implement methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n            fn f4() {}\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n            fn f4() {}\n        }\n        struct S;\n        impl T for S {\n            fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            fn f4() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{R, T};\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (R, R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved types 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            mod private {\n                pub struct R;\n            }\n            pub use private::R;\n            pub trait T {\n                fn f() -> (private::R, private::R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (private::R, private::R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{R, T};\n        mod a {\n            mod private {\n                pub struct R;\n            }\n            pub use private::R;\n            pub trait T {\n                fn f() -> (private::R, private::R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (R, R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved types inside type qualifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub struct R;\n            pub trait WithAssoc { type Item; }\n            impl WithAssoc for R {\n                type Item = ();\n            }\n            pub trait T {\n                fn f(a: <R as WithAssoc>::Item);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f(a: <R as WithAssoc>::Item)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{R, T, WithAssoc};\n        mod a {\n            pub struct R;\n            pub trait WithAssoc { type Item; }\n            impl WithAssoc for R {\n                type Item = ();\n            }\n            pub trait T {\n                fn f(a: <R as WithAssoc>::Item);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f(a: <R as WithAssoc>::Item) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved type aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub struct R;\n            pub type U = R;\n            pub type V = i32;\n            pub trait T {\n                fn f() -> (R, U, V);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, U, V)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{R, T, U, V};\n        mod a {\n            pub struct R;\n            pub type U = R;\n            pub type V = i32;\n            pub trait T {\n                fn f() -> (R, U, V);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (R, U, V) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import type alias inner type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub struct A;\n            pub struct B;\n            pub struct R<T1, T2>(T1, T2);\n            pub type U<P> = R<P, B>;\n            pub trait T<P> {\n                fn f() -> U<P>;\n            }\n        }\n        struct S;\n        impl T<i32> for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> U<P>"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{T, U};\n        mod a {\n            pub struct A;\n            pub struct B;\n            pub struct R<T1, T2>(T1, T2);\n            pub type U<P> = R<P, B>;\n            pub trait T<P> {\n                fn f() -> U<P>;\n            }\n        }\n        struct S;\n        impl T<i32> for S {\n            fn f() -> U<i32> {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import a type if it is already in the scope with a different name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::R as U;\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::R as U;\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (U, U) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved trait bounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub trait Bound1 {}\n            pub trait Bound2 {}\n            pub trait T {\n                fn f<A: Bound1>() where A: Bound2;\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f<A: Bound1>() where A: Bound2"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{Bound1, Bound2, T};\n        mod a {\n            pub trait Bound1 {}\n            pub trait Bound2 {}\n            pub trait T {\n                fn f<A: Bound1>() where A: Bound2;\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f<A: Bound1>() where A: Bound2 {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test import unresolved constant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            pub const C: usize = 1;\n            pub trait T {\n                fn f() -> [u8; C];\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> [u8; C]"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::{C, T};\n        mod a {\n            pub const C: usize = 1;\n            pub trait T {\n                fn f() -> [u8; C];\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> [u8; C] {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't import a constant if it is already in the scope with a different name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::C as D;\n        mod a {\n            pub const C: usize = 1;\n            pub trait T {\n                fn f() -> [u8; C];\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> [u8; C]"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::C as D;\n        mod a {\n            pub const C: usize = 1;\n            pub trait T {\n                fn f() -> [u8; C];\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> [u8; D] {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use absolute path in the case of name conflict",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        struct R;\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        struct R;\n        mod a {\n            pub struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (a::R, a::R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use relative path in the case of name conflict if intermediate mod is imported",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::b;\n        struct R;\n        mod a {\n            pub mod b {\n                pub struct R;\n            }\n            use b::R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::b;\n        struct R;\n        mod a {\n            pub mod b {\n                pub struct R;\n            }\n            use b::R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (b::R, b::R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use relative path in the case of name conflict if intermediate mod is imported (aliased)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::b as c;\n        struct R;\n        mod a {\n            pub mod b {\n                pub struct R;\n            }\n            use b::R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::b as c;\n        struct R;\n        mod a {\n            pub mod b {\n                pub struct R;\n            }\n            use b::R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (c::R, c::R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use absolute path in the case of name conflict (name conflict is created during importing)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::foo::R;\n        mod a {\n            pub mod foo { pub struct R; }\n            pub mod bar { pub struct R; }\n            pub trait T {\n                fn f() -> (foo::R, bar::R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (foo::R, bar::R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        use crate::a::foo::R;\n        mod a {\n            pub mod foo { pub struct R; }\n            pub mod bar { pub struct R; }\n            pub trait T {\n                fn f() -> (foo::R, bar::R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (R, a::bar::R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use fully qualified path if cannot import an item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            /*private*/ struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, R)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::a::T;\n        mod a {\n            /*private*/ struct R;\n            pub trait T {\n                fn f() -> (R, R);\n            }\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (crate::a::R, crate::a::R) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support type aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct R;\n        pub type U = R;\n        pub type V = i32;\n        pub trait T {\n            fn f() -> (R, U, V);\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> (R, U, V)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct R;\n        pub type U = R;\n        pub type V = i32;\n        pub trait T {\n            fn f() -> (R, U, V);\n        }\n        struct S;\n        impl T for S {\n            fn f() -> (R, U, V) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support macro type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub trait T {\n            fn f() -> foo!();\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f() -> foo!()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub trait T {\n            fn f() -> foo!();\n        }\n        struct S;\n        impl T for S {\n            fn f() -> foo!() {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support extern keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn call(handler: extern fn(flag: bool));\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "call(handler: extern fn(flag: bool))"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn call(handler: extern fn(flag: bool));\n        }\n        struct S;\n        impl T for S {\n            fn call(handler: extern fn(bool)) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support extern keyword 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<X, Y, Z> {\n            fn call(z: Z, x: X, y: Y);\n        }\n        struct S;\n        impl T<fn(), extern fn(), fn(bool)> for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "call(z: Z, x: X, y: Y)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<X, Y, Z> {\n            fn call(z: Z, x: X, y: Y);\n        }\n        struct S;\n        impl T<fn(), extern fn(), fn(bool)> for S {\n            fn call(z: fn(bool), x: fn(), y: extern fn()) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support extern keyword 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<P = extern fn()> {\n            fn call(handler: P);\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "call(handler: P)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<P = extern fn()> {\n            fn call(handler: P);\n        }\n        struct S;\n        impl T for S {\n            fn call(handler: extern fn()) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test support extern keyword 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<P = extern fn()> {\n            fn call(handler: P);\n        }\n        struct S;\n        impl T<extern fn(bool)> for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "call(handler: P)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<P = extern fn()> {\n            fn call(handler: P);\n        }\n        struct S;\n        impl T<extern fn(bool)> for S {\n            fn call(handler: extern fn(bool)) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement unsafe methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            unsafe fn f1();\n            unsafe fn f2();\n            unsafe fn f3() {}\n            unsafe fn f4() {}\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            unsafe fn f1();\n            unsafe fn f2();\n            unsafe fn f3() {}\n            unsafe fn f4() {}\n        }\n        struct S;\n        impl T for S {\n            unsafe fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            unsafe fn f4() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement async methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            async fn f1();\n            async fn f2();\n            async fn f3() {}\n            async fn f4() {}\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            async fn f1();\n            async fn f2();\n            async fn f3() {}\n            async fn f4() {}\n        }\n        struct S;\n        impl T for S {\n            async fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            async fn f4() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement more methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1(a: i8, b: i16, c: i32, d: i64);\n            fn f2(a: (i32, u32));\n            fn f3(u32, u64);\n            fn f4() -> bool;\n            fn f5(a: f64, b: bool) -> (i8, u8);\n            fn f6(a: (i32,)) -> (i8,);\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1(a: i8, b: i16, c: i32, d: i64)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2(a: (i32, u32))"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3(u32, u64)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4() -> bool"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f5(a: f64, b: bool) -> (i8, u8)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f6(a: (i32,)) -> (i8,)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1(a: i8, b: i16, c: i32, d: i64);\n            fn f2(a: (i32, u32));\n            fn f3(u32, u64);\n            fn f4() -> bool;\n            fn f5(a: f64, b: bool) -> (i8, u8);\n            fn f6(a: (i32,)) -> (i8,);\n        }\n        struct S;\n        impl T for S {\n            fn f1(a: i8, b: i16, c: i32, d: i64) {\n                <selection>todo!()</selection>\n            }\n\n            fn f2(a: (i32, u32)) {\n                todo!()\n            }\n\n            fn f3(_: u32, _: u64) {\n                todo!()\n            }\n\n            fn f4() -> bool {\n                todo!()\n            }\n\n            fn f5(a: f64, b: bool) -> (i8, u8) {\n                todo!()\n            }\n\n            fn f6(a: (i32, )) -> (i8, ) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type T1;\n            type T2;\n            type T3 = i32;\n            type T4 = f64;\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T1"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T2"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T3"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T4"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type T1;\n            type T2;\n            type T3 = i32;\n            type T4 = f64;\n        }\n        struct S;\n        impl T for S {\n            type T1 = <selection>()</selection>;\n            type T4 = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            const C1: i32;\n            const C2: f64;\n            const C3: &'static str = \"foo\";\n            const C4: &'static str = \"bar\";\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: i32"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: f64"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C3: &'static str"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C4: &'static str"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            const C1: i32;\n            const C2: f64;\n            const C3: &'static str = \"foo\";\n            const C4: &'static str = \"bar\";\n        }\n        struct S;\n        impl T for S {\n            const C1: i32 = <selection>0</selection>;\n            const C4: &'static str = \"\";\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement all",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n            const C2: f64 = 4.2;\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T1"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T2"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: f64"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n            const C2: f64 = 4.2;\n        }\n        struct S;\n        impl T for S {\n            fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            type T1 = ();\n            const C1: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement generic trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T<A, B = i16, C = u32> {\n            fn f1(_: A) -> A;\n            const C1: A;\n            fn f2(_: B) -> B;\n            const C2: B;\n            fn f3(_: C) -> C;\n            const C3: C;\n        }\n        struct S;\n        impl T<u8, u16> for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1(_: A) -> A"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: A"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2(_: B) -> B"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: B"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3(_: C) -> C"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C3: C"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T<A, B = i16, C = u32> {\n            fn f1(_: A) -> A;\n            const C1: A;\n            fn f2(_: B) -> B;\n            const C2: B;\n            fn f3(_: C) -> C;\n            const C3: C;\n        }\n        struct S;\n        impl T<u8, u16> for S {\n            fn f1(_: u8) -> u8 {\n                <selection>todo!()</selection>\n            }\n\n            const C1: u8 = 0;\n\n            fn f2(_: u16) -> u16 {\n                todo!()\n            }\n\n            const C2: u16 = 0;\n\n            fn f3(_: u32) -> u32 {\n                todo!()\n            }\n\n            const C3: u32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement generic trait with lifetimes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<'a> { x: &'a str }\n        struct D<'a, T> { x: &'a T }\n        type A<'a> = S<'a>;\n        type B = S<'static>;\n        type C = S<'unknown>;\n        trait T<'a> {\n            fn f1(&'a self) -> &'a str;\n            const C1: &'a str;\n            fn f2(_: &'a S<'a>) -> &'a S<'a>;\n            const C2: &'a S<'a>;\n            fn f3(_: &'a A<'a>) -> &'a A<'a>;\n            const C3: &'a A<'a>;\n            fn f4(_: &'a B) -> &'a B;\n            const C4: &'a B;\n            fn f5(_: &'a C) -> &'a C;\n            const C5: &'a C;\n            fn f6(_: &'a D<'a, D<'a, D<'a, S<'a>>>>) -> &'a D<'a, D<'a, D<'a, S<'a>>>>;\n            const C6: &'a D<'a, D<'a, D<'a, S<'a>>>>;\n            fn f7(&self) -> &str;\n        }\n        impl<'b> T<'b> for S<'b> {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1(&'a self) -> &'a str"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: &'a str"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2(_: &'a S<'a>) -> &'a S<'a>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: &'a S<'a>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3(_: &'a A<'a>) -> &'a A<'a>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C3: &'a A<'a>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4(_: &'a B) -> &'a B"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C4: &'a B"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f5(_: &'a C) -> &'a C"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C5: &'a C"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f6(_: &'a D<'a, D<'a, D<'a, S<'a>>>>) -> &'a D<'a, D<'a, D<'a, S<'a>>>>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C6: &'a D<'a, D<'a, D<'a, S<'a>>>>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f7(&self) -> &str"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n    struct S<'a> { x: &'a str }\n    struct D<'a, T> { x: &'a T }\n    type A<'a> = S<'a>;\n    type B = S<'static>;\n    type C = S<'unknown>;\n    trait T<'a> {\n        fn f1(&'a self) -> &'a str;\n        const C1: &'a str;\n        fn f2(_: &'a S<'a>) -> &'a S<'a>;\n        const C2: &'a S<'a>;\n        fn f3(_: &'a A<'a>) -> &'a A<'a>;\n        const C3: &'a A<'a>;\n        fn f4(_: &'a B) -> &'a B;\n        const C4: &'a B;\n        fn f5(_: &'a C) -> &'a C;\n        const C5: &'a C;\n        fn f6(_: &'a D<'a, D<'a, D<'a, S<'a>>>>) -> &'a D<'a, D<'a, D<'a, S<'a>>>>;\n        const C6: &'a D<'a, D<'a, D<'a, S<'a>>>>;\n        fn f7(&self) -> &str;\n    }\n    impl<'b> T<'b> for S<'b> {\n        fn f1(&'b self) -> &'b str {\n            <selection>todo!()</selection>\n        }\n\n        const C1: &'b str = \"\";\n\n        fn f2(_: &'b S<'b>) -> &'b S<'b> {\n            todo!()\n        }\n\n        const C2: &'b S<'b> = &S { x: \"\" };\n\n        fn f3(_: &'b A<'b>) -> &'b A<'b> {\n            todo!()\n        }\n\n        const C3: &'b A<'b> = &S { x: \"\" };\n\n        fn f4(_: &'b B) -> &'b B {\n            todo!()\n        }\n\n        const C4: &'b B = &S { x: \"\" };\n\n        fn f5(_: &'b C) -> &'b C {\n            todo!()\n        }\n\n        const C5: &'b C = &S { x: \"\" };\n\n        fn f6(_: &'b D<'b, D<'b, D<'b, S<'b>>>>) -> &'b D<'b, D<'b, D<'b, S<'b>>>> {\n            todo!()\n        }\n\n        const C6: &'b D<'b, D<'b, D<'b, S<'b>>>> = &D { x: &() };\n\n        fn f7(&self) -> &str {\n            todo!()\n        }\n    }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement items with raw identifiers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn r#type();\n            type r#const;\n            const r#pub: i32;\n        }\n        struct S;\n        impl T for S {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "type()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "const"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "pub: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn r#type();\n            type r#const;\n            const r#pub: i32;\n        }\n        struct S;\n        impl T for S {\n            fn r#type() {\n                <selection>todo!()</selection>\n            }\n\n            type r#const = ();\n            const r#pub: i32 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement generic trait with consts 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        trait T<const M: usize> {\n            fn f1(_: S<{ M }>) -> S<{ M }>;\n            const C1: S<{ M }>;\n            fn f2(_: S<{ UNKNOWN }>) -> S<{ UNKNOWN }>;\n            const C2: S<{ UNKNOWN }>;\n            fn f3(_: [i32; M]) -> [i32; M];\n            const C3: [i32; M];\n            fn f4(_: [i32; UNKNOWN]) -> [i32; UNKNOWN];\n            const C4: [i32; UNKNOWN];\n        }\n        impl T<1> for S<1> {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1(_: S<{ M }>) -> S<{ M }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: S<{ M }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2(_: S<{ UNKNOWN }>) -> S<{ UNKNOWN }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: S<{ UNKNOWN }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3(_: [i32; M]) -> [i32; M]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C3: [i32; M]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f4(_: [i32; UNKNOWN]) -> [i32; UNKNOWN]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C4: [i32; UNKNOWN]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        trait T<const M: usize> {\n            fn f1(_: S<{ M }>) -> S<{ M }>;\n            const C1: S<{ M }>;\n            fn f2(_: S<{ UNKNOWN }>) -> S<{ UNKNOWN }>;\n            const C2: S<{ UNKNOWN }>;\n            fn f3(_: [i32; M]) -> [i32; M];\n            const C3: [i32; M];\n            fn f4(_: [i32; UNKNOWN]) -> [i32; UNKNOWN];\n            const C4: [i32; UNKNOWN];\n        }\n        impl T<1> for S<1> {\n            fn f1(_: S<1>) -> S<1> {\n                todo!()\n            }\n\n            const C1: S<1> = S;\n\n            fn f2(_: S<{ UNKNOWN }>) -> S<{ UNKNOWN }> {\n                todo!()\n            }\n\n            const C2: S<{ UNKNOWN }> = S;\n\n            fn f3(_: [i32; 1]) -> [i32; 1] {\n                todo!()\n            }\n\n            const C3: [i32; 1] = [];\n\n            fn f4(_: [i32; UNKNOWN]) -> [i32; UNKNOWN] {\n                todo!()\n            }\n\n            const C4: [i32; UNKNOWN] = [];\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement generic trait with consts 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        trait T<const M: usize> {\n            fn f1(_: S<{ M }>) -> S<{ M }>;\n            const C1: S<{ M }>;\n            fn f2(_: [i32; M]) -> [i32; M];\n            const C2: [i32; M];\n        }\n        impl <const K: usize> T<{ K }> for S<{ K }> {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1(_: S<{ M }>) -> S<{ M }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: S<{ M }>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2(_: [i32; M]) -> [i32; M]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C2: [i32; M]"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<const N: usize>;\n        trait T<const M: usize> {\n            fn f1(_: S<{ M }>) -> S<{ M }>;\n            const C1: S<{ M }>;\n            fn f2(_: [i32; M]) -> [i32; M];\n            const C2: [i32; M];\n        }\n        impl <const K: usize> T<{ K }> for S<{ K }> {\n            fn f1(_: S<{ K }>) -> S<{ K }> {\n                todo!()\n            }\n\n            const C1: S<{ K }> = S;\n\n            fn f2(_: [i32; K]) -> [i32; K] {\n                todo!()\n            }\n\n            const C2: [i32; K] = [];\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement assoc type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type B;\n        }\n\n        trait C<D> {\n            fn e<F: A<B=D>>();\n        }\n\n        struct G;\n        struct H;\n\n        impl C<G> for H {/*caret*/}\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "e<F: A<B=D>>()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait A {\n            type B;\n        }\n\n        trait C<D> {\n            fn e<F: A<B=D>>();\n        }\n\n        struct G;\n        struct H;\n\n        impl C<G> for H {\n            fn e<F: A<B=G>>() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test implement function with const generic defaults",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f<const N: usize = 1>();\n        }\n        struct S;\n        impl T for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f<const N: usize = 1>()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f<const N: usize = 1>();\n        }\n        struct S;\n        impl T for S {\n            fn f<const N: usize = 1>() {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not implement methods already present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n        }\n        struct S;\n        impl T for S {\n            fn f1() { }\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n        }\n        struct S;\n        impl T for S {\n            fn f1() { }\n\n            fn f2() {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not implement methods already present #2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n        }\n        struct S;\n        impl T for S {\n            fn f2() { }/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f3()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            fn f2();\n            fn f3() {}\n        }\n        struct S;\n        impl T for S {\n            fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            fn f2() { }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test honours the order of members in the definition if it's already honoured",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n        }\n        struct S;\n        impl T for S {\n            type T1 = u32;\n            fn f2() {}\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T2"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n        }\n        struct S;\n        impl T for S {\n            fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            type T1 = u32;\n            const C1: i32 = 0;\n\n            fn f2() {}\n\n            type T2 = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test appends new members at the end in the right order if the order isn't honoured",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n        }\n        struct S;\n        impl T for S {\n            fn f2() {}\n            type T1 = u32;\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f1()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C1: i32"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "f2()"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "T2"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn f1();\n            type T1;\n            const C1: i32;\n            fn f2() {}\n            type T2 = f64;\n        }\n        struct S;\n        impl T for S {\n            fn f2() {}\n            type T1 = u32;\n\n            fn f1() {\n                <selection>todo!()</selection>\n            }\n\n            const C1: i32 = 0;\n            type T2 = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test works properly when a type alias shares the name with another member",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn x();\n            type y;\n            const z: i32;\n            fn y();\n        }\n        struct S;\n        impl T for S {\n            const z: i32 = 20;\n\n            fn y() {}/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "x()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "y"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            fn x();\n            type y;\n            const z: i32;\n            fn y();\n        }\n        struct S;\n        impl T for S {\n            fn x() {\n                <selection>todo!()</selection>\n            }\n\n            type y = ();\n\n            const z: i32 = 20;\n\n            fn y() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type Item;\n            fn foo() -> Self::Item;\n        }\n        struct S;\n        impl T for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "Item"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> Self::Item"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type Item;\n            fn foo() -> Self::Item;\n        }\n        struct S;\n        impl T for S {\n            type Item = <selection>()</selection>;\n\n            fn foo() -> Self::Item {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with members defined by a macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:tt) => { fn $ i() $ j }\n        }\n        trait T {\n            foo!(foo, ;);\n            foo!(bar, ;);\n            foo!(baz, ;);\n        }\n        struct S;\n        impl T for S {\n            foo!(foo, {});\n            fn baz() {}/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "bar ()"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ i:ident, $ j:tt) => { fn $ i() $ j }\n        }\n        trait T {\n            foo!(foo, ;);\n            foo!(bar, ;);\n            foo!(baz, ;);\n        }\n        struct S;\n        impl T for S {\n            foo!(foo, {});\n\n            fn bar() {\n                <selection>todo!()</selection>\n            }\n\n            fn baz() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not add lifetime in implementation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(&self, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(&self, bar: &mut Bar)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(&self, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            fn baz(&self, bar: &mut Bar) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Box self type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: Box<Self>, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(self: Box<Self>, bar: &mut Bar)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: Box<Self>, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            fn baz(self: Box<Self>, bar: &mut Bar) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test trait object type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        trait A {}\n        trait B {}\n        trait Bar {\n            fn bar(&self) -> &dyn A + B;\n        }\n\n        impl Bar for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "bar(&self) -> &dyn A + B"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        trait A {}\n        trait B {}\n        trait Bar {\n            fn bar(&self) -> &dyn A + B;\n        }\n\n        impl Bar for Foo {\n            fn bar(&self) -> &dyn A + B {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Fn type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(&self) -> Box<dyn Fn(i32, i32) -> i32>;\n        }\n\n        impl Baz for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(&self) -> Box<dyn Fn(i32, i32) -> i32>"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(&self) -> Box<dyn Fn(i32, i32) -> i32>;\n        }\n\n        impl Baz for Foo {\n            fn baz(&self) -> Box<dyn Fn(i32, i32) -> i32> {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pointer self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: *const Self, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(self: *const Self, bar: &mut Bar)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: *const Self, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            fn baz(self: *const Self, bar: &mut Bar) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Pin self type",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::pin::Pin;\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: Pin<&mut Self>, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(self: Pin<&mut Self>, bar: &mut Bar)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::pin::Pin;\n        struct Foo;\n        struct Bar;\n        trait Baz {\n            fn baz(self: Pin<&mut Self>, bar: &mut Bar);\n        }\n\n        impl Baz for Foo {\n            fn baz(self: Pin<&mut Self>, bar: &mut Bar) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test Pin self type with lifetime",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use std::pin::Pin;\n        struct Foo;\n        struct Bar;\n        trait Baz<'s> {\n            fn baz(self: Pin<&'s mut Self>, bar: &mut Bar);\n        }\n\n        impl<'a> Baz<'a> for Foo {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(self: Pin<&'s mut Self>, bar: &mut Bar)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        use std::pin::Pin;\n        struct Foo;\n        struct Bar;\n        trait Baz<'s> {\n            fn baz(self: Pin<&'s mut Self>, bar: &mut Bar);\n        }\n\n        impl<'a> Baz<'a> for Foo {\n            fn baz(self: Pin<&'a mut Self>, bar: &mut Bar) {\n                <selection>todo!()</selection>\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer cfg-disabled items",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            #[cfg(intellij_rust)]\n            fn foo(&self) {}\n            #[cfg(not(intellij_rust))]\n            fn foo(&self);\n\n            fn baz(&self);\n        }\n\n        struct S;\n        impl Foo for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo(&self)"
+          },
+          {
+           "kind": "literal",
+           "value": false
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "baz(&self)"
+          },
+          {
+           "kind": "literal",
+           "value": true
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            #[cfg(intellij_rust)]\n            fn foo(&self) {}\n            #[cfg(not(intellij_rust))]\n            fn foo(&self);\n\n            fn baz(&self);\n        }\n\n        struct S;\n        impl Foo for S {\n            fn foo(&self) {\n                todo!()\n            }\n\n            fn baz(&self) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type params 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        trait Foo {\n            fn foo() -> S;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> S"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        trait Foo {\n            fn foo() -> S;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo() -> S {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type params 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        trait Foo {\n            fn foo() -> S<u64>;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> S<u64>"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        trait Foo {\n            fn foo() -> S<u64>;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo() -> S<u64> {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type params 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub struct Q;\n        }\n        struct S<T = m::Q>(T);\n        trait Foo {\n            fn foo() -> S;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> S"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod m {\n            pub struct Q;\n        }\n        struct S<T = m::Q>(T);\n        trait Foo {\n            fn foo() -> S;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo() -> S {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type params 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T1 = i32, T2 = i32, T3 = i32>(T1, T2, T3);\n        trait Foo {\n            fn foo() -> S<i32, u32>;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> S<i32, u32>"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T1 = i32, T2 = i32, T3 = i32>(T1, T2, T3);\n        trait Foo {\n            fn foo() -> S<i32, u32>;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo() -> S<i32, u32> {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default type params for type alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        type A<T = u32> = S<T>;\n        trait Foo {\n            fn foo(_: A<i32>) -> A;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo(_: A<i32>) -> A"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S<T = i32>(T);\n        type A<T = u32> = S<T>;\n        trait Foo {\n            fn foo(_: A<i32>) -> A;\n        }\n        struct Bar;\n        impl Foo for Bar {\n            fn foo(_: A<i32>) -> A {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const type param",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo<const N: usize>();\n        }\n        struct S;\n        impl Foo for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo<const N: usize>()"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn foo<const N: usize>();\n        }\n        struct S;\n        impl Foo for S {\n            fn foo<const N: usize>() {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type reference parentheses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n        trait Foo {\n            fn foo() -> &(dyn T + 'static);\n        }\n        struct S;\n        impl Foo for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo() -> &(dyn T + 'static)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T {}\n        trait Foo {\n            fn foo() -> &(dyn T + 'static);\n        }\n        struct S;\n        impl Foo for S {\n            fn foo() -> &(dyn T + 'static) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type A<'a, T: 'a>;\n            type B<'a, T> where T: 'a;\n            type C: Sized;\n            type D = ();\n        }\n        struct S;\n        impl Foo for S {\n            /*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "A<'a, T: 'a>"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "B<'a, T> where T: 'a"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "C: Sized"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "D"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": false
+           }
+          },
+          {
+           "kind": "named",
+           "name": "isSelected",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type A<'a, T: 'a>;\n            type B<'a, T> where T: 'a;\n            type C: Sized;\n            type D = ();\n        }\n        struct S;\n        impl Foo for S {\n            type A<'a, T: 'a> = ();\n            type B<'a, T> where T: 'a = ();\n            type C = ();\n            type D = ();\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test escape path type qualifier during substitution",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type T;\n        }\n        impl Trait for () {\n            type T = ();\n        }\n\n        trait Foo<X: Trait> {\n            fn foo1(t: X::T);\n            fn foo2(t: X);\n        }\n        impl Foo<()> for () { /*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo1(t: X::T)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        },
+        {
+         "kind": "call",
+         "callee": "ImplementMemberSelection",
+         "args": [
+          {
+           "kind": "string",
+           "value": "foo2(t: X)"
+          },
+          {
+           "kind": "named",
+           "name": "byDefault",
+           "value": {
+            "kind": "literal",
+            "value": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            type T;\n        }\n        impl Trait for () {\n            type T = ();\n        }\n\n        trait Foo<X: Trait> {\n            fn foo1(t: X::T);\n            fn foo2(t: X);\n        }\n        impl Foo<()> for () {\n            fn foo1(t: <()>::T) {\n                todo!()\n            }\n\n            fn foo2(t: ()) {\n                todo!()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "ImplementMembersHandlerTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun invokeVia(actionInvoker: () -> Unit) {\n        checkByText(\"\"\"\n            trait T { fn f1(); }\n            struct S;\n            impl T /*caret*/for S {}\n        \"\"\", \"\"\"\n            trait T { fn f1(); }\n            struct S;\n            impl T for S {\n                fn f1() {\n                    todo!()\n                }\n            }\n        \"\"\") {\n            withMockTraitMemberChooser({ _, all, _ -> all }) {\n                actionInvoker()\n            }\n        }\n    }",
+  "private fun doTest(\n        @Language(\"Rust\") code: String,\n        chooser: List<ImplementMemberSelection>,\n        @Language(\"Rust\") expected: String\n    ) {\n\n        checkByText(code.trimIndent(), expected.trimIndent()) {\n            withMockTraitMemberChooser({ _, all, selectedByDefault ->\n                assertEquals(chooser.map { it.member }, all.map { it.formattedText() })\n                assertEquals(chooser.filter { it.byDefault }.map { it.member }, selectedByDefault.map { it.formattedText() })\n                extractSelected(all, chooser)\n            }) {\n                myFixture.performEditorAction(\"ImplementMethods\")\n            }\n        }\n    }",
+  "private fun extractSelected(\n        all: List<RsTraitMemberChooserMember>,\n        chooser: List<ImplementMemberSelection>\n    ): List<RsTraitMemberChooserMember> {\n        val selected = chooser.filter { it.isSelected }.map { it.member }\n        return all.filter { selected.contains(it.formattedText()) }\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "ImplementMembersHandlerTest.ImplementMemberSelection",
+   "kind": "data class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

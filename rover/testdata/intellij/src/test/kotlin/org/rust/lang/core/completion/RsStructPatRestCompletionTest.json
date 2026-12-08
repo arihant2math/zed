@@ -1,0 +1,99 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsStructPatRestCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsStructPatRestCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test rest in let struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".."
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn foo() {\n            let S { /*caret*/ } = S { a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rest in match struct pat",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".."
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn foo(s: S) {\n            match s {\n                S { /*caret*/ } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer rest if it's already present",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".."
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn foo(s: S) {\n            match s {\n                S { a, /*caret*/, .. } => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer in struct constructor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": ".."
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32 }\n\n        fn foo() {\n            let s = S { /*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

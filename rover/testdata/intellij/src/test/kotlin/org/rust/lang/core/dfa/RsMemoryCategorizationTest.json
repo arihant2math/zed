@@ -1,0 +1,621 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/dfa/RsMemoryCategorizationTest.kt",
+ "package": "org.rust.lang.core.dfa",
+ "class": "RsMemoryCategorizationTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test declared immutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            x;\n          //^ Local, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declared mutable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut x = 42;\n            x;\n          //^ Local, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declared immutable with immutable deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let y = 42;\n            let x = &y;\n            (*x);\n             //^ Deref, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declared mutable with immutable deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut y = 42;\n            let x = &y;\n            (*x);\n             //^ Deref, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test declared mutable with mutable deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut y = 42;\n            let x = &mut y;\n            (*x);\n             //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable array",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: [i32; 3] = [0; 3];\n            a[1];\n             //^ Index, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable array",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a: [i32; 3] = [0; 3];\n            a[1];\n             //^ Index, Inherited\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            (buf[0]);\n                 //^ Deref, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            buf[0] = 1;\n               //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            (buf[0]) = 1;\n                //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index assign 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<&mut Indexable<u8>>) {\n            buf[0][0] = 1;\n               //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index mut 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            let _ = &mut (buf[0]);\n                       //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloaded index mut 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"index\"]\npub trait Index<Idx> { type Output; }\n#[lang = \"index_mut\"]\npub trait IndexMut<Idx>: Index<Idx> {}\nstruct Indexable<T>;\nimpl<T> Index<usize> for Indexable<T> { type Output = T; }\nimpl<T> IndexMut<usize> for Indexable<T> {}\n        fn f(buf: &mut Indexable<u8>) {\n            let ref mut a = (buf[0]);\n                          //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let x = Foo { a: 1 };\n            (x.a);\n              //^ Field, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut x = Foo { a: 1 };\n            (x.a);\n              //^ Field, Inherited\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable struct with immutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let x = &foo;\n            (x.a);\n              //^ Field, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable struct with mutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let x = &mut foo;\n            (x.a);\n              //^ Field, Inherited\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable struct with multiple references to immutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let x = &mut &mut &foo;\n            (x.a);\n              //^ Field, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable struct with multiple references to mutable reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut foo = Foo { a: 1 };\n            let x = & & &mut foo;\n            (x.a);\n              //^ Field, Inherited\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let x = 5;\n            let p = &x as *const i32;\n            (*p);\n             //^ Deref, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut raw pointer",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo { a: i32 }\n        fn main() {\n            let mut x = 5;\n            let p = &mut x as *mut i32;\n            (*p);\n             //^ Deref, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn f(&self) {\n                self;\n                 //^ Local, Immutable\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn f(&mut self) {\n                self;\n                 //^ Local, Declared\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        static N: i32 = 42;\n        fn main() {\n            N;\n          //^ StaticItem, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const N: i32 = 42;\n        fn main() {\n            N;\n          //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rvalue method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          let v = vec![1];\n          v.iter();\n               //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rvalue if expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n        fn main() {\n          (if true { S } else { S });\n                                 //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test rvalue closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          (|x: i32| x + 1);\n                       //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test immutable closure parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          (|x: i32| x + 1);\n                  //^ Local, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mutable closure parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n          (|mut x: i32| x + 1);\n                      //^ Local, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f(buf: &mut [u8]) {\n            (buf[0]);\n                 //^ Index, Inherited\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloadable operator with borrow adjustment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl std::ops::AddAssign<S> for S {\n            fn add_assign(&mut self, rhs: S) {}\n        }\n        fn main() {\n            let mut x = S;\n            x += S;\n          //^ Rvalue, Declared\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test overloadable operator with inconsistent borrow adjustment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "testExpr",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl std::ops::AddAssign<S> for S {\n            fn add_assign(&mut self, rhs: S) {}\n        }\n        fn main() {\n            let x = S;\n            x += S;\n          //^ Local, Immutable\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMemoryCategorizationTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun testExpr(@Language(\"Rust\") code: String, description: String = \"\") {\n        InlineFile(code)\n        check(description)\n    }",
+  "private fun check(description: String) {\n        val (expr, expectedCategory) = findElementAndDataInEditor<RsExpr>()\n\n        val cmt = expr.cmt\n        val actual = \"${cmt?.category?.javaClass?.simpleName}, ${cmt?.mutabilityCategory}\"\n        check(actual == expectedCategory) {\n            \"Category mismatch. Expected: $expectedCategory, found: $actual. $description\"\n        }\n    }"
+ ],
+ "properties": [
+  "@Language(\"Rust\")\n    private val indexable = \"\"\"\n        #[lang = \"index\"]\n        pub trait Index<Idx> { type Output; }\n        #[lang = \"index_mut\"]\n        pub trait IndexMut<Idx>: Index<Idx> {}\n        struct Indexable<T>;\n        impl<T> Index<usize> for Indexable<T> { type Output = T; }\n        impl<T> IndexMut<usize> for Indexable<T> {}\n    \"\"\".trimIndent()"
+ ]
+}

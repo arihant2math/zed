@@ -1,0 +1,19 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/structure/RsStructureViewToggleableActionTest.kt",
+ "package": "org.rust.ide.structure",
+ "class": "RsStructureViewToggleableActionTest",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsStructureViewTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "protected fun doTest(@Language(\"Rust\") code: String, disabled: String, enabled: String) =\n        doTestStructureView(code) {\n            setActionActive(actionId, false)\n            assertTreeEqual(tree, disabled.trimMargin())\n            setActionActive(actionId, true)\n            assertTreeEqual(tree, enabled.trimMargin())\n        }"
+ ],
+ "properties": [
+  "protected abstract val actionId: String"
+ ]
+}

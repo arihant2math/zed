@@ -1,0 +1,31 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/formatter/RsFormatterTestBase.kt",
+ "package": "org.rust.ide.formatter",
+ "class": "RsFormatterTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "FormatterTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "RunWith",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "RsJUnit4TestRunner::class"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [
+  "override fun getTestDataPath() = \"src/test/resources\"",
+  "override fun getBasePath() = \"org/rust/ide/formatter/fixtures\"",
+  "override fun getFileExtension() = \"rs\"",
+  "override fun getTestName(lowercaseFirstLetter: Boolean): String {\n        val camelCase = super.getTestName(lowercaseFirstLetter)\n        return TestCase.camelOrWordsToSnake(camelCase)\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        val ignoreAnnotation = findAnnotationInstance<IgnoreInPlatform>()\n        if (ignoreAnnotation != null) {\n            val majorPlatformVersion = ApplicationInfo.getInstance().build.baselineVersion\n            if (majorPlatformVersion in ignoreAnnotation.majorVersions) {\n                System.err.println(\"SKIP \\\"$name\\\": test is ignored for `$majorPlatformVersion` platform\")\n                return\n            }\n        }\n\n        return super.runTestRunnable(testRunnable)\n    }",
+  "override fun doTextTest(@Language(\"Rust\") text: String, @Language(\"Rust\") textAfter: String) {\n        check(text.trimIndent() != textAfter.trimIndent())\n        super.doTextTest(text.trimIndent(), textAfter.trimIndent())\n    }",
+  "fun checkNotChanged(@Language(\"Rust\") text: String) {\n        super.doTextTest(text.trimIndent(), text.trimIndent())\n    }",
+  "fun doTextTest(\n        optionProperty: KMutableProperty0<Boolean>,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") afterOn: String = before,\n        @Language(\"Rust\") afterOff: String = before\n    ) {\n        val initialValue = optionProperty.get()\n        optionProperty.set(true)\n        try {\n            super.doTextTest(before.trimIndent(), afterOn.trimIndent())\n            optionProperty.set(false)\n            super.doTextTest(before.trimIndent(), afterOff.trimIndent())\n        } finally {\n            optionProperty.set(initialValue)\n        }\n    }"
+ ]
+}

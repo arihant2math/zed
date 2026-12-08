@@ -1,0 +1,46 @@
+{
+ "file": "src/test/kotlin/org/rust/WithDumbMode.kt",
+ "package": "org.rust",
+ "class": "WithDumbMode",
+ "kind": "annotation class",
+ "base_classes": [],
+ "class_annotations": [
+  {
+   "name": "Inherited"
+  },
+  {
+   "name": "Target",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.FUNCTION"
+    },
+    {
+     "kind": "symbol",
+     "name": "AnnotationTarget.CLASS"
+    }
+   ]
+  },
+  {
+   "name": "Retention",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "AnnotationRetention.RUNTIME"
+    }
+   ]
+  }
+ ],
+ "methods": [],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "WithDumbMode.SmartDumbMode",
+   "kind": "enum class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": []
+  }
+ ]
+}

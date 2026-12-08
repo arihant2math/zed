@@ -1,0 +1,71 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsDocLinkCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsDocLinkCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unqualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "bar"
+        },
+        {
+         "kind": "string",
+         "value": "crate"
+        },
+        {
+         "kind": "string",
+         "value": "self"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// [link]: /*caret*/\n        fn foo() {}\n        fn bar() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test qualified path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// [link]: inner::/*caret*/\n        fn foo() {}\n        mod inner {\n            pub fn bar() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

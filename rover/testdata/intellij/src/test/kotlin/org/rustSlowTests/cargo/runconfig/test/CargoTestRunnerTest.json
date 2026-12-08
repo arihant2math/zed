@@ -1,0 +1,674 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/cargo/runconfig/test/CargoTestRunnerTest.kt",
+ "package": "org.rustSlowTests.cargo.runconfig.test",
+ "class": "CargoTestRunnerTest",
+ "kind": "class",
+ "base_classes": [
+  "CargoTestRunnerTestBase",
+  "RunConfigurationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test test statuses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    #[test]\n                    #[ignore]\n                    fn test_ignored() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..test_ignored(~)\n            ..test_should_fail(-)\n            ..test_should_pass(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test statuses`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    #[test]\n                    #[ignore]\n                    fn test_ignored() {}\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..test_ignored(~)\n            ..test_should_fail(-)\n            ..test_should_pass(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test bench statuses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkBenchTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..bench_ignored(~)\n            ..bench_should_fail(-)\n            ..bench_should_pass(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test bench statuses`() {\n        if (channel != RustChannel.NIGHTLY) return\n\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #![feature(test)]\n                    /*caret*/\n\n                    extern crate test;\n\n                    use test::Bencher;\n\n                    #[bench]\n                    fn bench_should_pass(b: &mut Bencher) {}\n\n                    #[bench]\n                    fn bench_should_fail(b: &mut Bencher) {\n                        assert_eq!(1, 2)\n                    }\n\n                    #[bench]\n                    #[ignore]\n                    fn bench_ignored(b: &mut Bencher) {}\n                \"\"\")\n            }\n        }\n        val sourceElement = myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkBenchTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..bench_ignored(~)\n            ..bench_should_fail(-)\n            ..bench_should_pass(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test long output",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"long_output.txt\", \"0\".repeat(9000))\n\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_long_output() {\n                        println!(\"{}\", include_str!(\"long_output.txt\"));\n                    }\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .sandbox(+)\n            ..test_long_output(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test long output`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                file(\"long_output.txt\", \"0\".repeat(9000))\n\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_long_output() {\n                        println!(\"{}\", include_str!(\"long_output.txt\"));\n                    }\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .sandbox(+)\n            ..test_long_output(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test doctests statuses",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn many_doctests() {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub mod non_fn_doctest_should_pass {}\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub mod non_fn_doctest_should_fail {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub mod mod_with_doctests_should_pass {\n                        /// ```\n                        /// true;\n                        /// ```\n                        pub fn doctest_should_pass() {}\n                        /// ```\n                        /// assert_eq!(1, 2);\n                        /// ```\n                        pub fn doctest_should_fail() {}\n                    }\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub mod mod_with_doctests_should_fail {\n                        /// ```\n                        /// true;\n                        /// ```\n                        pub fn doctest_should_pass() {}\n                        /// ```\n                        /// assert_eq!(1, 2);\n                        /// ```\n                        pub fn doctest_should_fail() {}\n                    }\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 5)(-)\n            ..doctest_should_pass (line 1)(+)\n            ..many_doctests (line 12)(-)\n            ..many_doctests (line 9)(+)\n            ..mod_with_doctests_should_fail (line 37)(-)\n            ..mod_with_doctests_should_fail(-)\n            ...doctest_should_fail (line 45)(-)\n            ...doctest_should_pass (line 41)(+)\n            ..mod_with_doctests_should_pass (line 24)(+)\n            ..mod_with_doctests_should_pass(-)\n            ...doctest_should_fail (line 32)(-)\n            ...doctest_should_pass (line 28)(+)\n            ..non_fn_doctest_should_fail (line 20)(-)\n            ..non_fn_doctest_should_pass (line 16)(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doctests statuses`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn many_doctests() {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub mod non_fn_doctest_should_pass {}\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub mod non_fn_doctest_should_fail {}\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub mod mod_with_doctests_should_pass {\n                        /// ```\n                        /// true;\n                        /// ```\n                        pub fn doctest_should_pass() {}\n                        /// ```\n                        /// assert_eq!(1, 2);\n                        /// ```\n                        pub fn doctest_should_fail() {}\n                    }\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub mod mod_with_doctests_should_fail {\n                        /// ```\n                        /// true;\n                        /// ```\n                        pub fn doctest_should_pass() {}\n                        /// ```\n                        /// assert_eq!(1, 2);\n                        /// ```\n                        pub fn doctest_should_fail() {}\n                    }\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 5)(-)\n            ..doctest_should_pass (line 1)(+)\n            ..many_doctests (line 12)(-)\n            ..many_doctests (line 9)(+)\n            ..mod_with_doctests_should_fail (line 37)(-)\n            ..mod_with_doctests_should_fail(-)\n            ...doctest_should_fail (line 45)(-)\n            ...doctest_should_pass (line 41)(+)\n            ..mod_with_doctests_should_pass (line 24)(+)\n            ..mod_with_doctests_should_pass(-)\n            ...doctest_should_fail (line 32)(-)\n            ...doctest_should_pass (line 28)(+)\n            ..non_fn_doctest_should_fail (line 20)(-)\n            ..non_fn_doctest_should_pass (line 16)(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test not executed tests are not shown",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail(-)\n        "
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test not executed tests are not shown`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        /*caret*/\n                        assert_eq!(1, 2)\n                    }\n\n                    #[test]\n                    #[ignore]\n                    fn test_ignored() {}\n\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail(-)\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test regular tests and doc tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail(-)\n            ..test_should_pass(+)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 14)(-)\n            ..doctest_should_pass (line 9)(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test regular tests and doc tests`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail(-)\n            ..test_should_pass(+)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 14)(-)\n            ..doctest_should_pass (line 9)(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test doctests only",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 14)(-)\n            ..doctest_should_pass (line 9)(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      },
+      {
+       "kind": "named",
+       "name": "onlyDoctests",
+       "value": {
+        "kind": "literal",
+        "value": true
+       }
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doctests only`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n\n                    #[test]\n                    fn test_should_fail() {\n                        assert_eq!(1, 2)\n                    }\n\n                    /// ```\n                    /// true;\n                    /// ```\n                    pub fn doctest_should_pass() {}\n\n                    /// ```\n                    /// assert_eq!(1, 2);\n                    /// ```\n                    pub fn doctest_should_fail() {}\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox (doc-tests)(-)\n            ..doctest_should_fail (line 14)(-)\n            ..doctest_should_pass (line 9)(+)\n        \"\"\", sourceElement, onlyDoctests = true)\n    }"
+  },
+  {
+   "name": "test multiple failed tests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_fail_1() {\n                        assert_eq!(1, 2)\n                    }\n\n                    #[test]\n                    fn test_should_fail_2() {\n                        assert_eq!(2, 3)\n                    }\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail_1(-)\n            ..test_should_fail_2(-)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test multiple failed tests`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test_should_fail_1() {\n                        assert_eq!(1, 2)\n                    }\n\n                    #[test]\n                    fn test_should_fail_2() {\n                        assert_eq!(2, 3)\n                    }\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..test_should_fail_1(-)\n            ..test_should_fail_2(-)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test tests in submodules",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](-)\n            .sandbox(-)\n            ..suite_should_fail(-)\n            ...nested_suite_should_fail(-)\n            ....test_should_fail(-)\n            ....test_should_pass(+)\n            ...nested_suite_should_pass(+)\n            ....test_should_pass(+)\n            ...test_should_pass(+)\n        "
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in submodules`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(test)]\n                    mod /*caret*/suite_should_fail {\n                        #[test]\n                        fn test_should_pass() {}\n\n                        mod nested_suite_should_fail {\n                            #[test]\n                            fn test_should_pass() {}\n\n                            #[test]\n                            fn test_should_fail() { panic!(\":(\") }\n                        }\n\n                        mod nested_suite_should_pass {\n                            #[test]\n                            fn test_should_pass() {}\n                        }\n                    }\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkTestTree(\"\"\"\n            [root](-)\n            .sandbox(-)\n            ..suite_should_fail(-)\n            ...nested_suite_should_fail(-)\n            ....test_should_fail(-)\n            ....test_should_pass(+)\n            ...nested_suite_should_pass(+)\n            ....test_should_pass(+)\n            ...test_should_pass(+)\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test tests in mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .sandbox(+)\n            ..tests(+)\n            ...test_should_pass(+)\n        "
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in mod decl`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    mod tests/*caret*/;\n                    #[test]\n                    fn test_should_pass() {}\n                \"\"\")\n                rust(\"tests.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() {}\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .sandbox(+)\n            ..tests(+)\n            ...test_should_pass(+)\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test test in custom bin target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .main(+)\n            ..test_should_pass(+)\n        "
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test in custom bin target`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [[bin]]\n                name = \"main\"\n                path = \"src/main.rs\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"main.rs\", \"\"\"\n                    fn main() {}\n\n                    #[test]\n                    fn test_should_pass() { /*caret*/ }\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .main(+)\n            ..test_should_pass(+)\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test test in custom test target",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "myFixture.configureFromTempProjectFile",
+     "args": [
+      {
+       "kind": "code",
+       "text": "testProject.fileWithCaret"
+      }
+     ]
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .tests(+)\n            ..test_should_pass(+)\n        "
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test in custom test target`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n\n                [[test]]\n                name = \"tests\"\n                path = \"tests/tests.rs\"\n            \"\"\")\n\n            dir(\"tests\") {\n                rust(\"tests.rs\", \"\"\"\n                    #[test]\n                    fn test_should_pass() { /*caret*/ }\n                \"\"\")\n            }\n        }\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .tests(+)\n            ..test_should_pass(+)\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test tests in project",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"package1\",\n                    \"package2\",\n                ]\n            \"\"\")\n\n            dir(\"package1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package1.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n\n            dir(\"package2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package2.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in project`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"package1\",\n                    \"package2\",\n                ]\n            \"\"\")\n\n            dir(\"package1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package1.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n\n            dir(\"package2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package2.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n            .package2(+)\n            ..test(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test tests in package",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"package1\",\n                    \"package2\",\n                ]\n            \"\"\")\n\n            dir(\"package1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package1.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n\n            dir(\"package2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in package`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [workspace]\n                members = [\n                    \"package1\",\n                    \"package2\",\n                ]\n            \"\"\")\n\n            dir(\"package1\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package1\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n\n                    rust(\"main.rs\", \"\"\"\n                        fn main() {}\n\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n\n                dir(\"tests\") {\n                    rust(\"package1.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n\n            dir(\"package2\") {\n                toml(\"Cargo.toml\", \"\"\"\n                    [package]\n                    name = \"package2\"\n                    version = \"0.1.0\"\n                    authors = []\n                \"\"\")\n\n                dir(\"src\") {\n                    rust(\"lib.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }\n        val sourceElement = cargoProjectDirectory.findFileByRelativePath(\"package1\")?.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n            .package1(+)\n            ..test(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test tests in tests source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"package\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n            }\n\n            dir(\"tests\") {\n                rust(\"tests1.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n\n                rust(\"tests2.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .tests1(+)\n            ..test(+)\n            .tests2(+)\n            ..test(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in tests source root`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"package\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n            }\n\n            dir(\"tests\") {\n                rust(\"tests1.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n\n                rust(\"tests2.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.findFileByRelativePath(\"tests\")?.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .tests1(+)\n            ..test(+)\n            .tests2(+)\n            ..test(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test tests in directory under tests source root",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"package\"\n                version = \"0.1.0\"\n                authors = []\n\n                [[test]]\n                name = \"tests1\"\n                path = \"tests/tests1.rs\"\n\n                [[test]]\n                name = \"tests2\"\n                path = \"tests/subdir/tests2.rs\"\n            \"\"\")\n\n\n            dir(\"tests\") {\n                rust(\"tests1.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n\n                dir(\"subdir\") {\n                    rust(\"tests2.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "checkTestTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n            [root](+)\n            .tests2(+)\n            ..test(+)\n        "
+      },
+      {
+       "kind": "code",
+       "text": "sourceElement"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test tests in directory under tests source root`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"package\"\n                version = \"0.1.0\"\n                authors = []\n\n                [[test]]\n                name = \"tests1\"\n                path = \"tests/tests1.rs\"\n\n                [[test]]\n                name = \"tests2\"\n                path = \"tests/subdir/tests2.rs\"\n            \"\"\")\n\n\n            dir(\"tests\") {\n                rust(\"tests1.rs\", \"\"\"\n                    #[test]\n                    fn test() {}\n                \"\"\")\n\n                dir(\"subdir\") {\n                    rust(\"tests2.rs\", \"\"\"\n                        #[test]\n                        fn test() {}\n                    \"\"\")\n                }\n            }\n        }\n        val sourceElement = cargoProjectDirectory.findFileByRelativePath(\"tests/subdir\")?.toPsiDirectory(project)!!\n\n        checkTestTree(\"\"\"\n            [root](+)\n            .tests2(+)\n            ..test(+)\n        \"\"\", sourceElement)\n    }"
+  },
+  {
+   "name": "test test location",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestLocation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "sandbox::test"
+      },
+      {
+       "kind": "code",
+       "text": "testProject"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test location`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[test]\n                    fn /*caret*/test() {}\n                \"\"\")\n            }\n        }\n        checkTestLocation(\"sandbox::test\", testProject)\n    }"
+  },
+  {
+   "name": "test test mod location",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestLocation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "sandbox::test_mod"
+      },
+      {
+       "kind": "code",
+       "text": "testProject"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test mod location`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(test)]\n                    mod /*caret*/test_mod {\n                        #[test]\n                        fn test() {}\n                    }\n                \"\"\")\n            }\n        }\n        checkTestLocation(\"sandbox::test_mod\", testProject)\n    }"
+  },
+  {
+   "name": "test nested test location",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestLocation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "sandbox::test_mod::test"
+      },
+      {
+       "kind": "code",
+       "text": "testProject"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test nested test location`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    #[cfg(test)]\n                    mod test_mod {\n                        #[test]\n                        fn /*caret*/test() {}\n                    }\n\n                    #[test]\n                    fn test() {}\n                \"\"\")\n            }\n        }\n        checkTestLocation(\"sandbox::test_mod::test\", testProject)\n    }"
+  },
+  {
+   "name": "test doctest location 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestLocation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "sandbox (doc-tests)::doctest (line 1)"
+      },
+      {
+       "kind": "code",
+       "text": "testProject"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doctest location 1`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    /*caret*//// ```\n                    /// 1;\n                    /// ```\n                    /// ```\n                    /// 2;\n                    /// ```\n                    pub fn doctest() {}\n                \"\"\")\n            }\n        }\n        checkTestLocation(\"sandbox (doc-tests)::doctest (line 1)\", testProject)\n    }"
+  },
+  {
+   "name": "test doctest location 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkTestLocation",
+     "args": [
+      {
+       "kind": "string",
+       "value": "sandbox (doc-tests)::doctest (line 4)"
+      },
+      {
+       "kind": "code",
+       "text": "testProject"
+      }
+     ],
+     "defined_in": "CargoTestRunnerTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test doctest location 2`() {\n        val testProject = buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    /// ```\n                    /// 1;\n                    /// ```\n                    /*caret*//// ```\n                    /// 2;\n                    /// ```\n                    pub fn doctest() {}\n                \"\"\")\n            }\n        }\n        checkTestLocation(\"sandbox (doc-tests)::doctest (line 4)\", testProject)\n    }"
+  },
+  {
+   "name": "test test duration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "buildProject",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    use std::thread;\n\n                    #[test]\n                    fn test1() {\n                        thread::sleep_ms(2000);\n                    }\n\n                    #[test]\n                    fn test2() {}\n                \"\"\")\n            }\n        }"
+      }
+     ],
+     "defined_in": "RunConfigurationTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "test1.duration!! > 1000"
+      },
+      {
+       "kind": "code",
+       "text": "{ \"The `test1` duration too short\" }"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "test2.duration!! < 100"
+      },
+      {
+       "kind": "code",
+       "text": "{ \"The `test2` duration too long\" }"
+      }
+     ]
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "mod.duration!! == test1.duration!! + test2.duration!!"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            \"The `sandbox` mod duration is not the sum of durations of containing tests\"\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test test duration`() {\n        buildProject {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"sandbox\"\n                version = \"0.1.0\"\n                authors = []\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    use std::thread;\n\n                    #[test]\n                    fn test1() {\n                        thread::sleep_ms(2000);\n                    }\n\n                    #[test]\n                    fn test2() {}\n                \"\"\")\n            }\n        }\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n        val configuration = createTestRunConfigurationFromContext(PsiLocation.fromPsiElement(sourceElement))\n        val root = executeAndGetTestRoot(configuration)\n\n        val test1 = root.findTestByName(\"sandbox::test1\")\n        check(test1.duration!! > 1000) { \"The `test1` duration too short\" }\n\n        val test2 = root.findTestByName(\"sandbox::test2\")\n        check(test2.duration!! < 100) { \"The `test2` duration too long\" }\n\n        val mod = root.findTestByName(\"sandbox\")\n        check(mod.duration!! == test1.duration!! + test2.duration!!) {\n            \"The `sandbox` mod duration is not the sum of durations of containing tests\"\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun checkTestTree(\n        expectedFormattedTestTree: String,\n        sourceElement: PsiElement? = null,\n        onlyDoctests: Boolean = false\n    ) {\n        val configuration = createTestRunConfigurationFromContext(PsiLocation.fromPsiElement(sourceElement))\n        if (onlyDoctests) {\n            val cmd = configuration.clean().ok?.cmd!!\n            val cmdWithDoc = cmd.copy(additionalArguments = listOf(\"--doc\") + cmd.additionalArguments)\n            configuration.setFromCmd(cmdWithDoc)\n        }\n        val root = executeAndGetTestRoot(configuration)\n        assertEquals(expectedFormattedTestTree.trimIndent(), getFormattedTestTree(root))\n    }",
+  "private fun checkBenchTree(\n        expectedFormattedBenchTree: String,\n        sourceElement: PsiElement? = null\n    ) {\n        val configuration = createBenchRunConfigurationFromContext(PsiLocation.fromPsiElement(sourceElement))\n        val root = executeAndGetTestRoot(configuration)\n        assertEquals(expectedFormattedBenchTree.trimIndent(), getFormattedTestTree(root))\n    }",
+  "private fun checkTestLocation(testName: String, testProject: TestProject) {\n        val expectedText = (testProject.psiFile(testProject.fileWithCaret) as PsiFile).text\n        myFixture.configureFromTempProjectFile(testProject.fileWithCaret)\n        myFixture.editor.caretModel.moveToOffset(0)\n        val sourceElement = cargoProjectDirectory.toPsiDirectory(project)!!\n        val configuration = createTestRunConfigurationFromContext(PsiLocation.fromPsiElement(sourceElement))\n        val root = executeAndGetTestRoot(configuration)\n        val test = root.findTestByName(testName)\n        val location = test.getLocation(project, GlobalSearchScope.allScope(project))\n        val desc = location?.openFileDescriptor!!\n        desc.navigateIn(editor)\n        myFixture.checkResult(expectedText)\n    }",
+  "private fun getFormattedTestTree(testTreeRoot: SMTestProxy.SMRootTestProxy): String =\n            buildString {\n                if (testTreeRoot.wasTerminated()) {\n                    append(\"Test terminated\")\n                    return@buildString\n                }\n                formatLevel(testTreeRoot)\n            }",
+  "private fun StringBuilder.formatLevel(test: SMTestProxy, level: Int = 0) {\n            append(\".\".repeat(level))\n            append(test.name)\n            when {\n                test.wasTerminated() -> append(\"[T]\")\n                test.isPassed -> append(\"(+)\")\n                test.isIgnored -> append(\"(~)\")\n                else -> append(\"(-)\")\n            }\n\n            for (child in test.children) {\n                append('\\n')\n                formatLevel(child, level + 1)\n            }\n        }"
+ ]
+}

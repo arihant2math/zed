@@ -1,0 +1,2052 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionSortingTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionSortingTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test macros are low priority",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo_bar() {}\n        macro_rules! foo_bar {}\n\n        fn _foo_bar() {}\n        macro_rules! _foo_bar {}\n\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo_bar"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "_foo_bar"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo_bar"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "_foo_bar"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test named fields before members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S  { foo: i32 }\n        impl S { fn foo(&self) {} }\n\n        fn bar(a: S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsNamedFieldDecl::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple fields before members",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n        impl S { fn foo(&self) {} }\n\n        fn bar(a: S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsTupleFieldDecl::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "0"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variants before associated constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        trait T { const C: i32; }\n        impl T for E { const C: i32 = 0; }\n\n        fn main() { E::/*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "A"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "B"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "C"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherent impl methods before trait impl methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        trait T { fn a(&self); }\n        impl T for S { fn a(&self) {} }\n        impl S { fn b(&self) {} }\n\n        fn foo(a: S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "b"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "a"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inherited before non-inherited",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1() {}\n            fn foo3() {}\n        }\n\n        trait T {\n            fn foo2();\n            fn foo4();\n        }\n\n        impl T for S {\n            fn foo2() {}\n            fn foo4() {}\n        }\n\n        fn foo() { S::/*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const before mut for const reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1(&mut self) {}\n            fn foo2(&mut self) {}\n            fn foo3(&self) {}\n            fn foo4(&self) {}\n        }\n\n        fn foo(a: &S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const before mut for const binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1(&mut self) {}\n            fn foo2(&mut self) {}\n            fn foo3(&self) {}\n            fn foo4(&self) {}\n        }\n\n        fn foo(a: S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1(&mut self) {}\n            fn foo2(&mut self) {}\n            fn foo3(&self) {}\n            fn foo4(&self) {}\n        }\n\n        fn foo(a: &mut S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mut binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1(&mut self) {}\n            fn foo2(&mut self) {}\n            fn foo3(&self) {}\n            fn foo4(&self) {}\n        }\n\n        fn foo(mut a: S) { a./*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test assoc fns before methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn foo1() {}\n            fn foo3(&self) {}\n            fn foo5() {}\n            fn foo7(&self) {}\n        }\n\n        trait T {\n            fn foo2();\n            fn foo4(&self);\n            fn foo6();\n            fn foo8(&self);\n        }\n\n        impl T for S {\n            fn foo2() {}\n            fn foo4(&self) {}\n            fn foo6() {}\n            fn foo8(&self) {}\n        }\n\n        fn foo() { S::/*caret*/ }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo5"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo6"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo7"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo8"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test locals before non-locals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo2;\n        const foo3: () = ();\n        fn foo4() {}\n        macro_rules! foo5 {}\n\n        enum E { foo1 }\n        use E::foo1;\n\n        fn bar(foo5: ()) {\n            let foo6 = 0;\n            struct foo7;\n            const foo8: () = ();\n            fn foo9() {}\n            macro_rules! foo10 {}\n\n            foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo5"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo6"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo7"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo8"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo9"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo10"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo5"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (let binding)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo01<T>(T);\n        struct foo02<T>(T);\n\n        const foo03: foo01<i32> = foo01(1);\n        const foo04: foo01<f32> = foo01(1.0);\n        const foo05: foo02<i32> = foo02(2);\n\n        fn foo06(x: foo01<i32>) -> foo01<i32> {}\n        fn foo07(x: foo01<f32>) -> foo01<f32> {}\n        fn foo08(x: foo02<i32>) -> foo02<i32> {}\n\n        macro_rules! foo09 {}\n\n        enum E { foo10 }\n        use E::foo10;\n\n        fn bar(foo11: foo01<i32>, foo12: foo01<f32>, foo13: foo02<i32>) -> foo01<i32> {\n            let foo14 = foo01(1);\n            let foo15 = foo01(1.0);\n            let foo16 = foo02(2);\n\n            struct foo17;\n\n            const foo18: foo01<i32> = foo01(1);\n            const foo19: foo01<f32> = foo01(1.0);\n            const foo20: foo02<i32> = foo02(2);\n\n            fn foo21() -> foo01<i32> {}\n            fn foo22() -> foo01<f32> {}\n            fn foo23() -> foo02<i32> {}\n\n            macro_rules! foo24 {}\n\n            let x: foo01<i32> = foo/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo11"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo14"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo18"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo21"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo01"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo03"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo06"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo12"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo13"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo15"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo16"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo17"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo19"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo20"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo22"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo23"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo24"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo10"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo02"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo04"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo05"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo07"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo08"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo09"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (functions returning ! types are not prioritised)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo_1_dont_panic() -> u8 { 0 }\n        fn foo_2_panic() -> ! { panic!() }\n        fn main() {\n            let a: i32 = foo_/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo_1_dont_panic"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo_2_panic"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (fn arg)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo01<T>(T);\n        struct foo02<T>(T);\n\n        const foo03: foo01<i32> = foo01(1);\n        const foo04: foo01<f32> = foo01(1.0);\n        const foo05: foo02<i32> = foo02(2);\n\n        fn foo06(x: foo01<i32>) -> foo01<i32> {}\n        fn foo07(x: foo01<f32>) -> foo01<f32> {}\n        fn foo08(x: foo02<i32>) -> foo02<i32> {}\n\n        macro_rules! foo09 {}\n\n        enum E { foo10 }\n        use E::foo10;\n\n        fn bar(foo11: foo01<i32>, foo12: foo01<f32>, foo13: foo02<i32>) -> foo01<i32> {\n            let foo14 = foo01(1);\n            let foo15 = foo01(1.0);\n            let foo16 = foo02(2);\n\n            struct foo17;\n\n            const foo18: foo01<i32> = foo01(1);\n            const foo19: foo01<f32> = foo01(1.0);\n            const foo20: foo02<i32> = foo02(2);\n\n            fn foo21() -> foo01<i32> {}\n            fn foo22() -> foo01<f32> {}\n            fn foo23() -> foo02<i32> {}\n\n            macro_rules! foo24 {}\n\n            foo06(foo/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo11"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo14"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo18"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo21"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo01"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo03"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo06"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo12"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo13"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo15"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo16"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo17"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo19"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo20"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo22"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo23"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo24"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo10"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo02"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo04"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo05"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo07"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo08"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo09"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (return type)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo01<T>(T);\n        struct foo02<T>(T);\n\n        const foo03: foo01<i32> = foo1(1);\n        const foo04: foo01<f32> = foo1(1.0);\n        const foo05: foo02<i32> = foo2(2);\n\n        fn foo06(x: foo01<i32>) -> foo01<i32> {}\n        fn foo07(x: foo01<f32>) -> foo01<f32> {}\n        fn foo08(x: foo02<i32>) -> foo02<i32> {}\n\n        macro_rules! foo09 {}\n\n        enum E { foo10 }\n        use E::foo10;\n\n        fn bar(foo11: foo01<i32>, foo12: foo1<f32>, foo13: foo2<i32>) -> foo01<i32> {\n            let foo14 = foo01(1);\n            let foo15 = foo01(1.0);\n            let foo16 = foo02(2);\n\n            struct foo17;\n\n            const foo18: foo01<i32> = foo01(1);\n            const foo19: foo01<f32> = foo01(1.0);\n            const foo20: foo02<i32> = foo02(2);\n\n            fn foo21() -> foo01<i32> {}\n            fn foo22() -> foo01<f32> {}\n            fn foo23() -> foo02<i32> {}\n\n            macro_rules! foo24 {}\n\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo11"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo14"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo18"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo21"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo01"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo03"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo06"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo12"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo13"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo15"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsPatBinding::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo16"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo17"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo19"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo20"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo22"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo23"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo24"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsEnumVariant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo10"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsStructItem::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo02"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo04"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsConstant::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo05"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo07"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo08"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo09"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (dot expr)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct foo1<T>(T);\n        struct foo2<T>(T);\n\n        struct S {\n            foo3: foo1<i32>,\n            foo4: foo1<f32>,\n            foo5: foo2<i32>\n        }\n\n        impl S {\n            fn foo6(self, x: foo1<i32>) -> foo1<i32> {}\n            fn foo7(self, x: foo1<f32>) -> foo1<f32> {}\n            fn foo8(self, x: foo2<i32>) -> foo2<i32> {}\n        }\n\n        fn bar() {\n            let s = S {\n                foo3: foo1(0),\n                foo4: foo1(0.0),\n                foo5: foo2(0)\n            };\n            let x: foo1<i32> = s./*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFieldDecl::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo6"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFieldDecl::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFieldDecl::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo5"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo7"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo8"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (coercable reference)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        fn foo1() -> &X {}\n        fn foo2() -> &i32 {}\n        fn foo3() -> &mut X {}\n        fn foo4() -> &&X {}\n        fn bar() -> &X {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo1"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo3"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo4"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "foo2"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (tuple field order)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let tuple = (0, \"\", 0.0);\n            let d: f64 = tuple./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "Int::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "2"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "Int::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "0"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "Int::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "1"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expected types priority (vec macro)",
+   "annotations": [
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"alloc::vec::Vec\"]\n        struct Vec<T>(T);\n        #[intellij_rust_std_macro]\n        macro_rules! vec { () => {}; }\n        macro_rules! vec_local { () => {}; }\n        fn vec() -> i32 { 0 }\n        fn main() {\n            let v: Vec<i32> = ve/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "vec"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsFunction::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "vec"
+         }
+        },
+        {
+         "kind": "pair",
+         "first": {
+          "kind": "symbol",
+          "name": "RsMacro::class"
+         },
+         "second": {
+          "kind": "string",
+          "value": "vec_local"
+         }
+        }
+       ]
+      }
+     ],
+     "defined_in": "RsCompletionSortingTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String, expected: List<Pair<KClass<out Any>, String>>) {\n        InlineFile(code).withCaret()\n        val elements = myFixture.completeBasic()\n        check(elements.size == expected.size) {\n            \"Wrong size of completion variants. Expected ${expected.size}, actual: ${elements.size}\"\n        }\n        for ((actual, e) in elements.zip(expected)) {\n            val lookupObject = actual.psiElement ?: actual.`object`\n            val (klass, expectedName) = e\n            val actualName = actual.lookupString\n            assertEquals(expectedName, actualName)\n            check(klass.isInstance(lookupObject)) {\n                \"Expected a ${klass.java.name}, found ${lookupObject.javaClass}\"\n            }\n        }\n    }"
+ ]
+}

@@ -1,0 +1,140 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsApproxConstantInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsApproxConstantInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsApproxConstantInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let pi = 3.1;\n            let pi = 3.14;\n            let pi = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.141</warning>;\n            let pi = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.142</warning>;\n            let pi = <warning descr=\"Approximate value of `std::f32::consts::PI` found. Consider using it directly.\">3.141f32</warning>;\n            let pi = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.1_41f64</warning>;\n            let pi = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.1416E+0_f64</warning>;\n            let log2_e = <warning descr=\"Approximate value of `std::f64::consts::LOG2_E` found. Consider using it directly.\">1.442695040888963</warning>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants with type inference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const PI: f32 = <warning descr=\"Approximate value of `std::f32::consts::PI` found. Consider using it directly.\">3.1415</warning>;\n        const PI: f64 = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.1415</warning>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use core when no std lib",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_std]\n        const PI: f64 = <warning descr=\"Approximate value of `core::f64::consts::PI` found. Consider using it directly.\">3.1415</warning>;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable when no core lib",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![no_core]\n        const PI: f64 = 3.1415;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test replace with predefined fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::f64::consts::PI`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        const PI: f64 = <warning descr=\"Approximate value of `std::f64::consts::PI` found. Consider using it directly.\">3.1415<caret></warning>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        const PI: f64 = std::f64::consts::PI;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use core when no std in other file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `core::f64::consts::PI`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![no_std]\n        mod foo;\n    //- foo.rs\n        const PI: f64 = /*warning descr=\"Approximate value of `core::f64::consts::PI` found. Consider using it directly.\"*//*caret*/3.1415/*warning**/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

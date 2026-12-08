@@ -1,0 +1,70 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/intentions/ShareInPlaygroundIntentionTest.kt",
+ "package": "org.rust.ide.intentions",
+ "class": "ShareInPlaygroundIntentionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsIntentionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "ShareInPlaygroundIntention::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test unavailable without selection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doUnavailableTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {/*caret*/\n            println(\"Hello!\")\n        }\n    "
+      }
+     ],
+     "defined_in": "RsIntentionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test with selection",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <selection>fn main() {\n            println(\"Hello!\")\n        }</selection>\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            println(\"Hello!\")\n        }\n    "
+      }
+     ],
+     "defined_in": "ShareInPlaygroundIntentionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun setUp() {\n        super.setUp()\n        mockServerFixture.setUp()\n    }",
+  "override fun tearDown() {\n        mockServerFixture.tearDown()\n        super.tearDown()\n    }",
+  "private fun doTest(@Language(\"Rust\") code: String, @Language(\"Rust\") codeToShare: String) {\n        InlineFile(code.trimIndent())\n        ShareInPlaygroundActionTest.doTest(project, mockServerFixture, codeToShare, DEFAULT_EDITION_FOR_TESTS, \"stable\", ::launchAction)\n    }"
+ ],
+ "properties": [
+  "private val mockServerFixture: MockServerFixture = MockServerFixture()"
+ ]
+}

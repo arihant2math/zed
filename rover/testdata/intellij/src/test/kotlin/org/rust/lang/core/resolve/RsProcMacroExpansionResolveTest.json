@@ -1,0 +1,1000 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsProcMacroExpansionResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsProcMacroExpansionResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  },
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithProcMacroRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test simple function-like macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_as_is;\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        function_like_as_is! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple function-like macro with only function-like macro expansion enabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "FN_LIKE_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_as_is;\n\n        struct Foo;\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        function_like_as_is! {\n            fn foo() -> Foo { Foo }\n        }\n\n        fn main() {\n            foo().bar()\n        }       //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[derive(DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive with only derive macro expansion enabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[derive(DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive with unresolved custom derive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[derive(Unresolved, DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive dollar crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        macro_rules! foo {\n            () => {\n                #[derive($ crate::DeriveImplForFoo)]\n                struct Foo;\n            };\n        }\n        foo!();\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive in enabled cfg_attr attribute",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[cfg_attr(intellij_rust, derive(DeriveImplForFoo))] // impl Foo { fn foo(&self) -> Bar {} }\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }    //X\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive in disabled cfg_attr attribute",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        #[cfg_attr(not(intellij_rust), derive(DeriveImplForFoo))] // impl Foo { fn foo(&self) -> Bar {} }\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not expanded if not a custom derive macro is used in custom derive position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_generates_impl_for_foo;\n\n        #[derive(function_like_generates_impl_for_foo)] // Not a custom derive\n        struct Foo;\n        struct Bar;\n        impl Bar {\n            fn bar(&self) {}\n        }\n\n        fn main() {\n            Foo.foo().bar()\n        }           //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect spans",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::function_like_reverse_spans;\n\n        mod foo {\n            pub fn bar() {}\n        }        //X\n\n        function_like_reverse_spans! {\n            use foo:: bar;\n        }// 1   2  34 5  6\n\n        fn main() {\n            bar();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expands to a struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveStructFooDeclaration;\n\n        #[derive(DeriveStructFooDeclaration)] // struct Foo;\n        struct Bar;\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expands to macro declaration",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveMacroFooThatExpandsToStructFoo;\n\n        #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n        struct Bar;\n        foo!();\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expands to a macro declaration, the macro is unresolved inside the struct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveMacroFooThatExpandsToStructFoo;\n\n        #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n        struct Bar {\n            f: foo!()\n        }    //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expands to a macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveMacroFooInvocation;\n\n        macro_rules! foo { () => { struct Foo; } }\n        #[derive(DeriveMacroFooInvocation)] // foo!()\n        struct Bar;\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 custom derive expands to a macro declaration and a macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n        #[derive(DeriveMacroFooInvocation)] // foo!()\n        struct Bar;\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 custom derive expands to a macro declaration and a macro call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        macro_rules! bar {\n            () => {\n                #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n                #[derive(DeriveMacroFooInvocation)] // foo!()\n                struct Bar;\n            };\n        }\n        bar!();\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 custom derive expands to a macro declaration and a macro call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        #[derive(DeriveMacroFooThatExpandsToStructFoo, DeriveMacroFooInvocation)]\n        // macro_rules! foo { () => { struct Foo; } }\n        // foo!()\n        struct Bar;\n\n        impl Foo {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 custom derive expands to a macro declaration and a macro call 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        macro_rules! foo { () => { struct Bar; } }\n\n        #[derive(DeriveMacroFooInvocation)] // foo!()\n        #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n        struct Baz;\n\n        impl Bar {\n            fn bar(&self) {}\n        }     //X\n\n        fn main() {\n            Bar.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2 custom derive expands to a macro declaration and a macro call 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        macro_rules! bar { () => { struct Bar; } }\n\n        #[derive(DeriveMacroBarInvocation)] // bar!()\n        #[derive(DeriveMacroFooThatExpandsToStructFoo)] // macro_rules! foo { () => { struct Foo; } }\n        struct Baz;\n\n        foo!(); // struct Foo;\n\n        impl Foo {\n            fn bar(&self) -> Bar { Bar }\n        }\n\n        impl Bar {\n            fn baz(&self) {}\n        }     //X\n\n        fn main() {\n            Foo.bar().baz()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive in a doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    checkByCode(\"\"\"\n        /// ```\n        /// use test_proc_macros::DeriveImplForFoo;\n        ///\n        /// #[derive(DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n        /// struct Foo;\n        /// struct Bar;\n        /// impl Bar {\n        ///     fn bar(&self) {}\n        /// }    //X\n        ///\n        /// fn main() {\n        ///     Foo.foo().bar()\n        /// }           //^\n        /// ```\n        pub fn foo() {}\n    \"\"\", \"lib.rs\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test custom derive in a doctest`() = expect<IllegalStateException> {\n    checkByCode(\"\"\"\n        /// ```\n        /// use test_proc_macros::DeriveImplForFoo;\n        ///\n        /// #[derive(DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n        /// struct Foo;\n        /// struct Bar;\n        /// impl Bar {\n        ///     fn bar(&self) {}\n        /// }    //X\n        ///\n        /// fn main() {\n        ///     Foo.foo().bar()\n        /// }           //^\n        /// ```\n        pub fn foo() {}\n    \"\"\", \"lib.rs\")\n    }"
+  },
+  {
+   "name": "test attr legacy macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        struct S;\n\n        macro_rules! foo {\n            () => {};//X\n        }\n\n        foo!{}\n        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        struct S;\n\n        #[attr_as_is]\n        impl S {\n            fn foo(&self) {}\n        }    //X\n\n        fn main() {\n            S.foo();\n        }   //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        mod m {\n            pub fn foo() {}\n        }        //X\n\n        fn main() {\n            m::foo();\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        fn foo() {}\n           //X\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr fn under 2 macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        #[attr_as_is]\n        #[attr_as_is]\n        fn foo() {}\n           //X\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded not a macro fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        fn foo() {}\n           //X\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded not a macro impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        struct S;\n\n        #[attr_hardcoded_not_a_macro]\n        impl S {\n            fn foo() {}\n               //X\n        }\n        fn main() {\n            S::foo();\n        }    //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded attr and macro attr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        #[test_proc_macros::attr_as_is]\n        fn foo() {}\n         //X\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded attr and macro attr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        #[test_proc_macros::attr_replace_with_attr(fn bar() {})]\n        fn foo() {}                                 //X\n        fn main() {\n            bar();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded attr and macro attr 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        #[test_proc_macros::attr_replace_with_attr(fn bar() {})]\n        fn foo() {}\n        fn main() {\n            foo();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test two hardcoded attrs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        #[test_proc_macros::attr_hardcoded_as_is]\n        fn foo() {}\n         //X\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded attr and macro derive",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_hardcoded_as_is]\n        #[derive(test_proc_macros::DeriveStructFooDeclaration)]\n        struct Bar {}\n        impl Foo {\n            fn method(&self) {}\n        }    //X\n        fn main() {\n            Foo.method();\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro derive and hardcoded attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[derive(test_proc_macros::DeriveStructFooDeclaration)]\n        #[test_proc_macros::attr_hardcoded_as_is]\n        struct Bar {}\n        impl Foo {\n            fn method(&self) {}\n        }    //X\n        fn main() {\n            Foo.method();\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded attr and macro attr inside a function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            #[test_proc_macros::attr_hardcoded_as_is]\n            #[test_proc_macros::attr_replace_with_attr(fn bar() {})]\n            fn foo() {}                                 //X\n            bar();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr legacy macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n        fn foo() {}\n\n        macro_rules! foo {\n            () => {};//X\n        }\n\n        foo!{}\n        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr replaced item is unresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        #[attr_replace_with_attr(struct X{})]\n        fn foo() {}\n        fn main() {\n            foo();\n        } //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr expanded to attribute argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        #[attr_replace_with_attr(struct X{})]\n        foo! {}                       //X\n        fn main() {\n            let _: X;\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr macro with only attr macro expansion enabled",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        #[attr_replace_with_attr(struct X{})]\n        foo! {}                       //X\n        fn main() {\n            let _: X;\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr expanded from a function-like macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        macro_rules! as_is {\n            ($ i:item) => { $ i };\n        }\n        as_is! {\n            #[attr_as_is]\n            fn foo() {}\n             //X\n        }\n        fn main() {\n            foo();\n        } //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function-like macro expanded from attr macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n        macro_rules! as_is {\n            ($ i:item) => { $ i };\n        }\n        #[attr_replace_with_attr(as_is! { struct X{} })]\n        foo! {}                                //X\n        fn main() {\n            let _: X;\n        }        //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr qualified by $crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod foo {\n            pub use test_proc_macros::attr_as_is as attr_as_is_renamed;\n        }\n        #[macro_export]\n        macro_rules! with_proc_macro {\n            ($ i:item) => {\n                #[$ crate::foo::attr_as_is_renamed]\n                $ i\n            };\n        }\n    //- main.rs\n        use test_package::with_proc_macro;\n        with_proc_macro! {\n            fn foo() {}\n        }\n        fn main() {\n            foo();\n        } //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr qualified by $crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        pub mod foo {\n            pub use test_proc_macros::attr_as_is as attr_as_is_renamed;\n        }\n        #[macro_export]\n        macro_rules! with_proc_macro {\n            ($ i:item) => {\n                #[test_proc_macros::attr_as_is]\n                #[$ crate::foo::attr_as_is_renamed]\n                $ i\n            };\n        }\n    //- main.rs\n        use test_package::with_proc_macro;\n        with_proc_macro! {\n            fn foo() {}\n        }\n        fn main() {\n            foo();\n        } //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test $crate passed to attr proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            bar();\n        } //^\n        fn foo() {}\n         //X\n        macro_rules! gen {\n            () => {\n                #[test_proc_macros::attr_as_is]\n                use $ crate::foo as bar;\n            }\n        }\n        gen!();\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test $crate passed to derive proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen {\n            () => {\n                #[derive(test_proc_macros::DeriveAsIsInNestedMod)]\n                pub struct Foo(pub $ crate::Struct);\n            }\n        }\n        gen!();\n\n        fn func(foo: inner::Foo) {\n            foo.0.field;\n        }       //^\n        pub struct Struct {\n            pub field: i32\n        }     //X\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expanding to a struct inside a function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveStructFooDeclaration;\n\n        fn main() {\n            #[derive(DeriveStructFooDeclaration)]  // struct Foo;\n            struct Bar;\n\n            impl Foo {\n                fn bar(&self) {}\n            }     //X\n\n            Foo.bar()\n        }     //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive expanding to an impl inside a function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::DeriveImplForFoo;\n\n        fn main() {\n            #[derive(DeriveImplForFoo)] // impl Foo { fn foo(&self) -> Bar {} }\n            struct Foo;\n            struct Bar;\n            impl Bar {\n                fn bar(&self) {}\n            }     //X\n\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr expanded to an impl inside a function body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        fn main() {\n            #[attr_replace_with_attr(impl Foo { fn foo(&self) -> Bar {} })]\n            foobar!();\n            struct Foo;\n            struct Bar;\n            impl Bar {\n                fn bar(&self) {}\n            }     //X\n\n            Foo.foo().bar()\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no stack overflow with derives in included file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[macro_export]\n        macro_rules! my_include {\n          ($ package: tt) => {\n            include!(concat!($ package, \".rs\"));\n          };\n        }\n\n        pub mod f1 {\n          crate::my_include!(\"f1\");\n          pub mod f2 {\n             crate::my_include!(\"f2\");\n          }\n          type T = Foo;\n        }        //^ main.rs\n    //- f1.rs\n        use test_proc_macros::DeriveStructFooDeclaration;\n        #[derive(DeriveStructFooDeclaration)]\n        pub struct Struct1;\n        #[derive(DeriveImplForFoo)]\n        pub struct Struct2;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with an attr macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n\n        struct Foo;\n        struct Bar;\n        impl Foo {\n            #[attr_as_is]\n            fn foo(&self) -> Bar { todo!() }\n        }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with an attr macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        struct Foo;\n        struct Bar;\n        impl Foo {\n            #[attr_replace_with_attr(fn foo(&self) -> Bar { todo!() })]\n            fn baz() {}\n        }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with an attr macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n\n        struct Foo;\n        struct Bar;\n        impl Foo {\n            #[attr_replace_with_attr(fn foo(&self) -> Bar { todo!() })]\n            foobar!();\n        }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method defined with an fn-like macro expanded from an attr macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByCode",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_replace_with_attr;\n        macro_rules! foo {\n            ($ i:ident, $ j:ty) => { fn $ i(&self) -> $ j { unimplemented!() } }\n        }\n\n        struct Foo;\n        struct Bar;\n        impl Foo {\n            #[attr_replace_with_attr(foo!(foo, Bar);)]\n            fn baz() {}\n        }\n        impl Bar { fn bar(&self) {} }\n                    //X\n        fn main() {\n            Foo.foo().bar();\n        }           //^\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "override val followMacroExpansions: Boolean\n        get() = true"
+ ]
+}

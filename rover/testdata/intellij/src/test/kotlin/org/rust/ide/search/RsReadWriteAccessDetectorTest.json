@@ -1,0 +1,189 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/search/RsReadWriteAccessDetectorTest.kt",
+ "package": "org.rust.ide.search",
+ "class": "RsReadWriteAccessDetectorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test read assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0;\n            let b = a;\n        }         //^ read\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test write assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a = 1;\n        } //^ write\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test read assignment add",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0;\n            let mut b = 0;\n            b += a;\n        }      //^ read\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test read_write assignment add",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            a += 1;\n        } //^ read_write\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref read assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a = 0;\n            let b = &a;\n            let c = *b;\n        }          //^ read\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test deref write assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let mut a = 0;\n            let b = &mut a;\n            *b = 1;\n        }  //^ write\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field read assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n        fn foo(s: S) {\n            let a = s.field;\n        }           //^ read\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field write assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n        fn foo(s: &mut S) {\n            s.field = 1;\n        }   //^ write\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n        fn main() {\n            let s = S { field: 0 };\n        }             //^ write\n    "
+      }
+     ],
+     "defined_in": "RsReadWriteAccessDetectorTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") code: String) {\n        InlineFile(code.trimIndent())\n        val (element, data) = findElementAndDataInEditor<RsReferenceElement>()\n        val reference = element.reference ?: error(\"Failed to get reference for `${element.text}`\")\n        val definition = reference.resolve() ?: error(\"Element not resolved\")\n        val detector = RsReadWriteAccessDetector()\n        check(detector.isReadWriteAccessible(definition))\n\n        val expectedAccess = when (data) {\n            \"read\" -> ReadWriteAccessDetector.Access.Read\n            \"write\" -> ReadWriteAccessDetector.Access.Write\n            \"read_write\" -> ReadWriteAccessDetector.Access.ReadWrite\n            else -> error(\"Unknown access type: $data\")\n        }\n        val actualAccess = detector.getReferenceAccess(definition, reference)\n        assertEquals(expectedAccess, actualAccess)\n    }"
+ ]
+}

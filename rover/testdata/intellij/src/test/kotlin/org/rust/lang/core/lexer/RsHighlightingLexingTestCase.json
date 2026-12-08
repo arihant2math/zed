@@ -1,0 +1,42 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/lexer/RsHighlightingLexingTestCase.kt",
+ "package": "org.rust.lang.core.lexer",
+ "class": "RsHighlightingLexingTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsLexingTestCaseBase",
+  "LexerTestCaseBase",
+  "LexerTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test eol",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [],
+     "defined_in": "LexerTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun getTestDataPath(): String = \"org/rust/lang/core/lexer/fixtures/highlighting\"",
+  "override fun createLexer(): Lexer = RsHighlightingLexer()"
+ ]
+}

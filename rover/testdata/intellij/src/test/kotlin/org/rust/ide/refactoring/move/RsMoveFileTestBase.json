@@ -1,0 +1,21 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/refactoring/move/RsMoveFileTestBase.kt",
+ "package": "org.rust.ide.refactoring.move",
+ "class": "RsMoveFileTestBase",
+ "kind": "abstract class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "private fun performMove(\n        rootDirectory: VirtualFile,\n        elementsToMove: Array<String>,\n        targetDirectory: String,\n        searchForReferences: Boolean = true\n    ) {\n        val (psiElementsToMove, psiTargetDirectory) =\n            getElementsToMoveAndTargetDirectory(elementsToMove, rootDirectory, targetDirectory)\n        val psiElementsToMoveAdjusted = RsMoveFilesOrDirectoriesHandler()\n            .adjustForMove(project, psiElementsToMove, psiTargetDirectory)!!\n        RsMoveFilesOrDirectoriesDialog.doPerformMove(\n            project,\n            psiElementsToMoveAdjusted,\n            moveCallback = null,\n            psiTargetDirectory,\n            searchForReferences,\n            EmptyRunnable.INSTANCE\n        )\n    }",
+  "protected fun getElementsToMoveAndTargetDirectory(\n        elementsToMove: Array<String>,\n        rootDirectory: VirtualFile,\n        targetDirectory: String\n    ): Pair<Array<PsiFileSystemItem>, PsiDirectory> {\n        val psiElementsToMove = elementsToMove.map2Array {\n            val virtualFile = rootDirectory.findFileByRelativePath(it)!!\n            if (virtualFile.isDirectory) {\n                virtualFile.toPsiDirectory(project)!!\n            } else {\n                virtualFile.toPsiFile(project)!!\n            }\n        }\n\n        if (targetDirectory != \".\") {\n            runWriteAction { VfsUtil.createDirectoryIfMissing(rootDirectory, targetDirectory) }\n        }\n        val psiTargetDirectory = rootDirectory.findFileByRelativePath(targetDirectory)!!.toPsiDirectory(project)!!\n\n        return Pair(psiElementsToMove, psiTargetDirectory)\n    }",
+  "protected fun doTest(elementsToMove: Array<String>, targetDirectory: String) = checkByDirectory { rootDirectory ->\n        performMove(rootDirectory, elementsToMove, targetDirectory)\n    }",
+  "protected fun doTest(elementToMove: String, targetDirectory: String) =\n        doTest(arrayOf(elementToMove), targetDirectory)",
+  "protected fun doTest(\n        elementsToMove: Array<String>,\n        targetDirectory: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String,\n        searchForReferences: Boolean = true\n    ) = checkByDirectory(before, after) { testProject ->\n        performMove(testProject.root, elementsToMove, targetDirectory, searchForReferences)\n    }",
+  "protected fun doTest(\n        elementToMove: String,\n        targetDirectory: String,\n        @Language(\"Rust\") before: String,\n        @Language(\"Rust\") after: String\n    ) = doTest(arrayOf(elementToMove), targetDirectory, before, after)",
+  "protected fun doTestExpectError(\n        elementsToMove: Array<String>,\n        targetDirectory: String,\n        @Language(\"Rust\") source: String\n    ) = checkByDirectory(source, source, expectError = true) { testProject ->\n        performMove(testProject.root, elementsToMove, targetDirectory)\n    }"
+ ]
+}

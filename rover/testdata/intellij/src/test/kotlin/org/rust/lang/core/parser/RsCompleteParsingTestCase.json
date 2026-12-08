@@ -1,0 +1,1158 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/parser/RsCompleteParsingTestCase.kt",
+ "package": "org.rust.lang.core.parser",
+ "class": "RsCompleteParsingTestCase",
+ "kind": "class",
+ "base_classes": [
+  "RsParsingTestCaseBase",
+  "ParsingTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "string",
+   "value": "complete"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fn",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test turbo",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test numbers",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shifts",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test patterns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test traits",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macros 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ranges",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern crates",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern fns",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test extern block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test precedence",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test way too many parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test way too many braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test way too many generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test structs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test oror",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test andand",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test comment binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc comments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doc comment whitespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test last block is expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test loops",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block assignment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block bin expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block dot expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block full range expr deprecated",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block full range expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block index expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block lambda expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block open range expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block return expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block try expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block unary expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match pattern ambiguity",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test visibility",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test polybounds",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test async await",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test conditions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw operator",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum vis",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test issue320",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test diesel macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attrs in exprs",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attrs in params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test way too many type quals",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFileParsed",
+     "args": [],
+     "defined_in": "RsParsingTestCaseBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reserved keywords",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test break with label in condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default parameter values",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl dyn type bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct inheritance",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inc dec",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ]
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "override fun checkResult(targetDataName: String, file: PsiFile) {\n        super.checkResult(targetDataName, file)\n        check(!hasError(file)) {\n            \"Error in well formed file ${file.name}\"\n        }\n    }"
+ ],
+ "other_classes": [
+  {
+   "class": "RsCompleteParsingErrorTestCase",
+   "kind": "class",
+   "base_classes": [
+    "RsParsingTestCaseBase",
+    "ParsingTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "string",
+     "value": "complete"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "test block cast expr",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "doTest",
+       "args": [
+        {
+         "kind": "literal",
+         "value": true
+        }
+       ]
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": []
+  }
+ ]
+}

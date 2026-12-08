@@ -1,0 +1,558 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/lineMarkers/CargoTestRunLineMarkerContributorTest.kt",
+ "package": "org.rust.ide.lineMarkers",
+ "class": "CargoTestRunLineMarkerContributorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsLineMarkerProviderTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn has_icon() { assert(true) } // - Test has_icon\n        fn no_icon() { assert(true) }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in a module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod module { // - Test module\n            #[test]\n            fn has_icon() { assert(true) } // - Test module::has_icon\n            fn no_icon() { assert(true) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in a test module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        mod test { // - Test lib::test\n            #[test]\n            fn has_icon() { assert(true) } // - Test test::has_icon\n            fn no_icon() { assert(true) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in a tests module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        mod tests { // - Test lib::tests\n            #[test]\n            fn has_icon() { assert(true) } // - Test tests::has_icon\n            fn no_icon() { assert(true) }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in a nested tests module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        mod tests { // - Test lib::tests\n            #[cfg(test)]\n            mod nested_tests { // - Test nested_tests\n                #[test]\n                fn has_icon() { assert(true) } // - Test tests::nested_tests::has_icon\n                fn no_icon() { assert(true) }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "lib.rs"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        rust(\"tests.rs\", \"\"\"\n            #[test]\n            fn test() {}\n        \"\"\")\n\n        rust(\"no_tests.rs\", \"\")\n\n        rust(\"lib.rs\", \"\"\"\n            mod tests; // - Test lib::tests\n            mod no_tests;\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test mod decl`() = doTestByFileTree(\"lib.rs\") {\n        rust(\"tests.rs\", \"\"\"\n            #[test]\n            fn test() {}\n        \"\"\")\n\n        rust(\"no_tests.rs\", \"\")\n\n        rust(\"lib.rs\", \"\"\"\n            mod tests; // - Test lib::tests\n            mod no_tests;\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test show a test mark as default for test function",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkElement",
+     "type_args": [
+      "RsFunction"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn test() {}\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val icon = CargoTestRunLineMarkerContributor.getTestStateIcon(it)\n        assertEquals(CargoIcons.TEST, icon)\n    }"
+      }
+     ],
+     "defined_in": "CargoTestRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test show a test mark as default for test function`() = checkElement<RsFunction>(\"\"\"\n        #[test]\n        fn test() {}\n    \"\"\") {\n        val icon = CargoTestRunLineMarkerContributor.getTestStateIcon(it)\n        assertEquals(CargoIcons.TEST, icon)\n    }"
+  },
+  {
+   "name": "test show a test mark as default for mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkElement",
+     "type_args": [
+      "RsMod"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod tests {\n            #[test]\n            fn test() {}\n        }\n    "
+      },
+      {
+       "kind": "code",
+       "text": "{\n        val icon = CargoTestRunLineMarkerContributor.getTestStateIcon(it)\n        assertEquals(CargoIcons.TEST, icon)\n    }"
+      }
+     ],
+     "defined_in": "CargoTestRunLineMarkerContributorTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test show a test mark as default for mod`() = checkElement<RsMod>(\"\"\"\n        mod tests {\n            #[test]\n            fn test() {}\n        }\n    \"\"\") {\n        val icon = CargoTestRunLineMarkerContributor.getTestStateIcon(it)\n        assertEquals(CargoIcons.TEST, icon)\n    }"
+  },
+  {
+   "name": "test no extra markers next to syntax error elements",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo bar<T>(t: T) {}\n        #[test]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test quickcheck",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[quickcheck]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test simple custom test attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[custom_test]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom test attribute with path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[tokio::test]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom test attribute with parameters",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[tokio::test(threaded_scheduler)]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom test attribute with underscore",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[my_tokio::test(threaded_scheduler)]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore attributes with irrelevant test 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(test)]\n        fn has_icon() { assert(true) }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignore attributes with irrelevant test 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(test))]\n        fn has_icon() { assert(true) }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute under cfg_attr",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg_attr(intellij_rust, test)]\n        fn has_icon() { assert(true) } // - Test has_icon\n        #[cfg_attr(not(intellij_rust), test)]\n        fn no_icon() { assert(true) }\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test test function under a proc macro attribute",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::attr_as_is;\n        #[attr_as_is]\n        #[test]\n        fn has_icon() { assert(true) } // - Test has_icon\n    "
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```                 // - Doctest of foo (line 2)\n/// let a = 5;\n/// ```\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test module doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```                 // - Doctest of foo (line 2)\n/// let a = 5;\n/// ```\nmod foo {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test multiple doctests",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```                 // - Doctest of foo (line 2)\n/// let a = 5;\n/// ```\n///\n/// ```                 // - Doctest of foo (line 6)\n/// let a = 5;\n/// ```\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function in module doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "mod foo {\n    /// Some documentation.\n    /// ```                 // - Doctest of foo::bar (line 3)\n    /// let a = 5;\n    /// ```\n    fn bar() {}\n}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test top-level doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "//! Some documentation.\n//! ```                 // - Doctest of test-package (line 2)\n//! let a = 5;\n//! ```"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code block with other language",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```python\n/// a = 5\n/// ```\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test code block with rust",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```rust             // - Doctest of foo (line 2)\n/// let a = 5;\n/// ```\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unterminated doctest",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```                 // - Doctest of foo (line 2)\n/// let a = 5;\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test doctest with unterminated predecessor",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTestByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "/// Some documentation.\n/// ```                 // - Doctest of foo (line 2)\n/// let a = 5;\n//\n/// ```\n/// let b = 5;\n/// ```\nfn foo() {}"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tests in dependency",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTestByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "dep-lib/lib.rs"
+      },
+      {
+       "kind": "code",
+       "text": "{\n        dir(\"dep-lib\") {\n            rust(\"lib.rs\", \"\"\"\n                /// ```\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n                #[test]\n                fn test() {}\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsLineMarkerProviderTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithDependencyRustProjectDescriptor::class)\n    fun `test tests in dependency`() = doTestByFileTree(\"dep-lib/lib.rs\") {\n        dir(\"dep-lib\") {\n            rust(\"lib.rs\", \"\"\"\n                /// ```\n                /// let a = 5;\n                /// ```\n                fn foo() {}\n                #[test]\n                fn test() {}\n            \"\"\")\n        }\n    }"
+  }
+ ],
+ "helpers": [
+  "private inline fun <reified E : RsElement> checkElement(@Language(\"Rust\") code: String, callback: (E) -> Unit) {\n        val element = PsiFileFactory.getInstance(project)\n            .createFileFromText(\"main.rs\", RsFileType, code)\n            .descendantOfTypeStrict<E>() ?: error(\"No ${E::class.java} in\\n$code\")\n        callback(element)\n    }"
+ ]
+}

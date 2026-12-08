@@ -1,0 +1,406 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsTypeAwareCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsTypeAwareCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test method call only self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn frobnicate(self) {} }\n        fn main() { S.frob/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn frobnicate(self) {} }\n        fn main() { S.frobnicate()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call self and arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn frobnicate(self, foo: i32) {} }\n        fn main() { S.frob/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn frobnicate(self, foo: i32) {} }\n        fn main() { S.frobnicate(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't suggest fields for methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { transmogrificator: i32 }\n        impl S { fn transmogrify(&self) {} }\n\n        fn main() {\n            let x: S = unimplemented!();\n            x.trans/*caret*/()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { transmogrificator: i32 }\n        impl S { fn transmogrify(&self) {} }\n\n        fn main() {\n            let x: S = unimplemented!();\n            x.transmogrify()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call on &self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn transmogrify(&self) {}\n\n            fn foo(&self) { self.trans/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn transmogrify(&self) {}\n\n            fn foo(&self) { self.transmogrify()/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test method call on enum",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X }\n        impl E { fn quux(&self) {} }\n\n        fn main() {\n            let e = E::X;\n            e.qu/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { X }\n        impl E { fn quux(&self) {} }\n\n        fn main() {\n            let e = E::X;\n            e.quux()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call trait impl for struct method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait SomeTrait { fn some_fn(&self); }\n        struct SomeStruct;\n        impl SomeTrait for SomeStruct {\n            fn some_fn(&self) {}\n        }\n        fn main() {\n            SomeStruct.some_/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait SomeTrait { fn some_fn(&self); }\n        struct SomeStruct;\n        impl SomeTrait for SomeStruct {\n            fn some_fn(&self) {}\n        }\n        fn main() {\n            SomeStruct.some_fn()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test call trait impl for enum method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait SomeTrait { fn some_fn(&self); }\n        enum SomeEnum { Var1, Var2 }\n        impl SomeTrait for SomeEnum {\n            fn some_fn(&self) {}\n        }\n        fn main() {\n            let v = SomeEnum::Var1;\n            v.some_/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait SomeTrait { fn some_fn(&self); }\n        enum SomeEnum { Var1, Var2 }\n        impl SomeTrait for SomeEnum {\n            fn some_fn(&self) {}\n        }\n        fn main() {\n            let v = SomeEnum::Var1;\n            v.some_fn()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { transmogrificator: f32 }\n\n        fn main() {\n            let s = S { transmogrificator: 92};\n            s.trans/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { transmogrificator: f32 }\n\n        fn main() {\n            let s = S { transmogrificator: 92};\n            s.transmogrificator/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test static method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn create() -> S { S } }\n\n        fn main() { let _ = S::cr/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn create() -> S { S } }\n\n        fn main() { let _ = S::create()/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn frobnicate(&self);\n            fn bar(&self) { self.frob/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn frobnicate(&self);\n            fn bar(&self) { self.frobnicate()/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test default method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Frob { fn frobnicate(&self) { } }\n        struct S;\n        impl Frob for S {}\n\n        fn foo(s: S) { s.frob/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Frob { fn frobnicate(&self) { } }\n        struct S;\n        impl Frob for S {}\n\n        fn foo(s: S) { s.frobnicate()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bound associated type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        struct S<A>(A);\n        impl<B: Tr> S<B> { fn foo(self) -> B::It/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        struct S<A>(A);\n        impl<B: Tr> S<B> { fn foo(self) -> B::Item/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bound associated type in explicit UFCS form",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        struct S<A>(A);\n        impl<B: Tr> S<B> { fn foo(self) -> <B as Tr>::It/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        struct S<A>(A);\n        impl<B: Tr> S<B> { fn foo(self) -> <B as Tr>::Item/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for associated type of type other then type parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        impl<T> Tr for T { type Item = (); }\n        struct S;\n        fn main() { let a: S::/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type in explicit UFCS form",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        impl<T> Tr for T { type Item = (); }\n        struct S;\n        fn main() { let a: <S as Tr>::/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        impl<T> Tr for T { type Item = (); }\n        struct S;\n        fn main() { let a: <S as Tr>::Item/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl for 'Sized' type parameter is not completed for trait object",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "bar"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[lang = \"sized\"] trait Sized {}\n        trait Foo { fn foo(&self); fn foo2(&self); }\n        trait Bar { fn bar(&self); }\n        impl<T> Bar for T {\n            fn bar(&self) {}\n        }\n        fn foo(a: &dyn Foo) {\n            (*a)./*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test select impl with associated type projection in trait ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct X;\n        trait Trait { type Item; }\n        impl Trait for S { type Item = X; }\n\n        trait Bound<A> {}\n        impl Bound<<S as Trait>::Item> for S {}\n\n        struct Wrap<B>(B);\n        impl<C, D> Wrap<C> where C: Bound<D> {\n            fn foo(&self) -> D { todo!() }\n        }\n        fn main() {\n            let a = Wrap(S);\n            a./*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for a method with ref self in ref impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl<'a> Foo for &'a S {}\n        trait Foo { fn foo(&self) {} }\n        fn main() {\n            S.fo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete associated type inside a where bound in the middle of an identifier",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { type Item; }\n        struct S<T>(T);\n        impl<T: Foo> S<T> {\n            fn foo() where T::It/*caret*/m: ?Sized {}\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo { type Item; }\n        struct S<T>(T);\n        impl<T: Foo> S<T> {\n            fn foo() where T::Item/*caret*/m: ?Sized {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

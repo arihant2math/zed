@@ -1,0 +1,222 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/ReplaceWithStdMemDropFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "ReplaceWithStdMemDropFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test correct self type call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            <error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">X::drop/*caret*/</error>(&mut x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect self type call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            <error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">X::drop/*caret*/</error>(&mut x, /*error*/123, \"foo\"/*error**/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(&mut x, 123, \"foo\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct Drop type call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            <error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">Drop::drop/*caret*/</error>(&mut x);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect Drop type call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            <error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">Drop::drop/*caret*/</error>(&mut x, /*error descr=\"This function takes 1 parameter but 3 parameters were supplied [E0061]\"*/123, \"foo\"/*error**/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(&mut x, 123, \"foo\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            x.<error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">drop/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            x.<error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">drop/*caret*/</error>(/*error*/123, \"foo\"/*error**/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n\n        fn main() {\n            let mut x = X {};\n            std::mem::drop(x, 123, \"foo\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test correct chain method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n        struct XFactory;\n        impl XFactory {\n            fn create_x(&self, foo: u32) -> X {\n                X {}\n            }\n        }\n\n        fn main() {\n            XFactory {}.create_x(123).<error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">drop/*caret*/</error>();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n        struct XFactory;\n        impl XFactory {\n            fn create_x(&self, foo: u32) -> X {\n                X {}\n            }\n        }\n\n        fn main() {\n            std::mem::drop(XFactory {}.create_x(123));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test incorrect chain method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Replace with `std::mem::drop`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n        struct XFactory;\n        impl XFactory {\n            fn create_x(&self, foo: u32) -> X {\n                X {}\n            }\n        }\n\n        fn main() {\n            XFactory {}.create_x(123).<error descr=\"Explicit calls to `drop` are forbidden. Use `std::mem::drop` instead [E0040]\">drop/*caret*/</error>(/*error*/123, \"foo\"/*error**/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct X;\n        #[lang = \"drop\"]\n        pub trait Drop {\n            fn drop(&mut self);\n        }\n        impl Drop for X {\n            fn drop(&mut self) {}\n        }\n        struct XFactory;\n        impl XFactory {\n            fn create_x(&self, foo: u32) -> X {\n                X {}\n            }\n        }\n\n        fn main() {\n            std::mem::drop(XFactory {}.create_x(123), 123, \"foo\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

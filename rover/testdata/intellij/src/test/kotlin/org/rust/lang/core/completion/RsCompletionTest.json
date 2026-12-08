@@ -1,0 +1,3741 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test local variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(quux: i32) { qu/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(quux: i32) { quux/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call zero args",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate() {}\n        fn main() { frob/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate() {}\n        fn main() { frobnicate()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call one arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frob/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frobnicate(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate() {}\n        fn main() { frob/*caret*/() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate() {}\n        fn main() { frobnicate()/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct with parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate(i32, String);\n        fn main() { Frob/*caret*/() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate(i32, String);\n        fn main() { Frobnicate/*caret*/() }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple enum with parens",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate(i32, String) }\n        fn main() { E::Frob/*caret*/() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate(i32, String) }\n        fn main() { E::Frobnicate(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple enum match",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate(i32, String) }\n        fn foo(f: E) { match f {\n            E::Frob/*caret*/() => {}\n        }}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate(i32, String) }\n        fn foo(f: E) { match f {\n            E::Frobnicate(/*caret*/) => {}\n        }}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct-like enum with braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate { f: i32 } }\n        fn main() { E::Frob/*caret*/ {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { Frobnicate { f: i32 } }\n        fn main() { E::Frobnicate {/*caret*/} }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with parens with arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frob/*caret*/() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frobnicate(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function call with parens overwrite",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frob/*caret*/transmog() }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn frobnicate(foo: i32) {}\n        fn main() { frobnicate(/*caret*/)transmog() }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar { pub fn frobnicate() {} }\n        }\n        fn frobfrobfrob() {}\n\n        fn main() {\n            foo::bar::frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar { pub fn frobnicate() {} }\n        }\n        fn frobfrobfrob() {}\n\n        fn main() {\n            foo::bar::frobnicate()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test anonymous item does not break completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { }\n        fn frobnicate() {}\n\n        fn main() {\n            frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" { }\n        fn frobnicate() {}\n\n        fn main() {\n            frobnicate()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use se/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use super",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m { use su/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod m { use super::/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n\n        use self::foo::q/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n\n        use self::foo::quux/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { }\n\n        use self::foo::{sel/*caret*/};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo { }\n\n        use self::foo::{self/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob global",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo;\n\n        mod m {\n            use crate::F/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub struct Foo;\n\n        mod m {\n            use crate::Foo/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n        use self::foo::q/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n        use self::foo::quux/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use glob function no semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n        use self::foo::{q/*caret*/};\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn quux() {} }\n        use self::foo::{quux/*caret*/};\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use function semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::f/*caret*/\n        fn foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::foo;/*caret*/\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use struct semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::F/*caret*/\n        struct Foo;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::Foo;/*caret*/\n        struct Foo;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use const semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::F/*caret*/\n        const Foo: str = \"foo\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::Foo;/*caret*/\n        const Foo: str = \"foo\";\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use static semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::F/*caret*/\n        static Foo: str = \"foo\";\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::Foo;/*caret*/\n        static Foo: str = \"foo\";\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use trait semicolon",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use self::f/*caret*/\n        trait foo{}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use self::foo;/*caret*/\n        trait foo{}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wildcard imports",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn transmogrify() {} }\n\n        fn main() {\n            use self::foo::*;\n            trans/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo { pub fn transmogrify() {} }\n\n        fn main() {\n            use self::foo::*;\n            transmogrify()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test shadowing",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foobar = \"foobar\";\n            let foobar = foobar.to_string();\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foobar = \"foobar\";\n            let foobar = foobar.to_string();\n            foobar/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod m { pub fn transmogrify() {} }\n        use self::m::transmogrify as frobnicate;\n\n        fn main() {\n            frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod m { pub fn transmogrify() {} }\n        use self::m::transmogrify as frobnicate;\n\n        fn main() {\n            frobnicate()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo() -> Se/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait T { fn foo() -> Self/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete Self type in nested impls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        impl A {\n            fn foo() {\n                struct E {\n                    value: i32\n                }\n                impl E {\n                    fn new() -> Se/*caret*/ {}\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct A;\n        impl A {\n            fn foo() {\n                struct E {\n                    value: i32\n                }\n                impl E {\n                    fn new() -> Self/*caret*/ {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&se/*caret*/) {}}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(&self/*caret*/) {}}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete self with double colon path method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(test: &se/*caret*/) {}}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S { fn foo(test: &self::/*caret*/) {}}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foobarbaz: i32 }\n        fn main() {\n            let _ = S { foo/*caret*/ };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foobarbaz: i32 }\n        fn main() {\n            let _ = S { foobarbaz/*caret*/ };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct field pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { foobarbaz: i32 }\n        fn main() {\n            let S { foo/*caret*/ } = S{ foobarbaz: 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { foobarbaz: i32 }\n        fn main() {\n            let S { foobarbaz/*caret*/ } = S{ foobarbaz: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no outside type in struct field pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "T"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct T;\n        struct S { a: i32 }\n        fn main() {\n            let S { /*caret*/ } = S{ a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { X { bazbarfoo: i32 } }\n        fn main() {\n            let _ = E::X { baz/*caret*/ }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { X { bazbarfoo: i32 } }\n        fn main() {\n            let _ = E::X { bazbarfoo/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test local scope",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = spam/*caret*/;\n            let spamlot = 92;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test while let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            while let Some(quazimagnitron) = quaz/*caret*/ { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion respects namespaces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foobar() {}\n\n        fn main() {\n            let _: foo/*caret*/ = unimplemented!();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test child file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use foo::Spam;\n        mod foo;\n        fn main() { let _ = Spam::Q/*caret*/; }\n\n    //- foo.rs\n        pub enum Spam { Quux, Eggs }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use foo::Spam;\n        mod foo;\n        fn main() { let _ = Spam::Quux/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parent file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        pub enum Spam { Quux, Eggs }\n\n    //- foo.rs\n        use super::Spam;\n        fn foo() { let _ = Spam::Q/*caret*/; }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use super::Spam;\n        fn foo() { let _ = Spam::Quux/*caret*/; }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test parent file 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n        pub enum Spam { Quux, Eggs }\n\n    //- foo/mod.rs\n        use crate::Spam::Qu/*caret*/;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::Spam::Quux/*caret*/;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBOO, BAZBAR }\n        fn main() { let _ = Foo::BAZ/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBOO, BAZBAR }\n        fn main() { let _ = Foo::BAZBAR/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant with tuple fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ(f64) }\n        fn main() { let _ = Foo::BAR/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ(f64) }\n        fn main() { let _ = Foo::BARBAZ(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant with tuple fields in use block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ(f64) }\n        fn main() { use Foo::BAR/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ(f64) }\n        fn main() { use Foo::BARBAZ/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant with block fields",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ { foo: f64 } }\n        fn main() { let _ = Foo::BAR/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ { foo: f64 } }\n        fn main() { let _ = Foo::BARBAZ {/*caret*/} }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum variant with block fields in use block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ { foo: f64 } }\n        fn main() { use Foo::BAR/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Foo { BARBAZ { foo: f64 } }\n        fn main() { use Foo::BARBAZ/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type namespace is completed for path head",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct FooBar { f: i32 }\n\n        fn main() { Foo/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FooBar { f: i32 }\n\n        fn main() { FooBar/*caret*/ }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Self::Ba/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Self::Bar/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type completion without Self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Ba/*caret*/);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Self::Bar/*caret*/);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type completion without Self as type argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct O<T>;\n        trait Foo {\n            type Bar;\n            fn foo(bar: O<Ba/*caret*/>);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct O<T>;\n        trait Foo {\n            type Bar;\n            fn foo(bar: O<Self::Bar/*caret*/>);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type completion without Self in impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Self::Bar);\n        }\n        struct Struct;\n        impl Foo for Struct {\n            type Bar = ();\n            fn foo(bar: Ba/*caret*/) { todo!() }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n            fn foo(bar: Self::Bar);\n        }\n        struct Struct;\n        impl Foo for Struct {\n            type Bar = ();\n            fn foo(bar: Self::Bar/*caret*/) { todo!() }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test associated type completion without Self in from parent trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n        }\n        trait Qux : Foo {\n            fn baz() -> Ba/*caret*/;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            type Bar;\n        }\n        trait Qux : Foo {\n            fn baz() -> Self::Bar/*caret*/;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete enum variants 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        fn foo(e: Expr) {\n            use self::Expr::*;\n            match e {\n                Bi/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        fn foo(e: Expr) {\n            use self::Expr::*;\n            match e {\n                BinOp(/*caret*/)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete enum variants 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        fn foo(e: Expr) {\n            use self::Expr::*;\n            match e {\n                Un/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        fn foo(e: Expr) {\n            use self::Expr::*;\n            match e {\n                Unit/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete enum variants after Self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        impl Expr {\n            fn new() -> Self {\n                Self::B/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum Expr { Unit, BinOp(Box<Expr>, Box<Expr>) }\n        impl Expr {\n            fn new() -> Self {\n                Self::BinOp(/*caret*/)\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test should not complete for test functions",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test]\n        fn foobar() {}\n\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fn main() {\n            fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fn main() {\n            foo_bar!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fn main() {\n            fo/*caret*/!()\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fn main() {\n            foo_bar!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foobar1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            macro_rules! foobar1 { () => {} }\n            macro_rules! foobar2 { () => {} }\n            fn test() {\n                foo/*caret*/ba!();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete outer macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fo/*caret*/\n        fn main() {\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        foo_bar!(/*caret*/)\n        fn main() {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro with qualified path",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn bar() {\n            dep_lib_target::fo/*caret*/\n        }\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => () }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() {\n            dep_lib_target::foo_bar!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete outer macro with qualified path 1",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        dep_lib_target::fo/*caret*/\n        fn foo(){}\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => () }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        dep_lib_target::foo_bar!(/*caret*/)\n        fn foo(){}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete outer macro with qualified path 2",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        ::dep_lib_target::fo/*caret*/\n        fn foo(){}\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => () }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        ::dep_lib_target::foo_bar!(/*caret*/)\n        fn foo(){}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete top-level unqualified macro from other module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub macro foo() {}\n        }\n        fo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::inner::foo;\n\n        mod inner {\n            pub macro foo() {}\n        }\n        foo!(/*caret*/)\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete top-level unqualified macro from other module 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            mod mod2 {\n                #[macro_export]\n                macro_rules! foo {\n                    () => {};\n                }\n            }\n            fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            use crate::foo;\n\n            mod mod2 {\n                #[macro_export]\n                macro_rules! foo {\n                    () => {};\n                }\n            }\n            foo!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete top-level unqualified macro from other crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fo/*caret*/\n    //- lib.rs\n        pub macro foo() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use test_package::foo;\n        foo!(/*caret*/)\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete top-level 3-segment macro from other module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub mod mod2 {\n                pub macro foo() {}\n            }\n        }\n        mod1::mod2::fo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            pub mod mod2 {\n                pub macro foo() {}\n            }\n        }\n        mod1::mod2::foo!(/*caret*/)\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no attr proc macro completion inside block",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn macro_attr(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        #[proc_macro_derive(macro_derive)]\n        pub fn macro_derive(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::*;\n        fn main() {\n            macro_/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no attr proc macro completion at top-level",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn macro_attr(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        #[proc_macro_derive(macro_derive)]\n        pub fn macro_derive(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::*;\n        macro_/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete proc macro in use item",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionByFileTree",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "macro_function"
+        },
+        {
+         "kind": "string",
+         "value": "macro_attr"
+        },
+        {
+         "kind": "string",
+         "value": "MacroDerive"
+        },
+        {
+         "kind": "string",
+         "value": "MacroDeriveHidden"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn macro_function(input: TokenStream) -> TokenStream { input }\n        #[proc_macro_attribute]\n        pub fn macro_attr(_attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        #[proc_macro_derive(MacroDerive)]\n        pub fn macro_derive(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n\n        #[doc(hidden)]\n        #[proc_macro_derive(MacroDeriveHidden)]\n        pub fn macro_derive_hidden(_item: TokenStream) -> TokenStream { \"\".parse().unwrap() }\n    //- lib.rs\n        use dep_proc_macro::/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no items completion at top-level",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub mod foo1 {}\n            pub fn foo2() {}\n        }\n        mod foo3 {}\n        fn foo4() {}\n\n        fo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unqualified macro completion at qualified position",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo1 { () => {} }\n        mod mod1 {\n            pub macro foo2() {}\n            pub mod mod2 {}\n        }\n\n        mod1::mod2::fo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no macro completion if absolute path (top-level)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo1 { () => {} }\n        mod mod1 {\n            pub macro foo2() {}\n        }\n\n        ::fo/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no macro completion if absolute path (inside function)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo1 { () => {} }\n        mod mod1 {\n            pub macro foo2() {}\n        }\n\n        fn main() {\n            ::fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro if absolute path in 2015 edition",
+   "annotations": [
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2015"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[macro_export]\n        macro_rules! foo { () => {} }\n        fn main() {\n            ::fo/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro don't suggests as function name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        fn foo/*caret*/() {\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro don't suggests as mod name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo_bar { () => () }\n        mod foo/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro2 unqualified",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n        fn main() {\n            fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        macro foo() {}\n        fn main() {\n            foo!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro2 qualified",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub macro foo() {}\n        }\n        fn main() {\n            inner::fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub macro foo() {}\n        }\n        fn main() {\n            inner::foo!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete macro2 in use statement",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub macro foo() {}\n        }\n\n        use bar::fo/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub macro foo() {}\n        }\n\n        use bar::foo;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete bang proc macro unqualified",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn function_like_as_is(input: TokenStream) -> TokenStream { input }\n    //- lib.rs\n        use dep_proc_macro::*;\n        function_like/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use dep_proc_macro::*;\n        function_like_as_is!(/*caret*/)\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no macro completion in item element definition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "for",
+     "args": [
+      {
+       "kind": "code",
+       "text": "itemKeyword in listOf(\"fn\", \"struct\", \"enum\", \"union\", \"trait\", \"type\", \"impl\")"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            checkNoCompletion(\"\"\"\n                macro_rules! foo_bar { () => () }\n                $itemKeyword Foo f/*caret*/\n            \"\"\")\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test no macro completion in item element definition`() {\n        for (itemKeyword in listOf(\"fn\", \"struct\", \"enum\", \"union\", \"trait\", \"type\", \"impl\")) {\n            checkNoCompletion(\"\"\"\n                macro_rules! foo_bar { () => () }\n                $itemKeyword Foo f/*caret*/\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test no macro completion after path segment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        macro_rules! foo_bar { () => () }\n        fn main() {\n            Foo::f/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no completion for outer macro with qualified path of 3 segments",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        quux::dep_lib_target::fo/*caret*/\n        fn foo(){}\n    //- dep-lib/lib.rs\n        #[macro_export]\n        macro_rules! foo_bar { () => () }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hidden macro completes in the same module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(hidden)]\n        macro_rules! private_macro {}\n\n        fn main() { private_m/*caret*/ }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[doc(hidden)]\n        macro_rules! private_macro {}\n\n        fn main() { private_macro!(/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hidden macro is hidden in other module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc(hidden)]\n        macro_rules! private_macro {}\n\n        mod inner {\n            fn main() { private_m/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hidden macro is hidden in other module multiple doc attributes",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[doc=\"No problems with\"]\n        #[doc(hidden)]\n        #[doc=\"explicit docs\"]\n        macro_rules! private_macro {}\n\n        mod inner {\n            fn main() { private_m/*caret*/ }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test explicit associated type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        type T = Tr<It/*caret*/=u8>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        type T = Tr<Item/*caret*/=u8>;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test possible associated type binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        type T = Tr<It/*caret*/>;\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Tr { type Item; }\n        type T = Tr<Item/*caret*/>;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete crate with double colon in use path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use cra/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use crate::/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete crate with double colon in general path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n            let x = cra/*caret*/\n       }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n       fn main() {\n            let x = crate::/*caret*/\n       }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test private extern crate",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { extern crate std; }\n        pub use foo::st/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no std completion",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate dep_lib_target;\n        pub use dep_lib_target::st/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with identifier escaping (keyword)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn r#else() {}\n        fn main() {\n            els/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn r#else() {}\n        fn main() {\n            r#else()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete with identifier escaping (reserved keyword)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn r#become() {}\n        fn main() {\n            bec/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn r#become() {}\n        fn main() {\n            r#become()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete lifetime",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'aaaaaa>(x:&'a/*caret*/ str) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'aaaaaa>(x:&'aaaaaa/*caret*/ str) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test super completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            fn bar() {\n                self::su/*caret*/\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {\n            fn bar() {\n                self::super::/*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test not super completion after named path segment",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod foo {}\n        fn main() {\n            foo::su/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test self completion with extern crate self without alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate self;\n\n        mod foo {\n            use sel/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        extern crate self;\n\n        mod foo {\n            use self::/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple struct field completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo(i32, i32);\n        fn main() {\n            let foo = Foo(1, 2);\n            foo./*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple field completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let foo = (1, 2);\n            foo./*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion after tuple field expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n        fn main() {\n            let x = (0, S { field: 0 });\n            x.1./*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { field: i32 }\n        fn main() {\n            let x = (0, S { field: 0 });\n            x.1.field/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test const generics completion",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f<const AAA: usize>() { A/*caret*/; }\n        struct S<const AAA: usize>([usize; A/*caret*/]);\n        trait T<const AAA: usize> { const BBB: usize = A/*caret*/; }\n        enum E<const AAA: usize> { V([usize; A/*caret*/]) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn f<const AAA: usize>() { AAA/*caret*/; }\n        struct S<const AAA: usize>([usize; AAA/*caret*/]);\n        trait T<const AAA: usize> { const BBB: usize = AAA/*caret*/; }\n        enum E<const AAA: usize> { V([usize; AAA/*caret*/]) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret navigation in UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            Foo::fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            Foo::foo(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test caret navigation for method with &self parameter in dot syntax call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            Foo.fo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn foo(&self) {}\n        }\n\n        fn main() {\n            Foo.foo()/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete type parameters in let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x: Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x: Frobnicate</*caret*/>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete const parameters in let binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<const N: u32>(u32);\n        fn main() {\n            let x: Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<const N: u32>(u32);\n        fn main() {\n            let x: Frobnicate</*caret*/>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete type parameters in parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn foo(a: Frob/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn foo(a: Frobnicate</*caret*/>) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete type parameters in generic function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn gen<T>(t: T) {}\n        fn foo() {\n            gen::<Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn gen<T>(t: T) {}\n        fn foo() {\n            gen::<Frobnicate</*caret*/>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move cursor if angle brackets already exist",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x: Frob/*caret*/<>\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x: Frobnicate</*caret*/>\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete type arguments in expression context 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x = Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            let x = Frobnicate/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete type arguments in expression context 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            if (Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T>(T);\n        fn main() {\n            if (Frobnicate/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete type arguments in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Frobnicate<T>(T);\n        }\n        use a::Frob/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod a {\n            pub struct Frobnicate<T>(T);\n        }\n        use a::Frobnicate;/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't complete type arguments if all generic parameters have a default 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T = u32, R = i32, const N: u32 = 0, const M: u32 = 1>(T, R);\n        fn main() {\n            let x: Frob/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Frobnicate<T = u32, R = i32, const N: u32 = 0, const M: u32 = 1>(T, R);\n        fn main() {\n            let x: Frobnicate/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete parentheses for Fn trait",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Fn"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &Fn/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &Fn(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete parentheses for FnMut trait",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnMut/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnMut(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete parentheses for FnOnce trait",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnOnce/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnOnce(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test move cursor if parentheses of Fn trait already exist",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnOnce/*caret*/()) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(f: &FnOnce(/*caret*/)) {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert second parenthesis 1",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.DoNotAddOpenParenCompletionChar::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn foo2() {}\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn foo2() {}\n        fn main() {\n            foo()/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "completionChar",
+       "value": {
+        "kind": "char",
+        "value": "("
+       }
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert second parenthesis 2",
+   "annotations": [
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.DoNotAddOpenParenCompletionChar::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "V1"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            V1(i32),\n            V2(i32)\n        }\n        fn main() {\n            E::V/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E {\n            V1(i32),\n            V2(i32)\n        }\n        fn main() {\n            E::V1(/*caret*/)\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "completionChar",
+       "value": {
+        "kind": "char",
+        "value": "("
+       }
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not insert second parenthesis 3",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    },
+    {
+     "name": "CheckTestmarkHit",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Testmarks.DoNotAddOpenParenCompletionChar::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "FnOnce"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FnOnceStruct;\n        fn foo(f: FnOnce/*caret*/) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct FnOnceStruct;\n        fn foo(f: FnOnce(/*caret*/)) {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "completionChar",
+       "value": {
+        "kind": "char",
+        "value": "("
+       }
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion cfg-disabled item 1",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        fn main() {\n            foo::/*caret*/\n        }\n    //- foo.rs\n        pub fn func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test completion cfg-disabled item 2",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        fn main() {\n            foo::/*caret*/\n        }\n    //- foo.rs\n        pub fn func() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        fn main() {\n            foo::func()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants completion when it is expected",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "MyEnum"
+        },
+        {
+         "kind": "string",
+         "value": "MyEnum::A"
+        },
+        {
+         "kind": "string",
+         "value": "MyEnum::B"
+        },
+        {
+         "kind": "string",
+         "value": "MyEnum::C"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum MyEnum { A, B, C }\n        fn foo(e: MyEnum) {}\n        fn main() { foo(My/*caret*/); }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants completion when it is expected 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "MySecondEnum"
+        },
+        {
+         "kind": "string",
+         "value": "MySecondEnum::D"
+        },
+        {
+         "kind": "string",
+         "value": "MySecondEnum::E"
+        },
+        {
+         "kind": "string",
+         "value": "MySecondEnum::F"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum MyEnum { A, B, C }\n        enum MySecondEnum { D, E, F }\n        fn foo(e: MyEnum, e2: MySecondEnum) {}\n        fn main() { foo(MyEnum::A, My/*caret*/); }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variant completion when its type is not expected",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "MySecondEnum::D"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum MyEnum { A, B, C }\n        enum MySecondEnum { D, E, F }\n        fn foo(e: MyEnum, e2: MySecondEnum) {}\n        fn main() { foo(My/*caret*/); }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants completion when it is expected from another module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionByFileTree",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "MyOtherEnum"
+        },
+        {
+         "kind": "string",
+         "value": "MyOtherEnum::A"
+        },
+        {
+         "kind": "string",
+         "value": "MyOtherEnum::B"
+        },
+        {
+         "kind": "string",
+         "value": "MyOtherEnum::C"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        //- anothermod.rs\n        pub enum MyOtherEnum { A(i32), B, C }\n        pub fn foo(e: MyOtherEnum) {}\n\n        //- main.rs\n        mod anothermod;\n        use anothermod::foo;\n\n        fn main() { foo(MyOther/*caret*/) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants completion with escaping enum or variant name if it's rust keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum r#struct { r#type }\n        fn foo(e: r#struct) {}\n        fn main() { foo(stru/*caret*/); }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum r#struct { r#type }\n        fn foo(e: r#struct) {}\n        fn main() { foo(r#struct::r#type/*caret*/); }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants completion with autoimport",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod anothermod {\n            pub enum MyOtherEnum { Variant(i32) }\n            pub fn foo(e: MyOtherEnum) {}\n        }\n        use crate::anothermod::foo;\n        fn main() { foo(MyOther/*caret*/) }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod anothermod {\n            pub enum MyOtherEnum { Variant(i32) }\n            pub fn foo(e: MyOtherEnum) {}\n        }\n        use crate::anothermod::{foo, MyOtherEnum};\n        fn main() { foo(MyOtherEnum::Variant(/*caret*/)) }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in match arm pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E"
+        },
+        {
+         "kind": "string",
+         "value": "E::A"
+        },
+        {
+         "kind": "string",
+         "value": "E::B"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn test(e: E) {\n            match e {\n                /*caret*/\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in if let pattern",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E"
+        },
+        {
+         "kind": "string",
+         "value": "E::A"
+        },
+        {
+         "kind": "string",
+         "value": "E::B"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn test(e: E) {\n            if let /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in pat tuple struct 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E"
+        },
+        {
+         "kind": "string",
+         "value": "E::B"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32), C { f: i32 } }\n        fn test(e: E) {\n            match e {\n                E/*caret*/() => {},\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in pat tuple struct 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E::A"
+        },
+        {
+         "kind": "string",
+         "value": "E::C"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32), C { f: i32 } }\n        fn test(e: E) {\n            match e {\n                E/*caret*/() => {},\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in pat struct 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E"
+        },
+        {
+         "kind": "string",
+         "value": "E::C"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32), C { f: i32 } }\n        fn test(e: E) {\n            match e {\n                E/*caret*/ {} => {},\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test enum with variants in pat struct 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "E::A"
+        },
+        {
+         "kind": "string",
+         "value": "E::B"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32), C { f: i32 } }\n        fn test(e: E) {\n            match e {\n                E/*caret*/ {} => {},\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete non-mod items in vis restriction path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub mod foo {\n                pub(in crate::It/*caret*/) struct S;\n            }\n        }\n        pub struct Item;\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete non-ancestor mods in vis restriction path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub mod foo {\n                pub(in crate::fo/*caret*/) struct S;\n            }\n        }\n        pub mod foo {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete ancestor module in vis restriction path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub mod foo {\n                pub(in crate::b/*caret*/) struct S;\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        pub mod bar {\n            pub mod foo {\n                pub(in crate::bar/*caret*/) struct S;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not complete non-traits in trait impl trait ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct Foo;\n\n        impl /*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete traits in trait impl trait ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        trait Trait {}\n\n        impl /*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete modules in trait impl trait ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        mod foo {}\n\n        impl /*caret*/ for S {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete non-traits in trait impl type ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        trait Trait {}\n\n        impl Trait for /*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete non-traits in impl type ref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        impl /*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete traits in generic bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Trait"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {}\n\n        fn foo<T: /*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete non-traits in generic bound",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Foo"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n\n        fn foo<T: /*caret*/>() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test complete the raw identifier in use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "break"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn r#break() {}\n        }\n\n        fn main() {\n            use self::foo::b/*caret*/\n\n            r#break();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub fn r#break() {}\n        }\n\n        fn main() {\n            use self::foo::r#break;/*caret*/\n\n            r#break();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't suggest labels from blocks",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNotContainsCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "'b2"
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn f() {\n                'b1: loop {\n                    'b2: {\n                        'b3: loop {\n                            continue 'b/*caret*/;\n                        }\n                    }\n                }\n            }\n        "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    },
+    {
+     "callee": "checkContainsCompletion",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "'b1"
+        },
+        {
+         "kind": "string",
+         "value": "'b3"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n            fn f() {\n                'b1: loop {\n                    'b2: {\n                        'b3: loop {\n                            continue 'b/*caret*/;\n                        }\n                    }\n                }\n            }\n        "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn main 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionPrefixes",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn main() {"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        /*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn main 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionPrefixes",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn main() {"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        f/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn main 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkContainsCompletionPrefixes",
+     "args": [
+      {
+       "kind": "call",
+       "callee": "listOf",
+       "args": [
+        {
+         "kind": "string",
+         "value": "fn main() {"
+        }
+       ]
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn main 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn /*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fn main 5",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doFirstCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn m/*caret*/\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            /*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main inside impl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        impl Foo {\n            fn ma/*caret*/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main inside library crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        fn ma/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main if already have fn main",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {}\n        fn ma/*caret*/\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main inside other function 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn /*caret*/func() {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main inside other function 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func()/*caret*/ {}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no fn main inside other function 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkNoCompletion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn func() /*caret*/{}\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match completion 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn main() {\n            let x = E::A;\n            mat/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B }\n        fn main() {\n            let x = E::A;\n            match x {\n                E::A => {/*caret*/}\n                E::B => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match completion 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32) }\n        fn main() {\n            let x = E::A;\n            mat/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x\ty\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32) }\n        fn main() {\n            let x = E::A;\n            match x {\n                E::A => {/*caret*/}\n                E::B(y) => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test match completion 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionWithLiveTemplate",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32) }\n        fn main() {\n            let x = E::A;\n            let a = mat/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "x\ty\t"
+      },
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32) }\n        fn main() {\n            let x = E::A;\n            let a = match x {\n                E::A => {/*caret*/}\n                E::B(y) => {}\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

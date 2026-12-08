@@ -1,0 +1,406 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/CreateStructFieldFromConstructorFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "CreateStructFieldFromConstructorFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsExpressionAnnotator::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "SkipTestWrapping"
+  }
+ ],
+ "methods": [
+  {
+   "name": "test basic",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32) -> S {\n                S {\n                    foo, <error descr=\"No such field\">bar/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String,\n            bar: i32,\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32) -> S {\n                S {\n                    foo, bar/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test basic 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32, baz: i64) -> S {\n                S {\n                    foo, <error descr=\"No such field\">bar</error>, <error descr=\"No such field\">baz/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String,\n            baz: i64,\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32, baz: i64) -> S {\n                S {\n                    foo, bar, baz/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test basic 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String,\n            baz: i64\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32, baz: i64) -> S {\n                S {\n                    foo, <error descr=\"No such field\">bar/*caret*/</error>, baz\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: String,\n            baz: i64,\n            bar: i32,\n        }\n\n        impl S {\n            fn new(foo: String, bar: i32, baz: i64) -> S {\n                S {\n                    foo, bar/*caret*/, baz\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct referenced via Self",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByTextWithoutHighlighting",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {}\n        impl Foo {\n            fn new() -> Foo {\n                Self {\n                    /*caret*/field: 0,\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Foo {\n            field: i32,\n        }\n        impl Foo {\n            fn new() -> Foo {\n                Self {\n                    /*caret*/field: 0,\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn new(foo: i32) -> S {\n                S {\n                    <error descr=\"No such field\">foo/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: i32,\n        }\n\n        impl S {\n            fn new(foo: i32) -> S {\n                S {\n                    foo/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test empty block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n        }\n\n        impl S {\n            fn new(foo: i32) -> S {\n                S {\n                    <error descr=\"No such field\">foo/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: i32,\n        }\n\n        impl S {\n            fn new(foo: i32) -> S {\n                S {\n                    foo/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        impl S {\n            fn new() -> S {\n                let foo: i32 = 42;\n                S { <error descr=\"No such field\">foo/*caret*/</error> }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: i32,\n        }\n\n        impl S {\n            fn new() -> S {\n                let foo: i32 = 42;\n                S { foo/*caret*/ }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test filed has expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {}\n\n        impl S {\n            fn new(bar: i32) -> S {\n                S { <error descr=\"No such field\">foo/*caret*/</error>: bar }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            foo: i32,\n        }\n\n        impl S {\n            fn new(bar: i32) -> S {\n                S { foo/*caret*/: bar }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {\n            }\n        }\n\n        impl foo::S {\n            fn new(foo: i32) -> foo::S {\n                foo::S {\n                    <error descr=\"No such field\">foo/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {\n                pub foo: i32,\n            }\n        }\n\n        impl foo::S {\n            fn new(foo: i32) -> foo::S {\n                foo::S {\n                    foo/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pub2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S;\n        }\n\n        impl foo::S {\n            fn new(foo: i32) -> foo::S {\n                foo::S {\n                    <error descr=\"No such field\">foo/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct S {\n                pub foo: i32,\n            }\n        }\n\n        impl foo::S {\n            fn new(foo: i32) -> foo::S {\n                foo::S {\n                    foo/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        impl S {\n            fn new((x, y): (i32, i64)) -> S {\n                S {\n                    <error descr=\"No such field\">x/*caret*/</error>\n                }\n            }\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            x: i32,\n        }\n\n        impl S {\n            fn new((x, y): (i32, i64)) -> S {\n                S {\n                    x/*caret*/\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type arguments",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n\n        struct A<'a>(&'a str);\n\n        impl S {\n            fn new<'a>(foo: A<'a>) -> S {\n                S { <error descr=\"No such field\">foo/*caret*/</error> }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S(i32);\n\n        fn main() {\n            let foo: i32 = 0;\n            <error descr=\"Some fields are missing\">S</error> { <error descr=\"No such field\">foo/*caret*/</error> };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct St {}\n        trait Tr {}\n\n        impl St {\n            fn new<T>(x: T, t: impl Tr, z: &str) -> St {\n                St { <error descr=\"No such field\">x/*caret*/</error> }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable type 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct St {}\n        trait Tr {}\n\n        impl St {\n            fn new<T>(x: T, t: impl Tr, z: &str) -> St {\n                St { <error descr=\"No such field\">t/*caret*/</error> }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unavailable type 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Create field"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct St {}\n        trait Tr {}\n\n        impl St {\n            fn new<T>(x: T, t: impl Tr, z: &str) -> St {\n                St { <error descr=\"No such field\">z/*caret*/</error> }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

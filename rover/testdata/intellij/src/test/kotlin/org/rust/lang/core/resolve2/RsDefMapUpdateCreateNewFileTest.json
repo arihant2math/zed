@@ -1,0 +1,89 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/RsDefMapUpdateCreateNewFileTest.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "RsDefMapUpdateCreateNewFileTest",
+ "kind": "class",
+ "base_classes": [
+  "RsDefMapUpdateTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test create file for mod decl",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod foo;\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateCreateNewFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create file for include! macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        include!(\"foo.rs\");\n    "
+      }
+     ],
+     "defined_in": "RsDefMapUpdateCreateNewFileTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test create non relevant file",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "foo.rs"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        fn main() {}\n    "
+      },
+      {
+       "kind": "named",
+       "name": "shouldChange",
+       "value": {
+        "kind": "literal",
+        "value": false
+       }
+      }
+     ],
+     "defined_in": "RsDefMapUpdateCreateNewFileTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun createFile(parent: PsiDirectory, fileToCreate: String): () -> Unit = {\n        runWriteAction {\n            parent.createFile(fileToCreate)\n        }\n    }",
+  "private fun doTest(\n        fileToCreate: String,\n        @Language(\"Rust\") before: String,\n        shouldChange: Boolean = true\n    ) {\n        val testProject = fileTreeFromText(before).create()\n        val root = testProject.root.toPsiDirectory(myFixture.project)!!\n        doTest(createFile(root, fileToCreate), shouldChange)\n    }"
+ ]
+}

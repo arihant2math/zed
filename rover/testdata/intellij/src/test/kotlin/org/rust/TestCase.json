@@ -1,0 +1,22 @@
+{
+ "file": "src/test/kotlin/org/rust/TestCase.kt",
+ "package": "org.rust",
+ "class": "TestCase",
+ "kind": "interface",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun getTestDataPath(): String",
+  "fun getTestName(lowercaseFirstLetter: Boolean): String",
+  "@JvmStatic\n        fun camelOrWordsToSnake(name: String): String {\n            if (' ' in name) return name.trim().replace(\" \", \"_\")\n\n            return name.split(\"(?=[A-Z])\".toRegex()).joinToString(\"_\", transform = String::lowercase)\n        }"
+ ],
+ "properties": [
+  "val testFileExtension: String",
+  "const val testResourcesPath = \"src/test/resources\""
+ ],
+ "top_level": [
+  "fun TestCase.pathToSourceTestFile(): Path =\n    Paths.get(\"${TestCase.testResourcesPath}/${getTestDataPath()}/${getTestName(true)}.$testFileExtension\")",
+  "fun TestCase.pathToGoldTestFile(): Path =\n    Paths.get(\"${TestCase.testResourcesPath}/${getTestDataPath()}/${getTestName(true)}.txt\")"
+ ]
+}

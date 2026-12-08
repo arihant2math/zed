@@ -1,0 +1,91 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve2/RsDefMapMacroIndexConsistencyTest.kt",
+ "package": "org.rust.lang.core.resolve2",
+ "class": "RsDefMapMacroIndexConsistencyTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  },
+  {
+   "name": "WithExperimentalFeatures",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "EVALUATE_BUILD_SCRIPTS"
+    },
+    {
+     "kind": "symbol",
+     "name": "PROC_MACROS"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        macro_rules! macro0 { () => {} }\n        macro0!();\n        macro_rules! macro1 { () => {} }\n        mod mod1 {}\n        macro_rules! macro2 { () => {} }\n        mod mod2;\n        macro_rules! macro3 { () => {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [0, 1] macro macro0\n        [0, 2] macro0!()\n        [0, 3] macro macro1\n        [0, 4] mod mod1\n        [0, 5] macro macro2\n        [0, 6] mod mod2\n        [0, 7] macro macro3\n    "
+      }
+     ],
+     "defined_in": "RsDefMapMacroIndexConsistencyTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc macros",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use test_proc_macros::*;\n\n        macro_rules! macro0 { () => {} }\n        #[attr_as_is]\n        fn func() {}\n        macro_rules! macro1 { () => {} }\n        #[derive(DeriveMacroFooThatExpandsToStructFoo, DeriveMacroFooInvocation)]\n        // macro_rules! foo { () => { struct Foo; } }\n        // foo!()\n        struct Struct;\n        macro_rules! macro2 { () => {} }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        [1, 1] macro macro0\n        [1, 2] #[attr_as_is]\n        [1, 2, 0] fn func\n        [1, 3] macro macro1\n        [1, 4] struct Struct\n        [1, 4, 0] #[derive(DeriveMacroFooThatExpandsToStructFoo)]\n        [1, 4, 0, 0] macro foo\n        [1, 4, 1] #[derive(DeriveMacroFooInvocation)]\n        [1, 4, 1, 0] foo!()\n        [1, 4, 1, 0, 0] struct Foo\n        [1, 5] macro macro2\n    "
+      }
+     ],
+     "defined_in": "RsDefMapMacroIndexConsistencyTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "fun doTest(@Language(\"Rust\") code: String, itemIndices: String) {\n        InlineFile(code)\n        val crateRoot = myFixture.findFileInTempDir(\"main.rs\").toPsiFile(myFixture.project) as RsFile\n        val info = getModInfo(crateRoot) as RsModInfo\n\n        val expandedItems = mutableListOf<RsElement>()\n        crateRoot.processExpandedItemsInternal(withMacroCalls = true) { item ->\n            expandedItems += item\n            false\n        }\n\n        val macroIndicesDuringResolve = expandedItems\n            .asSequence()\n            .filter {\n                it is RsNamedElement && it is RsItemElement || it is RsMacro || it is RsMacroCall || it is RsMetaItem\n            }\n            .map {\n                val name = when (it) {\n                    is RsItemElement -> \"${it.itemDefKeyword.text} ${it.name!!}\"\n                    is RsMacro -> \"macro ${it.name!!}\"\n                    is RsMacroCall -> \"${it.path.text}!()\"\n                    is RsMetaItem -> if (RsProcMacroPsiUtil.canBeCustomDerive(it)) {\n                        \"#[derive(${it.path!!.text})]\"\n                    } else {\n                        \"#[${it.path!!.text}]\"\n                    }\n                    else -> error(\"impossible\")\n                }\n                val index = info.getMacroIndex(it, info.crate)!!\n                index to name\n            }\n            .withPrevious()\n            .filter { (i, prev) -> prev == null || !MacroIndex.equals(i.first, prev.first) }\n            .map { it.first }\n            .toList()\n        val macroIndicesDuringBuild = info.defMap.root.legacyMacros.values\n            .map { it.single() }\n            .filterIsInstance<DeclMacroDefInfo>()\n            .sortedBy { it.macroIndex }\n            .map { it.macroIndex to \"macro ${it.path.name}\" }\n\n        fun List<Pair<MacroIndex, String>>.indicesToString(): String =\n            joinToString(\"\\n\") { (index, name) -> \"$index $name\" }\n\n        val expectedItemIndices = itemIndices.trimIndent()\n        val expectedLegacyMacrosIndices = expectedItemIndices\n            .lineSequence()\n            .filter {\n                it.contains(\"] macro \")\n            }\n            .joinToString(separator = \"\\n\")\n\n        assertEquals(expectedItemIndices, macroIndicesDuringResolve.indicesToString())\n        assertEquals(expectedLegacyMacrosIndices, macroIndicesDuringBuild.indicesToString())\n    }"
+ ]
+}

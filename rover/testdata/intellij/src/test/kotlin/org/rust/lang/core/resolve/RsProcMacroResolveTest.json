@@ -1,0 +1,875 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/resolve/RsProcMacroResolveTest.kt",
+ "package": "org.rust.lang.core.resolve",
+ "class": "RsProcMacroResolveTest",
+ "kind": "class",
+ "base_classes": [
+  "RsResolveTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "ProjectDescriptor",
+   "args": [
+    {
+     "kind": "symbol",
+     "name": "WithDependencyRustProjectDescriptor::class"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test resolve bang proc definition in macro crate itself",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro_1(item: TokenStream) -> TokenStream { item }\n\n            #[proc_macro]\n            pub fn example_proc_macro_2(item: TokenStream) -> TokenStream { example_proc_macro_1(item) }\n                                                                            //^ dep-proc-macro/lib.rs\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve bang proc definition in macro crate itself`() = expect<IllegalStateException> {\n        stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro_1(item: TokenStream) -> TokenStream { item }\n\n            #[proc_macro]\n            pub fn example_proc_macro_2(item: TokenStream) -> TokenStream { example_proc_macro_1(item) }\n                                                                            //^ dep-proc-macro/lib.rs\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test resolve bang proc definition in macro in macro crate itself from mod",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro_1(item: TokenStream) -> TokenStream { item }\n\n            mod foo {\n                use super::example_proc_macro_1;\n                pub fn proc_macro_user(item: TokenStream) -> TokenStream { example_proc_macro_1(item) }\n            }                                                                //^ dep-proc-macro/lib.rs\n        \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve bang proc definition in macro in macro crate itself from mod`() = expect<IllegalStateException> {\n        stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro_1(item: TokenStream) -> TokenStream { item }\n\n            mod foo {\n                use super::example_proc_macro_1;\n                pub fn proc_macro_user(item: TokenStream) -> TokenStream { example_proc_macro_1(item) }\n            }                                                                //^ dep-proc-macro/lib.rs\n        \"\"\")\n    }"
+  },
+  {
+   "name": "test resolve use item inside proc macro crate",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        mod foo { pub fn bar() {} }\n        use foo::bar;\n                //^ dep-proc-macro/lib.rs\n\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro from use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::example_proc_macro;\n                            //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test proc macro crate cannot export anything but proc macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        pub fn unseen_function() {}\n    //- lib.rs\n        use dep_proc_macro::unseen_function;\n                                //^ unresolved\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro from macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::example_proc_macro;\n        example_proc_macro!();\n        //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro from macro call (other item with same name)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        mod example_proc_macro {}\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        #[macro_use]\n        extern crate dep_proc_macro;\n        example_proc_macro!();\n        //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attr proc macro in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::example_proc_macro;\n                          //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attr proc macro from macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::example_proc_macro;\n\n        #[example_proc_macro]\n              //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attr proc macro from macro call under cfg_attr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::example_proc_macro;\n\n        #[cfg_attr(unix, example_proc_macro)]\n                        //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attr proc macro from macro call with full path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[dep_proc_macro::example_proc_macro]\n                                //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr proc macro is not resolved to a declarative macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            use dep_proc_macro::example_proc_macro;\n\n            macro_rules! example_proc_macro {\n                () => {};\n            }\n\n            #[example_proc_macro]\n               //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro in use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::ProcMacroName;\n                          //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from derive attribute",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        use dep_proc_macro::ProcMacroName;\n        #[derive(ProcMacroName)]\n                  //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from derive attribute with full path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        #[derive(dep_proc_macro::ProcMacroName)]\n                  //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from derive attribute with full path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n    //- lib.rs\n        #[derive(dep_proc_macro::ProcMacroName)]\n                                //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro reexported from lib to main from use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::example_proc_macro;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::example_proc_macro;\n                            //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro reexported from lib to main from macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::example_proc_macro;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::example_proc_macro;\n\n        example_proc_macro!();\n                    //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro reexported from lib to main from use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::ProcMacroName;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::ProcMacroName;\n                         //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro reexported from lib to main from macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::ProcMacroName;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_derive(ProcMacroName)]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::ProcMacroName;\n\n        #[derive(ProcMacroName)]\n                 //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attribute proc macro reexported from lib to main from use item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::example_proc_macro;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::example_proc_macro;\n                             //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attribute proc macro reexported from lib to main from macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- lib.rs\n        extern crate dep_proc_macro;\n        pub use dep_proc_macro::example_proc_macro;\n\n    //- dep-proc-macro/lib.rs\n        #[proc_macro_attribute]\n        pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n\n    //- main.rs\n        use test_package::example_proc_macro;\n\n        #[example_proc_macro]\n                 //^ dep-proc-macro/lib.rs\n        struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive by qualified path with re-export 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            pub use dep_proc_macro::ProcMacroName as ProcMacroNameRenamed;\n        //- main.rs\n            #[derive(test_package::ProcMacroNameRenamed)]\n                                  //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive by qualified path with re-export 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            pub mod foo {\n                pub use dep_proc_macro::ProcMacroName as ProcMacroNameRenamed;\n            }\n        //- main.rs\n            #[derive(test_package::foo::ProcMacroNameRenamed)]\n                                       //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attribute macro by qualified path with re-export 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            pub use dep_proc_macro::example_proc_macro as example_proc_macro_renamed;\n        //- main.rs\n            #[test_package::example_proc_macro_renamed]\n                          //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attribute macro by qualified path with re-export 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            pub mod foo {\n                pub use dep_proc_macro::example_proc_macro as example_proc_macro_renamed;\n            }\n        //- main.rs\n            #[test_package::foo::example_proc_macro_renamed]\n                               //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro from macro call through macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            example_proc_macro!();\n              //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro from macro call through macro_use with rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            use example_proc_macro as example_proc_macro_alias;\n\n            example_proc_macro_alias!();\n              //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro through macro_use to the last extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-proc-macro-2/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n            #[macro_use]\n            extern crate dep_proc_macro_2;\n\n            example_proc_macro!();\n              //^ dep-proc-macro-2/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro through macro_use to the last extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-proc-macro-2/lib.rs\n            #[proc_macro]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro_2;\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            example_proc_macro!();\n              //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro through macro_use to the last extern crate 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-lib/lib.rs\n            #[macro_export]\n            macro_rules! example_macro { () => {}; }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n            #[macro_use]\n            extern crate dep_lib_target;\n\n            example_macro!();\n              //^ dep-lib/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve bang proc macro through macro_use to the last extern crate 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "IllegalStateException"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n    stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-lib/lib.rs\n            #[macro_export]\n            macro_rules! example_macro { () => {}; }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_lib_target;\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            example_macro!();\n              //^ dep-proc-macro/lib.rs\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test resolve bang proc macro through macro_use to the last extern crate 4`() = expect<IllegalStateException> {\n    stubOnlyResolve(\"\"\"\n        //- dep-proc-macro/lib.rs\n            #[proc_macro]\n            pub fn example_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-lib/lib.rs\n            #[macro_export]\n            macro_rules! example_macro { () => {}; }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_lib_target;\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            example_macro!();\n              //^ dep-proc-macro/lib.rs\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test resolve attr proc macro from macro call through macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[example_proc_macro]\n              //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr proc macro is not resolved to decl macro through macro_use 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            macro_rules! example_proc_macro { () => {}; }\n\n            #[example_proc_macro]\n              //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attr proc macro is not resolved to decl macro through macro_use 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[macro_use]\n            mod foo {\n                macro_rules! example_proc_macro { () => {}; }\n            }\n\n            #[example_proc_macro]\n              //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve attr proc macro from macro call through macro_use with rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_attribute]\n            pub fn example_proc_macro(attr: TokenStream, item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            use example_proc_macro as example_proc_macro_alias;\n\n            #[example_proc_macro_alias]\n              //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from macro call through macro_use",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive proc macro is not resolved to decl macro through macro_use 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[allow(non_snake_case)]\n            macro_rules! ProcMacroName { () => {}; }\n\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test custom derive proc macro is not resolved to decl macro through macro_use 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[macro_use]\n            mod foo {\n                #[allow(non_snake_case)]\n                macro_rules! ProcMacroName { () => {}; }\n            }\n\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive proc macro from macro call through macro_use with rename",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            use ProcMacroName as ProcMacroNameAlias;\n\n            #[derive(ProcMacroNameAlias)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive through macro_use to the last extern crate 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-proc-macro-2/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro;\n            #[macro_use]\n            extern crate dep_proc_macro_2;\n\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro-2/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive through macro_use to the last extern crate 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-proc-macro-2/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[macro_use]\n            extern crate dep_proc_macro_2;\n            #[macro_use]\n            extern crate dep_proc_macro;\n\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test resolve custom derive through macro_use to the last extern crate 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        //- dep-proc-macro/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- dep-proc-macro-2/lib.rs\n            #[proc_macro_derive(ProcMacroName)]\n            pub fn example_proc_macro(item: TokenStream) -> TokenStream { item }\n        //- lib.rs\n            #[derive(ProcMacroName)]\n                    //^ dep-proc-macro/lib.rs\n            struct S;\n\n            #[macro_use]\n            extern crate dep_proc_macro_2;\n            #[macro_use]\n            extern crate dep_proc_macro;\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded not a macro is resolved",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_proc_macros::attr_hardcoded_not_a_macro;\n\n        #[attr_hardcoded_not_a_macro]\n          //^ ...test-proc-macros/src/lib.rs\n        fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hardcoded not a macro on proc macro definition",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        #[test_proc_macros::attr_hardcoded_not_a_macro]\n        #[proc_macro]\n        pub fn example_proc_macro(input: TokenStream) -> TokenStream {\n            input\n        }\n    //- lib.rs\n        fn main() {\n            dep_proc_macro::example_proc_macro!();\n        }                 //^ dep-proc-macro/lib.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test glob import item with identity proc macro",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "stubOnlyResolve",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        mod inner {\n            #[test_proc_macros::attr_hardcoded_not_a_macro]\n            pub fn func() {}\n        }        //X\n        use inner::*;\n\n        fn main() {\n            func();\n        } //^ main.rs\n    "
+      }
+     ],
+     "defined_in": "RsResolveTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

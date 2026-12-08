@@ -1,0 +1,105 @@
+{
+ "file": "src/test/kotlin/org/rust/toml/completion/RsCfgFeatureCompletionProviderTest.kt",
+ "package": "org.rust.toml.completion",
+ "class": "RsCfgFeatureCompletionProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple in literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"/*caret*/\")]\n            fn foo() {}\n        \"\"\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgFeatureCompletionProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple in literal`() = doSingleCompletionByFileTree({\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = \"/*caret*/\")]\n            fn foo() {}\n        \"\"\")\n    }, \"\"\"\n        #[cfg(feature = \"foo\")]\n        fn foo() {}\n    \"\"\")"
+  },
+  {
+   "name": "test simple without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = /*caret*/)]\n            fn foo() {}\n        \"\"\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(feature = \"foo\")]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgFeatureCompletionProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test simple without literal`() = doSingleCompletionByFileTree({\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(feature = /*caret*/)]\n            fn foo() {}\n        \"\"\")\n    }, \"\"\"\n        #[cfg(feature = \"foo\")]\n        fn foo() {}\n    \"\"\")"
+  },
+  {
+   "name": "test complex in literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n            bar = []\n            qux = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(any(feature = \"foo\", feature = \"b/*caret*/\", feature = \"qux\"))]\n            fn foo() {}\n        \"\"\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(feature = \"foo\", feature = \"bar\", feature = \"qux\"))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgFeatureCompletionProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complex in literal`() = doSingleCompletionByFileTree({\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n            bar = []\n            qux = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(any(feature = \"foo\", feature = \"b/*caret*/\", feature = \"qux\"))]\n            fn foo() {}\n        \"\"\")\n    }, \"\"\"\n        #[cfg(any(feature = \"foo\", feature = \"bar\", feature = \"qux\"))]\n        fn foo() {}\n    \"\"\")"
+  },
+  {
+   "name": "test complex without literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n            bar = []\n            qux = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(any(feature = \"foo\", feature = b/*caret*/, feature = \"qux\"))]\n            fn foo() {}\n        \"\"\")\n    }"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(any(feature = \"foo\", feature = \"bar\", feature = \"qux\"))]\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsCfgFeatureCompletionProviderTest"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test complex without literal`() = doSingleCompletionByFileTree({\n        toml(\"Cargo.toml\", \"\"\"\n            [features]\n            foo = []\n            bar = []\n            qux = []\n        \"\"\")\n        rust(\"main.rs\", \"\"\"\n            #[cfg(any(feature = \"foo\", feature = b/*caret*/, feature = \"qux\"))]\n            fn foo() {}\n        \"\"\")\n    }, \"\"\"\n        #[cfg(any(feature = \"foo\", feature = \"bar\", feature = \"qux\"))]\n        fn foo() {}\n    \"\"\")"
+  }
+ ],
+ "helpers": [
+  "private fun doSingleCompletionByFileTree(builder: FileTreeBuilder.() -> Unit, @Language(\"Rust\") after: String) {\n        completionFixture.doSingleCompletionByFileTree(fileTree(builder), after, forbidAstLoading = false)\n    }"
+ ]
+}

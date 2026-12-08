@@ -1,0 +1,816 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/RsUnresolvedReferenceInspectionTest.kt",
+ "package": "org.rust.ide.inspections",
+ "class": "RsUnresolvedReferenceInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnresolvedReferenceInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test unresolved reference with quick fix",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub struct Foo;\n        }\n\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo</error>;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved references without quick fix 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo</error>;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved references without quick fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = <error descr=\"Unresolved reference: `Foo`\">Foo</error>;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved references without quick fix 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {}\n        fn main() {\n            let x = Foo::bar;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test reference with multiple resolve",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[cfg(unix)]\n        fn foo() {}\n        #[cfg(windows)]\n        fn foo() {}\n\n        fn main() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight generic params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo_bar {\n            pub struct Foo<T>(T);\n            pub struct Bar<T>(T);\n        }\n\n        fn foo<T>() -> <error descr=\"Unresolved reference: `Foo`\">Foo</error><<error descr=\"Unresolved reference: `Bar`\">Bar</error><T>> {\n\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved method reference",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            impl<T> Foo for T {\n                fn foo(&self) {}\n            }\n        }\n\n        fn main() {\n            let x = 123.<error descr=\"Unresolved reference: `foo`\">foo</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved method references without quick fix 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 123.foo();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": true
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved method references without quick fix 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 123.<error descr=\"Unresolved reference: `foo`\">foo</error>();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight method reference with local import",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Foo {\n                fn foo(&self);\n            }\n\n            impl<T> Foo for T {\n                fn foo(&self) {}\n            }\n        }\n\n        fn main() {\n            use foo::Foo;\n            123.foo();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test wrong namespace",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::Foo;\n\n        mod foo {\n            pub struct Foo {}\n        }\n\n        fn main() {\n            /*error descr=\"Unresolved reference: `Foo`\"*/Foo/*error**/\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not highlight unresolved method of trait bound if multiple defs (invalid code)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Trait {\n                fn foo(&self) {}\n                fn foo(&self) {}\n            }\n        }\n        fn bar<T: foo::Trait>(t: T) {\n            t.foo(&t); // no error here\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for 'Self' type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo { fn foo() -> Self {} }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved reference for module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use <error descr=\"Unresolved reference: `foo`\">foo</error>::bar::Foo;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved reference for nested module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { }\n        use foo::<error descr=\"Unresolved reference: `bar`\">bar</error>::Foo;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved reference for struct in nested module 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub mod bar { }\n        }\n        use foo::bar::<error descr=\"Unresolved reference: `Foo`\">Foo</error>;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved reference for struct in nested module 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { }\n        use foo::<error descr=\"Unresolved reference: `bar`\">bar</error>::{qux, boo};\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved reference for function in nested module",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo { }\n        fn main() {\n            foo::<error descr=\"Unresolved reference: `bar`\">bar</error>::Qux::foobar();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for UFCS with trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Bar {\n                fn baz(&self) {}\n            }\n        }\n        struct S;\n        use foo::Bar;\n        impl Bar for S {}\n        fn main() {\n            Bar::baz(&S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for UFCS with qualified trait",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait Bar {\n                fn baz(&self) {}\n            }\n        }\n        struct S;\n        impl foo::Bar for S {}\n        fn main() {\n            foo::Bar::baz(&S)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for a path after incomplete path 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use <error descr=\"Unresolved reference: `foo`\">foo</error>::<error descr=\"identifier expected, got '::'\">:</error>:bar;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for a path after incomplete path 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {}\n        use foo::<error descr=\"identifier expected, got '::'\">:</error>:bar;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unknown crate E0463",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    },
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate alloc;\n\n        extern crate <error descr=\"Can't find crate for `litarvan` [E0463]\">litarvan</error>;\n\n        #[cfg(intellij_rust)]\n        extern crate <error descr=\"Can't find crate for `unknown_crate1` [E0463]\">unknown_crate1</error>;\n        #[cfg(not(intellij_rust))]\n        extern crate unknown_crate2;\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test 2021 edition prelude",
+   "annotations": [
+    {
+     "name": "MinRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0-nightly"
+      }
+     ]
+    },
+    {
+     "name": "MockEdition",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "Edition.EDITION_2021"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            char::try_from(0u32);\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for built-in attributes",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[!forbid()]\n\n        #[allow(foo)]\n        #[rustfmt::skip]\n        #[clippy::foo]\n        #[doc = \"docs\"]\n        #[cfg_attr(all(unix, unix), allow(foo::bar))]\n        fn foo() { }\n\n        #[derive(Clone, Copy)]\n        struct S;\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute macro",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        use proc_macro::TokenStream;\n\n        #[proc_macro_attribute]\n        pub fn foobar(attr: TokenStream, item: TokenStream) -> TokenStream {\n            item\n        }\n    //- main.rs\n        use dep_proc_macro::foobar;/*caret*/\n\n        #[dep_proc_macro::foobar]\n        fn foo() { }\n\n        #[foobar]\n        fn bar() { }\n\n        #[dep_proc_macro::<error descr=\"Unresolved reference: `unresolved`\">unresolved</error>]\n        fn baz() { }\n\n        #[<error descr=\"Unresolved reference: `unresolved`\">unresolved</error>]\n        fn qux() { }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no errors in cfg-disabled file",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        #[cfg(not(intellij_rust))]\n        struct MyStruct;\n    //- foo.rs\n        use crate::MyStruct;\n        macro_rules! foo {() => {};}\n        foo!();/*caret*/\n        fn foo(a: MyStruct) {}\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test there are errors in a file that both cfg-enabled and cfg-disabled",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[cfg(not(intellij_rust))]\n        mod foo;\n        #[cfg(intellij_rust)]\n        mod foo;\n    //- foo.rs\n        use crate::<error descr=\"Unresolved reference: `MyStruct`\">MyStruct</error>;\n        fn foo(a: <error descr=\"Unresolved reference: `MyStruct`\">MyStruct</error>) {}/*caret*/\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference if path qualifier is multiresolved",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            fn foo() {}\n        }\n        mod foo {\n            fn bar() {}\n        }\n        fn main () {\n            foo::bar();\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no errors in cfg-test mod when there are cyclic dev-dependencies in the package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- cyclic-dep-lib-dev-dep/lib.rs\n        pub fn foo() {}\n    //- dep-lib-with-cyclic-dep/lib.rs\n        #[cfg(test)]\n        mod tests {\n            use cyclic_dep_lib_dev_dep::foo;/*caret*/\n            use cyclic_dep_lib_dev_dep::bar;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no errors in test fn when there are cyclic dev-dependencies in the package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- cyclic-dep-lib-dev-dep/lib.rs\n        pub fn foo() {}\n    //- dep-lib-with-cyclic-dep/lib.rs\n        #[test]\n        fn test() {\n            use cyclic_dep_lib_dev_dep::foo;/*caret*/\n            use cyclic_dep_lib_dev_dep::bar;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test there are in cfg-test mod when there aren't cyclic dev-dependencies in the package",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- trans-lib/lib.rs\n        pub fn foo() {}\n    //- dep-lib/lib.rs\n        #[cfg(test)]\n        mod tests {\n            use trans_lib::foo;/*caret*/\n            use trans_lib::<error descr=\"Unresolved reference: `bar`\">bar</error>;\n        }\n    "
+      },
+      {
+       "kind": "literal",
+       "value": false
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no unresolved reference for explicit type-qualified associated member path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        mod module {\n            pub trait Trait { fn convert(self); }\n            impl Trait for super::S { fn convert(self) {} }\n        }\n        fn main() {\n            <S as module::Trait>::convert(S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsUnresolvedReferenceInspectionTest"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun checkByText(@Language(\"Rust\") text: String, ignoreWithoutQuickFix: Boolean) {\n        withIgnoreWithoutQuickFix(ignoreWithoutQuickFix) { checkByText(text) }\n    }",
+  "private fun checkByFileTree(@Language(\"Rust\") text: String, ignoreWithoutQuickFix: Boolean) {\n        withIgnoreWithoutQuickFix(ignoreWithoutQuickFix) { checkByFileTree(text) }\n    }",
+  "private fun withIgnoreWithoutQuickFix(ignoreWithoutQuickFix: Boolean, check: () -> Unit) {\n        val inspection = inspection as RsUnresolvedReferenceInspection\n        val defaultValue = inspection.ignoreWithoutQuickFix\n        try {\n            inspection.ignoreWithoutQuickFix = ignoreWithoutQuickFix\n            check()\n        } finally {\n            inspection.ignoreWithoutQuickFix = defaultValue\n        }\n    }"
+ ]
+}

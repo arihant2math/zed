@@ -1,0 +1,116 @@
+{
+ "file": "src/test/kotlin/org/rustSlowTests/RsUnusedImportWithToolchainInspectionTest.kt",
+ "package": "org.rustSlowTests",
+ "class": "RsUnusedImportWithToolchainInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsWithToolchainInspectionTestBase",
+  "RsWithToolchainAnnotationTestBase",
+  "RsWithToolchainTestBase",
+  "CodeInsightFixtureTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsUnusedImportInspection::class"
+  }
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test unused imports, usages in serde attribute (current mod)",
+   "annotations": [
+    {
+     "name": "ExpandMacros",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionScope.WORKSPACE"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            serde = { version = \"1.0\", features = [\"derive\"] }\n            serde_json = \"1.0\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                mod inner {/*caret*/\n                    pub fn func() -> i32 { 1 }\n                }\n                use inner::func;\n\n                #[derive(serde::Deserialize)]\n                struct Foo {\n                    #[serde(default = \"func\")]\n                    field: i32,\n                }\n            \"\"\")\n        }\n    }"
+      }
+     ],
+     "defined_in": "RsWithToolchainAnnotationTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ExpandMacros(MacroExpansionScope.WORKSPACE)\n    @WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS, PROC_MACROS)\n    fun `test unused imports, usages in serde attribute (current mod)`() = check {\n        toml(\"Cargo.toml\", \"\"\"\n            [package]\n            name = \"hello\"\n            version = \"0.1.0\"\n            authors = []\n            edition = \"2018\"\n\n            [dependencies]\n            serde = { version = \"1.0\", features = [\"derive\"] }\n            serde_json = \"1.0\"\n        \"\"\")\n\n        dir(\"src\") {\n            rust(\"lib.rs\", \"\"\"\n                mod inner {/*caret*/\n                    pub fn func() -> i32 { 1 }\n                }\n                use inner::func;\n\n                #[derive(serde::Deserialize)]\n                struct Foo {\n                    #[serde(default = \"func\")]\n                    field: i32,\n                }\n            \"\"\")\n        }\n    }"
+  },
+  {
+   "name": "test unused imports, usages in serde attribute (other mod)",
+   "annotations": [
+    {
+     "name": "ExpandMacros",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "MacroExpansionScope.WORKSPACE"
+      }
+     ]
+    },
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "ComparisonFailure"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        check {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n                edition = \"2018\"\n\n                [dependencies]\n                serde = { version = \"1.0\", features = [\"derive\"] }\n                serde_json = \"1.0\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    mod mod1 {/*caret*/\n                        pub fn func() -> i32 { 1 }\n                    }\n                    use mod1::func;\n\n                    mod mod2 {\n                        #[derive(serde::Deserialize)]\n                        struct Foo {\n                            #[serde(default = \"super::func\")]\n                            field: i32,\n                        }\n                    }\n                \"\"\")\n            }\n        }\n    }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ExpandMacros(MacroExpansionScope.WORKSPACE)\n    @WithExperimentalFeatures(EVALUATE_BUILD_SCRIPTS, PROC_MACROS)\n    fun `test unused imports, usages in serde attribute (other mod)`() = expect<ComparisonFailure> {\n        check {\n            toml(\"Cargo.toml\", \"\"\"\n                [package]\n                name = \"hello\"\n                version = \"0.1.0\"\n                authors = []\n                edition = \"2018\"\n\n                [dependencies]\n                serde = { version = \"1.0\", features = [\"derive\"] }\n                serde_json = \"1.0\"\n            \"\"\")\n\n            dir(\"src\") {\n                rust(\"lib.rs\", \"\"\"\n                    mod mod1 {/*caret*/\n                        pub fn func() -> i32 { 1 }\n                    }\n                    use mod1::func;\n\n                    mod mod2 {\n                        #[derive(serde::Deserialize)]\n                        struct Foo {\n                            #[serde(default = \"super::func\")]\n                            field: i32,\n                        }\n                    }\n                \"\"\")\n            }\n        }\n    }"
+  }
+ ],
+ "helpers": []
+}

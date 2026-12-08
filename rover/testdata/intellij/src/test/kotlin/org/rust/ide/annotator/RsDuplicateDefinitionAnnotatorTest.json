@@ -1,0 +1,614 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/RsDuplicateDefinitionAnnotatorTest.kt",
+ "package": "org.rust.ide.annotator",
+ "class": "RsDuplicateDefinitionAnnotatorTest",
+ "kind": "class",
+ "base_classes": [
+  "RsAnnotatorTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsErrorAnnotator::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test name duplication in struct E0124",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            no_dup: bool,\n            <error descr=\"Field `dup` is already declared [E0124]\">dup</error>: f64,\n            <error descr=\"Field `dup` is already declared [E0124]\">dup</error>: f64\n        }\n\n        enum E {\n            VAR1 {\n                no_dup: bool\n            },\n            VAR2 {\n                no_dup: bool,\n                <error descr=\"Field `dup` is already declared [E0124]\">dup</error>: f64,\n                <error descr=\"Field `dup` is already declared [E0124]\">dup</error>: f64\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in impl E0201",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct Foo;\n        impl Foo {\n            fn fn_unique() {}\n            fn <error descr=\"Duplicate definitions with name `dup` [E0201]\">dup</error>(&self, a: u32) {}\n            fn <error descr=\"Duplicate definitions with name `dup` [E0201]\">dup</error>(&self, a: u32) {}\n        }\n\n        trait Bar {\n            const UNIQUE: u32;\n            const TRAIT_DUP: u32;\n            fn unique() {}\n            fn trait_dup() {}\n        }\n        impl Bar for Foo {\n            const UNIQUE: u32 = 14;\n            const <error descr=\"Duplicate definitions with name `TRAIT_DUP` [E0201]\">TRAIT_DUP</error>: u32 = 101;\n            const <error descr=\"Duplicate definitions with name `TRAIT_DUP` [E0201]\">TRAIT_DUP</error>: u32 = 101;\n            fn unique() {}\n            fn <error descr=\"Duplicate definitions with name `trait_dup` [E0201]\">trait_dup</error>() {}\n            fn <error descr=\"Duplicate definitions with name `trait_dup` [E0201]\">trait_dup</error>() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lifetime name duplication in generic params E0403",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo<'a, 'b>(x: &'a str, y: &'b str) { }\n        struct Str<'a, 'b> { a: &'a u32, b: &'b f64 }\n        impl<'a, 'b> Str<'a, 'b> {}\n        enum Direction<'a, 'b> { LEFT(&'a str), RIGHT(&'b str) }\n        trait Trait<'a, 'b> {}\n\n        fn bar<<error descr=\"The name `'a` is already used for a generic parameter in this item's generic parameters [E0403]\">'a</error>, 'b, <error>'a</error>>(x: &'a str, y: &'b str) { }\n        struct St<<error>'a</error>, 'b, <error>'a</error>> { a: &'a u32, b: &'b f64 }\n        impl<<error>'a</error>, 'b, <error>'a</error>> Str<'a, 'b> {}\n        enum Dir<<error>'a</error>, 'b, <error>'a</error>> { LEFT(&'a str), RIGHT(&'b str) }\n        trait Tr<<error>'a</error>, 'b, <error>'a</error>> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in generic params E0403",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.56.0"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn f1<T1, T2>() {}\n        fn f2<T1, const T2: i32>() {}\n        fn f3<const T1: i32, const T2: i32>() {}\n        fn f4<\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>,\n            T3,\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const T5: i32,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>: i32\n        >() {}\n\n        struct S1<T1, T2> { t1: T1, t2: T2 }\n        struct S2<T1, const T2: i32> { t1: T1 }\n        struct S3<const T1: i32, const T2: i32> {}\n        struct S4<\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>,\n            T3,\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const T5: i32,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>: i32\n        > { t: T1, p: T2 }\n\n        impl<T1, T2> S1<T1, T2> {}\n        impl<\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            T2,\n            T3,\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>\n        > S4<T1, T2, T3, T1, 0, 0, 0, 0> {}\n\n        enum E1<T1, T2> { L(T1), R(T2) }\n        enum E2<T1, const T2: i32> { L(T1) }\n        enum E3<const T1: i32, const T2: i32> {}\n        enum E4<\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>,\n            T3,\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const T5: i32,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>: i32\n        > { L(T1), M(T2), R(T3) }\n\n        trait Tr1<T1, T2> {}\n        trait Tr2<T1, const T2: i32> {}\n        trait Tr3<const T1: i32, const T2: i32> {}\n        trait Tr4<\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>,\n            T3,\n            <error descr=\"The name `T1` is already used for a generic parameter in this item's generic parameters [E0403]\">T1</error>,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const T5: i32,\n            const <error descr=\"The name `T4` is already used for a generic parameter in this item's generic parameters [E0403]\">T4</error>: i32,\n            const <error descr=\"The name `T2` is already used for a generic parameter in this item's generic parameters [E0403]\">T2</error>: i32\n        > {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in param list E0415",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: u32, X: u32) {}\n        fn bar<T>(T: T) {}\n\n        fn simple(<error descr=\"Identifier `a` is bound more than once in this parameter list [E0415]\">a</error>: u32,\n                  b: bool,\n                  <error>a</error>: f64) {}\n        fn tuples(<error>a</error>: u8, (b, (<error>a</error>, c)): (u16, (u32, u64))) {}\n        fn fn_ptrs(x: i32, y: fn (x: i32, y: i32), z: fn (x: i32, x: i32)) {}\n        fn cfg_1(#[cfg(intellij_rust)] a: i32, #[cfg(not(intellij_rust))] a: u32) {}\n        fn cfg_2(#[cfg(intellij_rust)] <error>a</error>: i32, #[cfg(intellij_rust)] <error>a</error>: u32) {}\n        fn cfg_3(#[cfg(intellij_rust)] <error>a</error>: i32, <error>a</error>: u32) {}\n\n        trait Foo {\n            fn foo(&self,\n                   <error descr=\"Identifier `x` is bound more than once in this parameter list [E0415]\">x</error>: i32,\n                   <error descr=\"Identifier `x` is bound more than once in this parameter list [E0415]\">x</error>: i32\n            ) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in param list of non-default trait methods",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Foo {\n            fn bar(x: i32, x: i32);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in code block E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn abc() {\n            const UNIQUE_CONST: i32 = 10;\n            static UNIQUE_STATIC: f64 = 0.72;\n            fn unique_fn() {}\n            struct UniqueStruct;\n            trait UniqueTrait {}\n            enum UniqueEnum {}\n            mod unique_mod {}\n\n            const  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: u32 = 20;\n            static <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: i64 = -1.3;\n            fn     <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>() {}\n            struct <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            trait  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            enum   <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            mod    <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0428 multiple underscore constants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const _: i32 = 1;\n        const _: i32 = 1;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in enum E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Directions {\n            NORTH,\n            <error descr=\"The name `SOUTH` is defined multiple times [E0428]\">SOUTH</error> { distance: f64 },\n            WEST,\n            <error descr=\"The name `SOUTH` is defined multiple times [E0428]\">SOUTH</error> { distance: f64 },\n            EAST\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in foreign mod E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern \"C\" {\n            static mut UNIQUE: u16;\n            fn unique();\n\n            static mut <error descr=\"The name `DUP` is defined multiple times [E0428]\">DUP</error>: u32;\n            static mut <error descr=\"The name `DUP` is defined multiple times [E0428]\">DUP</error>: u32;\n\n            fn <error descr=\"The name `dup` is defined multiple times [E0428]\">dup</error>();\n            fn <error descr=\"The name `dup` is defined multiple times [E0428]\">dup</error>();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in file E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        const UNIQUE_CONST: i32 = 10;\n        static UNIQUE_STATIC: f64 = 0.72;\n        fn unique_fn() {}\n        struct UniqueStruct;\n        trait UniqueTrait {}\n        enum UniqueEnum {}\n        mod unique_mod {}\n\n        const  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: u32 = 20;\n        static <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: i64 = -1.3;\n        fn     <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>() {}\n        struct <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n        trait  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n        enum   <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n        mod    <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in module E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            const UNIQUE_CONST: i32 = 10;\n            static UNIQUE_STATIC: f64 = 0.72;\n            fn unique_fn() {}\n            struct UniqueStruct;\n            trait UniqueTrait {}\n            enum UniqueEnum {}\n            mod unique_mod {}\n\n            const  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: u32 = 20;\n            static <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>: i64 = -1.3;\n            fn     <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error>() {}\n            struct <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            trait  <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            enum   <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n            mod    <error descr=\"The name `Dup` is defined multiple times [E0428]\">Dup</error> {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test name duplication in trait E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait T {\n            type NO_DUP_T;\n            const NO_DUP_C: u8;\n            fn no_dup_f();\n\n            type <error descr=\"The name `DUP_T` is defined multiple times [E0428]\">DUP_T</error>;\n            type <error descr=\"The name `DUP_T` is defined multiple times [E0428]\">DUP_T</error>;\n\n            const <error descr=\"The name `DUP_C` is defined multiple times [E0428]\">DUP_C</error>: u32;\n            const <error descr=\"The name `DUP_C` is defined multiple times [E0428]\">DUP_C</error>: u32;\n\n            fn <error descr=\"The name `dup` is defined multiple times [E0428]\">dup</error>(&self);\n            fn <error descr=\"The name `dup` is defined multiple times [E0428]\">dup</error>(&self);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test respects namespaces E0428",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(decl_macro)]\n\n        mod m {\n            // Consts and types are in different namespaces\n            type  NO_C_DUP = bool;\n            const NO_C_DUP: u32 = 10;\n\n            // Functions and types are in different namespaces\n            type NO_F_DUP = u8;\n            fn   NO_F_DUP() {}\n\n            // Consts and functions are in the same namespace (values)\n            fn <error descr=\"The name `DUP_V` is defined multiple times [E0428]\">DUP_V</error>() {}\n            const <error>DUP_V</error>: u8 = 1;\n\n            // Enums and traits are in the same namespace (types)\n            trait <error descr=\"The name `DUP_T` is defined multiple times [E0428]\">DUP_T</error> {}\n            enum <error>DUP_T</error> {}\n\n            mod <error>foo</error>;\n            fn foo() {}\n\n            // Macros have thair own namespace\n            type NO_M_DUP = u16;\n            macro NO_M_DUP(){}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignores local bindings E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod no_dup {\n            fn no_dup() {\n                let no_dup: bool = false;\n                fn no_dup(no_dup: u23) {\n                    mod no_dup {}\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test ignores inner containers E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            const NO_DUP: u8 = 4;\n            fn f() {\n                const NO_DUP: u8 = 7;\n                { const NO_DUP: u8 = 9; }\n            }\n            struct S { NO_DUP: u8 }\n            trait T { const NO_DUP: u8 = 3; }\n            enum E { NO_DUP }\n            mod m { const NO_DUP: u8 = 1; }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test respects cfg attribute E0428",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod opt {\n            #[cfg(not(bar))] mod foo {}\n            #[cfg(bar)]      mod foo {}\n\n            #[cfg(intellij_rust)] fn <error descr=\"The name `hello_world` is defined multiple times [E0428]\">hello_world</error>() {}\n            fn <error descr=\"The name `hello_world` is defined multiple times [E0428]\">hello_world</error>() {}\n\n            #[cfg(bar)] fn hello_rust() {}\n            fn hello_rust() {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro mod fn no E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! example {\n            () => ()\n        }\n        mod example { }\n        fn example() { }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test macro struct no E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! example {\n            () => ()\n        }\n        struct example { }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicate macro no E0428",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! example {\n            () => ()\n        }\n        macro_rules! example {\n            () => ()\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates with import E0252",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use bar::{<error descr=\"The name `test1` is defined multiple times [E0255]\">test1</error>};\n        fn <error descr=\"The name `test1` is defined multiple times [E0255]\">test1</error>(){}\n\n        use baz::<error descr=\"The name `test2` is defined multiple times [E0255]\">test2</error>;\n        fn <error descr=\"The name `test2` is defined multiple times [E0255]\">test2</error>(){}\n\n        use bar::A as <error descr=\"The name `Arc` is defined multiple times [E0255]\">Arc</error>;\n        struct <error descr=\"The name `Arc` is defined multiple times [E0255]\">Arc</error>{}\n\n        use bar::<error descr=\"The name `test3` is defined multiple times [E0252]\">test3</error>;\n        use baz::<error descr=\"The name `test3` is defined multiple times [E0252]\">test3</error>;\n\n        mod bar {\n            pub struct A {}\n            pub mod test3 {}\n            pub fn test1() {}\n        }\n        mod baz {\n            pub struct test3 {}\n            pub const test2: u8 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no duplicates with import E0252",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use bar::{test1};\n        use baz::test2;\n        use bar::test3;\n        use bar::unresolved;\n        use baz::unresolved;\n        use baz::test3;\n        use bar::Arc as A;\n        struct Arc{}\n        fn test1(){}\n        fn test2(){}\n\n        mod bar{\n            pub struct Arc{}\n            pub mod test1{}\n            pub mod test3{}\n        }\n        mod baz{\n            pub struct test2{}\n            pub const test3:u8 = 0;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no duplicates with import E0252 textual-scoped macros",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkDontTouchAstInOtherFiles",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        use test_package::foo;\n        macro_rules! foo { () => {} }\n    //- lib.rs\n        #[macro_export]\n        macro_rules! foo { () => {} }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no duplicates with import E0252 private item",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod mod1 {\n            fn foo() {}\n            pub struct foo {}\n        }\n        mod mod2 {\n            pub fn foo() {}\n        }\n\n        use mod1::foo;\n        use mod2::foo;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no E0252 multiple underscore aliases",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod foo {\n            pub trait T1 {}\n        }\n        mod bar {\n            pub trait T2 {}\n        }\n        use foo::T1 as _;\n        use bar::T2 as _;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates item vs import E0255",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub fn foo1() {}\n            pub fn foo2() {}\n        }\n\n        use inner::<error descr=\"The name `foo1` is defined multiple times [E0255]\">foo1</error>;\n        fn <error descr=\"The name `foo1` is defined multiple times [E0255]\">foo1</error>() {}\n\n        use inner::foo2;\n        struct foo2 {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates item vs extern crate E0260",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"The name `foo1` is defined multiple times [E0260]\">extern crate std as foo1;</error>\n        struct <error descr=\"The name `foo1` is defined multiple times [E0260]\">foo1</error> {}\n\n        extern crate std as foo2;\n        fn foo2() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test E0260 respects crate aliases",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibAndDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        extern crate core as core_alias;\n        mod core {}\n\n        <error descr=\"The name `alloc` is defined multiple times [E0260]\">extern crate alloc;</error>\n        mod <error descr=\"The name `alloc` is defined multiple times [E0260]\">alloc</error> {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates import vs extern crate E0254",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        mod inner {\n            pub struct foo1 {}\n            pub fn foo2() {}\n        }\n\n        <error descr=\"The name `foo1` is defined multiple times [E0254]\">extern crate std as foo1;</error>\n        use inner::<error descr=\"The name `foo1` is defined multiple times [E0254]\">foo1</error>;\n\n        extern crate std as foo2;\n        use inner::foo2;\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicates extern crate vs extern crate E0259",
+   "annotations": [
+    {
+     "name": "SkipTestWrapping"
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        <error descr=\"The name `std` is defined multiple times [E0259]\">extern crate std;</error>\n        <error descr=\"The name `std` is defined multiple times [E0259]\">extern crate core as std;</error>\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test duplicate self import in use group E0430",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkErrors",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        use foo::{\n            <error descr=\"The `self` import appears more than once in the list [E0430]\">self</error>,\n            <error descr=\"The `self` import appears more than once in the list [E0430]\">self</error>\n        };\n        use foo::{self};\n        use foo::{self as foo1, self as foo2};\n        use self::mod1::{self};\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

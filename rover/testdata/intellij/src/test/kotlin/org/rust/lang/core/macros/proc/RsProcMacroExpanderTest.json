@@ -1,0 +1,245 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/macros/proc/RsProcMacroExpanderTest.kt",
+ "package": "org.rust.lang.core.macros.proc",
+ "class": "RsProcMacroExpanderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [
+  {
+   "name": "MinRustcVersion",
+   "args": [
+    {
+     "kind": "string",
+     "value": "1.46.0"
+    }
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "name": "test",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "with",
+     "args": [
+      {
+       "kind": "code",
+       "text": "expander"
+      },
+      {
+       "kind": "code",
+       "text": "{\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \".\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"..\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"fn foo() {}\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\\\"Привет\\\"\") // \"Hello\" in russian, a test for non-ASCII chars\n            checkExpansion(lib, \"function_like_read_env_var\", \"\", \"\\\"foo value\\\"\", env = mapOf(\"FOO_ENV_VAR\" to \"foo value\"))\n            checkExpandedAsIs(lib, \"function_like_do_println\", \"\")\n            checkExpandedAsIs(lib, \"function_like_do_eprintln\", \"\")\n            checkError<ProcMacroExpansionError.ServerSideError>(lib, \"function_like_do_panic\", \"\")\n            checkError<ProcMacroExpansionError.ServerSideError>(lib, \"unknown_macro\", \"\")\n            checkError<ProcMacroExpansionError.Timeout>(lib, \"function_like_wait_100_seconds\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_process_exit\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_process_abort\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_do_brace_println_and_process_exit\", \"\")\n            checkError<ProcMacroExpansionError.IOExceptionThrown>(lib, \"function_like_do_println_braces\", \"\")\n            checkError<ProcMacroExpansionError.IOExceptionThrown>(lib, \"function_like_do_println_text_in_braces\", \"\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\") // Insure it works after errors\n        }"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithProcMacroRustProjectDescriptor::class)\n    fun test() {\n        val cargoProject = project.cargoProjects.singleProject()\n        val pkg = cargoProject.workspaceOrFail().packages\n            .find { it.name == WithProcMacros.TEST_PROC_MACROS }!!\n        val lib = pkg.procMacroArtifact?.path?.toString()\n            ?: error(\"Procedural macro artifact is not found. This most likely means a compilation failure\")\n        val toolchain = project.toolchain\n            ?: error(\"Toolchain is not available\")\n        val expanderExecutable = cargoProject.procMacroExpanderPath\n            ?: error(\"proc macro expander is not found\")\n        val rustcVersion = cargoProject.rustcInfo?.version?.semver\n        val needsVersionCheck = rustcVersion != null\n            && rustcVersion >= \"1.70.0\".parseSemVer()\n        val server = ProcMacroServerPool.new(toolchain, needsVersionCheck, expanderExecutable, testRootDisposable)\n        val expander = ProcMacroExpander.new(project, server)\n\n        with(expander) {\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \".\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"..\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"fn foo() {}\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\\\"Привет\\\"\") // \"Hello\" in russian, a test for non-ASCII chars\n            checkExpansion(lib, \"function_like_read_env_var\", \"\", \"\\\"foo value\\\"\", env = mapOf(\"FOO_ENV_VAR\" to \"foo value\"))\n            checkExpandedAsIs(lib, \"function_like_do_println\", \"\")\n            checkExpandedAsIs(lib, \"function_like_do_eprintln\", \"\")\n            checkError<ProcMacroExpansionError.ServerSideError>(lib, \"function_like_do_panic\", \"\")\n            checkError<ProcMacroExpansionError.ServerSideError>(lib, \"unknown_macro\", \"\")\n            checkError<ProcMacroExpansionError.Timeout>(lib, \"function_like_wait_100_seconds\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_process_exit\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_process_abort\", \"\")\n            checkError<ProcMacroExpansionError.ProcessAborted>(lib, \"function_like_do_brace_println_and_process_exit\", \"\")\n            checkError<ProcMacroExpansionError.IOExceptionThrown>(lib, \"function_like_do_println_braces\", \"\")\n            checkError<ProcMacroExpansionError.IOExceptionThrown>(lib, \"function_like_do_println_text_in_braces\", \"\")\n            checkExpandedAsIs(lib, \"function_like_as_is\", \"\") // Insure it works after errors\n        }\n    }"
+  },
+  {
+   "name": "test CantRunExpander error",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "assertFalse",
+     "args": [
+      {
+       "kind": "code",
+       "text": "nonExistingFile.exists()"
+      }
+     ]
+    },
+    {
+     "callee": "expander.checkError",
+     "type_args": [
+      "ProcMacroExpansionError.CantRunExpander"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test CantRunExpander error`() {\n        val toolchain = project.toolchain!!\n        val nonExistingFile = \"/non/existing/file\".toPath()\n        assertFalse(nonExistingFile.exists())\n        val invalidServer = ProcMacroServerPool.new(toolchain, true, nonExistingFile, testRootDisposable)\n        val expander = ProcMacroExpander.new(project, server = invalidServer)\n        expander.checkError<ProcMacroExpansionError.CantRunExpander>(\"\", \"\", \"\")\n    }"
+  },
+  {
+   "name": "test ExecutableNotFound error",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      },
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expander.checkError",
+     "type_args": [
+      "ProcMacroExpansionError.ExecutableNotFound"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(RsExperiments.EVALUATE_BUILD_SCRIPTS, RsExperiments.PROC_MACROS)\n    fun `test ExecutableNotFound error`() {\n        val expander = ProcMacroExpander.new(project, server = null)\n        expander.checkError<ProcMacroExpansionError.ExecutableNotFound>(\"\", \"\", \"\")\n    }"
+  },
+  {
+   "name": "test ProcMacroExpansionIsDisabled error 1",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "FN_LIKE_PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "DERIVE_PROC_MACROS"
+      },
+      {
+       "kind": "symbol",
+       "name": "ATTR_PROC_MACROS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expander.checkError",
+     "type_args": [
+      "ProcMacroExpansionError.ProcMacroExpansionIsDisabled"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(RsExperiments.EVALUATE_BUILD_SCRIPTS)\n    @WithoutExperimentalFeatures(FN_LIKE_PROC_MACROS, DERIVE_PROC_MACROS, ATTR_PROC_MACROS)\n    fun `test ProcMacroExpansionIsDisabled error 1`() {\n        val expander = ProcMacroExpander.new(project, server = null)\n        expander.checkError<ProcMacroExpansionError.ProcMacroExpansionIsDisabled>(\"\", \"\", \"\")\n    }"
+  },
+  {
+   "name": "test ProcMacroExpansionIsDisabled error 2",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "WithoutExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expander.checkError",
+     "type_args": [
+      "ProcMacroExpansionError.ProcMacroExpansionIsDisabled"
+     ],
+     "args": [
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      },
+      {
+       "kind": "string",
+       "value": ""
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "@WithExperimentalFeatures(RsExperiments.PROC_MACROS)\n    @WithoutExperimentalFeatures(RsExperiments.EVALUATE_BUILD_SCRIPTS)\n    fun `test ProcMacroExpansionIsDisabled error 2`() {\n        val expander = ProcMacroExpander.new(project, server = null)\n        expander.checkError<ProcMacroExpansionError.ProcMacroExpansionIsDisabled>(\"\", \"\", \"\")\n    }"
+  }
+ ],
+ "helpers": [
+  "private fun ProcMacroExpander.checkExpandedAsIs(\n        lib: String,\n        name: String,\n        macroBodyAndExpansion: String,\n    ) = checkExpansion(lib, name, macroBodyAndExpansion, macroBodyAndExpansion, checkTokenIds = true)",
+  "private fun ProcMacroExpander.checkExpansion(\n        lib: String,\n        name: String,\n        macroCall: String,\n        expected: String,\n        env: Map<String, String> = emptyMap(),\n        checkTokenIds: Boolean = false\n    ) {\n        val macroCallSubtree = project.createRustPsiBuilder(macroCall).parseSubtree().subtree\n        val expansionTtWithIds = when (val expansionResult = expandMacroAsTtWithErr(macroCallSubtree, null, name, lib, env)) {\n            is RsResult.Ok -> expansionResult.ok\n            is RsResult.Err -> error(\"Expanded with error: ${expansionResult.err}\")\n        }\n        val expectedTtWithIds = project.createRustPsiBuilder(expected).parseSubtree().subtree\n        val expectedTt = if (checkTokenIds) expectedTtWithIds else expectedTtWithIds.discardIds()\n        val expansionTt = if (checkTokenIds) expansionTtWithIds else expansionTtWithIds.discardIds()\n        assertEquals(\n            expectedTt.toDebugString(),\n            expansionTt.toDebugString()\n        )\n    }",
+  "private inline fun <reified T : ProcMacroExpansionError> ProcMacroExpander.checkError(\n        lib: String,\n        name: String,\n        macroCall: String\n    ) = checkError(T::class.java, lib, name, macroCall)",
+  "private fun ProcMacroExpander.checkError(\n        errorClass: Class<*>,\n        lib: String,\n        name: String,\n        macroCall: String\n    ) {\n        val result = expandMacroAsTtWithErr(project.createRustPsiBuilder(macroCall).parseSubtree().subtree, null, name, lib)\n        check(errorClass.isInstance(result.err())) { \"Expected error $errorClass, got result $result\" }\n\n        val bytes = ByteArrayOutputStream()\n        val originError = result.err()!!\n        DataOutputStream(bytes).use {\n            it.writeMacroExpansionError(originError)\n        }\n        val restoredError = DataInputStream(ByteArrayInputStream(bytes.toByteArray())).use {\n            it.readMacroExpansionError()\n        }\n        assertEquals(originError, restoredError)\n    }",
+  "override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {\n        if (RsPathManager.nativeHelper(project.toolchain is RsWslToolchain) == null &&\n            System.getenv(\"CI\") == null) {\n            System.err.println(\"SKIP \\\"$name\\\": no native-helper executable\")\n            return\n        }\n        super.runTestRunnable(testRunnable)\n    }",
+  "private fun TokenTree.discardIds(): TokenTree = when (this) {\n        is TokenTree.Leaf -> discardIds()\n        is TokenTree.Subtree -> discardIds()\n    }",
+  "private fun TokenTree.Subtree.discardIds(): TokenTree.Subtree = TokenTree.Subtree(\n        delimiter?.copy(id = -1),\n        tokenTrees.map { it.discardIds() }\n    )",
+  "private fun TokenTree.Leaf.discardIds(): TokenTree.Leaf = when (this) {\n        is TokenTree.Leaf.Ident -> copy(id = -1)\n        is TokenTree.Leaf.Literal -> copy(id = -1)\n        is TokenTree.Leaf.Punct -> copy(id = -1)\n    }"
+ ]
+}

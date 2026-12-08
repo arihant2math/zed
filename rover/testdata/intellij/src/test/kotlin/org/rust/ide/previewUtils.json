@@ -1,0 +1,69 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/previewUtils.kt",
+ "package": "org.rust.ide",
+ "class": "DeferredPreviewCheck",
+ "kind": "sealed interface",
+ "base_classes": [],
+ "class_annotations": [],
+ "methods": [],
+ "helpers": [
+  "fun checkPreview()"
+ ],
+ "other_classes": [
+  {
+   "class": "DeferredPreviewCheck.IgnorePreview",
+   "kind": "object",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun checkPreview() {}"
+   ]
+  },
+  {
+   "class": "DeferredPreviewCheck.PreviewFailed",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun checkPreview() {\n            throw throwable\n        }"
+   ]
+  },
+  {
+   "class": "DeferredPreviewCheck.FailNoPreview",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun checkPreview() {\n            Assert.fail(\n                \"No intention preview for `${intention.getClassName()}`. \" +\n                    \"Either support preview or pass `previewExpected = false`\"\n            )\n        }"
+   ]
+  },
+  {
+   "class": "DeferredPreviewCheck.CheckHasPreview",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun checkPreview() {\n            assertEquals(\n                \"Intention `${intention.getClassName()}` produced different result when invoked in preview mode\",\n                expectedPreview,\n                actualPreview\n            )\n        }"
+   ]
+  },
+  {
+   "class": "DeferredPreviewCheck.CheckNoPreview",
+   "kind": "class",
+   "base_classes": [],
+   "class_annotations": [],
+   "methods": [],
+   "helpers": [
+    "override fun checkPreview() {\n            assertEquals(\n                \"Expected no intention preview for `${intention.getClassName()}`\",\n                IntentionPreviewInfo.EMPTY,\n                previewInfo\n            )\n        }"
+   ]
+  }
+ ],
+ "top_level": [
+  "fun CodeInsightTestFixture.checkPreviewAndLaunchAction(\n    intention: IntentionAction,\n    preview: String?,\n    isWrappingActive: Boolean,\n): DeferredPreviewCheck {\n    val actualPreviewResult = try {\n        RsResult.Ok(getIntentionPreviewText(intention))\n    } catch (e: Throwable) {\n        RsResult.Err(e)\n    }\n\n    launchAction(intention)\n\n    val actualPreview = when (actualPreviewResult) {\n        is RsResult.Ok -> actualPreviewResult.ok ?: return DeferredPreviewCheck.FailNoPreview(intention)\n        is RsResult.Err -> return DeferredPreviewCheck.PreviewFailed(actualPreviewResult.err)\n    }\n\n    //TODO support custom preview with test wrapping\n    if (isWrappingActive && preview != null) {\n        return DeferredPreviewCheck.IgnorePreview\n    }\n\n    val expectedPreview = preview?.trimIndent() ?: file.text\n    return DeferredPreviewCheck.CheckHasPreview(intention, expectedPreview, actualPreview)\n}",
+  "fun CodeInsightTestFixture.checkNoPreview(intention: IntentionAction): DeferredPreviewCheck {\n    val previewInfo = IntentionPreviewPopupUpdateProcessor.getPreviewInfo(project, intention, file, editor)\n    return DeferredPreviewCheck.CheckNoPreview(intention, previewInfo)\n}",
+  "private fun IntentionAction.getClassName(): String {\n    if (this is IntentionActionDelegate) return delegate.getClassName()\n    if (this is LocalQuickFixAsIntentionAdapter) return familyName\n    if (this is QuickFixWrapper) return fix.javaClass.simpleName\n    return javaClass.simpleName\n}"
+ ]
+}

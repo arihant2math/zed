@@ -1,0 +1,1100 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/hints/type/RsInlayTypeHintsProviderTest.kt",
+ "package": "org.rust.ide.hints.type",
+ "class": "RsInlayTypeHintsProviderTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInlayTypeHintsTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsInlayTypeHintsProvider::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test simple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s/*hint text=\"[:  i32]\"*/ = 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test array",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let s<hint text=\"[:  [[ [i32 ;  3] ]]]\"/> = [1, 2, 3];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let stmt without expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let s/*hint text=\"[:  S]\"*/;\n            s = S;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no redundant hints",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let _ = 1;\n            let _a = 1;\n            let a = UnknownType;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart hint don't show redundant hints",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct TupleStruct(f32);\n        struct BracedStruct { f: f32 }\n        enum E {\n            C, B { f: f32 }, T(f32)\n        }\n\n        fn main() {\n            let no_hint = S;\n            let no_hint = TupleStruct(1.0);\n            let no_hint = BracedStruct { f: 1.0 };\n            let no_hint = E::C;\n            let no_hint = E::B { f: 1.0 };\n            let no_hint = E::T(1.0);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test let decl tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn main() {\n            let (s/*hint text=\"[:  S]\"*/, c/*hint text=\"[:  S]\"*/) = (S, S);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test pat field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct TupleStruct(S);\n        struct BracedStruct { a: S, b: S }\n        fn main() {\n            let TupleStruct(x/*hint text=\"[:  S]\"*/) = TupleStruct(S);\n            let BracedStruct { a: a/*hint text=\"[:  S]\"*/, b/*hint text=\"[:  S]\"*/ } = BracedStruct { a: S, b: S };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type placeholder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a: _/*hint text=\"[:  i32]\"*/ = 42;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type generic parameter placeholder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>{ x: T }\n\n        fn main() {\n            let a: S<_/*hint text=\"[:  [& str]]\"*/> = S { x: \"foo\" };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type inner generic parameter placeholder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>{ x: T }\n        struct F<U, E> { y: U, z: E }\n\n        fn main() {\n            let a: S<F<i32, _/*hint text=\"[:  f64]\"*/>> = S { x: F { z: 4.2 } };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type generic tuple destructuring placeholder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T> (T, T);\n\n        fn main() {\n            let (xs, ys): (S<_/*hint text=\"[:  i32]\"*/>, S<_/*hint text=\"[:  bool]\"*/>) = (S(1, 2), S(true, false));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type generic struct destructuring placeholder",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct F<T> { x: T, y: T }\n\n        fn main() {\n            let F { x, y }: F<_/*hint text=\"[:  f64]\"*/> = F { x: 1.0, y: 2.0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no placeholder hints in expression",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B> (A, B);\n\n        fn main() {\n            let a: S<i32, _/*hint text=\"[:  u8]\"*/> = S::<_, u8>(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no placeholder hints if wrong types",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S1<T> (T);\n        struct S2<T> (T);\n\n        //noinspection RsTypeCheck\n        fn main() {\n            let a: S1<_> = S2(1);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test placeholder hint alias",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<A, B> (A, B);\n        type T<C> = S<i32, C>;\n\n        fn main() {\n            let a: T<_/*hint text=\"[:  u8]\"*/> = S::<_, u8>(1, 2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test smart should not annotate tuples",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T),\n            None\n        }\n        fn main() {\n            let s = Option::Some(10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda type hint",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \n        struct S;\n        fn with_s<F: Fn(S)>(f: F) {}\n        fn main() {\n            with_s(|s/*hint text=\"[:  S]\"*/| s.bar())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda type not shown if redundant",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \n        struct S;\n        fn with_s<F: Fn(S)>(f: F) {}\n        fn main() {\n            with_s(|s: S| s.bar());\n            with_s(|_| ())\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test lambda type should show after an defined type correct",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        \n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \n        struct S;\n        fn foo<T: Fn(S, S, (S, S)) -> ()>(action: T) {}\n        fn main() {\n            foo(|x/*hint text=\"[:  S]\"*/, y: S, z/*hint text=\"[:  [( [S ,  S] )]]\"*/| {});\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't render horrendous types in their full glory",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T, U>;\n\n        impl<T, U> S<T, U> {\n            fn wrap<F>(self, f: F) -> S<F, Self> {\n                unimplemented!()\n            }\n        }\n\n        fn main() {\n            let s: S<(), ()> = unimplemented!();\n            let foo/*hint text=\"[:  [S [< [[[fn( … )] [ →  … ]] ,  [S [< … >]]] >]]]\"*/ = s\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x)\n                .wrap(|x: i32| x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inlay hint for loops",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        struct I;\n        impl Iterator for I {\n            type Item = S;\n            fn next(&mut self) -> Option<S> { None }\n        }\n\n        fn main() {\n            for s/*hint text=\"[:  S]\"*/ in I { }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't touch ast",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkAstNotLoaded",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "VirtualFileFilter.ALL"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    },
+    {
+     "callee": "check",
+     "args": [
+      {
+       "kind": "code",
+       "text": "inlays.size == 1"
+      }
+     ]
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test don't touch ast`() {\n        fileTreeFromText(\"\"\"\n        //- main.rs\n            mod foo;\n            use foo::Foo;\n\n            fn main() {\n                Foo.bar(92)\n            }     //^\n        //- foo.rs\n            struct Foo;\n            impl Foo { fn bar(&self, x: i32) {} }\n        \"\"\").createAndOpenFileWithCaretMarker()\n\n        val handler = RsInlayParameterHintsProvider()\n        val target = findElementInEditor<RsMethodCall>(\"^\")\n        checkAstNotLoaded(VirtualFileFilter.ALL)\n        val inlays = handler.getParameterHints(target)\n        check(inlays.size == 1)\n    }"
+  },
+  {
+   "name": "test hints in if let expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some((1, 2));\n            if let Option::Some((x/*hint text=\"[:  i32]\"*/, y/*hint text=\"[:  i32]\"*/)) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in if let expr with or patterns 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T)\n        }\n        fn main() {\n            let result = V::V1((1, 2));\n            if let V::V1(x/*hint text=\"[:  [( [i32 ,  i32] )]]\"*/) | V::V2(x/*hint text=\"[:  [( [i32 ,  i32] )]]\"*/) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in if let expr with or patterns 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T)\n        }\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some(V::V1((1, false)));\n            if let Option::Some(V::V1(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/) | V::V2(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/)) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in let expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some(1);\n            let _ = let Option::Some(x/*hint text=\"[:  i32]\"*/) = result;\n\n            if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result {};\n            if (let Option::Some(x/*hint text=\"[:  i32]\"*/) = result) {};\n            if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result && let Option::Some(x/*hint text=\"[:  i32]\"*/) = result {};\n            if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result || let Option::Some(x/*hint text=\"[:  i32]\"*/) = result {};\n\n            match 0 {\n                _ if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result => 1,\n                _ if (let Option::Some(x/*hint text=\"[:  i32]\"*/) = result) => 2,\n                _ if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result && let Option::Some(x/*hint text=\"[:  i32]\"*/) = result => 3,\n                _ if let Option::Some(x/*hint text=\"[:  i32]\"*/) = result || let Option::Some(x/*hint text=\"[:  i32]\"*/) = result => 6,\n                _ => 7\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in while let expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some((1, 2));\n            while let Option::Some((x/*hint text=\"[:  i32]\"*/, y/*hint text=\"[:  i32]\"*/)) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in while let expr with or patterns 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T)\n        }\n\n        fn main() {\n            let result = V::V1((1, 2));\n            while let V::V1(x/*hint text=\"[:  [( [i32 ,  i32] )]]\"/>) | V::V2(x<hint text=\"[:  [( [i32 ,  i32] )]]\"*/) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in while let expr with or patterns 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T)\n        }\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some(V::V1((1, false)));\n            while let Option::Some(V::V1(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/) | V::V2(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/)) = result {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints in match expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n        fn main() {\n            let result = Option::Some((1, 2));\n            match result {\n                Option::Some((x/*hint text=\"[:  i32]\"*/, y/*hint text=\"[:  i32]\"*/)) => (),\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show hints only for new local variables and ignore enum variants",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n\n        use Option::{Some, None};\n\n        fn main() {\n            let result = Some(1);\n            match result {\n                None => (),\n                Name/*hint text=\"[:  [Option [< i32 >]]]\"*/ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show hints for inner pat bindings",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum Option<T> {\n            Some(T), None\n        }\n\n        use Option::{Some, None};\n\n        fn main() {\n            match Option::Some((1, 2)) {\n                Some((x/*hint text=\"[:  i32]\"*/, 5)) => (),\n                y => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints for match with or patterns 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T), V3(T)\n        }\n\n        fn main() {\n            match V::V1((1, false)) {\n                V::V1(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/) | V::V2(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/) => (),\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test hints for match with or patterns 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum V<T> {\n            V1(T), V2(T), V3(T)\n        }\n\n        enum Option<T> {\n            Some(T), None\n        }\n\n        fn main() {\n            match Option::Some(V::V1((1, false))) {\n                Option::Some(V::V1(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/) | V::V2(x/*hint text=\"[:  [( [i32 ,  bool] )]]\"*/)) => (),\n                _ => ()\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test show hints for slice",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs/*hint text=\"[:  [& [[ i32 ]]]]\"*/ = &vec![1,2,3][..];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dyn trait with assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn foo(x: &Trait<Item=u8>) {\n            let a/*hint text=\"[:  [& [dyn  [Trait [< [Item = u8] >]] ]]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test impl trait with assoc type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn bar() -> impl Trait<Item=u8> { unimplemented!() }\n        fn foo() {\n            let a/*hint text=\"[:  [impl  [Trait [< [Item = u8] >]] ]]\"*/ = bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test projection type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        trait Trait { type Item; }\n        fn foo<T: Trait>(x: T::Item) {\n            let a/*hint text=\"[:  [[< [T  as  Trait] >] :: Item]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't show default type in adt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct MyType;\n        struct S<A, B = MyType> { x: A, y: B }\n\n        fn main() {\n            let a = S { x: 42, y: MyType };\n            let b/*hint text=\"[:  [S [< i32 >]]]\"*/ = a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test don't show default type in anon type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct MyType;\n        trait MyTrait<A, B = MyType> {}\n\n        fn foo(x: impl MyTrait<i32>) {\n            let y/*hint text=\"[:  [impl  [MyTrait [< i32 >]] ]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        type V = S;\n        fn foo(x: V) {\n            let y/*hint text=\"[:  V]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>;\n        type V = S<i32>;\n        fn foo(x: V) {\n            let y/*hint text=\"[:  V]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias with type params",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>;\n        type V<T> = S<(T, T)>;\n        fn foo(x: V<i32>) {\n            let y/*hint text=\"[:  [V [< i32 >]]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias with default generic type param 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>;\n        type V<T, V = i32> = S<(T, V)>;\n        fn foo(x: V<u8>) {\n            let y/*hint text=\"[:  [V [< u8 >]]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test type alias with default generic type param 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S<T>;\n        type V<T, V = i32> = S<(T, V)>;\n        fn foo(x: V<u8, f32>) {\n            let y/*hint text=\"[:  [V [< [u8 ,  f32] >]]]\"*/ = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test tuple type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let a/*hint text=\"[:  [( [i32 ,] )]]\"*/ = (1,);\n            let b/*hint text=\"[:  [( [i32 ,  i32] )]]\"*/ = (1, 2);\n            let c/*hint text=\"[:  [( … )]]\"*/ = (1, 2, 3);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator into_iter",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs<hint text=\"[:  i32]\"/> = vec![1, 2, 3]\n                .into_iter()\n                .find(|x<hint text=\"[:  [& i32]]\"/>| *x == 1)\n                .unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test iterator iter",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let xs<hint text=\"[:  [& i32]]\"/> = vec![1, 2, 3]\n                .iter()\n                .find(|x<hint text=\"[:  [& [& i32]]]\"/>| **x == 1)\n                .unwrap();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside attribute macro call body",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[test_proc_macros::attr_as_is]\n        fn test1() {\n            let x1/*hint text=\"[:  i32]\"*/ = 0;\n            let mut x2/*hint text=\"[:  i32]\"*/ = 0;\n            let x3/*hint text=\"[:  i32]\"*/ = bar();\n\n            let x4: Option<_/*hint text=\"[:  i32]\"*/> = Option::Some(0);\n            match x4 {\n                Option::Some(x5/*hint text=\"[:  i32]\"*/) => {},\n                Option::None => {},\n            }\n\n            consume(|x/*hint text=\"[:  i32]\"*/| {});\n        }\n        fn bar() -> i32 { 0 }\n        enum Option<T> { Some(T), None }\n\n        \n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \n        fn consume(_: impl Fn(i32)) {}\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*} }\n        fn main() {\n            as_is! {\n                let x1/*hint text=\"[:  i32]\"*/ = 0;\n                let mut x2/*hint text=\"[:  i32]\"*/ = 0;\n                let x3/*hint text=\"[:  i32]\"*/ = bar();\n\n                let x4: Option<_/*hint text=\"[:  i32]\"*/> = Option::Some(0);\n                match x4 {\n                    Option::Some(x5/*hint text=\"[:  i32]\"*/) => {},\n                    Option::None => {},\n                }\n\n                consume(|x/*hint text=\"[:  i32]\"*/| {});\n            }\n        }\n        fn bar() -> i32 { 0 }\n        enum Option<T> { Some(T), None }\n\n        \n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \n        fn consume(_: impl Fn(i32)) {}\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body (nested block)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! id { ($ t:block) => { $ t } }\n        fn main() {\n            id! {\n                {\n                    let x/*hint text=\"[:  i32]\"*/ = 1;\n                }\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body (nested macro call)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*} }\n        macro_rules! gen {\n            ($($ t:tt)*) => {\n                println!();\n                as_is!($($ t)*);\n            }\n        }\n        fn main() {\n            gen! {\n                let x/*hint text=\"[:  i32]\"*/ = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body (only ident)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen { ($ t:ident) => { let $ t = 1; } }\n        fn main() {\n            gen!(X);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body (no hint if expanded twice 1)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! gen {\n            ($($ t:tt)*) => {\n                {\n                    fn foo() -> i32 { 0 }\n                    $($ t)*\n                }\n                {\n                    fn foo() -> u32 { 0 }\n                    $($ t)*\n                }\n            }\n        }\n        fn main() {\n            gen! {\n                let x = foo();\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test inside macro call body (no hint if expanded twice 2)",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n            ($ t1:tt $ t2:tt $ t3:tt $ t4:tt $ t5:tt) => {\n                { $ t1$ t2$ t3$ t4$ t5 }\n                { let $ t2 = \"\"; }\n            };\n        }\n        fn main() {\n            foo! {\n                let x = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test attribute macro inside function-like macro",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*} }\n        as_is! {\n            #[test_proc_macros::attr_as_is]\n            fn test() {\n                let x/*hint text=\"[:  i32]\"*/ = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function-like macro inside attribute macro",
+   "annotations": [
+    {
+     "name": "WithExperimentalFeatures",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "PROC_MACROS"
+      }
+     ]
+    },
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithProcMacroRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! as_is { ($($ t:tt)*) => {$($ t)*} }\n        #[test_proc_macros::attr_as_is]\n        fn test() {\n            as_is! {\n                let x/*hint text=\"[:  i32]\"*/ = 1;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsInlayTypeHintsTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "properties": [
+  "private val fnTypes = \"\"\"\n        #[lang = \"fn_once\"]\n        trait FnOnce<Args> { type Output; }\n\n        #[lang = \"fn_mut\"]\n        trait FnMut<Args>: FnOnce<Args> { }\n\n        #[lang = \"fn\"]\n        trait Fn<Args>: FnMut<Args> { }\n    \"\"\""
+ ]
+}

@@ -1,0 +1,454 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/annotator/fixes/AddTokioMainFixTest.kt",
+ "package": "org.rust.ide.annotator.fixes",
+ "class": "AddTokioMainFixTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsAsyncMainFunctionInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test fix add tokio main",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio with keyword",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        pub /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        pub async fn main() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio with start",
+   "annotations": [
+    {
+     "name": "MockRustcVersion",
+     "args": [
+      {
+       "kind": "string",
+       "value": "1.0.0-nightly"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(start)]\n\n        #[start]\n        /*error descr=\"`start` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn start() {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #![feature(start)]\n\n        #[tokio::main]\n        #[start]\n        async fn start() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n        [dependencies]\n        tokio = { version = \"1.0.0\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio dependency with empty dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.0.0\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio dependency with other dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        rand = \"1.0.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        rand = \"1.0.0\"\n        tokio = { version = \"1.0.0\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio features if dep exist",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = \"1.2.9\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"rt\", \"rt-multi-thread\"] }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add tokio with full features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"full\"] }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"full\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features preserves old order",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"fs\", \"rt-multi-thread\", \"rt\"] }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { version = \"1.2.9\", features = [\"fs\", \"rt-multi-thread\", \"rt\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features with inline value and no features",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        [dependencies.tokio]\n        version = \"1.0.0\"\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        [dependencies.tokio]\n        version = \"1.0.0\"\n        features = [\"rt\", \"rt-multi-thread\", \"macros\"]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features with inline value",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies.tokio]\n        version = \"1.0.0\"\n        features = [\"fs\", \"rt\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies.tokio]\n        version = \"1.0.0\"\n        features = [\"fs\", \"rt\", \"rt-multi-thread\", \"macros\"]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features with inline value with name",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies.xxx]\n        name = \"tokio\"\n        version = \"1.0.0\"\n        features = [\"fs\", \"rt\"]\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies.xxx]\n        name = \"tokio\"\n        version = \"1.0.0\"\n        features = [\"fs\", \"rt\", \"rt-multi-thread\", \"macros\"]\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features with named dependency",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        xxx = { name = \"tokio\", version = \"1.2.9\", features = [\"fs\"] }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        xxx = { name = \"tokio\", version = \"1.2.9\", features = [\"fs\", \"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test fix add missing tokio features with named dependencies",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Add `#[tokio::main]`"
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        /*error descr=\"`main` function is not allowed to be `async` [E0752]\"*/async/*caret*//*error**/ fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { name = \"serde\", version = \"0.0.0\" }\n        serde = { name = \"tokio\", version = \"1.2.9\" }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {}\n    //- Cargo.toml\n        [package]\n        name = \"rustsandbox\"\n        version = \"0.1.0\"\n        edition = \"2021\"\n\n        [dependencies]\n        tokio = { name = \"serde\", version = \"0.0.0\" }\n        serde = { name = \"tokio\", version = \"1.2.9\", features = [\"rt\", \"rt-multi-thread\", \"macros\"] }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [],
+ "other_classes": [
+  {
+   "class": "AddTokioMainFix2Test",
+   "kind": "class",
+   "base_classes": [
+    "RsAnnotatorTestBase",
+    "RsAnnotationTestBase",
+    "RsTestBase",
+    "BasePlatformTestCase"
+   ],
+   "base_class_args": [
+    {
+     "kind": "symbol",
+     "name": "RsErrorAnnotator::class"
+    }
+   ],
+   "class_annotations": [],
+   "methods": [
+    {
+     "name": "test await inside non-async function",
+     "annotations": [],
+     "calls": [
+      {
+       "callee": "checkFixByFileTree",
+       "args": [
+        {
+         "kind": "string",
+         "value": "Add `#[tokio::main]`"
+        },
+        {
+         "kind": "string",
+         "value": "\n    //- main.rs\n        fn main() {\n            x./*error descr=\"`await` is only allowed inside `async` functions and blocks [E0728]\"*/await/*caret*//*error**/;\n        }\n    "
+        },
+        {
+         "kind": "string",
+         "value": "\n    //- main.rs\n        #[tokio::main]\n        async fn main() {\n            x.await;\n        }\n    "
+        }
+       ],
+       "defined_in": "RsAnnotationTestBase"
+      }
+     ],
+     "fully_literal": true
+    }
+   ],
+   "helpers": []
+  }
+ ]
+}

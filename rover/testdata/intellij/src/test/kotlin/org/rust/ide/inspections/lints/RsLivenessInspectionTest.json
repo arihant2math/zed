@@ -1,0 +1,2146 @@
+{
+ "file": "src/test/kotlin/org/rust/ide/inspections/lints/RsLivenessInspectionTest.kt",
+ "package": "org.rust.ide.inspections.lints",
+ "class": "RsLivenessInspectionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsInspectionsTestBase",
+  "RsAnnotationTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "base_class_args": [
+  {
+   "kind": "symbol",
+   "name": "RsLivenessInspection::class"
+  }
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test dead argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `_x`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning descr=\"Parameter `x` is never used\">x/*caret*/</warning>: i32) -> i32 {\n            return 42;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_x: i32) -> i32 {\n            return 42;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead uninit variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Rename to `_x`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning descr=\"Variable `x` is never used\">x/*caret*/</warning>: i32;\n            let y = 5;\n            y;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let _x: i32;\n            let y = 5;\n            y;\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "literal",
+        "value": null
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead init variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning descr=\"Variable `x` is never used\">x</warning> = 1;\n            let y = 5;\n            y;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live argument return expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) -> i32 {\n            return x + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live argument condition",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(cond: bool) -> i32 {\n            if cond { 1 } else { 2 }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable return expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() -> i32 {\n            let x = 10;\n            return x + 5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 10;\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable for expr 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 10;\n            for <warning descr=\"Variable `i` is never used\">i</warning> in 0..5 {\n                x;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable for expr 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 10;\n            for <warning descr=\"Variable `i` is never used\">i</warning> in x {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable call 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            bar(1, x).baz(2);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable call 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            baz(0, quuz::bar(1, x)).foobar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable call 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            x.bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable call 4",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            x.bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable closure 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            xs.map(|x| x.bar());\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable closure 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            bar(&xs.map(|s| s));\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable &mut",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let mut x = 1;\n            bar(&mut x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable match 1",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            match (x, 1) {\n                _ => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable match 2",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 1;\n            match cond {\n                true => x,\n                _ => 0\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable match 3",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        enum E { A, B(i32) }\n\n        fn bar(_x: i32) {}\n\n        use E::*;\n        fn foo(e: E) {\n            let _ = match e {\n                A => 1,\n                B(x) => {\n                    quux::bazz(x.bar());\n                    2\n                }\n            };\n\n            let _ = match Config::default() {\n                Ok(cfg) => cfg,\n                Err(e) => {\n                    let mut shell = Shell::new();\n                    cargo::exit_with_error(e.into(), &mut shell)\n                }\n            };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable deref",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo() {\n            let x = &&S;\n            if cond {\n                bar(**x);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable extend expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn foo() {\n            let x = S { a: 1, b: 2 };\n            x.a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live argument extend expr stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: i32, b: i32 }\n\n        fn foo(x: S) {\n            x.a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable extend call expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { t: T, a: i32 }\n        struct T { b: i32 }\n\n        fn foo() {\n            let x = S { t: T { b: 1 }, a: 2 };\n            if cond {\n                bar(x.t.b);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live parameter closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            let _f = |y: i32| -> i32 { x + y };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live parameter short struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        fn foo(x: i32) {\n            S { x };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live parameter ref short struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        fn foo(x: i32) {\n            &S { x };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test never type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            noreturn(x);\n        }\n\n        fn noreturn(_a: i32) -> ! { panic!() }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test if else",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 42;\n            if abc {\n            } else if x {\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test try expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42;\n            bar(x)?\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42;\n            bar(move || {\n                let y = x;\n                let <warning descr=\"Variable `z` is never used\">z</warning> = y;\n            })\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42;\n            bar({\n                let y = x;\n                let <warning descr=\"Variable `z` is never used\">z</warning> = y;\n            })\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42;\n            let <warning descr=\"Variable `y` is never used\">y</warning> = x;\n            loop {\n                123;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let x = 42;\n            loop {\n                x;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test continue in loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            loop {\n                if something {\n                    let x = 42;\n                    let <warning descr=\"Variable `y` is never used\">y</warning> = x;\n                    continue;\n                }\n\n                return;\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in for loop range",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            for _ in 0..x {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test struct literal dots",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        pub struct S { x: i32, y: i32, z: i32 }\n\n        fn foo(a: i32) {\n            S { x: 42, ..bar(a) };\n        }\n\n        fn bar(a: i32) -> S {\n            S {\n                x: 0,\n                y: 1,\n                z: a\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable user macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => ($ e);\n        }\n\n        fn foo(x: i32) {\n            my_macro!(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live variable user macro call inside stmt",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => ($ e);\n        }\n\n        fn foo(x: i32) {\n            let _ = my_macro!(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test live println! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            println!(\"{}\", x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in panic! macro call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            panic!(\"{}\", x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in unresolved macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            if something {\n                unresolved_macro!(x);\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test vec! macro call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32 }\n        fn foo(x: i32) {\n            vec![ S { x } ];\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in assert_eq! macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32, y: i32) {\n            assert_eq!(x, y);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in log macro call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32, y: i32) {\n            info!(\"error: {}, {}\", x, y);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test allow unused",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[allow(unused)]\n        impl FooBar {\n            fn foo(&self, x: i32) {}\n        }\n\n        #[allow(unused_variables)]\n        fn bar(a: i32) { let x = 42; }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead use after return",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning descr=\"Parameter `x` is never used\">x</warning>: i32) {\n            return;\n            let _y = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead use after infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning descr=\"Parameter `x` is never used\">x</warning>: i32) {\n            loop {}\n            let _y = x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use struct field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        fn foo(s: S) {\n            s.x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use struct pat field",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S { x: i32, y: i32 }\n\n        fn foo(s: S) {\n            let S { x, <warning descr=\"Binding `y` is never used\">y</warning> } = s;\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use binding from tuple",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let (x, <warning descr=\"Binding `y` is never used\">y</warning>) = (1, 2);\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use after never closure",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32, y: i32) {\n            || { panic!() };\n            x;\n            bar.baz(|| { panic!() } ).quux(y);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved struct literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo(x: i32) {\n            UnknownStruct { x };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test unresolved struct literal expanded from macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! foo {\n           ($($ t:tt)*) => { $($ t)* };\n        }\n\n        fn foo(x: i32) {\n            foo!(UnknownStruct { x });\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead variable used only for write",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkByText(\"\"\"\n        fn foo(<warning descr=\"Variable `x` is never used\">x</warning>) {\n            x = 1;\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test dead variable used only for write`() = expect<AssertionError> {\n        checkByText(\"\"\"\n        fn foo(<warning descr=\"Variable `x` is never used\">x</warning>) {\n            x = 1;\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test dead variable in function with or pats",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkByText(\"\"\"\n        fn foo(<warning descr=\"Variable `x` is never used\">x</warning>) {\n            if let A(y) | B(y) = c {}\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "fun `test dead variable in function with or pats`() = expect<AssertionError> {\n        checkByText(\"\"\"\n        fn foo(<warning descr=\"Variable `x` is never used\">x</warning>) {\n            if let A(y) | B(y) = c {}\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test unresolved nested macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        macro_rules! my_macro {\n            ($ e:expr) => { unresolved!(e) };\n        }\n\n        fn foo(x: i32) {\n            my_macro!(x);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructured struct variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo() {\n            let S { a } = S { a: 0 };\n            a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test destructured struct parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n\n        fn foo(S { a }: S) {\n            a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no remove on struct field binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S { a: u32, b: u32 }\n\n        fn foo() {\n            let S { <warning>a/*caret*/</warning>, b } = S { a: 0, b: 0 };\n            let _ = b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no remove on tuple binding",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let (<warning>a/*caret*/</warning>, b) = (1, 2);\n            let _ = b;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>a/*caret*/</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty mut variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>mut a/*caret*/</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove empty ref variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>ref a/*caret*/</warning>;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a literal",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>a/*caret*/</warning> = 5;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a unit type",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>a/*caret*/</warning> = ();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a path",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo() {\n            let <warning>a/*caret*/</warning> = S;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a nested expression without side effects",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = &5;\n            let <warning>a/*caret*/</warning> = (1 + *b, (3 * 4, -2));\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let b = &5;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a field access",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        fn foo() {\n            let s = S { a: 0 };\n            let <warning>a/*caret*/</warning> = s.a;\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        fn foo() {\n            let s = S { a: 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n        fn foo() {\n            let s = S;\n            let <warning>a/*caret*/</warning> = s.bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn bar(&self) {}\n        }\n        fn foo() {\n            let s = S;\n            s.bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a function call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> u32 { 0 }\n        fn foo() {\n            let <warning>a/*caret*/</warning>: u32 = bar();\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn bar() -> u32 { 0 }\n        fn foo() {\n            bar();\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove variable with a block",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>a/*caret*/</warning> = { 0 };\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            { 0 };\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove loop variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            for <warning>a/*caret*/</warning> in &[1, 2, 3] {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove condition variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            if let <warning>a/*caret*/</warning> = 1 {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove match arm variable",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove variable `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            match 1 {\n                <warning>a/*caret*/</warning> => {}\n            }\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test function internally deny",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            #[deny(unused_variables)]\n            let <error>test</error> = 1;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test no remove on struct literal parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S {\n            a: u32\n        }\n        fn foo(S { <warning>a/*caret*/</warning> }: S) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function lone parameter",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning>a/*caret*/</warning>: u32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function parameter in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, <warning>a/*caret*/</warning>: u32, _: i32) {}\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, _: i32) {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function lone argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning>a/*caret*/</warning>: u32) {}\n        fn bar() {\n            foo(1);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo() {}\n        fn bar() {\n            foo(1);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function argument trailing comma",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning>a/*caret*/</warning>: u32,) {}\n        fn bar() {\n            foo(1,);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn bar() {\n            foo();\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo() {}\n        fn bar() {\n            foo(1,);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function argument at the beginning",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning>a/*caret*/</warning>: u32, _: u32, _: i32) {}\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, _: i32) {}\n        fn bar() {\n            foo(2, 3);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo(_: u32, _: i32) {}\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function argument in the middle",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, <warning>a/*caret*/</warning>: u32, _: i32) {}\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, _: i32) {}\n        fn bar() {\n            foo(1, 3);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo(_: u32, _: i32) {}\n        fn bar() {\n            foo(1, 2, 3);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function argument at the end",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32, <warning>a/*caret*/</warning>: u32) {}\n        fn bar() {\n            foo(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(_: u32) {}\n        fn bar() {\n            foo(1);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        fn foo(_: u32) {}\n        fn bar() {\n            foo(1, 2);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove function argument when function is used as an argument",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `x`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo(<warning>x/*caret*/</warning>: i32) {}\n        fn id<T>(<warning>t</warning>: T) {}\n\n        fn main() {\n            id(foo);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {}\n        fn id<T>(t: T) {}\n\n        fn main() {\n            id(foo);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove method argument UFCS",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, <warning>a/*caret*/</warning>: u32, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            S::foo(s, 1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            S::foo(s, 2);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            S::foo(s, 1, 2);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test remove method argument method call",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, <warning>a/*caret*/</warning>: u32, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            s.foo(1, 2);\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            s.foo(2);\n        }\n    "
+      },
+      {
+       "kind": "named",
+       "name": "preview",
+       "value": {
+        "kind": "call",
+        "callee": "ExplicitPreview",
+        "args": [
+         {
+          "kind": "string",
+          "value": "\n        struct S;\n        impl S {\n            fn foo(&self, _: u32) {}\n        }\n        fn bar() {\n            let s = S;\n            s.foo(1, 2);\n        }\n    "
+         }
+        ]
+       }
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use after async block with infinite loop",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1;\n            let _ = async { loop {} };\n            a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use after loop with break inside block expr",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn main() {\n            let x = 1;\n            loop {\n                {\n                    break;\n                }\n            }\n            x;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in conditionally enabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let a = 1;\n            #[cfg(intellij_rust)] a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in conditionally disabled code",
+   "annotations": [
+    {
+     "name": "MockAdditionalCfgOptions",
+     "args": [
+      {
+       "kind": "string",
+       "value": "intellij_rust"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning>a/*caret*/</warning> = 1;\n            #[cfg(not(intellij_rust))] a;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead variable builtin macro",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        fn foo() {\n            let <warning descr=\"Variable `x` is never used\">x</warning> = 42;\n            concat!(\"hello\", 10);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test use in asm! macro call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #![feature(asm)]\n\n        fn main() {\n            let x: u64 = 3;\n            let o: u64;\n            unsafe {\n                asm!(\n                    \"mov {0}, {1}\",\n                    \"add {0}, {number}\",\n                    out(reg) o,\n                    in(reg) x,\n                    number = const 5,\n                );\n            }\n            o;\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test dead variable asm! macro call",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithStdlibRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "expect",
+     "type_args": [
+      "AssertionError"
+     ],
+     "args": [
+      {
+       "kind": "code",
+       "text": "{\n        checkByText(\"\"\"\n        #![feature(asm)]\n\n        fn main() {\n            let <warning descr=\"Variable `x` is never used\">x</warning> = 42;\n            unsafe {\n                asm!(\"nop\");\n            }\n        }\n    \"\"\")\n    }"
+      }
+     ],
+     "defined_in": "RsTestBase"
+    }
+   ],
+   "fully_literal": false,
+   "body": "@ProjectDescriptor(WithStdlibRustProjectDescriptor::class)\n    fun `test dead variable asm! macro call`() = expect<AssertionError> {\n        checkByText(\"\"\"\n        #![feature(asm)]\n\n        fn main() {\n            let <warning descr=\"Variable `x` is never used\">x</warning> = 42;\n            unsafe {\n                asm!(\"nop\");\n            }\n        }\n    \"\"\")\n    }"
+  },
+  {
+   "name": "test usage in implicit format arg",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo(a: u32) {\n            format_args!(\"{a}\");\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test usage in implicit format arg argument unused",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkByText",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        #[rustc_builtin_macro]\n        macro_rules! format_args {}\n\n        fn foo(<warning descr=\"Parameter `a` is never used\">a</warning>: u32) {\n            format_args!(\"{a}\", a = 5);\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove parameter in trait method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        trait Trait {\n            fn func(/*warning*/a/*caret*//*warning**/: i32) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove parameter in trait impl method",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `a`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        struct Struct {}\n        trait Trait {\n            fn func(/*warning*/a/*warning**/: i32) {}\n        }\n        impl Trait for Struct {\n            fn func(/*warning*/a/*caret*//*warning**/: i32) {}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove parameter in bang proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `input`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro]\n        pub fn macro_function(/*warning*/input/*caret*//*warning**/: TokenStream) -> TokenStream {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove parameter in attr proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `attr`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro_attribute]\n        pub fn macro_attribute(/*warning*/attr/*caret*//*warning**/: TokenStream, item: TokenStream) -> TokenStream { item }\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not offer to remove parameter in derive proc macro",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "checkFixIsUnavailable",
+     "args": [
+      {
+       "kind": "string",
+       "value": "Remove parameter `item`"
+      },
+      {
+       "kind": "string",
+       "value": "\n        #[proc_macro_derive(Derive)]\n        pub fn macro_derive(/*warning*/item/*caret*//*warning**/: TokenStream) -> TokenStream {}\n    "
+      }
+     ],
+     "defined_in": "RsAnnotationTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": []
+}

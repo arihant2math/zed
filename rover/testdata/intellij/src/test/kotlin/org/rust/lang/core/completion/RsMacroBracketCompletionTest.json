@@ -1,0 +1,156 @@
+{
+ "file": "src/test/kotlin/org/rust/lang/core/completion/RsMacroBracketCompletionTest.kt",
+ "package": "org.rust.lang.core.completion",
+ "class": "RsMacroBracketCompletionTest",
+ "kind": "class",
+ "base_classes": [
+  "RsCompletionTestBase",
+  "RsTestBase",
+  "BasePlatformTestCase"
+ ],
+ "class_annotations": [],
+ "methods": [
+  {
+   "name": "test default bracket",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        %macro_definition%\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        %macro_definition%\n        fn main() {\n            foo!(/*caret*/)\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroBracketCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bracket from documentation",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// `foo![]`\n        ///\n        /// ```\n        /// foo![];\n        /// bar_foo!();\n        /// foo();\n        /// ```\n        ///\n        /// `foo!()`\n        ///\n        %macro_definition%\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// `foo![]`\n        ///\n        /// ```\n        /// foo![];\n        /// bar_foo!();\n        /// foo();\n        /// ```\n        ///\n        /// `foo!()`\n        ///\n        %macro_definition%\n        fn main() {\n            foo![/*caret*/]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroBracketCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test insert space for before braces",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// `foo! {}`\n        %macro_definition%\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// `foo! {}`\n        %macro_definition%\n        fn main() {\n            foo! {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroBracketCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test raw macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// `r#foo![]`\n        ///\n        /// ```\n        /// foo!();\n        /// foo![];\n        /// ```\n        ///\n        %macro_definition%\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// `r#foo![]`\n        ///\n        /// ```\n        /// foo!();\n        /// foo![];\n        /// ```\n        ///\n        %macro_definition%\n        fn main() {\n            foo![/*caret*/]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroBracketCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test do not mess with other macro calls",
+   "annotations": [],
+   "calls": [
+    {
+     "callee": "doTest",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// foo![];\n        /// assert!(true);\n        /// assert!(true);\n        /// ```\n        ///\n        %macro_definition%\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        /// ```\n        /// foo![];\n        /// assert!(true);\n        /// assert!(true);\n        /// ```\n        ///\n        %macro_definition%\n        fn main() {\n            foo![/*caret*/]\n        }\n    "
+      }
+     ],
+     "defined_in": "RsMacroBracketCompletionTest"
+    }
+   ],
+   "fully_literal": true
+  },
+  {
+   "name": "test bracket from documentation (proc macro)",
+   "annotations": [
+    {
+     "name": "ProjectDescriptor",
+     "args": [
+      {
+       "kind": "symbol",
+       "name": "WithDependencyRustProjectDescriptor::class"
+      }
+     ]
+    }
+   ],
+   "calls": [
+    {
+     "callee": "doSingleCompletionByFileTree",
+     "args": [
+      {
+       "kind": "string",
+       "value": "\n    //- dep-proc-macro/lib.rs\n        /// ```\n        /// foo! {}\n        /// ```\n        #[proc_macro]\n        pub fn foo(input: TokenStream) -> TokenStream { input }\n    //- lib.rs\n        fn main() {\n            foo/*caret*/\n        }\n    "
+      },
+      {
+       "kind": "string",
+       "value": "\n        use dep_proc_macro::foo;\n\n        fn main() {\n            foo! {/*caret*/}\n        }\n    "
+      }
+     ],
+     "defined_in": "RsCompletionTestBase"
+    }
+   ],
+   "fully_literal": true
+  }
+ ],
+ "helpers": [
+  "private fun doTest(@Language(\"Rust\") before: String, @Language(\"Rust\") after: String) {\n        fun doTest(macroDefinition: String) {\n            doSingleCompletion(\n                before.replace(MACRO_PLACEHOLDER, macroDefinition),\n                after.replace(MACRO_PLACEHOLDER, macroDefinition)\n            )\n        }\n\n        // macro 1.0\n        doTest(\"macro_rules! foo { () => {}; }\")\n        // macro 2.0\n        doTest(\"macro foo() {}\")\n    }"
+ ],
+ "properties": [
+  "private const val MACRO_PLACEHOLDER = \"%macro_definition%\""
+ ]
+}
