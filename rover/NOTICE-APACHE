@@ -1,0 +1,14 @@
+Rover contains code derived from the IntelliJ Platform (https://github.com/JetBrains/intellij-community),
+which is licensed under the Apache License, Version 2.0. The full license text is available at
+https://www.apache.org/licenses/LICENSE-2.0 and in the IntelliJ Community repository (LICENSE.txt).
+Infrastructure in this workspace (virtual file system, indices, PSI, caching and editing primitives) is a
+derivative work of the IntelliJ Platform. Rover's Rust code intelligence is derived from intellij-rust
+(MIT licensed, see LICENSE-MIT).
+
+The upstream NOTICE of the IntelliJ Community repository follows.
+
+----------------------------------------------------------------------------------------------------
+
+This software includes code from IntelliJ IDEA
+Copyright (C) JetBrains s.r.o.
+https://www.jetbrains.com/idea/

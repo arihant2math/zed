@@ -1,0 +1,36 @@
+[package]
+name = "rover-test-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rover-base.workspace = true
+rover-syntax.workspace = true
+rover-cargo.workspace = true
+rover-db.workspace = true
+rover-core.workspace = true
+rover-ide.workspace = true
+rover-toml.workspace = true
+anyhow.workspace = true
+bitflags.workspace = true
+camino.workspace = true
+dashmap.workspace = true
+indexmap.workspace = true
+parking_lot.workspace = true
+regex.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+smallvec.workspace = true
+smol_str.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+triomphe.workspace = true
+walkdir.workspace = true

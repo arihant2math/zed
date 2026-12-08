@@ -1,0 +1,40 @@
+[package]
+name = "rover-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rover-base.workspace = true
+rover-syntax.workspace = true
+rover-cargo.workspace = true
+rover-db.workspace = true
+anyhow.workspace = true
+bitflags.workspace = true
+camino.workspace = true
+crossbeam-channel.workspace = true
+dashmap.workspace = true
+indexmap.workspace = true
+md-5.workspace = true
+parking_lot.workspace = true
+pulldown-cmark.workspace = true
+rayon.workspace = true
+regex.workspace = true
+rustc-hash.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+smallvec.workspace = true
+smol_str.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+triomphe.workspace = true
+unicode-ident.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
