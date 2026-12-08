@@ -1,0 +1,279 @@
+[
+  {
+    "id": "Z01-proto-and-lsp-custom-proxy",
+    "title": "Add generic custom LSP request/notification support in crates/lsp, crates/proto, and crates/collab",
+    "difficulty": "normal",
+    "deps": [],
+    "scope": [
+      "crates/proto/proto/lsp.proto",
+      "crates/proto/proto/zed.proto",
+      "crates/proto/src/proto.rs",
+      "crates/lsp/src/lsp.rs",
+      "crates/collab/src/rpc.rs"
+    ],
+    "verify": "cargo check -p proto -p lsp -p collab && cargo test -p lsp --lib",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§1.5 Remote Development) first.\n\nImplement the generic custom LSP request/notification transport layer so all `rover/*` extensions work identically on local and remote (SSH/WSL/Docker) Zed projects:\n1. In `crates/lsp/src/lsp.rs`:\n   - Add `LanguageServer::request_raw(&self, method: &str, params: serde_json::Value, request_timeout: Duration) -> impl LspRequestFuture<serde_json::Value>` reusing the existing `request_internal_with_timer` / cancellation machinery.\n   - Add `LanguageServer::notify_raw(&self, method: &str, params: serde_json::Value) -> Result<()>`.\n   - Add `LanguageServer::on_raw_notification<F>(&self, method: &'static str, callback: F) -> io::Result<()>` (or matching `Task<()>` subscription signature of `on_notification`) delivering `(serde_json::Value, &mut AsyncApp)`.\n   - Add unit tests in `crates/lsp` exercising `request_raw`, `notify_raw`, and `on_raw_notification` against a fake/loopback transport.\n2. In `crates/proto/proto/lsp.proto`:\n   - Define `message LspExtCustomRequest { uint64 project_id = 1; uint64 language_server_id = 2; string method = 3; string params_json = 4; bool is_notification = 5; }`.\n   - Define `message LspExtCustomResponse { string result_json = 1; }`.\n   - Define `message CustomNotification { string method = 1; string params_json = 2; }` and add `CustomNotification custom_notification = 13;` to `UpdateLanguageServer.variant`.\n3. In `crates/proto/proto/zed.proto`: Add `LspExtCustomRequest lsp_ext_custom_request = 507;` and `LspExtCustomResponse lsp_ext_custom_response = 508;` to `Envelope.payload` (updating the `current max` comment).\n4. In `crates/proto/src/proto.rs`: Register `(LspExtCustomRequest, Background)`, `(LspExtCustomResponse, Background)`, request mapping `(LspExtCustomRequest, LspExtCustomResponse)`, and `ProjectMessage` impl for `LspExtCustomRequest`.\n5. In `crates/collab/src/rpc.rs`: Forward `proto::LspExtCustomRequest` via `forward_mutating_project_request::<proto::LspExtCustomRequest>` alongside the existing `LspExt*` forwarders.\n6. Verify with `cargo check -p proto -p lsp -p collab && cargo test -p lsp --lib`."
+  },
+  {
+    "id": "Z02-project-rover-ext-and-proxy",
+    "title": "Implement rover_ext custom LSP proxy and generalize rust_analyzer_ext in crates/project",
+    "difficulty": "normal",
+    "deps": [
+      "Z01-proto-and-lsp-custom-proxy"
+    ],
+    "scope": [
+      "crates/project/src/lsp_store.rs",
+      "crates/project/src/lsp_store/rust_analyzer_ext.rs",
+      "crates/project/src/lsp_store/rover_ext.rs",
+      "crates/project/src/project.rs"
+    ],
+    "verify": "cargo check -p project && cargo test -p project rover_ext",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§1.5, §2.2, §2.3) first.\n\nWire Rover's custom LSP proxy and generalized Rust server helpers into `crates/project`:\n1. Create `crates/project/src/lsp_store/rover_ext.rs` and declare `pub mod rover_ext;` in `crates/project/src/lsp_store.rs`:\n   - Export `pub const ROVER_SERVER_NAME: LanguageServerName = LanguageServerName::new_static(\"rover\");` and `pub fn is_rust_lsp_server(name: &LanguageServerName) -> bool` matching both `ROVER_SERVER_NAME` and `RUST_ANALYZER_NAME`.\n   - Export `pub const ROVER_CUSTOM_NOTIFICATIONS: &[&str]` (`rover/cargoProjectsChanged`, `rover/bannerState`, `rover/linterStatus`, `rover/suggestedRefactoring`, `rover/consoleOutput`).\n   - Implement `pub fn register_notifications(lsp_store: WeakEntity<LspStore>, language_server: &LanguageServer)` that registers `on_raw_notification` handlers (when `language_server.name() == ROVER_SERVER_NAME`) emitting `LspStoreEvent::LanguageServerUpdate { variant: proto::update_language_server::Variant::CustomNotification(...) }`.\n2. In `crates/project/src/lsp_store.rs`:\n   - Call `rover_ext::register_notifications(lsp_store.clone(), language_server);` next to `rust_analyzer_ext::register_notifications`.\n   - Add `LspStore::request_custom(&self, server_id: LanguageServerId, method: String, params: serde_json::Value, cx: &App) -> Task<Result<serde_json::Value>>` and `LspStore::notify_custom(&self, server_id: LanguageServerId, method: String, params: serde_json::Value, cx: &App) -> Task<Result<()>>` that dispatch locally to `LanguageServer::{request_raw, notify_raw}` on `LocalLspStore` or send `proto::LspExtCustomRequest` via `upstream_client` on `RemoteLspStore`.\n   - Register `Self::handle_lsp_ext_custom_request` on `LspStore::init` to handle incoming `proto::LspExtCustomRequest` messages on `remote_server` / collab host.\n3. In `crates/project/src/project.rs`: Expose thin forwarding methods `Project::request_custom_lsp` and `Project::notify_custom_lsp` plus `Project::find_rover_server_id`.\n4. In `crates/project/src/lsp_store/rust_analyzer_ext.rs`: Generalize `find_rust_analyzer_server` to match `ROVER_SERVER_NAME` first and fall back to `RUST_ANALYZER_NAME`, so `cancel_flycheck`, `run_flycheck`, and `clear_flycheck` work seamlessly with both servers.\n5. Add focused unit/integration tests under `rover_ext` verifying local `request_custom` / `notify_custom` and `CustomNotification` event emission. Verify with `cargo check -p project && cargo test -p project rover_ext`."
+  },
+  {
+    "id": "Z03-languages-rover-adapter-and-settings",
+    "title": "Implement RoverLspAdapter for Rust and TOML, generalize lsp_task_sources, and configure defaults",
+    "difficulty": "normal",
+    "deps": [
+      "Z02-project-rover-ext-and-proxy"
+    ],
+    "scope": [
+      "crates/language/src/task_context.rs",
+      "crates/language/src/language.rs",
+      "crates/languages/src/rover.rs",
+      "crates/languages/src/rust.rs",
+      "crates/languages/src/lib.rs",
+      "crates/grammars/src/rust/semantic_token_rules.json",
+      "assets/settings/default.json"
+    ],
+    "verify": "cargo check -p language -p languages && cargo test -p languages rover",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§1.2, §1.3, §1.4, §2.2, §2.4) first.\n\nImplement `RoverLspAdapter` and register Rover as the default Rust and Cargo.toml language server while preserving clean opt-in switching back to `rust-analyzer`:\n1. In `crates/language/src/task_context.rs`: Add `fn lsp_task_sources(&self) -> Vec<LanguageServerName> { self.lsp_task_source().into_iter().collect() }` to `ContextProvider` (keeping `lsp_task_source` intact for backwards compatibility).\n2. In `crates/language/src/language.rs`: Extend `ClientCommand` with `OpenUrl(String)` and `Custom { command: String, arguments: Vec<serde_json::Value> }`.\n3. Create `crates/languages/src/rover.rs` implementing `RoverLspAdapter`:\n   - `LspInstaller::check_if_user_installed`: Discover `rover-lsp` in strict order: (1) `ROVER_LSP_PATH` env var (shell env then process env), (2) sibling binary next to `std::env::current_exe()` (`rover-lsp` / `rover-lsp.exe`), (3) in `cfg!(debug_assertions)`, `rover/target/{release,debug}/rover-lsp`, (4) `delegate.which(\"rover-lsp\")`. Verify each candidate with `delegate.try_exec(..., [\"--version\"])` and launch with `[\"--stdio\"]`. `fetch_latest_server_version` returns an actionable error pointing at `ROVER_LSP_PATH` / `lsp.rover.binary.path`.\n   - `LspAdapter`: `name() = ROVER_SERVER_NAME`, `language_ids() = { \"Rust\" => \"rust\", \"TOML\" => \"toml\" }`, `disk_based_diagnostic_sources() = [\"rustc\"]`, `disk_based_diagnostics_progress_token() = Some(\"rust-analyzer/flycheck\")`, `process_diagnostics` & `diagnostic_message_to_markdown`, `label_for_completion` & `label_for_symbol` (reusing the shared Rust highlight helpers from `crates/languages/src/rust.rs`), `initialization_options_schema` running `rover-lsp --print-config-schema`, `prepare_initialize_params` advertising `experimental.{commands,runnables,rover}`, and `client_command` mapping `rust-analyzer.showReferences`, `rust-analyzer.runSingle`, `rover.openExternalDoc`, `rover.configureCargoFeatures`, and `rover.triggerRefactoring`.\n4. In `crates/languages/src/rust.rs`: Mark `RustLspAdapter::is_opt_in_for(&self, language: &LanguageName) -> bool { language.as_ref() == \"Rust\" }`, expose completion/symbol label helpers as `pub(crate)` for `rover.rs`, and override `RustContextProvider::lsp_task_sources()` to return `vec![ROVER_SERVER_NAME, SERVER_NAME]`.\n5. In `crates/languages/src/lib.rs`: Register `rover_lsp_adapter` on `\"Rust\"` alongside `rust_lsp_adapter`, register on `\"TOML\"`, and call `languages.register_available_lsp_adapter(ROVER_SERVER_NAME, rover_lsp_adapter)`.\n6. In `crates/grammars/src/rust/semantic_token_rules.json`: Add additive rules for `unsafeCode`, `cfgDisabled`, and `generatedItem` aligned with §2.4.\n7. In `assets/settings/default.json`: Set `languages.Rust.language_servers = [\"rover\", \"!rust-analyzer\", \"...\"]` and `languages.TOML.language_servers = [\"rover\", \"...\"]`.\n8. Add unit tests in `crates/languages/src/rover.rs` testing `client_command`, `prepare_initialize_params`, `language_ids`, and binary discovery priority. Verify with `cargo check -p language -p languages && cargo test -p languages rover`."
+  },
+  {
+    "id": "Z04-editor-rust-ext-and-runnables",
+    "title": "Generalize editor Rust LSP extensions, runnables discovery, and custom ClientCommand dispatch",
+    "difficulty": "normal",
+    "deps": [
+      "Z03-languages-rover-adapter-and-settings"
+    ],
+    "scope": [
+      "crates/editor/src/rust_analyzer_ext.rs",
+      "crates/editor/src/lsp_ext.rs",
+      "crates/editor/src/runnables.rs",
+      "crates/editor/src/code_lens.rs"
+    ],
+    "verify": "cargo check -p editor && cargo test -p editor rust_analyzer_ext",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§1.4, §2.2) first.\n\nUpdate `crates/editor` so all existing Rust LSP extension actions, runnables, and code-lens client commands work with both `rover` and `rust-analyzer`:\n1. In `crates/editor/src/lsp_ext.rs`: Add a helper `find_rust_language_server_in_selection` (or generalize `find_specific_language_server_in_selection` to accept `&[LanguageServerName]` / a predicate) matching `ROVER_SERVER_NAME` first and falling back to `RUST_ANALYZER_NAME`.\n2. In `crates/editor/src/rust_analyzer_ext.rs`:\n   - Update `apply_related_actions` to check `is_rust_lsp_server(&status.name)` instead of `status.name == RUST_ANALYZER_NAME`.\n   - Update `go_to_parent_module`, `expand_macro_recursively`, and `open_docs` to query whichever Rust server (`rover` or `rust-analyzer`) is active for the selection.\n3. In `crates/editor/src/runnables.rs`: Update `Editor::lsp_task_sources` to iterate `context_provider.lsp_task_sources()` instead of only single `lsp_task_source()`, filtering to servers whose `enable_lsp_tasks` setting is enabled and that are actually running for the buffer.\n4. In `crates/editor/src/code_lens.rs`: Handle the two new `ClientCommand` variants in `try_handle_client_command`:\n   - `ClientCommand::OpenUrl(url)` → `cx.open_url(&url)`.\n   - `ClientCommand::Custom { command, arguments }` → emit an `EditorEvent` (or invoke a registered global custom-command callback hook on `Editor` / `App`) so `crates/rover_ui` receives `rover.triggerRefactoring` and `rover.configureCargoFeatures` clicks without `crates/editor` depending on `crates/rover_ui`.\n5. Add tests in `crates/editor/src/rust_analyzer_ext.rs` verifying action registration and command dispatch when the active server is named `\"rover\"`. Verify with `cargo check -p editor && cargo test -p editor rust_analyzer_ext`."
+  },
+  {
+    "id": "Z05-rover-lsp-custom-protocol-and-handlers",
+    "title": "Implement all custom rover/* LSP requests, notifications, TOML code lenses, and --print-config-schema in rover-lsp",
+    "difficulty": "hard",
+    "deps": [],
+    "scope": [
+      "rover/crates/rover-lsp/src"
+    ],
+    "verify": "cd rover && cargo check -p rover-lsp && cargo test -p rover-lsp",
+    "timeoutMin": 180,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§1.3, §2.1, §2.2, §2.3, §2.4) carefully. Assume `rover-lsp`'s core standard LSP 3.17 handlers and `rover-ide`/`rover-toml` engine passes are implemented.\n\nComplete the full Zed-facing protocol surface in `rover/crates/rover-lsp/src/`:\n1. CLI & Schema (`main.rs`, `config.rs`): Implement `--print-config-schema` outputting the JSON Schema for `lsp.rover.initialization_options` (§1.3), and scope TOML document handling strictly to `Cargo.toml`, `.cargo/config.toml`, `rust-toolchain.toml`, and `rustfmt.toml`.\n2. Semantic Token Legend (`convert.rs`): Emit the exact `RsColor` → LSP semantic token type/modifier legend specified in §2.4.\n3. Standard + Reused Extensions (`handlers.rs`):\n   - Ensure `rust-analyzer/expandMacro`, `experimental/parentModule`, `experimental/externalDocs`, `experimental/runnables` (backed by `rover-ide::runconfig`), `rust-analyzer/{run,cancel,clear}Flycheck` (with progress token `\"rust-analyzer/flycheck\"`), `experimental/serverStatus`, `textDocument/selectionRange`, `textDocument/linkedEditingRange`, `textDocument/onTypeFormatting`, and `textDocument/codeLens` (implementations, references, Cargo.toml `[✓]`/`[ ]` feature toggle + `Configure features` + `Docs` lenses) conform exactly to §2.1–§2.2.\n   - Support `workspace/executeCommand` for `rover.toggleCargoFeature` and `rover.refreshCargo`.\n4. Custom `rover/*` Requests (`protocol.rs`, `handlers.rs`, plus dedicated handler submodules for refactorings, cargo, ssr, console):\n   - Macro & navigation/editing: `rover/expandMacro` (single-step + recursive), `rover/gotoSuper`, `rover/expressionType`, `rover/joinLines`, `rover/moveStatement`, `rover/smartEnter`, `rover/surroundWith/{list,apply}`, `rover/pasteTransform`, `rover/shareInPlayground`.\n   - Creation: `rover/createFile`, `rover/createCrate`, `rover/newProject/{templates,validate,create,installCargoGenerate}`.\n   - Two-phase stateful refactorings: `rover/refactoring/{prepare,validate,apply}` (managing short-lived session IDs in server state; covering all 14 `RefactoringKind` variants; emitting `workspace/applyEdit` on apply and returning `nextStep`, `conflicts`, `nextSelection`, `linkedEditRanges`) and `rover/suggestedRefactoring/apply`.\n   - Cargo, linter, toolchain: `rover/cargo/{workspace,refresh,attach,detach,modifyFeatures,runTarget}`, `rover/linter/{status,configure}`, `rover/toolchain/configure`.\n   - SSR: `rover/ssr/{predefined,search,replace}`.\n   - Evcxr REPL console: `rover/console/{start,eval,stop,restart,variables,complete}` managing the `evcxr` subprocess, `\u0091`/`\u0092` execution markers, and `RsConsoleCodeFragmentContext`.\n5. Server → Client Notifications: Emit `rover/cargoProjectsChanged`, `rover/bannerState`, `rover/linterStatus` (including 5-run sliding-window slow-run detection), `rover/suggestedRefactoring`, and `rover/consoleOutput`.\n6. Add comprehensive in-memory JSON-RPC tests verifying serialization and handler behavior for every custom request/notification and TOML scoping. Verify with `cd rover && cargo check -p rover-lsp && cargo test -p rover-lsp`."
+  },
+  {
+    "id": "Z06-rover-ui-crate-scaffold",
+    "title": "Scaffold crates/rover_ui with typed protocol models, RoverClient, actions, and module stubs",
+    "difficulty": "easy",
+    "deps": [
+      "Z04-editor-rust-ext-and-runnables",
+      "Z05-rover-lsp-custom-protocol-and-handlers"
+    ],
+    "scope": [
+      "Cargo.toml",
+      "crates/rover_ui/Cargo.toml",
+      "crates/rover_ui/src/rover_ui.rs",
+      "crates/rover_ui/src/protocol.rs",
+      "crates/rover_ui/src/client.rs",
+      "crates/rover_ui/src/actions.rs",
+      "crates/rover_ui/src/cargo_panel.rs",
+      "crates/rover_ui/src/linter_status.rs",
+      "crates/rover_ui/src/banners.rs",
+      "crates/rover_ui/src/macro_expansion.rs",
+      "crates/rover_ui/src/new_crate_modal.rs",
+      "crates/rover_ui/src/new_project_modal.rs",
+      "crates/rover_ui/src/repl_panel.rs",
+      "crates/rover_ui/src/ssr_modal.rs",
+      "crates/rover_ui/src/editor_actions.rs",
+      "crates/rover_ui/src/refactoring.rs",
+      "crates/rover_ui/src/refactoring"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui --lib",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§2.3, §3.1) first.\n\nCreate the `crates/rover_ui` GPUI crate and pre-declare all submodules so parallel UI tasks (`Z07`–`Z15`) never touch `Cargo.toml` or `rover_ui.rs`:\n1. Add `\"crates/rover_ui\"` to root `Cargo.toml` `[workspace.members]` and `rover_ui = { path = \"crates/rover_ui\" }` to `[workspace.dependencies]`.\n2. Create `crates/rover_ui/Cargo.toml` using `[lib] path = \"src/rover_ui.rs\"` (matching Zed crate conventions; no `mod.rs` files anywhere) depending on workspace crates `anyhow`, `collections`, `db`, `editor`, `futures`, `gpui`, `language`, `lsp`, `menu`, `multi_buffer`, `picker`, `project`, `rpc`, `serde`, `serde_json`, `settings`, `task`, `text`, `theme`, `ui`, `util`, `workspace`.\n3. Implement `crates/rover_ui/src/protocol.rs`: Complete typed `serde::{Serialize, Deserialize}` request/response/notification structs matching every method in `rover/docs/ZED_INTEGRATION.md` §2.3 (with `#[serde(rename_all = \"camelCase\")]`) and `pub trait RoverRequest` / `pub trait RoverNotification`.\n4. Implement `crates/rover_ui/src/client.rs`: `RoverClient` helpers for finding the active `rover` server for a workspace/editor/buffer, sending typed `request<R: RoverRequest>` / `notify<N: RoverNotification>` via `Project::{request_custom_lsp, notify_custom_lsp}`, and parsing `LspStoreEvent::LanguageServerUpdate` `CustomNotification` payloads.\n5. Implement `crates/rover_ui/src/actions.rs`: Declare all `actions!(rover, [...])` for panels, modals, refactorings, and editor actions listed in §3.2–§3.17.\n6. Pre-declare all modules in `crates/rover_ui/src/rover_ui.rs` and `crates/rover_ui/src/refactoring.rs` (`cargo_panel`, `linter_status`, `banners`, `macro_expansion`, `new_crate_modal`, `new_project_modal`, `repl_panel`, `ssr_modal`, `editor_actions`, `refactoring::{change_signature_modal, extract_function_modal, inline_modal, move_items_modal, move_files_modal, extract_member_modals, member_chooser_modal, choosers, suggested_refactoring}`) with minimal compiling stub files.\n7. Add serde round-trip unit tests in `protocol.rs`. Verify with `cargo check -p rover_ui && cargo test -p rover_ui --lib`."
+  },
+  {
+    "id": "Z07-ui-cargo-panel-and-features",
+    "title": "Implement GPUI Cargo Workspace & Features Panel (crates/rover_ui/src/cargo_panel.rs)",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/cargo_panel.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui cargo_panel",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.2) and `~/src/intellij-rust/src/main/kotlin/org/rust/cargo/project/toolwindow/{CargoToolWindow,CargoProjectTreeStructure,CargoProjectsTree}.kt` first.\n\nImplement `CargoPanel` in `crates/rover_ui/src/cargo_panel.rs` (do NOT touch `Cargo.toml` or `rover_ui.rs`):\n1. Implement `workspace::Panel` (default `DockPosition::Right`, toggled by `rover::ToggleCargoPanel`) with `CargoPanel::load(workspace, cx)` matching `ProjectPanel`/`OutlinePanel` conventions.\n2. Fetch workspace tree via `rover/cargo/workspace` on startup and whenever a `rover/cargoProjectsChanged` custom notification arrives from `LspStore`.\n3. Render a toolbar with Refresh All (`rover/cargo/refresh`), Attach `Cargo.toml` (file picker → `rover/cargo/attach`), Detach Project (`rover/cargo/detach`), Expand All, Collapse All, and a live filter `Editor::single_line`.\n4. Render a flattened expandable tree via `gpui::uniform_list` and `ui::TreeViewItem`: `Project` (with `UpToDate`/`NeedsUpdate`/`UpdateFailed` status indicator & error tooltip) → `Targets` (`bin`/`lib`/`test`/`bench`/`exampleBin`/`exampleLib`/`customBuild` with distinct icons) + `Features` (interactive `ui::Checkbox` rows calling `rover/cargo/modifyFeatures`) + `WorkspaceMember` packages (sorted alphabetically).\n5. Double-clicking or pressing Enter on a runnable `Target` calls `rover/cargo/runTarget` and schedules the returned `TaskTemplate` via Zed's `workspace.schedule_task`. Add right-click context menu on Project, Target, and Features header (including Enable/Disable All Features).\n6. Add unit/GPUI tests verifying tree flattening, filtering, feature toggle request emission, and status rendering. Verify with `cargo check -p rover_ui && cargo test -p rover_ui cargo_panel`."
+  },
+  {
+    "id": "Z08-ui-linter-status-and-banners",
+    "title": "Implement External Linter status bar widget, slow-run notifier, and editor notification banners",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/linter_status.rs",
+      "crates/rover_ui/src/banners.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui linter_status && cargo test -p rover_ui banners",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.3, §3.4) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/{status/RsExternalLinterWidget.kt,notifications/NoCargoProjectNotificationProvider.kt,notifications/MissingToolchainNotificationProvider.kt,notifications/RsExternalLinterSlowRunNotifier.kt}` first.\n\nImplement both widgets in `crates/rover_ui/src/`:\n1. `linter_status.rs` (`RoverLinterStatusItem`):\n   - Implement `workspace::StatusItemView` subscribing to `rover/linterStatus` notifications and fetching initial state via `rover/linter/status` when a `rover` server connects.\n   - Display tool name (`Cargo Check` / `Clippy`) and icon reflecting `!runOnTheFly` (muted), `inProgress` (animated/accent), or idle.\n   - Clicking opens a `ui::PopoverMenu` / `ContextMenu` to toggle `runOnTheFly`, switch between `cargoCheck` and `clippy` (`rover/linter/configure`), trigger Run/Cancel/Clear Flycheck (`rust_analyzer_ext`), or open Rover settings.\n   - When `slowRunWarning == true` and not dismissed in `db::kvp` (`rover.external_linter.slow_run.dismissed`), display a warning toast/popover with `Disable` and `Don't show again` actions.\n2. `banners.rs` (`RoverNotificationBanner`):\n   - Implement `workspace::ToolbarItemView` (modeled on `BasedPyrightBanner`) rendering `ui::Banner` (`Severity::Warning`) at `ToolbarItemLocation::Secondary` for active `.rs` / `Cargo.toml` editors based on `rover/bannerState` notifications.\n   - Support all 4 banner variants: `noCargoProjects`, `fileNotInCargoProject` (direct attach if `Cargo.toml`, else file picker → `rover/cargo/attach`), `noRustToolchain` (open settings), and `noAttachedStdlib` (directory picker → `rover/toolchain/configure` with error toast on invalid path).\n   - Persist per-project/per-file `Don't show again` flags in `db::kvp`.\n3. Add unit tests covering status transitions, dismissal persistence, and banner visibility filtering. Verify with `cargo check -p rover_ui && cargo test -p rover_ui linter_status && cargo test -p rover_ui banners`."
+  },
+  {
+    "id": "Z09-ui-macro-expansion-and-editor-actions",
+    "title": "Implement Macro Expansion preview modal and Rover quick editor actions",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/macro_expansion.rs",
+      "crates/rover_ui/src/editor_actions.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui macro_expansion && cargo test -p rover_ui editor_actions",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.5, §3.17) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/actions/macroExpansion/` first.\n\nImplement macro expansion preview and quick editor actions in `crates/rover_ui/src/`:\n1. `macro_expansion.rs` (`MacroExpansionModal` + actions `ShowRecursiveMacroExpansion`, `ShowSingleStepMacroExpansion`):\n   - Call `rover/expandMacro` for the cursor location; show error toast if `error != null`.\n   - Render a `ModalView` using `ui::Modal` containing a read-only syntax-highlighted Rust `Editor` showing the formatted expansion, with footer buttons: `Expand Next Step` (incrementing `step` when `!recursive && canExpandFurther`), `Expand Recursively`, `Open in Tab` (opens read-only `MultiBuffer::singleton` in active pane), `Copy`, and `Close`.\n2. `editor_actions.rs`:\n   - `SurroundWith`: calls `rover/surroundWith/list`, opens a `Picker` modal, applies selection via `rover/surroundWith/apply`.\n   - `ShowExpressionType`: calls `rover/expressionType`; if >1 enclosing expressions, shows a `Picker` with live editor range highlight first, then opens a compact type popover displaying aligned `Type:` and `Coerced type:` (when adjusted).\n   - `ConfigureCargoFeatures` (triggered by `ClientCommand::Custom(\"rover.configureCargoFeatures\")`): opens 2-item quick-pick (`Enable all features` / `Disable all features`) calling `rover/cargo/modifyFeatures`.\n   - Direct actions: `JoinLines` (`rover/joinLines`), `MoveStatement{Up,Down,Left,Right}` (`rover/moveStatement`), `SmartEnter` (`rover/smartEnter`), `GoToSuper` (`rover/gotoSuper`), `ExpandSelection` / `ShrinkSelection` (per-editor selection stack over `textDocument/selectionRange`), `PasteAsRustStruct` (`rover/pasteTransform`), `NewRustFile` (compact name + attach-to-module modal calling `rover/createFile`), and `ShareInPlayground` (confirmation modal with `Don't ask again` in `db::kvp` → `rover/shareInPlayground` → toast with `Copy URL` and `Open in Browser`).\n3. Add tests for type alignment, selection-range stack push/pop, and modal state transitions. Verify with `cargo check -p rover_ui && cargo test -p rover_ui macro_expansion && cargo test -p rover_ui editor_actions`."
+  },
+  {
+    "id": "Z10-ui-new-crate-and-new-project-modals",
+    "title": "Implement New Cargo Crate, New Rust Project, and Add User Template GPUI modals",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/new_crate_modal.rs",
+      "crates/rover_ui/src/new_project_modal.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui new_crate && cargo test -p rover_ui new_project",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.6, §3.7) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/{actions/ui/CargoNewCrateDialog.kt,newProject/ui/RsNewProjectPanel.kt,newProject/ui/AddUserTemplateDialog.kt}` first.\n\nImplement crate and project creation modals in `crates/rover_ui/src/`:\n1. `new_crate_modal.rs` (`CargoNewCrateModal`):\n   - `ModalView` with `ui::Modal`: read-only parent directory label, auto-focused Name `Editor::single_line`, Type `DropdownMenu` (`Binary` default / `Library`), inline error text, Cancel and Create buttons.\n   - Debounced (100 ms) validation via `rover/createCrate { validateOnly: true }`; disables Create while invalid/empty; on submit calls `rover/createCrate { validateOnly: false }`, triggers `rover/cargo/refresh`, and opens the created `Cargo.toml`.\n2. `new_project_modal.rs` (`NewRustProjectModal` + `AddUserTemplateModal`):\n   - `NewRustProjectModal`: Location (`Editor::single_line` + Browse directory button), Project Name (`Editor::single_line`), Toolchain path (`Editor::single_line` prefilled from `rover/newProject/templates`), Template list (default templates + user templates stored in `db::kvp` key `rover.user_project_templates`) with `+` Add and `-` Remove (disabled for built-in defaults) buttons.\n   - Conditional inline banner when `needInstallCargoGenerate == true` with `Install cargo-generate using cargo` button calling `rover/newProject/installCargoGenerate`.\n   - `AddUserTemplateModal`: Repository URL field (auto-suggests template name from `http://`/`https://` URL tail when Name is blank, stripping trailing `/` and `.git`) + Name field; validates non-blank and unique name before persisting to `db::kvp`.\n   - On Create, calls `rover/newProject/create` and opens the created folder via `workspace.open_paths`.\n3. Add unit tests for URL template-name suggestion, duplicate-name rejection, and modal validation state. Verify with `cargo check -p rover_ui && cargo test -p rover_ui new_crate && cargo test -p rover_ui new_project`."
+  },
+  {
+    "id": "Z11-ui-repl-console-panel",
+    "title": "Implement Evcxr Rust REPL Console dock panel with variables tree",
+    "difficulty": "hard",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/repl_panel.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui repl_panel",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.8) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/console/{RsConsoleRunner,RsConsoleView,RsConsoleCommunication,RsConsoleVariablesView}.kt` first.\n\nImplement `RustReplPanel` in `crates/rover_ui/src/repl_panel.rs`:\n1. Implement `workspace::Panel` (`DockPosition::Bottom`, toggled via `rover::ToggleRustReplPanel` / started via `rover::StartRustRepl`).\n2. Lifecycle: Starts an `evcxr` session via `rover/console/start` (if `evcxrInstalled == false`, displays an inline install banner spawning a Zed task `cargo install evcxr_repl`), subscribes to `rover/consoleOutput` notifications for the active `sessionId`, and supports Restart (`rover/console/restart`) and Stop (`rover/console/stop`).\n3. Toolbar: Execute (`Ctrl+Enter`), Restart, Stop, Clear (sends `:clear` and clears output log), Soft Wrap toggle, Scroll to End toggle, Command History picker, and Show/Hide Variables toggle (persisted in `db::kvp`).\n4. Split layout (2:1 horizontal split when Variables pane is shown):\n   - Left: scrollable styled output log (`stdout`, red `stderr`, muted `system`, echoed `>>`/`..` prompts) above a multiline Rust-highlighted input `Editor` with `>> ` prompt, placeholder `Ctrl+Enter to execute`, Up/Down history navigation, and completion trigger backed by `rover/console/complete`.\n   - Right: collapsible Variables tree pane populated by `rover/console/variables` whenever `executionFinished.success == true`, showing declared variables/functions/types with `No variables yet` empty state.\n5. Add unit tests for output stream buffering, command history navigation, `:clear` handling, and variables tree refresh triggers. Verify with `cargo check -p rover_ui && cargo test -p rover_ui repl_panel`."
+  },
+  {
+    "id": "Z12-ui-change-signature-and-extract-function",
+    "title": "Implement Change Signature and Extract Function GPUI refactoring modals",
+    "difficulty": "hard",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/refactoring/change_signature_modal.rs",
+      "crates/rover_ui/src/refactoring/extract_function_modal.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui change_signature && cargo test -p rover_ui extract_function",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§2.3.D, §3.9, §3.10) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/refactoring/{changeSignature/RsChangeSignatureDialog.kt,extractFunction/ExtractFunctionParameterTablePanel.kt,extractFunction/ui.kt}` first.\n\nImplement both complex signature-editing modals in `crates/rover_ui/src/refactoring/`:\n1. `change_signature_modal.rs` (`ChangeSignatureModal`):\n   - Constructed from `RefactoringPrepareData::ChangeSignature` + `sessionId`.\n   - Top row: optional editable Visibility control (`Editor::single_line` + preset dropdown `\"\"`, `\"pub\"`, `\"pub(crate)\"`, `\"pub(super)\"`) when `allowsVisibilityChange`, Function Name `Editor::single_line` (focused), Return Type `Editor::single_line` (blank = `()`).\n   - Editable Parameters table: rows with Pattern, Type, and Default Value `Editor::single_line` inputs; toolbar actions Add (`p<N>`), Remove selected row, Move Up, Move Down (preserving `oldIndex` across reorders!).\n   - Modifiers row: `async` and `unsafe` `ui::Checkbox` controls.\n   - Live read-only Rust-highlighted Signature Preview `Editor` + inline error banner updated via debounced `rover/refactoring/validate`.\n   - `Refactor` button disabled while invalid; submits `rover/refactoring/apply` and displays conflict confirmation if `status == \"conflicts\"`.\n2. `extract_function_modal.rs` (`ExtractFunctionModal`):\n   - Constructed from `RefactoringPrepareData::ExtractFunction` + `sessionId`.\n   - Fields: Function Name `Editor::single_line` (focused), Visibility `DropdownMenu` (`Private` / `Public`), 4-column Parameters table (Selected checkbox, editable Name `Editor::single_line`, read-only Type label, Mutable checkbox), and live read-only Rust Signature Preview `Editor`.\n   - Live validation via `rover/refactoring/validate`; `Extract` button disabled until valid; applies via `rover/refactoring/apply`.\n3. Add unit/GPUI tests covering parameter add/remove/reorder `oldIndex` preservation, validation error display, and serialized apply payloads. Verify with `cargo check -p rover_ui && cargo test -p rover_ui change_signature && cargo test -p rover_ui extract_function`."
+  },
+  {
+    "id": "Z13-ui-inline-and-move-refactorings",
+    "title": "Implement Inline and Move Items / Move Files GPUI refactoring modals",
+    "difficulty": "hard",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/refactoring/inline_modal.rs",
+      "crates/rover_ui/src/refactoring/move_items_modal.rs",
+      "crates/rover_ui/src/refactoring/move_files_modal.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui inline_modal && cargo test -p rover_ui move_items && cargo test -p rover_ui move_files",
+    "timeoutMin": 150,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§2.3.D, §3.11, §3.12, §3.13) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/refactoring/{inlineFunction/RsInlineFunctionDialog.kt,inlineTypeAlias/RsInlineTypeAliasDialog.kt,inlineValue/RsInlineValueDialog.kt,move/RsMoveTopLevelItemsDialog.kt,move/RsMoveFilesOrDirectoriesDialog.kt,move/RsMoveMemberSelection.kt}` first.\n\nImplement inline and move modals in `crates/rover_ui/src/refactoring/`:\n1. `inline_modal.rs` (`InlineRefactoringModal`):\n   - Unified `ModalView` for `Function`, `Method`, `TypeAlias`, `Variable`, and `Constant` prepared via `RefactoringPrepareData::Inline`.\n   - Shows title + `<Kind> '<name>' (<N> occurrences)` header and the exact applicable subset of radio options (`inlineAllAndRemove`, `inlineAllAndKeep`, `inlineThisOnly`), respecting `isWritable`, `invokedOnReference`, `allowInlineThisOnly`, and `allowKeepDeclaration`.\n   - Submits `rover/refactoring/apply` and handles conflict confirmation.\n2. `move_items_modal.rs` (`MoveTopLevelItemsModal`):\n   - Read-only Source file field, editable Target `.rs` path `Editor::single_line` (pre-selecting the filename stem) + Browse button, hierarchical checkbox tree mirroring `RsMoveMemberSelectionTree` (parent helper nodes like `struct Foo and impls` with tri-state `ToggleState::Selected`/`Indeterminate`/`Unselected` checkboxes controlling their child leaves), and `Search for references` checkbox (default checked).\n   - Validates `targetPath != sourceFilePath && targetPath.ends_with(\".rs\") && !selectedIds.is_empty()`; shows conflict confirmation dialog if `rover/refactoring/apply` returns `status == \"conflicts\"`.\n3. `move_files_modal.rs` (`MoveFilesModal`):\n   - Summary of files/directories being moved, Target Directory `Editor::single_line` + Browse button, `Search for references` checkbox.\n   - Live validation via `rover/refactoring/validate`; if `warning` indicates no owning Rust module, displays an inline confirmation prompt (`File will not be included in module tree after move. Continue?`) before calling `rover/refactoring/apply`.\n4. Add unit tests for tri-state group checkbox propagation, inline radio option visibility matrix, and target-path validation. Verify with `cargo check -p rover_ui && cargo test -p rover_ui inline_modal && cargo test -p rover_ui move_items && cargo test -p rover_ui move_files`."
+  },
+  {
+    "id": "Z14-ui-extract-member-and-choosers-and-suggested",
+    "title": "Implement Extract Trait/Struct Fields, Member Chooser, interactive expression popovers, linked rename, and Suggested Refactoring UI",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/refactoring/extract_member_modals.rs",
+      "crates/rover_ui/src/refactoring/member_chooser_modal.rs",
+      "crates/rover_ui/src/refactoring/choosers.rs",
+      "crates/rover_ui/src/refactoring/suggested_refactoring.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui extract_member && cargo test -p rover_ui member_chooser && cargo test -p rover_ui choosers && cargo test -p rover_ui suggested_refactoring",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.14, §3.15, §3.16) and `~/src/intellij-rust/src/main/kotlin/org/rust/ide/refactoring/{extractTrait/RsExtractTraitHandler.kt,extractStructFields/ui.kt,RsMemberSelectionPanel.kt,generate/ui.kt,implementMembers/ui.kt,extraxtExpressionUi.kt,introduceConstant/ui.kt,introduceParameter/ui.kt,RsInPlaceVariableIntroducer.kt,suggested/RsSuggestedRefactoringUI.kt}` first.\n\nImplement the remaining refactoring UI components in `crates/rover_ui/src/refactoring/`:\n1. `extract_member_modals.rs`: `ExtractTraitModal` (Trait Name `Editor::single_line` + flat checkbox member selection list, OK enabled iff valid identifier && >=1 checked) and `ExtractStructFieldsModal` (single Struct Name input with live `rover/refactoring/validate`).\n2. `member_chooser_modal.rs`: Reusable `MemberChooserModal` used by Generate Constructor/Getter/Setter and Implement Trait Members — filterable checkbox list with parent header, member icons/signatures, `Select All`/`Deselect All`, pre-selected `selectedByDefault`, honoring `allowEmptySelection`.\n3. `choosers.rs`:\n   - Interactive `ExpressionChooserPopover` (`Picker` + `ModalView`) handling all `RefactoringPrepareData::ExpressionChooser` steps (`targetExpression`, `occurrences`, `scope`, `enclosingFunction`), dynamically highlighting `candidate.highlightRange` in the active `Editor` on focus change and clearing the highlight on dismiss.\n   - Multi-step continuation when `rover/refactoring/apply` returns `status == \"needsStep\"`.\n   - In-place variable rename handoff (`RsInPlaceVariableIntroducer` parity): when `apply` returns `nextSelection` + `linkedEditRanges`, move cursor/selection to `nextSelection` and activate linked editing across `linkedEditRanges`.\n4. `suggested_refactoring.rs`: Subscribe to `rover/suggestedRefactoring` notifications, track active suggestion per editor, expose `rover::ApplySuggestedRefactoring` opening a compact `ModalView` showing old→new signature diff and expression input fields for newly added parameters, applying via `rover/suggestedRefactoring/apply`.\n5. Add unit tests for member selection toggles, multi-step chooser state, and suggested refactoring payload assembly. Verify with `cargo check -p rover_ui && cargo test -p rover_ui extract_member && cargo test -p rover_ui member_chooser && cargo test -p rover_ui choosers && cargo test -p rover_ui suggested_refactoring`."
+  },
+  {
+    "id": "Z15-ui-ssr-modal",
+    "title": "Implement Structural Search & Replace (SSR) GPUI modal",
+    "difficulty": "normal",
+    "deps": [
+      "Z06-rover-ui-crate-scaffold"
+    ],
+    "scope": [
+      "crates/rover_ui/src/ssr_modal.rs"
+    ],
+    "verify": "cargo check -p rover_ui && cargo test -p rover_ui ssr_modal",
+    "timeoutMin": 90,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§2.3.F, §3.16) first.\n\nImplement `StructuralSearchReplaceModal` in `crates/rover_ui/src/ssr_modal.rs`:\n1. Triggered by `rover::StructuralSearchReplace`, implementing `workspace::ModalView` with `ui::Modal`.\n2. Fields:\n   - Predefined Templates `DropdownMenu` populated from `rover/ssr/predefined` (selecting a template fills Search and optional Replace pattern editors).\n   - Search Pattern multiline Rust-highlighted `Editor` (auto-focused).\n   - Replace Pattern multiline Rust-highlighted `Editor` (optional).\n   - Scope segmented toggle: `Workspace` vs `Current File`.\n3. Actions & Results:\n   - `Search` button (or `Ctrl+Enter`) calls `rover/ssr/search`, displaying inline `parseError` if invalid, or a scrollable match list (`file:line`, preview snippet, checkbox per match; clicking navigates the active pane to the match location).\n   - `Replace Selected` and `Replace All` buttons (enabled when matches exist and Replace pattern is non-empty) call `rover/ssr/replace`, display a status summary toast (`Replaced N occurrences`), and refresh or close.\n4. Add unit tests for template loading, match selection filtering, and search/replace request construction. Verify with `cargo check -p rover_ui && cargo test -p rover_ui ssr_modal`."
+  },
+  {
+    "id": "Z16-zed-wiring-keymaps-and-e2e-tests",
+    "title": "Wire rover_ui into Zed workspace, add default keybindings, and verify end-to-end with FakeLanguageServer tests",
+    "difficulty": "normal",
+    "deps": [
+      "Z07-ui-cargo-panel-and-features",
+      "Z08-ui-linter-status-and-banners",
+      "Z09-ui-macro-expansion-and-editor-actions",
+      "Z10-ui-new-crate-and-new-project-modals",
+      "Z11-ui-repl-console-panel",
+      "Z12-ui-change-signature-and-extract-function",
+      "Z13-ui-inline-and-move-refactorings",
+      "Z14-ui-extract-member-and-choosers-and-suggested",
+      "Z15-ui-ssr-modal"
+    ],
+    "scope": [
+      "crates/rover_ui/src/rover_ui.rs",
+      "crates/rover_ui/src/refactoring.rs",
+      "crates/zed/Cargo.toml",
+      "crates/zed/src/main.rs",
+      "crates/zed/src/zed.rs",
+      "assets/keymaps/default-macos.json",
+      "assets/keymaps/default-linux.json",
+      "assets/keymaps/default-windows.json"
+    ],
+    "verify": "cargo check -p rover_ui -p zed && cargo test -p rover_ui",
+    "timeoutMin": 120,
+    "prompt": "Read `rover/docs/ZED_INTEGRATION.md` (§3.1) first.\n\nComplete the end-to-end wiring of `crates/rover_ui` into Zed with minimal upstream edits and add GPUI integration tests:\n1. In `crates/rover_ui/src/refactoring.rs`: Wire the central `invoke_refactoring(kind, workspace, window, cx)` dispatcher calling `rover/refactoring/prepare` and opening the matching modal/chooser (`ChangeSignatureModal`, `ExtractFunctionModal`, `InlineRefactoringModal`, `MoveTopLevelItemsModal`, `MoveFilesModal`, `ExtractTraitModal`, `ExtractStructFieldsModal`, `MemberChooserModal`, `ExpressionChooserPopover`), plus handling `ClientCommand::Custom(\"rover.triggerRefactoring\")` callbacks from `Editor`.\n2. In `crates/rover_ui/src/rover_ui.rs`: Implement `pub fn init(cx: &mut App)` registering `cx.observe_new::<Workspace>(...)` to bind all `rover::*` actions (panels, modals, refactorings, editor actions) and registering the `Editor` custom code-lens command handler (`rover.triggerRefactoring`, `rover.configureCargoFeatures`).\n3. Minimal upstream edits in `crates/zed`:\n   - `crates/zed/Cargo.toml`: Add `rover_ui.workspace = true`.\n   - `crates/zed/src/main.rs`: Call `rover_ui::init(cx);` alongside `debugger_ui::init(cx)`.\n   - `crates/zed/src/zed.rs`: Register `CargoPanel::load` and `RustReplPanel::load` in `initialize_panels`, add `RoverNotificationBanner` to pane toolbars alongside `BasedPyrightBanner`, and add `RoverLinterStatusItem` to `workspace.status_bar()`.\n4. In `assets/keymaps/default-{macos,linux,windows}.json`: Add clean, non-conflicting keybindings scoped to `Editor && mode == full && extension == rs` (e.g., `rover::ExpandSelection`, `rover::ShrinkSelection`, `rover::JoinLines`, `rover::ShowExpressionType`, `rover::SurroundWith`, `rover::GoToSuper`).\n5. Add GPUI end-to-end tests in `crates/rover_ui` using `FakeLanguageServer` exercising: (a) `CargoPanel` loading and toggling a feature via `rover/cargo/modifyFeatures`, (b) `ChangeSignatureModal` prepare → validate → apply flow, (c) `ExtractFunctionModal` prepare → validate → apply flow, (d) `MacroExpansionModal` single-step → next-step flow, and (e) `RoverNotificationBanner` responding to `rover/bannerState`.\n6. Verify with `cargo check -p rover_ui -p zed && cargo test -p rover_ui`."
+  }
+]
