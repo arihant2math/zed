@@ -15,6 +15,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
+use rover_ide::framework::suggested_refactoring::{ErrorLevel, Signature, TextFragment};
 use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
     StructureViewElement,
@@ -24,6 +25,7 @@ use rover_ide::runconfig::buildtool::{
 };
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::runconfig::test::ServiceMessageBuilder;
+use rover_ide::template::postfix::editable::RsPostfixTemplateExpressionCondition;
 use rover_ide::typing::paste::Transferable;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
@@ -103,7 +105,8 @@ pub struct ResolvedElement {
 pub struct FoundUsage {
     pub file: VfsPath,
     pub offset: TextSize,
-    /// `RsUsageTypeProvider.getUsageType`, `None` if it has no type.
+    /// The type the usage type providers give the usage (`RsUsageTypeProvider`, or
+    /// `CargoTomlUsageTypeProvider` for usages of Cargo features), `None` if it has no type.
     pub usage_type: Option<String>,
 }
 
@@ -421,6 +424,35 @@ pub enum BuildViewEvent {
         result: EventResult,
     },
     Event(BuildEvent),
+}
+
+/// The state of a suggested change signature refactoring with the presentation of its signature
+/// change, `SignatureChangePresentationModel`.
+#[derive(Debug, Clone)]
+pub struct SuggestedSignatureChange {
+    pub error_level: ErrorLevel,
+    pub old_signature: Signature,
+    pub new_signature: Signature,
+    pub old_presentation: Vec<TextFragment>,
+    pub new_presentation: Vec<TextFragment>,
+}
+
+/// A postfix template of `RsPostfixTemplateProvider` as stored by `PostfixTemplateStorage`: a
+/// user-defined `RsEditablePostfixTemplate`, possibly replacing a built-in template
+/// (`PostfixChangedBuiltinTemplate`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PostfixTemplateData {
+    pub id: String,
+    /// The key typed after the expression, with its leading dot, e.g. `.myKey`.
+    pub key: String,
+    /// The text of the live template, e.g. `($EXPR$ + $END$)`.
+    pub template_text: String,
+    pub example: String,
+    pub conditions: Vec<RsPostfixTemplateExpressionCondition>,
+    pub use_topmost_expression: bool,
+    /// The id of the built-in template the template replaces.
+    pub builtin_template_id: Option<String>,
+    pub is_builtin: bool,
 }
 
 /// The parts of the engine the harness drives. All hooks default to
@@ -892,6 +924,78 @@ pub trait TestEngineHooks: Send + Sync {
         _request: &RefactoringRequest,
     ) -> HookResult<()> {
         Err(HookError::Unwired("refactor"))
+    }
+
+    /// The text of the "Suggested Refactoring" intention available at the caret of `editor`
+    /// (`SuggestedRefactoringIntentionContributor`), `None` if there is none. `history` holds
+    /// the texts of the document before each of the edits made since it was opened, the
+    /// oldest first; the edits are the changes the suggested refactoring provider tracks.
+    fn suggested_refactoring(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _history: &[String],
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("suggested_refactoring"))
+    }
+
+    /// The signature change of the suggested change signature refactoring after the edits of
+    /// [`TestEngineHooks::suggested_refactoring`], its state refined with resolve
+    /// (`refineSignaturesWithResolve`).
+    fn suggested_signature_change(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _history: &[String],
+    ) -> HookResult<SuggestedSignatureChange> {
+        Err(HookError::Unwired("suggested_signature_change"))
+    }
+
+    /// Invokes the "Suggested Refactoring" intention after the edits of
+    /// [`TestEngineHooks::suggested_refactoring`], then performs the postponed formatting.
+    /// `new_parameter_values` are the expressions given to the parameters added by a change
+    /// signature (`_suggestedChangeSignatureNewParameterValuesForTests`), by index; without
+    /// them the new parameters get no value.
+    fn perform_suggested_refactoring(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _history: &[String],
+        _new_parameter_values: Option<&[String]>,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("perform_suggested_refactoring"))
+    }
+
+    /// Saves `template` with the templates of `RsPostfixTemplateProvider` in a
+    /// `PostfixTemplateStorage`, loads that state into the storage of the application and
+    /// returns the first template it has for the provider.
+    fn reload_postfix_template(
+        &self,
+        _template: &PostfixTemplateData,
+    ) -> HookResult<PostfixTemplateData> {
+        Err(HookError::Unwired("reload_postfix_template"))
+    }
+
+    /// Makes `templates` the custom templates of `RsPostfixTemplateProvider` in the storage of
+    /// the application, `PostfixTemplateStorage.getInstance().setTemplates(provider, templates)`.
+    fn set_custom_postfix_templates(
+        &self,
+        _db: &RoverDb,
+        _templates: &[PostfixTemplateData],
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("set_custom_postfix_templates"))
+    }
+
+    /// Whether the template of `RsPostfixTemplateProvider` with the key `key` (with its leading
+    /// dot) applies at the caret of `editor`,
+    /// `PostfixLiveTemplate.isApplicableTemplate(provider, key, file, editor)`.
+    fn is_custom_postfix_template_applicable(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _key: &str,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("is_custom_postfix_template_applicable"))
     }
 
     fn line_markers(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<LineMarkerInfo>> {

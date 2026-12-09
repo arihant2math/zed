@@ -532,9 +532,9 @@ fn local(path: &VfsPath) -> &Utf8Path {
 }
 
 /// A fresh temporary directory with its canonical path, so that paths reported by Cargo match
-/// the paths of the test.
+/// the paths of the test; `TempDirTestFixtureImpl` for directories outliving a fixture.
 #[track_caller]
-fn new_temp_dir() -> (TempDir, VfsPath) {
+pub fn new_temp_dir() -> (TempDir, VfsPath) {
     let temp_dir = tempfile::Builder::new()
         .prefix("rover-toolchain-test")
         .tempdir()

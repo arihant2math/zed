@@ -222,12 +222,45 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "GotoTypeDeclaration" => super::navigation::goto_type_declaration(db, editor),
         "Cargo.RustfmtFile" => rustfmt_file(db, editor),
         "Cargo.RustfmtCargoProject" => rustfmt_cargo_project(db, editor),
+        "EditorDelete" => delete_at_caret(db, editor),
+        "EditorRight" => {
+            move_caret_right(editor);
+            Ok(())
+        }
         other => match refactoring_action(other) {
             Some(handler) => perform_refactoring_action(db, editor, handler),
             None => Err(HookError::Unsupported(format!(
                 "editor action `{other}` is not supported"
             ))),
         },
+    }
+}
+
+/// `EditorDelete`: deletes the selection, else the character after the caret.
+fn delete_at_caret(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    let range = match editor.selection_range().filter(|it| !it.is_empty()) {
+        Some(selection) => selection,
+        None => {
+            let offset = editor.caret_offset();
+            let Some(next) = editor.text()[usize::from(offset)..].chars().next() else {
+                return Ok(());
+            };
+            TextRange::at(offset, TextSize::new(next.len_utf8() as u32))
+        }
+    };
+    editor.remove_selection();
+    editor
+        .delete_string(range)
+        .map_err(|error| failed(format!("cannot edit the document: {error}")))?;
+    commit_editor(db, editor)
+}
+
+/// `EditorRight`: removes the selection and moves the caret to the next character.
+fn move_caret_right(editor: &mut Editor) {
+    editor.remove_selection();
+    let offset = editor.caret_offset();
+    if let Some(next) = editor.text()[usize::from(offset)..].chars().next() {
+        editor.move_caret_to_offset(offset + TextSize::new(next.len_utf8() as u32));
     }
 }
 

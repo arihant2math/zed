@@ -856,6 +856,12 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(1)?,
             highlight_flags(call, HighlightFlags::default()),
         ),
+        "checkFixIsUnavailableByFileTree" => base.check_fix_is_unavailable_by_file_tree(
+            call.string(0)?,
+            call.string(1)?,
+            highlight_flags(call, HighlightFlags::default()),
+            call.named_bool("stubOnly").unwrap_or(true),
+        ),
         other => {
             return Err(Unsupported::new(format!(
                 "no annotation driver for `{other}`"
@@ -2069,6 +2075,7 @@ impl CorpusRunner {
             "checkFixByFileTree",
             "checkFixByFileTreeWithoutHighlighting",
             "checkFixIsUnavailable",
+            "checkFixIsUnavailableByFileTree",
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
         }
@@ -2250,6 +2257,13 @@ impl CorpusRunner {
             "check",
             crate::toolchain::toolchain_annotation_driver,
         );
+        for callee in ["doUnavailableTest", "doTestRename", "doTestChangeSignature"] {
+            runner.register_non_literal(
+                "RsSuggestedRefactoringTestBase",
+                callee,
+                crate::suggested_refactoring::suggested_refactoring_driver,
+            );
+        }
         runner
     }
 

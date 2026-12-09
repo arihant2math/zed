@@ -1961,8 +1961,9 @@ impl RsAnnotationTestBase {
         });
     }
 
+    /// The body of [`RsAnnotationTestBase::check_fix_by_file_tree`] in `fixture`.
     #[track_caller]
-    fn fix_by_file_tree(
+    pub fn fix_by_file_tree(
         &self,
         fixture: &mut TestFixture,
         fix_name: &str,
@@ -2084,6 +2085,38 @@ impl RsAnnotationTestBase {
         self.base.run(|fixture| {
             let expected = self.configure(fixture, text);
             self.check_highlighting(fixture, &expected, flags);
+            let request = self.request(fixture);
+            let hooks = fixture.hooks().clone();
+            let available = fixture.with_editor(|db, editor| {
+                expect_hook(hooks.available_intentions(db, editor, &request))
+            });
+            assert!(
+                !available.iter().any(|it| it == fix_name),
+                "Fix {fix_name} should not be possible to apply."
+            );
+        });
+    }
+
+    /// `checkFixIsUnavailableByFileTree(fixName, text, ..., stubOnly)`.
+    #[track_caller]
+    pub fn check_fix_is_unavailable_by_file_tree(
+        &self,
+        fix_name: &str,
+        text: &str,
+        flags: HighlightFlags,
+        stub_only: bool,
+    ) {
+        Self::check_warning_flags(text, flags);
+        self.base.run(|fixture| {
+            let (project, expected) = self.configure_by_file_tree_with_markup(fixture, text, true);
+            if stub_only {
+                let caret_file = project.file_with_caret().to_owned();
+                fixture.check_ast_not_loaded(move |path| {
+                    !path.as_str().ends_with(&caret_file) && !path.is_macro()
+                });
+            }
+            self.check_highlighting(fixture, &expected, flags);
+            fixture.allow_ast_loading();
             let request = self.request(fixture);
             let hooks = fixture.hooks().clone();
             let available = fixture.with_editor(|db, editor| {

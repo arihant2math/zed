@@ -68,6 +68,9 @@ pub enum ProjectDescriptor {
     WithWorkspace,
     /// `WithWorkspaceAndStdLibProjectDescriptor` of `RsPathCompletionTest`.
     WithWorkspaceAndStdLib,
+    /// `EmptyTargetsDescriptor` of `RsDetachedFileInspectionTest`: the test package without
+    /// any target.
+    EmptyTargets,
 }
 
 /// The structure of a descriptor: a base project, possibly with stdlib or proc macros added.
@@ -93,6 +96,7 @@ enum BaseProject {
     StdlibLike,
     StdlibLikeDependency,
     Workspace,
+    EmptyTargets,
 }
 
 /// The stdlib a descriptor puts into the project.
@@ -140,6 +144,7 @@ impl ProjectDescriptor {
                 ProjectDescriptor::WithStdlibAndStdlibLikeDependency
             }
             "WithWorkspaceAndStdLibProjectDescriptor" => ProjectDescriptor::WithWorkspaceAndStdLib,
+            "EmptyTargetsDescriptor" => ProjectDescriptor::EmptyTargets,
             _ => return None,
         })
     }
@@ -191,6 +196,7 @@ impl ProjectDescriptor {
             ProjectDescriptor::WithProcMacrosOf(delegate) => Layer::WithProcMacros(delegate),
             ProjectDescriptor::WithWorkspace => Layer::Base(BaseProject::Workspace),
             ProjectDescriptor::WithWorkspaceAndStdLib => rustup(ProjectDescriptor::WithWorkspace),
+            ProjectDescriptor::EmptyTargets => Layer::Base(BaseProject::EmptyTargets),
         }
     }
 
@@ -372,6 +378,10 @@ impl BaseProject {
                 test_cargo_package(&format!("{content_root}/crate-a"), "crate-a"),
                 test_cargo_package(&format!("{content_root}/crate-b"), "crate-b"),
             ],
+            BaseProject::EmptyTargets => vec![CargoWorkspaceDataPackage {
+                targets: Vec::new(),
+                ..test_cargo_package(content_root, "test-package")
+            }],
         };
         Some(deserialize(
             url_path(content_root).join("workspace/Cargo.toml"),

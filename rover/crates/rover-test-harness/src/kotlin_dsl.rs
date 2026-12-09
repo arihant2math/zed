@@ -27,7 +27,8 @@ impl KtValue {
     }
 }
 
-/// A call `name<T>(args) { lambda }`; the trailing lambda is the last argument.
+/// A call `name<T>(args) { lambda }`; the trailing lambda is the last argument. A receiver
+/// property like `myFixture` in `myFixture.type("x")` is a call without arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KtCall {
     pub name: String,
@@ -347,7 +348,7 @@ impl<'a> Parser<'a> {
             let body = self.block()?;
             self.expect("}")?;
             args.push((None, KtValue::Lambda(body)));
-        } else if !has_parens {
+        } else if !has_parens && !self.at(".") {
             return Err(self.error(&format!("`{name}` is not a call")));
         }
         Ok(KtCall {

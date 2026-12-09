@@ -17,6 +17,7 @@ pub mod mock_server;
 pub mod real_project;
 pub mod runconfig;
 pub mod stdlib_cache;
+pub mod suggested_refactoring;
 pub mod test_wrapping;
 pub mod toolchain;
 pub mod util;

@@ -1,5 +1,6 @@
 mod implement_members_handler_test;
 mod rename_test;
+mod rs_change_signature_suggested_refactoring_test;
 mod rs_change_signature_test;
 mod rs_downgrade_module_to_file_test;
 mod rs_extract_enum_variant_test;
@@ -55,6 +56,7 @@ pub fn register(runner: &mut CorpusRunner) {
     implement_members_handler_test::register(runner);
     rename_test::register(runner);
     rs_move_file_test::register(runner);
+    rs_change_signature_suggested_refactoring_test::register(runner);
     rs_change_signature_test::register(runner);
     rs_downgrade_module_to_file_test::register(runner);
     rs_extract_enum_variant_test::register(runner);
