@@ -4,21 +4,33 @@ use std::fmt;
 use std::sync::{Arc, LazyLock};
 
 use dashmap::DashMap;
+use parking_lot::Mutex;
+use rover_base::mod_tracker::Revision;
+use rover_base::openapiext::is_unit_test_mode;
+use rover_base::user_data::Key;
 use rover_cargo::project::model::CargoProject;
-use rover_cargo::project::workspace::CargoWorkspace;
+use rover_cargo::project::workspace::{CargoWorkspace, PackageOrigin};
 use rover_cargo::util::AutoInjectedCrates;
 use rover_db::RoverDb;
-use rover_db::cache::CacheNs;
 use rover_syntax::generated::nodes::{RsFunction, RsStructItem, RsTraitItem};
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
 use crate::macros::proc::ProcMacroApplicationService;
 use crate::psi::element::{AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement};
-use crate::psi::ext::AnyRsMacroDefinitionBase;
-use crate::types::ty::{AnyRsStructOrEnumItemElement, Ty};
+use crate::psi::ext::{
+    AnyRsMacroDefinitionBase, RsDocAndAttributeOwnerExt, RsElementExt, RsNamedElement,
+};
+use crate::resolve::indexes::rs_lang_item_index::RsLangItemIndex;
+use crate::resolve::name_resolution::resolve_string_path;
+use crate::types::extensions::ExtensionsRsNamedElementExt;
+use crate::types::ty::{
+    AnyRsStructOrEnumItemElement, Mutability, Ty, TyKind, TyPointer, TyReference,
+};
 
-const KNOWN_ITEMS: CacheNs = CacheNs::new("KNOWN_ITEMS_KEY");
+type KnownItemsSlot = Mutex<Option<(Revision, KnownItems)>>;
+
+const KNOWN_ITEMS_KEY: Key<KnownItemsSlot> = Key::new("KNOWN_ITEMS_KEY");
 
 static DUMMY_KNOWN_ITEMS: LazyLock<KnownItems> =
     LazyLock::new(|| KnownItems::new(Arc::new(DummyKnownItemsLookup)));
@@ -30,7 +42,23 @@ pub trait KnownItemsCargoProjectExt {
 
 impl KnownItemsCargoProjectExt for CargoProject {
     fn known_items(&self, db: &RoverDb) -> KnownItems {
-        todo!()
+        let revision = db.revisions().rust_structure_rev();
+        let slot = self
+            .user_data()
+            .get_or_insert_with(&KNOWN_ITEMS_KEY, || Mutex::new(None));
+        if let Some((cached_revision, items)) = &*slot.lock() {
+            if *cached_revision == revision {
+                return Clone::clone(items);
+            }
+        }
+        let items = match self.workspace() {
+            Some(workspace) => {
+                KnownItems::new(Arc::new(RealKnownItemsLookup::new(workspace.clone())))
+            }
+            None => KnownItems::dummy(),
+        };
+        *slot.lock() = Some((revision, Clone::clone(&items)));
+        items
     }
 }
 
@@ -41,7 +69,10 @@ pub trait KnownItemsRsElementExt {
 
 impl<T: RsElement + ?Sized> KnownItemsRsElementExt for T {
     fn known_items(&self, db: &RoverDb) -> KnownItems {
-        todo!()
+        match self.cargo_project(db) {
+            Some(project) => KnownItemsCargoProjectExt::known_items(&*project, db),
+            None => KnownItems::dummy(),
+        }
     }
 }
 
@@ -443,11 +474,22 @@ impl KnownItemsLookup for RealKnownItemsLookup {
         lang_attribute: &str,
         crate_name: &str,
     ) -> Option<AnyRsNamedElement> {
-        todo!()
+        if let Some(item) = self.lang_items.get(lang_attribute) {
+            return item.clone();
+        }
+        let item = RsLangItemIndex::find_lang_item(db, lang_attribute, crate_name);
+        self.lang_items.insert(lang_attribute.into(), item.clone());
+        item
     }
 
     fn find_item(&self, db: &RoverDb, path: &str, is_std: bool) -> Option<AnyRsNamedElement> {
-        todo!()
+        if let Some(item) = self.resolved_items.get(path) {
+            return item.clone();
+        }
+        let item =
+            resolve_string_path(db, path, &self.workspace, Some(is_std)).map(|(item, _)| item);
+        self.resolved_items.insert(path.into(), item.clone());
+        item
     }
 }
 
@@ -603,12 +645,36 @@ impl KnownMacro {
     }
 
     pub fn ret_ty(self, db: &RoverDb, items: &KnownItems) -> Ty {
-        todo!()
+        match self {
+            KnownMacro::Format => items.string(db).as_ty(db),
+            KnownMacro::Vec => items.vec(db).as_ty_with_subst(db, &[Ty::unknown()]),
+            KnownMacro::AddrOf => Ty::new(TyKind::Pointer(TyPointer::new(
+                Ty::unknown(),
+                Mutability::Immutable,
+            ))),
+            KnownMacro::AddrOfMut => Ty::new(TyKind::Pointer(TyPointer::new(
+                Ty::unknown(),
+                Mutability::Mutable,
+            ))),
+            KnownMacro::Env => Ty::new(TyKind::Reference(TyReference::new(
+                Ty::str(),
+                Mutability::Immutable,
+            ))),
+        }
     }
 
     /// The known macro `macro_` defines, if it is a standard library macro (or is marked with
     /// `#[intellij_rust_std_macro]` in unit tests).
     pub fn of(db: &RoverDb, macro_: &AnyRsMacroDefinitionBase) -> Option<KnownMacro> {
-        todo!()
+        let is_std_macro = macro_.containing_crate(db).origin() == PackageOrigin::Stdlib
+            || is_unit_test_mode()
+                && macro_
+                    .query_attributes(db)
+                    .has_attribute(db, "intellij_rust_std_macro");
+        if !is_std_macro {
+            return None;
+        }
+        let name = macro_.name(db)?;
+        KNOWN_MACRO_NAME_TO_VALUE.get(name.as_str()).copied()
     }
 }
