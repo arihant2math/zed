@@ -199,7 +199,7 @@ pub trait RsFunctionExt {
     /// Whether the function is unsafe or is an unsafe function of an `extern` block.
     fn is_actually_unsafe(&self, db: &RoverDb) -> bool;
 
-    /// Whether the function is declared in an `extern "rust-intrinsic"` block.
+    /// Whether the function is declared in an `extern "rust-intrinsic"` block or marked `#[rustc_intrinsic]`.
     fn is_intrinsic(&self, db: &RoverDb) -> bool;
 
     /// `#[proc_macro]`
@@ -451,15 +451,13 @@ impl RsFunctionExt for PsiNode<RsFunction> {
         if self.is_unsafe(db) {
             return true;
         }
-        let Some(foreign_mod) = self
+        let foreign_mod = self
             .context(db)
-            .and_then(|context| context.cast::<RsForeignModItem>())
-        else {
-            return false;
-        };
-        if foreign_mod
-            .query_attributes(db)
-            .has_attribute(db, "wasm_bindgen")
+            .and_then(|context| context.cast::<RsForeignModItem>());
+        if let Some(foreign_mod) = &foreign_mod
+            && foreign_mod
+                .query_attributes(db)
+                .has_attribute(db, "wasm_bindgen")
         {
             return false;
         }
@@ -468,13 +466,16 @@ impl RsFunctionExt for PsiNode<RsFunction> {
                 .name(db)
                 .is_none_or(|name| !SAFE_INTRINSICS.contains(&name.as_str()));
         }
-        true
+        foreign_mod.is_some()
     }
 
     fn is_intrinsic(&self, db: &RoverDb) -> bool {
         self.context(db)
             .and_then(|context| context.cast::<RsForeignModItem>())
             .is_some_and(|foreign_mod| foreign_mod.effective_abi(db) == "rust-intrinsic")
+            || self
+                .query_attributes(db)
+                .has_atom_attribute(db, "rustc_intrinsic")
     }
 
     fn is_bang_proc_macro_def(&self, db: &RoverDb) -> bool {
