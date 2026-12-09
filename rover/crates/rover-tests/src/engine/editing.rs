@@ -30,6 +30,7 @@ use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHand
 use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
 use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
 use rover_ide::surround_with::statement::RsStatementsSurroundDescriptor;
+use rover_ide::typing::assist::RsSmartEnterProcessor;
 use rover_syntax::generated::nodes::RsTypeAlias;
 use rover_test_harness::hooks::{HookError, HookResult, RefactoringRequest};
 
@@ -70,10 +71,21 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "MoveStatementDown" => move_statement(db, editor, true),
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
         "OptimizeImports" => optimize_imports(db, editor),
+        "EditorCompleteStatement" => complete_statement(db, editor),
         other => Err(HookError::Unsupported(format!(
             "editor action `{other}` is not supported"
         ))),
     }
+}
+
+/// `SmartEnterAction`: completes the statement at the caret with the smart enter processor
+/// of the language.
+fn complete_statement(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    commit_editor(db, editor)?;
+    let file =
+        RsFile::from_file_id(db, editor.file_id()).ok_or_else(|| failed("not a Rust file"))?;
+    RsSmartEnterProcessor::new().process(db, editor, &file);
+    commit_editor(db, editor)
 }
 
 /// `OptimizeImportsAction`: runs the import optimizers supporting the file.

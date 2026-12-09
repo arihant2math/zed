@@ -27,8 +27,8 @@ use crate::harness::{
     RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
     RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
-    TestProcMacroAttribute,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
@@ -1123,6 +1123,10 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsSmartEnterProcessorTest") => RsSmartEnterProcessorTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?),
         "doTestRaw" => RsJoinLinesHandlerTestBase::new()
             .with_config(config)
             .named(name)
@@ -1623,6 +1627,7 @@ impl CorpusRunner {
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
+        runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
         runner.register(
             "RsLineMarkerProviderTestBase",

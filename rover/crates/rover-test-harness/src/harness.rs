@@ -2054,6 +2054,32 @@ impl RsJoinLinesHandlerTestBase {
 }
 
 test_base!(
+    /// `RsSmartEnterProcessorTest`: the `EditorCompleteStatement` action.
+    RsSmartEnterProcessorTestBase {}
+);
+
+impl Default for RsSmartEnterProcessorTestBase {
+    fn default() -> Self {
+        RsSmartEnterProcessorTestBase::new()
+    }
+}
+
+impl RsSmartEnterProcessorTestBase {
+    pub const ACTION_ID: &'static str = "EditorCompleteStatement";
+
+    pub fn new() -> RsSmartEnterProcessorTestBase {
+        RsSmartEnterProcessorTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        check_editor_action(&self.base, before, after, Self::ACTION_ID, true);
+    }
+}
+
+test_base!(
     /// `RsStatementUpDownMoverTestBase`.
     RsStatementUpDownMoverTestBase {}
 );
