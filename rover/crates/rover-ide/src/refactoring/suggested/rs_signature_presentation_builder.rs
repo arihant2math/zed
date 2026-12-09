@@ -3,6 +3,7 @@
 use crate::framework::suggested_refactoring::{
     Signature, SignaturePresentationBuilder, TextFragment,
 };
+use crate::refactoring::suggested::RsSignatureAdditionalData;
 
 #[derive(Debug, Clone)]
 pub struct RsSignaturePresentationBuilder {
@@ -49,6 +50,38 @@ impl SignaturePresentationBuilder for RsSignaturePresentationBuilder {
     }
 
     fn build_presentation(&mut self) {
-        todo!()
+        let Some(additional_data) = self
+            .signature
+            .additional_data
+            .as_deref()
+            .and_then(|data| data.as_any().downcast_ref::<RsSignatureAdditionalData>())
+        else {
+            return;
+        };
+        let is_function = additional_data.is_function;
+
+        let name_fragment = self.leaf(&self.signature.name, Some(&self.other_signature.name));
+        self.fragments.push(name_fragment);
+
+        if is_function {
+            let parameters = self.signature.parameters.clone();
+            let presentation = self.clone();
+            self.build_parameter_list(
+                "(",
+                ")",
+                &parameters,
+                &mut |fragments, parameter, corresponding_parameter| {
+                    fragments.push(presentation.leaf(
+                        &parameter.name,
+                        Some(corresponding_parameter.map_or(&parameter.name, |it| &it.name)),
+                    ));
+                    fragments.push(TextFragment::leaf(": "));
+                    fragments.push(presentation.leaf(
+                        &parameter.type_,
+                        Some(corresponding_parameter.map_or(&parameter.type_, |it| &it.type_)),
+                    ));
+                },
+            );
+        }
     }
 }
