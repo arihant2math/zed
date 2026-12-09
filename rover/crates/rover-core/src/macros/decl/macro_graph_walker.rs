@@ -1,10 +1,12 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/decl/MacroGraphWalker.kt
 
+use rover_base::text::TextSize;
 use rover_syntax::builder::{Marker, PsiBuilder};
 use rover_syntax::parser::create_adapted_rust_psi_builder;
 
+use super::decl_macro_expander::DeclMacroExpanderExt;
 use super::fragment_kind::FragmentKind;
-use super::macro_graph::MacroGraph;
+use super::macro_graph::{MGNodeData, MacroGraph};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Status {
@@ -68,14 +70,109 @@ impl<'a> MacroGraphWalker<'a> {
     }
 
     fn rollback_to_state(&mut self, state: State) {
-        todo!()
+        self.position = state.position;
+        if let Some(marker) = state.marker {
+            marker.rollback_to(&mut self.builder);
+        }
+        self.descriptor = state.descriptor;
     }
 
     pub fn run(mut self) -> Vec<FragmentDescriptor> {
-        todo!()
+        let marker = self.builder.mark();
+        self.process_stack.push(State {
+            position: self.position,
+            marker: Some(marker),
+            descriptor: self.descriptor.clone(),
+        });
+
+        while let Some(state) = self.process_stack.pop() {
+            self.status = Status::Active;
+            self.rollback_to_state(state);
+
+            self.process_matcher();
+
+            match self.status {
+                Status::Active => {
+                    let graph = self.graph;
+                    let next_nodes: Vec<usize> = graph
+                        .outgoing_edges(self.position)
+                        .map(|edge| edge.target)
+                        .collect();
+
+                    if let [node] = next_nodes[..] {
+                        // The state is processed in the next iteration, so the lexer needs no rollback
+                        self.process_stack.push(State {
+                            position: node,
+                            marker: None,
+                            descriptor: self.descriptor.clone(),
+                        });
+                    } else {
+                        for node in next_nodes {
+                            let marker = self.builder.mark();
+                            self.process_stack.push(State {
+                                position: node,
+                                marker: Some(marker),
+                                descriptor: self.descriptor.clone(),
+                            });
+                        }
+                    }
+                }
+                Status::Dead => self.descriptor = None,
+                Status::Finished => {
+                    if let Some(descriptor) = &self.descriptor {
+                        self.result.push(descriptor.clone());
+                    }
+                }
+            }
+        }
+
+        self.result
     }
 
     fn process_matcher(&mut self) {
-        todo!()
+        let graph = self.graph;
+        match &graph.get_node(self.position).data {
+            MGNodeData::Literal(value) => {
+                if !self.builder.is_same_token(value) {
+                    self.status = Status::Dead;
+                }
+            }
+            MGNodeData::Fragment(kind) => {
+                let fragment_start = self.builder.current_offset();
+                if kind.parse(&mut self.builder) {
+                    if self.descriptor.is_none() {
+                        let range_end = self.builder.current_offset() + TextSize::new(1);
+                        let caret = TextSize::new(self.caret_offset);
+                        let contains = fragment_start <= caret && caret < range_end;
+                        if contains || self.builder.eof() {
+                            let fragment_end = u32::from(self.builder.current_offset())
+                                .min(self.call_body.len() as u32);
+                            let fragment_start = u32::from(fragment_start);
+                            self.descriptor = Some(FragmentDescriptor {
+                                fragment_text: self.call_body
+                                    [fragment_start as usize..fragment_end as usize]
+                                    .to_owned(),
+                                caret_offset_in_fragment: self.caret_offset as i32
+                                    - fragment_start as i32,
+                                kind: *kind,
+                            });
+                        }
+                    }
+                } else {
+                    self.status = Status::Dead;
+                }
+            }
+            MGNodeData::End => {
+                self.status = if self.builder.eof() {
+                    Status::Finished
+                } else {
+                    Status::Dead
+                };
+            }
+            MGNodeData::Start | MGNodeData::BranchStart | MGNodeData::BranchEnd => {}
+        }
+        if self.status == Status::Active && self.builder.eof() {
+            self.status = Status::Finished;
+        }
     }
 }

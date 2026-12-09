@@ -56,8 +56,12 @@ impl MacroGraphBuilder {
         }
     }
 
-    pub fn build(self, db: &RoverDb) -> Option<MacroGraph> {
-        todo!()
+    pub fn build(mut self, db: &RoverDb) -> Option<MacroGraph> {
+        let matcher = Matcher::build_for(db, &self.macro_)?;
+        let start = self.add_node(MGNodeData::Start, &[]);
+        let exit = self.process(&matcher, start);
+        self.add_node(MGNodeData::End, &[exit]);
+        Some(self.graph)
     }
 
     fn pred(&self) -> usize {
@@ -68,7 +72,15 @@ impl MacroGraphBuilder {
     }
 
     fn process(&mut self, matcher: &Matcher, pred: usize) -> usize {
-        todo!()
+        self.result = None;
+        let old_preds_len = self.preds.len();
+        self.preds.push(pred);
+        self.process_matcher(matcher);
+        self.preds.pop();
+        debug_assert_eq!(self.preds.len(), old_preds_len);
+
+        self.result
+            .expect("invariant: processing ended inconclusively")
     }
 
     fn add_node(&mut self, node_data: MGNodeData, preds: &[usize]) -> usize {
@@ -88,6 +100,56 @@ impl MacroGraphBuilder {
     }
 
     fn process_matcher(&mut self, matcher: &Matcher) {
-        todo!()
+        match matcher {
+            Matcher::Fragment(kind) => {
+                let node = self.add_node(MGNodeData::Fragment(*kind), &[self.pred()]);
+                self.finish_with(node);
+            }
+            Matcher::Literal(value) => {
+                let node = self.add_node(MGNodeData::Literal(value.clone()), &[self.pred()]);
+                self.finish_with(node);
+            }
+            Matcher::Sequence(matchers) => {
+                let exit = matchers.iter().fold(self.pred(), |acc, sub_matcher| {
+                    self.process(sub_matcher, acc)
+                });
+                self.finish_with(exit);
+            }
+            Matcher::Choice(matchers) => {
+                let branch_start = self.add_node(MGNodeData::BranchStart, &[self.pred()]);
+                let variants_exits: Vec<usize> = matchers
+                    .iter()
+                    .map(|variant| self.process(variant, branch_start))
+                    .collect();
+                let branch_end = self.add_node(MGNodeData::BranchEnd, &variants_exits);
+                self.finish_with(branch_end);
+            }
+            Matcher::Optional(matcher) => {
+                let branch_start = self.add_node(MGNodeData::BranchStart, &[self.pred()]);
+                let opt_matcher_exit = self.process(matcher, branch_start);
+                let branch_end = self.add_node(MGNodeData::BranchEnd, &[opt_matcher_exit]);
+                self.add_edge(branch_start, branch_end);
+                self.finish_with(branch_end);
+            }
+            Matcher::Repeat {
+                matchers,
+                separator,
+            } => {
+                let branch_end = self.add_node(MGNodeData::BranchEnd, &[self.pred()]);
+                let sub_matchers_exit = matchers.iter().fold(branch_end, |acc, sub_matcher| {
+                    self.process(sub_matcher, acc)
+                });
+                let branch_start = self.add_node(MGNodeData::BranchStart, &[sub_matchers_exit]);
+                match separator {
+                    Some(separator) => {
+                        let separator_node =
+                            self.add_node(MGNodeData::Literal(separator.clone()), &[branch_start]);
+                        self.add_edge(separator_node, branch_end);
+                    }
+                    None => self.add_edge(branch_start, branch_end),
+                }
+                self.finish_with(branch_start);
+            }
+        }
     }
 }
