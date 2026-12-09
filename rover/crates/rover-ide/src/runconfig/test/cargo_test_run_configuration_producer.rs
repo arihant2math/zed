@@ -3,19 +3,27 @@
 use std::sync::Arc;
 
 use rover_base::ids::FileId;
+use rover_base::openapiext::{UtilsVirtualFileExt as _, is_unit_test_mode};
 use rover_base::stdext::UtilsStrExt;
 use rover_cargo::project::model::CargoProject;
-use rover_cargo::project::workspace::{Package, Target};
+use rover_cargo::project::workspace::{Package, PackageOrigin, Target};
 use rover_cargo::toolchain::CargoCommandLine;
-use rover_core::doc::psi::RsDocCodeFence;
-use rover_core::psi::element::{AnyRsMod, PsiNode, RsNode};
-use rover_core::psi::ext::AnyRsQualifiedNamedElement;
+use rover_core::doc::psi::{
+    RsDocCodeFence, RsDocCodeFenceExt as _, RsDocCommentExt as _, RsDocElement as _,
+};
+use rover_core::injected::DoctestInfo;
+use rover_core::psi::completion_utils::original_or_self;
+use rover_core::psi::element::{AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    AnyRsItemElement, AnyRsQualifiedNamedElement, RsElementExt as _, RsElementFileIdExt as _,
+    RsFunctionExt as _, RsItemsOwnerExt as _, RsQualifiedNamedElement as _,
+};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsModDeclItem};
 
 use super::cargo_test_run_configuration_producer_base::{
     CargoTestRunConfigurationProducerBase, PsiElementOrDirectory, TestConfig, TestConfigProvider,
-    is_suitable_base,
+    config_path, is_suitable_base,
 };
 
 /// Produces `cargo test` run configurations for test functions, modules, doctests, files,
@@ -61,7 +69,16 @@ impl CargoTestRunConfigurationProducer {
         db: &RoverDb,
         dir: FileId,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let dir_path = db.vfs().file(dir)?.path_as_path();
+        let cargo_project = dir.find_cargo_project(db)?;
+        if dir_path.as_deref() != Some(cargo_project.working_directory()) {
+            return None;
+        }
+        Some(Box::new(CargoProjectTestConfig {
+            command_name: self.command_name().to_owned(),
+            source_element: dir,
+            cargo_project,
+        }))
     }
 
     fn create_config_for_cargo_package(
@@ -69,7 +86,18 @@ impl CargoTestRunConfigurationProducer {
         db: &RoverDb,
         dir: FileId,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let dir_path = db.vfs().file(dir)?.path_as_path();
+        let cargo_package = dir.find_cargo_package(db)?;
+        if dir_path.as_deref() != Some(cargo_package.root_directory().as_path())
+            || cargo_package.origin() != PackageOrigin::Workspace
+        {
+            return None;
+        }
+        Some(Box::new(CargoPackageTestConfig {
+            command_name: self.command_name().to_owned(),
+            source_element: dir,
+            cargo_package,
+        }))
     }
 
     fn create_config_for_doc_test(
@@ -78,11 +106,40 @@ impl CargoTestRunConfigurationProducer {
         elements: &[PsiElementOrDirectory],
         climb_up: bool,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let mut suitable = elements
+            .iter()
+            .filter_map(|element| {
+                let code_fence =
+                    self.find_element::<PsiNode<RsDocCodeFence>>(db, element, climb_up)?;
+                code_fence.containing_cargo_target(db)?;
+                let ctx = code_fence.get_doctest_ctx(db)?;
+                Some((code_fence, ctx))
+            })
+            .filter(|(code_fence, _)| self.is_suitable(db, &code_fence.upcast()));
+        let (code_fence, ctx) = suitable.next()?;
+        if suitable.next().is_some() {
+            return None;
+        }
+        let target = code_fence.containing_cargo_target(db)?;
+        let owner_path = config_path(ctx.owner.crate_relative_path(db).as_deref())?;
+
+        Some(Box::new(DocTestConfig {
+            command_name: self.command_name().to_owned(),
+            owner_path,
+            target,
+            source_element: code_fence,
+            ctx,
+        }))
     }
 
     fn has_test_function(db: &RoverDb, mod_: &AnyRsMod) -> bool {
-        todo!()
+        mod_.process_expanded_items_except_impls_and_uses(db, |item| match item {
+            AnyRsItemElement::Function(function) => function.is_test(db),
+            AnyRsItemElement::ModItem(mod_item) => {
+                Self::has_test_function(db, &AnyRsMod::ModItem(mod_item.clone()))
+            }
+            _ => false,
+        })
     }
 }
 
@@ -111,7 +168,13 @@ impl CargoTestRunConfigurationProducerBase for CargoTestRunConfigurationProducer
         if !is_suitable_base(db, element) {
             return false;
         }
-        todo!()
+        if let Some(mod_) = AnyRsMod::from_psi_node(element.clone()) {
+            return Self::has_test_function(db, &mod_);
+        }
+        if let Some(function) = PsiNode::<RsFunction>::from_psi_node(element.clone()) {
+            return function.is_test(db);
+        }
+        PsiNode::<RsDocCodeFence>::from_psi_node(element.clone()).is_some()
     }
 }
 
@@ -148,7 +211,7 @@ impl TestConfig for CargoProjectTestConfig {
     }
 
     fn cargo_command_line(&self) -> CargoCommandLine {
-        todo!()
+        CargoCommandLine::new(&self.command_name, self.cargo_project.working_directory())
     }
 }
 
@@ -241,7 +304,44 @@ pub trait CargoTestRunConfigurationProducerExt {
 
 impl CargoTestRunConfigurationProducerExt for PsiNode<RsDocCodeFence> {
     fn get_doctest_ctx(&self, db: &RoverDb) -> Option<DocTestContext> {
-        todo!()
+        if !self.containing_crate(db).are_doctests_enabled() {
+            return None;
+        }
+        if DoctestInfo::has_unbalanced_code_fences_before(db, &self.try_syntax_node(db)?) {
+            return None;
+        }
+
+        let owner = self.containing_doc(db).owner(db)?;
+        let owner = AnyRsQualifiedNamedElement::from_psi_node(owner.psi())?;
+
+        let original = original_or_self(db, self);
+        let line_index = db.line_index(original.file_id()?)?;
+        let line_number = line_index.line_col(original.text_range().start())?.line + 1;
+
+        let mut text = self
+            .lang(db)
+            .map(|lang| lang.text(db).trim().to_owned())
+            .unwrap_or_default();
+        // Ignore test line marker comments in tests
+        if is_unit_test_mode()
+            && let Some(index) = text.find("// -")
+        {
+            text = text[..index].trim().to_owned();
+        }
+
+        let tags: Vec<&str> = text
+            .split(',')
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+            .collect();
+        if let Some(first) = tags.first()
+            && !KNOWN_DOCTEST_ATTRIBUTES.contains(first)
+        {
+            return None;
+        }
+
+        let is_ignored = tags.contains(&"ignore");
+        Some(DocTestContext::new(owner, line_number, is_ignored))
     }
 }
 
@@ -262,7 +362,13 @@ impl TestConfig for DocTestConfig {
     /// `cargo test` uses a regex for matching the test names. Doctests contain spaces in their
     /// name (e.g. `foo::bar (line X)`), so spaces are escaped to make the test lookup work.
     fn path(&self) -> String {
-        todo!()
+        let mut path = String::new();
+        if !self.owner_path.is_empty() {
+            path.push_str(&self.owner_path);
+            path.push_str("\\ ");
+        }
+        path.push_str(&format!("(line\\ {})", self.ctx.line_number));
+        path
     }
 
     /// `cargo test` exact matching doesn't work with escaped spaces.
@@ -275,7 +381,19 @@ impl TestConfig for DocTestConfig {
     }
 
     fn configuration_name(&self, db: &RoverDb) -> String {
-        todo!()
+        let line_number = self.ctx.line_number;
+        if !self.owner_path.is_empty() {
+            return format!("Doctest of {} (line {line_number})", self.owner_path);
+        }
+        // The owner is a crate root library module
+        let name = self
+            .ctx
+            .owner
+            .containing_cargo_package(db)
+            .map(|package| package.name().to_owned())
+            .or_else(|| self.ctx.owner.containing_file(db)?.as_file()?.name(db))
+            .unwrap_or_default();
+        format!("Doctest of {name} (line {line_number})")
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
