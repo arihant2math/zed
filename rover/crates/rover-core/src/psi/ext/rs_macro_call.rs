@@ -48,8 +48,10 @@ type MacroCallStates = Mutex<FxHashMap<NodeKey, Arc<MacroCallState>>>;
 static MACRO_CALL_STATES: Key<MacroCallStates> = Key::new("MACRO_CALL_STATES");
 
 impl PsiNode<RsMacroCall> {
+    /// A macro call whose syntax tree is not loaded has not been modified since its file was
+    /// parsed, so it has the default state.
     fn state(&self, db: &RoverDb) -> Arc<MacroCallState> {
-        let Some(syntax) = self.try_syntax(db) else {
+        let Some(syntax) = self.loaded_syntax(db) else {
             return Arc::default();
         };
         let states = syntax

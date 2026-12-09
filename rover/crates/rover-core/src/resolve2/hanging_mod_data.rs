@@ -2,12 +2,10 @@
 
 use std::sync::Arc;
 
-use parking_lot::Mutex;
-use rover_base::user_data::Key;
-use rover_db::RoverDb;
+use rover_base::openapiext::get_cached_or_compute;
+use rover_base::user_data::{Key, UserDataMap};
+use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
 use rover_syntax::generated::nodes::{RsFunction, RsModItem};
-use rover_syntax::ptr::NodeKey;
-use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
 use crate::macros::decl::{MACRO_DOLLAR_CRATE_IDENTIFIER, MACRO_DOLLAR_CRATE_IDENTIFIER_REGEX};
@@ -201,33 +199,25 @@ fn create_hanging_mod_data(
     hanging_mod_data
 }
 
-type HangingModDataCache = Mutex<FxHashMap<NodeKey, (Arc<ModData>, Vec<i64>)>>;
+/// The hanging [`ModData`] of a scope, together with the stamps it was computed for.
+static HANGING_MOD_DATA_KEY: Key<(Arc<ModData>, Vec<i64>)> = Key::new("HANGING_MOD_DATA_KEY");
 
-/// The hanging [`ModData`] of the scopes of a tree, together with the stamps they were computed
-/// for.
-static HANGING_MOD_DATA_KEY: Key<HangingModDataCache> = Key::new("HANGING_MOD_DATA_KEY");
+const HANGING_MOD_DATA_HOLDER: CacheNs = CacheNs::new("HANGING_MOD_DATA_HOLDER");
 
+/// Kept apart from the syntax tree, like the user data of a PSI element, so that a stubbed
+/// scope does not load the tree of its file.
 fn get_cached_hanging_mod_data(
     db: &RoverDb,
     scope: &AnyRsItemsOwner,
     dependencies: Vec<i64>,
     compute: impl FnOnce() -> Arc<ModData>,
 ) -> Arc<ModData> {
-    let syntax = scope.syntax(db);
-    let cache = syntax
-        .tree_root()
-        .user_data()
-        .get_or_insert_with(&HANGING_MOD_DATA_KEY, Default::default);
-    let key = scope.node_key();
-    if let Some((mod_data, cached_dependencies)) = cache.lock().get(&key)
-        && *cached_dependencies == dependencies
-    {
-        return mod_data.clone();
-    }
-    // The computation resolves paths, which may need the cache.
-    let mod_data = compute();
-    cache.lock().insert(key, (mod_data.clone(), dependencies));
-    mod_data
+    let holder = db.cached(
+        CacheKey::new(HANGING_MOD_DATA_HOLDER, scope.node_key()),
+        Deps::NONE,
+        || Arc::new(UserDataMap::new()),
+    );
+    get_cached_or_compute(&holder, &HANGING_MOD_DATA_KEY, dependencies, compute)
 }
 
 fn file_modification_stamp(db: &RoverDb, scope: &AnyRsItemsOwner) -> i64 {

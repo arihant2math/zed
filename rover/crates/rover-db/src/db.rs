@@ -934,6 +934,12 @@ impl RoverDb {
         self.files.is_ast_loaded(file_id)
     }
 
+    /// The Rust syntax tree of `file_id` if it is already loaded. Never parses the file, so it
+    /// is not subject to the [`crate::files::AstLoadGuard`].
+    pub fn loaded_rust_syntax(&self, file_id: FileId) -> Option<SyntaxNode> {
+        self.files.get(file_id)?.loaded_rust_tree()
+    }
+
     pub fn unload_ast(&self, file_id: FileId) {
         self.files.unload_ast(file_id);
     }

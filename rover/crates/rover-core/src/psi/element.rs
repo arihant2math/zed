@@ -228,6 +228,18 @@ impl<N: AstNode> PsiNode<N> {
         }
     }
 
+    /// The syntax node if the syntax tree of the node's file is already loaded. Unlike
+    /// [`PsiNode::try_syntax`], this never loads the tree, so it can be used to reach state
+    /// that IntelliJ keeps on the PSI element rather than in its AST.
+    pub fn loaded_syntax(&self, db: &RoverDb) -> Option<SyntaxNode> {
+        match &self.0 {
+            PsiNodeRepr::Ast(node) => Some(node.syntax().clone()),
+            PsiNodeRepr::Stub { file_id, ptr, .. } => {
+                ptr.to_node(&db.loaded_rust_syntax(*file_id)?)
+            }
+        }
+    }
+
     /// The syntax node, loading the syntax tree of a stub-backed handle's file.
     pub fn syntax(&self, db: &RoverDb) -> SyntaxNode {
         self.try_syntax(db)

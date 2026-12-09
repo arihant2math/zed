@@ -95,8 +95,12 @@ impl RsUnsafetyOwner for PsiNode<RsFunction> {
 }
 
 impl RsModificationTrackerOwner for PsiNode<RsFunction> {
+    /// A node whose syntax tree is not loaded has not been modified since its file was
+    /// parsed, so its counter is at zero.
     fn modification_tracker(&self, db: &RoverDb) -> Arc<AtomicModificationCounter> {
-        let syntax = self.syntax(db);
+        let Some(syntax) = self.loaded_syntax(db) else {
+            return Arc::default();
+        };
         let trackers = syntax
             .tree_root()
             .user_data()
