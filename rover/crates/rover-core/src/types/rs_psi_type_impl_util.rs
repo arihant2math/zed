@@ -8,9 +8,10 @@ use rover_syntax::generated::nodes::{
 };
 
 use crate::psi::element::{AnyRsItemElement, PsiNode};
+use crate::psi::ext::{RsAbstractableExt, RsAbstractableOwner, RsGenericDeclarationExt};
 use crate::types::infer::TyLowering;
 use crate::types::ty::ty::{
-    AnyRsStructOrEnumItemElement, Ty, TyAdt, TyTraitObject, TyTypeParameter,
+    AnyRsStructOrEnumItemElement, Ty, TyAdt, TyProjection, TyTraitObject, TyTypeParameter,
 };
 
 /// The declared types of type declaration elements.
@@ -39,14 +40,24 @@ impl RsPsiTypeImplUtil {
         Ty::from(TyTypeParameter::named(db, psi))
     }
 
-    pub fn declared_type_rs_impl_item(db: &RoverDb, psi: &PsiNode<RsImplItem>) -> Ty {
+    pub fn declared_type_rs_impl_item(_db: &RoverDb, psi: &PsiNode<RsImplItem>) -> Ty {
         Ty::from(TyTypeParameter::self_with_item(AnyRsItemElement::from(
             psi.clone(),
         )))
     }
 
     pub fn declared_type_rs_type_alias(db: &RoverDb, psi: &PsiNode<RsTypeAlias>) -> Ty {
-        todo!()
+        if let Some(type_reference) = psi.type_reference(db) {
+            return type_with_recursion_guard(db, &type_reference);
+        }
+        match psi.owner(db) {
+            RsAbstractableOwner::Free => Ty::unknown(),
+            RsAbstractableOwner::Trait(_) => {
+                Ty::from(TyProjection::value_of(db, psi.with_default_subst(db)))
+            }
+            RsAbstractableOwner::Impl { .. } => Ty::unknown(),
+            RsAbstractableOwner::Foreign => Ty::unknown(),
+        }
     }
 }
 

@@ -124,7 +124,9 @@ impl Substitution {
 
     /// The bound type parameter rendered as `name`.
     pub fn type_parameter_by_name(&self, db: &RoverDb, name: &str) -> Option<&TyTypeParameter> {
-        todo!()
+        self.type_subst
+            .keys()
+            .find(|it| it.name(db).as_deref().unwrap_or("<anonymous>") == name)
     }
 
     /// This substitution with `map` applied to all its values.

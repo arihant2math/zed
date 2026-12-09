@@ -2,7 +2,9 @@
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsTraitItem;
+use rustc_hash::FxHashSet;
 
+use crate::presentation::type_rendering::TypeRenderingExt;
 use crate::psi::element::PsiNode;
 use crate::psi::ext::*;
 use crate::types::bound_element::BoundElement;
@@ -33,8 +35,43 @@ impl TraitRef {
 
     /// `SelfTy: Trait<A, B>`, with unbound type arguments rendered as unknown types.
     pub fn render(&self, db: &RoverDb) -> String {
-        todo!()
+        let BoundElement { element, subst, .. } = &self.trait_;
+        let ty_args: Vec<String> = element
+            .type_parameters(db)
+            .iter()
+            .map(|it| match subst.get_rs_type_parameter(db, it) {
+                Some(ty) => render_ty(db, ty),
+                None => render_ty(db, &Ty::unknown()),
+            })
+            .collect();
+        let name = element.name(db).unwrap_or_default();
+        let mut result = format!("{}: {}", render_ty(db, &self.self_ty), name);
+        if !ty_args.is_empty() {
+            result.push('<');
+            result.push_str(&ty_args.join(", "));
+            result.push('>');
+        }
+        result
     }
+}
+
+fn render_ty(db: &RoverDb, ty: &Ty) -> String {
+    ty.render(
+        db,
+        None,
+        usize::MAX,
+        "<unknown>",
+        "<anonymous>",
+        "'<unknown>",
+        "<unknown>",
+        "{integer}",
+        "{float}",
+        &FxHashSet::default(),
+        true,
+        false,
+        false,
+        false,
+    )
 }
 
 impl TypeVisitable for TraitRef {
