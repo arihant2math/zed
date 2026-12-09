@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use rover_base::colors::RsColor;
 use rover_base::ids::{FileId, TreeId};
+use rover_base::openapiext::is_unit_test_mode;
 use rover_base::text::TextRange;
 use rover_base::user_data::UserDataMap;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
@@ -778,7 +779,9 @@ pub trait Annotator: Send + Sync {
 }
 
 /// The inspections enabled in the project, IntelliJ's current `InspectionProfile`, as a service
-/// of the database. Without the service, every inspection is in its default state.
+/// of the database. Without the service, every inspection is in its default state, except in
+/// unit test mode where, like in IntelliJ's test profile, only explicitly enabled inspections
+/// are.
 #[derive(Debug, Clone, Default)]
 pub struct InspectionProfile {
     enabled_tools: Vec<SmolStr>,
@@ -796,7 +799,7 @@ impl InspectionProfile {
     pub fn is_tool_enabled(db: &RoverDb, short_name: &str, enabled_by_default: bool) -> bool {
         match db.try_service::<InspectionProfile>() {
             Some(profile) => profile.enabled_tools.iter().any(|tool| tool == short_name),
-            None => enabled_by_default,
+            None => enabled_by_default && !is_unit_test_mode(),
         }
     }
 }
