@@ -23,10 +23,11 @@ use crate::golden::GoldenDir;
 use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
-    RsCompletionTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
-    RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
-    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
-    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
+    RsCompletionSortingTestBase, RsCompletionTestBase, RsControlFlowGraphTestBase,
+    RsConvertJsonToStructCopyPasteTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
+    RsFoldingTestBase, RsFormatterTestBase, RsHighlightUsagesTestBase, RsImplementMembersTestBase,
+    RsInlayHintsTestBase, RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase,
+    RsIntentionTestBase,
     RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
     RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase,
@@ -1007,6 +1008,29 @@ fn needs_drop_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn completion_sorting_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let non_literal = || Unsupported::new("`doTest` has non-literal expected items");
+    let expected = match call.positional().get(1) {
+        Some(Arg::Call { callee, args }) if callee == "listOf" => args
+            .iter()
+            .map(|arg| match arg {
+                Arg::Pair { first, second } => first
+                    .symbol_name()
+                    .zip(second.as_str())
+                    .ok_or_else(non_literal),
+                _ => Err(non_literal()),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => return Err(non_literal()),
+    };
+    RsCompletionSortingTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_test(call.string(0)?, &expected);
+    Ok(())
+}
+
 fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     RsControlFlowGraphTestBase::new()
         .with_config(ctx.config.clone())
@@ -1827,6 +1851,11 @@ impl CorpusRunner {
             );
         }
         runner.register("RsNeedsDropTest", "doTest", needs_drop_driver);
+        runner.register(
+            "RsCompletionSortingTest",
+            "doTest",
+            completion_sorting_driver,
+        );
         runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
         runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
         runner.register(

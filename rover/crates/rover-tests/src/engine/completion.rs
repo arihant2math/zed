@@ -14,6 +14,7 @@ use rover_ide::framework::{
     find_element_at, find_prefix, insert_lookup_element,
 };
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::parser::STRING_LITERAL_ELEMENTS;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::text_edit::TextEdit;
@@ -178,6 +179,10 @@ pub fn complete(
                 presentable_text: it.element.presentable_text().to_owned(),
                 tail_text: it.element.tail_text().map(str::to_owned),
                 type_text: it.element.type_text().map(str::to_owned),
+                psi_element: it
+                    .element
+                    .psi_element()
+                    .and_then(|key| SyntaxKind::from_raw(key.ptr.kind())),
             })
             .collect(),
     ))

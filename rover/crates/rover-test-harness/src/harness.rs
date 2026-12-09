@@ -20,6 +20,7 @@ use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, Structu
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
+use rover_syntax::generated::SyntaxKind;
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
@@ -27,11 +28,11 @@ use crate::file_tree::{FileTree, file_tree, file_tree_from_text};
 use crate::fixture::{RsTestBase, TestConfig, TestFixture};
 use crate::golden::{
     GoldenCase, GoldenDir, check_lexer_golden, check_parsing_golden, dirs, parse_test_file,
-    print_rust_tokens, psi_to_string,
+    print_rust_tokens, psi_class_name, psi_to_string,
 };
 use crate::hooks::{
-    AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, HighlightRequest,
-    HookError, HookResult, InspectionOption, ItemWithAttrs, MacroExpansionScope,
+    AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, CompletionVariant,
+    HighlightRequest, HookError, HookResult, InspectionOption, ItemWithAttrs, MacroExpansionScope,
     ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome,
     ResolvedElement, TypeRenderMode, expect_hook,
 };
@@ -614,6 +615,82 @@ impl RsNeedsDropTestBase {
             };
             assert!(expected == needs_drop, "{message} but was {needs_drop:?}");
         });
+    }
+}
+
+test_base!(
+    /// `RsCompletionSortingTest`.
+    RsCompletionSortingTestBase {}
+);
+
+impl Default for RsCompletionSortingTestBase {
+    fn default() -> Self {
+        RsCompletionSortingTestBase::new()
+    }
+}
+
+impl RsCompletionSortingTestBase {
+    pub fn new() -> RsCompletionSortingTestBase {
+        RsCompletionSortingTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expected)`: basic completion at the caret shows exactly the `expected`
+    /// items in this order, each given by the simple name of the class of its lookup object
+    /// (the PSI element, or the `Int` index of a tuple field) and its lookup string.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected: &[(&str, &str)]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            assert!(
+                has_caret_marker(code),
+                "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
+            );
+            let hooks = fixture.hooks().clone();
+            let outcome =
+                fixture.with_editor(|db, editor| expect_hook(hooks.complete(db, editor, 1, true)));
+            let CompletionOutcome::Lookup(elements) = outcome else {
+                panic!("The only completion variant was inserted, no lookup elements to check");
+            };
+            assert!(
+                elements.len() == expected.len(),
+                "Wrong size of completion variants. Expected {}, actual: {}",
+                expected.len(),
+                elements.len()
+            );
+            for (actual, &(class, expected_name)) in elements.iter().zip(expected) {
+                assert_eq!(expected_name, actual.lookup_string);
+                assert!(
+                    is_lookup_object_instance(actual, class),
+                    "Expected a {class}, found {}",
+                    lookup_object_class(actual)
+                );
+            }
+        });
+    }
+}
+
+/// Whether the lookup object of `variant` is an instance of the Kotlin class `class`, given by
+/// its simple name.
+fn is_lookup_object_instance(variant: &CompletionVariant, class: &str) -> bool {
+    match variant.psi_element {
+        Some(kind) => match class {
+            "RsFieldDecl" => matches!(
+                kind,
+                SyntaxKind::NAMED_FIELD_DECL | SyntaxKind::TUPLE_FIELD_DECL
+            ),
+            _ => psi_class_name(kind).strip_suffix("Impl") == Some(class),
+        },
+        None => class == "Int" && variant.lookup_string.parse::<u32>().is_ok(),
+    }
+}
+
+fn lookup_object_class(variant: &CompletionVariant) -> String {
+    match variant.psi_element {
+        Some(kind) => psi_class_name(kind),
+        None if variant.lookup_string.parse::<u32>().is_ok() => "Int".to_owned(),
+        None => "String".to_owned(),
     }
 }
 

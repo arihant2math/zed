@@ -25,6 +25,7 @@ use rover_ide::runconfig::buildtool::{
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::runconfig::test::ServiceMessageBuilder;
 use rover_ide::typing::paste::Transferable;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxNode;
 use smol_str::SmolStr;
@@ -215,6 +216,8 @@ pub struct CompletionVariant {
     pub presentable_text: String,
     pub tail_text: Option<String>,
     pub type_text: Option<String>,
+    /// The kind of the item's `psiElement`, if it has one.
+    pub psi_element: Option<SyntaxKind>,
 }
 
 /// The element whose adjustments are asked for, `RsExpr` or a shorthand `RsStructLiteralField`.
