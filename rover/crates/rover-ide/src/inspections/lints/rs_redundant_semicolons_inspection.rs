@@ -10,6 +10,7 @@ use rover_syntax::generated::nodes::{RsBlock, RsStmt};
 use rover_syntax::red::{Direction, SyntaxElement};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::remove_generic_arguments::apply_and_reformat_changes;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::RsProblemsHolder;
@@ -58,7 +59,7 @@ impl RsQuickFixBase for FixRedundantSemicolons {
         let last = last.unwrap_or_else(|| first.clone());
         let mut editor = SyntaxEditor::new(parent);
         editor.delete_all(first..=last);
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = apply_and_reformat_changes(ctx, editor) {
             tracing::error!("cannot remove redundant semicolons: {error}");
         }
     }
