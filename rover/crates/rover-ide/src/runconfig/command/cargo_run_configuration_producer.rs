@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 use rover_base::ids::FileId;
-use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_db::RoverDb;
 
 use super::cargo_command_configuration::CargoCommandConfiguration;
@@ -41,7 +41,37 @@ impl ContextElement {
 
     /// The file root of a node, the directory itself for a directory.
     pub fn containing_file(&self, db: &RoverDb) -> Option<ContextElement> {
-        todo!()
+        match self {
+            ContextElement::Node(node) => {
+                Some(ContextElement::Node(node.containing_file(db)?.psi()))
+            }
+            ContextElement::Directory(_) => Some(self.clone()),
+        }
+    }
+
+    /// Whether `self` is a proper ancestor of `other` in the tree of directories, files and
+    /// syntax nodes.
+    fn is_strict_ancestor_of(&self, db: &RoverDb, other: &ContextElement) -> bool {
+        match (self, other) {
+            (ContextElement::Node(ancestor), ContextElement::Node(node)) => {
+                ancestor.node_key() != node.node_key() && ancestor.is_ancestor_of(db, node)
+            }
+            (ContextElement::Directory(dir), other) => {
+                if let ContextElement::Directory(other_dir) = other
+                    && dir == other_dir
+                {
+                    return false;
+                }
+                match (
+                    db.file_path(*dir),
+                    other.virtual_file().and_then(|it| db.file_path(it)),
+                ) {
+                    (Some(dir), Some(path)) => path.starts_with(&dir),
+                    _ => false,
+                }
+            }
+            (ContextElement::Node(_), ContextElement::Directory(_)) => false,
+        }
     }
 }
 
@@ -59,7 +89,8 @@ pub struct Location {
 
 impl Location {
     pub fn from_psi_element(db: &RoverDb, psi_element: ContextElement) -> Option<Location> {
-        todo!()
+        psi_element.containing_file(db)?;
+        Some(Location { psi_element })
     }
 
     pub fn virtual_file(&self) -> Option<FileId> {
@@ -104,7 +135,34 @@ impl<'db> ConfigurationContext<'db> {
 
     /// Renames `configuration` if its name is taken by an existing configuration.
     pub fn set_unique_name_if_needed(&self, configuration: &mut CargoCommandConfiguration) {
-        todo!()
+        let name = if configuration.name.trim().is_empty() {
+            configuration.suggested_name()
+        } else {
+            configuration.name.clone()
+        };
+        let is_taken = |candidate: &str| {
+            self.existing_configurations
+                .iter()
+                .any(|it| it.configuration.name == candidate)
+        };
+        configuration.name = if is_taken(&name) {
+            (2..)
+                .map(|index| format!("{name} ({index})"))
+                .find(|candidate| !is_taken(candidate))
+                .expect("an unbounded range always contains an unused name")
+        } else {
+            name
+        };
+    }
+
+    /// The context for `location`, with no selection and the same existing configurations.
+    fn for_location(&self, location: Location) -> ConfigurationContext<'db> {
+        ConfigurationContext::new(
+            self.db,
+            Some(location),
+            None,
+            self.existing_configurations.clone(),
+        )
     }
 }
 
@@ -143,7 +201,19 @@ impl ConfigurationFromContext {
         first: &ConfigurationFromContext,
         second: &ConfigurationFromContext,
     ) -> Ordering {
-        todo!()
+        if first
+            .source_element
+            .is_strict_ancestor_of(db, &second.source_element)
+        {
+            Ordering::Greater
+        } else if second
+            .source_element
+            .is_strict_ancestor_of(db, &first.source_element)
+        {
+            Ordering::Less
+        } else {
+            Ordering::Equal
+        }
     }
 }
 
@@ -193,7 +263,17 @@ pub trait CargoRunConfigurationProducer: Send + Sync {
         &self,
         context: &ConfigurationContext<'_>,
     ) -> Option<ConfigurationFromContext> {
-        todo!()
+        context.location.as_ref()?;
+        let mut from_context = self.create_configuration_from_context(context)?;
+        let location = Location::from_psi_element(context.db, from_context.source_element.clone());
+        if let Some(location) = location {
+            let settings = self.find_existing_configuration(&context.for_location(location));
+            match settings {
+                Some(settings) => from_context.set_configuration_settings(Some(settings)),
+                None => context.set_unique_name_if_needed(&mut from_context.configuration),
+            }
+        }
+        Some(from_context)
     }
 
     fn create_light_configuration(
