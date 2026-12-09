@@ -3,22 +3,32 @@
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
 use rover_core::macros::rs_expanded_element::{AnyRsExpandedElement, RsExpandedElement};
+use rover_core::presentation::rs_psi_renderer::{
+    PsiRenderingOptions, PsiSubstitutingPsiRenderer, RsPsiRendererExt,
+};
 use rover_core::presentation::type_rendering::TypeRenderingExt;
 use rover_core::psi::element::{
-    AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode, RsNode,
+    AnyRsElement, AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
-use rover_core::psi::ext::{PsiElementExt, RsMacroCallExt};
+use rover_core::psi::ext::{
+    AnyRsGenericDeclaration, PsiElementExt, RsMacroCallExt, RsReferenceElement,
+};
 use rover_core::psi::rs_file::RsFile;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::resolve::ref_::path_psi_subst;
 use rover_core::types::extensions::{
     ExtensionsPsiElementExt, ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt,
+    ExtensionsRsTypeReferenceExt,
 };
+use rover_core::types::infer::fold::FoldExt;
+use rover_core::types::ty::{Ty, TyKind};
 use rover_core::utils::rs_diagnostic::Severity;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsExpr, RsMacroCall};
+use rover_syntax::generated::nodes::{RsExpr, RsMacroCall, RsPathType, RsTypeReference};
 use rustc_hash::FxHashSet;
 
 use super::resolve::innermost_at;
-use rover_test_harness::hooks::{HookError, HookResult};
+use rover_test_harness::hooks::{HookError, HookResult, TypeReferenceTypes, TypeRenderMode};
 
 const BUILTIN_MACRO_NAMES: &[&str] = &[
     "env",
@@ -100,6 +110,100 @@ pub fn inference_errors(db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {
         }
     }
     Ok(errors)
+}
+
+/// `RsTypeResolvingTest.testType`: the type of the innermost type reference at `offset`, and,
+/// for a path type resolving to a generic declaration, the type of its `pathPsiSubst`
+/// rendering reparsed in its context.
+pub fn type_reference_types_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    normalize: bool,
+    mode: TypeRenderMode,
+) -> HookResult<Option<TypeReferenceTypes>> {
+    let Some(type_at_caret) = innermost_at(db, file, offset, |it| {
+        PsiNode::<RsTypeReference>::from_psi_node(it.clone()).is_some()
+    })?
+    else {
+        return Ok(None);
+    };
+    let type_at_caret =
+        PsiNode::<RsTypeReference>::from_psi_node(type_at_caret).expect("invariant: checked above");
+    let ty = render_type_reference_type(db, &type_at_caret, normalize, mode);
+    let reconstructed = reconstructed_type_reference(db, &type_at_caret)
+        .map(|it| render_type_reference_type(db, &it, normalize, mode));
+    Ok(Some(TypeReferenceTypes { ty, reconstructed }))
+}
+
+fn reconstructed_type_reference(
+    db: &RoverDb,
+    type_at_caret: &PsiNode<RsTypeReference>,
+) -> Option<PsiNode<RsTypeReference>> {
+    let path_type = type_at_caret.cast::<RsPathType>()?;
+    if type_at_caret
+        .raw_type(db)
+        .contains_ty_of_class(|it| matches!(it.kind(), TyKind::Unknown))
+    {
+        return None;
+    }
+    let path = path_type.path(db)?;
+    let resolved = path.reference(db)?.resolve(db)?;
+    resolved.cast::<AnyRsGenericDeclaration>()?;
+    let psi_subst = path_psi_subst(db, &path, &resolved, None);
+    let options = PsiRenderingOptions {
+        short_paths: false,
+        ..PsiRenderingOptions::default()
+    };
+    let rendered = PsiSubstitutingPsiRenderer::new(options, vec![psi_subst])
+        .render_type_reference(db, type_at_caret);
+    let reconstructed = PsiNode::new(RsPsiFactory::new().create_type(&rendered));
+    let context = AnyRsElement::from_psi_node(type_at_caret.upcast())
+        .expect("invariant: a type reference is an RsElement");
+    reconstructed.set_context(db, &context);
+    Some(reconstructed)
+}
+
+fn render_type_reference_type(
+    db: &RoverDb,
+    type_reference: &PsiNode<RsTypeReference>,
+    normalize: bool,
+    mode: TypeRenderMode,
+) -> String {
+    let ty: Ty = if normalize {
+        type_reference.norm_type(db)
+    } else {
+        type_reference.raw_type(db)
+    };
+    let no_qualified_names = FxHashSet::default();
+    match mode {
+        TypeRenderMode::WithLifetimes => ty.render_insertion_safe(
+            db,
+            None,
+            usize::MAX,
+            &no_qualified_names,
+            true,
+            true,
+            true,
+            false,
+        ),
+        TypeRenderMode::Default | TypeRenderMode::WithAliasNames => ty.render(
+            db,
+            None,
+            usize::MAX,
+            "<unknown>",
+            "<anonymous>",
+            "'<unknown>",
+            "<unknown>",
+            "{integer}",
+            "{float}",
+            &no_qualified_names,
+            true,
+            false,
+            mode == TypeRenderMode::WithAliasNames,
+            false,
+        ),
+    }
 }
 
 /// The expressions of a file (and its macro expansions) the inference did not assign a type,

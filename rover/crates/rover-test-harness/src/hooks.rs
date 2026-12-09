@@ -96,6 +96,30 @@ pub enum ResolveOutcome {
     Ambiguous(Vec<ResolvedElement>),
 }
 
+/// How `RsTypeResolvingTest` renders the type of a type reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TypeRenderMode {
+    /// `render(useAliasNames = false, skipUnchangedDefaultGenericArguments = false)`.
+    #[default]
+    Default,
+    /// `renderInsertionSafe(includeLifetimeArguments = true,
+    /// skipUnchangedDefaultGenericArguments = false)`.
+    WithLifetimes,
+    /// `render(useAliasNames = true, skipUnchangedDefaultGenericArguments = false)`.
+    WithAliasNames,
+}
+
+/// The rendered types of a type reference, `RsTypeResolvingTest.testType`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeReferenceTypes {
+    /// The type of the type reference itself.
+    pub ty: String,
+    /// For a path type with a known type resolving to a generic declaration: the type of the
+    /// type reference re-rendered with `PsiSubstitutingPsiRenderer` (with the path's
+    /// `pathPsiSubst`), parsed again and placed into the context of the original one.
+    pub reconstructed: Option<String>,
+}
+
 /// The annotators and inspections taking part in highlighting.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HighlightRequest {
@@ -205,6 +229,19 @@ pub trait TestEngineHooks: Send + Sync {
         _offset: TextSize,
     ) -> HookResult<Option<String>> {
         Err(HookError::Unwired("expr_type_at"))
+    }
+
+    /// The types of the innermost type reference containing `offset` (`rawType`, or
+    /// `normType` with `normalize`) rendered in `mode`; `None` if there is no type reference.
+    fn type_reference_types_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _normalize: bool,
+        _mode: TypeRenderMode,
+    ) -> HookResult<Option<TypeReferenceTypes>> {
+        Err(HookError::Unwired("type_reference_types_at"))
     }
 
     /// The error-severity type inference diagnostics of a file, one line each.

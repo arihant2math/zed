@@ -22,7 +22,7 @@ use crate::golden::{
 };
 use crate::hooks::{
     CompletionOutcome, HighlightRequest, MacroExpansionScope, RefactoringRequest, ResolveOutcome,
-    ResolvedElement, expect_hook,
+    ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -426,6 +426,30 @@ impl RsTypificationTestBase {
             let caret_file = project.file_with_caret().to_owned();
             fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&caret_file));
             check_typification(fixture, description, allow_errors);
+        });
+    }
+
+    /// `RsTypeResolvingTest.testType`: the type reference at `//^ type` has the type, both as
+    /// written and as reconstructed from its `pathPsiSubst` rendering.
+    #[track_caller]
+    pub fn test_type(&self, code: &str, mode: TypeRenderMode, normalize: bool) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let marker = fixture.find_marker("^");
+            let hooks = fixture.hooks();
+            let types = expect_hook(hooks.type_reference_types_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+                normalize,
+                mode,
+            ))
+            .unwrap_or_else(|| panic!("No RsTypeReference at the `//^` marker"));
+            let expected = marker.data.as_str();
+            assert!(types.ty == expected, "{} != {expected}", types.ty);
+            if let Some(reconstructed) = types.reconstructed {
+                assert!(reconstructed == expected, "{reconstructed} != {expected}");
+            }
         });
     }
 }

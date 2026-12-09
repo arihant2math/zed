@@ -26,7 +26,7 @@ use crate::harness::{
     RsResolveTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
     RsTypificationTestBase, RsTypingTestBase,
 };
-use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, engine_hooks};
+use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
 use crate::util::{intellij_testdata_dir, panic_message};
 
@@ -627,6 +627,30 @@ fn typification_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn type_resolving_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let positional = call.positional();
+    let mode = call.named("renderMode").or(positional.get(1).copied());
+    let mode = match mode.map(|it| it.symbol_name().ok_or(it)) {
+        None | Some(Ok("DEFAULT")) => TypeRenderMode::Default,
+        Some(Ok("WITH_LIFETIMES")) => TypeRenderMode::WithLifetimes,
+        Some(Ok("WITH_ALIAS_NAMES")) => TypeRenderMode::WithAliasNames,
+        Some(Ok(other)) => return Err(Unsupported::new(format!("unknown render mode `{other}`"))),
+        Some(Err(arg)) => return Err(Unsupported::new(format!("non-literal render mode {arg:?}"))),
+    };
+    let normalize = match call.named("normalize").or(positional.get(2).copied()) {
+        Some(arg) => arg
+            .as_bool()
+            .ok_or_else(|| Unsupported::new(format!("non-literal `normalize`: {arg:?}")))?,
+        None => false,
+    };
+    RsTypificationTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_type(call.string(0)?, mode, normalize);
+    Ok(())
+}
+
 fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let intention = ctx
@@ -972,6 +996,7 @@ impl CorpusRunner {
             "stubOnlyTypeInfer",
             typification_driver,
         );
+        runner.register("RsTypeResolvingTest", "testType", type_resolving_driver);
         for callee in [
             "doAvailableTest",
             "doUnavailableTest",
