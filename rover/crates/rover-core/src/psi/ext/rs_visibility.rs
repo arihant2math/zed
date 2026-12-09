@@ -4,11 +4,21 @@ use rover_base::icons::RsIcon;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
     RsConstant, RsEnumItem, RsEnumVariant, RsExternCrateItem, RsForeignModItem, RsFunction,
-    RsImplItem, RsMacro2, RsModDeclItem, RsModItem, RsNamedFieldDecl, RsStructItem, RsTraitAlias,
-    RsTraitItem, RsTupleFieldDecl, RsTypeAlias, RsUseItem, RsVis,
+    RsImplItem, RsMacro2, RsMembers, RsModDeclItem, RsModItem, RsNamedFieldDecl, RsStructItem,
+    RsTraitAlias, RsTraitItem, RsTupleFieldDecl, RsTypeAlias, RsUseItem, RsVis,
 };
 
-use crate::psi::element::{AnyRsItemElement, AnyRsMod, PsiNode, RsElement};
+use rover_syntax::generated::SyntaxKind;
+
+use crate::psi::element::{
+    AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement,
+};
+use crate::psi::ext::{
+    PsiElementPsiNodeExt, RsElementExt, RsMod, RsModExt, RsQualifiedNamedElement,
+    RsReferenceElement, RsTraitRefExt, common_parent_mod,
+};
+use crate::psi::rs_file::{RsFile, RsFileBase};
+use crate::stubs::index::rs_modules_index::RsModulesIndex;
 pub use crate::stubs::stub_implementations::RsVisStubKind;
 
 /// An element that has a visibility.
@@ -37,16 +47,48 @@ pub enum RsVisibility {
 
 impl RsVisibility {
     pub fn intersect(&self, db: &RoverDb, other: &RsVisibility) -> RsVisibility {
-        todo!()
+        match (self, other) {
+            (RsVisibility::Private, _) => RsVisibility::Private,
+            (RsVisibility::Public, _) => other.clone(),
+            (RsVisibility::Restricted(_), RsVisibility::Private) => RsVisibility::Private,
+            (RsVisibility::Restricted(_), RsVisibility::Public) => self.clone(),
+            (RsVisibility::Restricted(in_mod), RsVisibility::Restricted(other_in_mod)) => {
+                if in_mod.super_mods(db).contains(other_in_mod) {
+                    self.clone()
+                } else {
+                    other.clone()
+                }
+            }
+        }
     }
 
     pub fn unite(&self, db: &RoverDb, other: &RsVisibility) -> RsVisibility {
-        todo!()
+        match (self, other) {
+            (RsVisibility::Restricted(in_mod), RsVisibility::Restricted(other_in_mod)) => {
+                match common_parent_mod(db, in_mod, other_in_mod) {
+                    Some(common_parent) => RsVisibility::Restricted(common_parent),
+                    None => RsVisibility::Public,
+                }
+            }
+            (RsVisibility::Private, RsVisibility::Private) => RsVisibility::Private,
+            _ => RsVisibility::Public,
+        }
     }
 
     /// The visibility modifier with a trailing space, like `pub(crate) `, empty for private.
     pub fn format(&self, db: &RoverDb) -> String {
-        todo!()
+        match self {
+            RsVisibility::Private => String::new(),
+            RsVisibility::Public => "pub ".to_owned(),
+            RsVisibility::Restricted(in_mod) => {
+                if in_mod.is_crate_root(db) {
+                    "pub(crate) ".to_owned()
+                } else {
+                    let path = in_mod.crate_relative_path(db).unwrap_or_default();
+                    format!("pub(in crate{path}) ")
+                }
+            }
+        }
     }
 }
 
@@ -111,8 +153,8 @@ pub trait RsVisibilityRsVisibilityOwnerExt: RsVisibilityOwner {
 }
 
 impl<T: RsVisibilityOwner + ?Sized> RsVisibilityRsVisibilityOwnerExt for T {
-    fn icon_with_visibility(&self, db: &RoverDb, flags: u32, icon: RsIcon) -> RsIcon {
-        todo!()
+    fn icon_with_visibility(&self, _db: &RoverDb, _flags: u32, icon: RsIcon) -> RsIcon {
+        icon
     }
 }
 
@@ -123,7 +165,78 @@ pub trait RsVisibilityRsVisibleExt: RsVisible {
 
 impl<T: RsVisible + ?Sized> RsVisibilityRsVisibleExt for T {
     fn is_visible_from(&self, db: &RoverDb, mod_: &AnyRsMod) -> bool {
-        todo!()
+        // Modules with multiple declarations are visible from everywhere, which avoids
+        // false-positive "module is private" errors at the cost of false negatives.
+        let this_file = RsFile::from_psi_node(self.psi());
+        if let Some(file) = &this_file
+            && file_declaration_count(db, file) > 1
+        {
+            return true;
+        }
+
+        let element_mod = match self.visibility(db) {
+            RsVisibility::Public => return true,
+            RsVisibility::Private => {
+                let parent = match AnyRsMod::from_psi_node(self.psi()) {
+                    Some(this_mod) => this_mod.super_(db),
+                    None => self.containing_mod(db),
+                };
+                let Some(parent) = parent else {
+                    return true;
+                };
+                parent
+            }
+            RsVisibility::Restricted(in_mod) => in_mod,
+        };
+
+        // Any item of any super module of `mod_` is accessible, `super_mods` includes `mod_`.
+        if mod_.super_mods(db).contains(&element_mod) {
+            return true;
+        }
+        if let AnyRsMod::File(file) = mod_
+            && let RsFileBase::File(original) = RsFile::new(file.clone()).original_file(db)
+            && AnyRsMod::from(original) == element_mod
+        {
+            return true;
+        }
+
+        // Fields of enum variants of a pub enum are public.
+        if self.kind() == SyntaxKind::NAMED_FIELD_DECL
+            && self
+                .parent(db)
+                .and_then(|block_fields| block_fields.parent(db))
+                .is_some_and(|variant| variant.kind() == SyntaxKind::ENUM_VARIANT)
+        {
+            return true;
+        }
+
+        let Some(members) = self
+            .context(db)
+            .and_then(|context| context.cast::<RsMembers>())
+        else {
+            return false;
+        };
+        let Some(parent) = members.context(db) else {
+            return true;
+        };
+        match parent.kind() {
+            // Associated items of a pub trait are public.
+            SyntaxKind::IMPL_ITEM => {
+                let Some(impl_item) = parent.cast::<RsImplItem>() else {
+                    return false;
+                };
+                match impl_item.trait_ref(db) {
+                    Some(trait_ref) => trait_ref
+                        .resolve_to_trait(db)
+                        .is_none_or(|trait_item| trait_item.is_visible_from(db, mod_)),
+                    None => false,
+                }
+            }
+            SyntaxKind::TRAIT_ITEM => parent
+                .cast::<RsTraitItem>()
+                .is_some_and(|trait_item| trait_item.is_visible_from(db, mod_)),
+            _ => false,
+        }
     }
 }
 
@@ -135,10 +248,40 @@ pub trait RsVisibilityRsVisExt {
 
 impl RsVisibilityRsVisExt for PsiNode<RsVis> {
     fn stub_kind(&self, db: &RoverDb) -> RsVisStubKind {
-        todo!()
+        if let Some(stub) = self.green_stub(db) {
+            return stub.kind;
+        }
+        match self.try_syntax_node(db) {
+            Some(vis) if vis.crate_().is_some() => RsVisStubKind::Crate,
+            Some(vis) if vis.vis_restriction().is_some() => RsVisStubKind::Restricted,
+            _ => RsVisStubKind::Pub,
+        }
     }
 
     fn visibility(&self, db: &RoverDb) -> RsVisibility {
-        todo!()
+        match self.stub_kind(db) {
+            RsVisStubKind::Pub => RsVisibility::Public,
+            RsVisStubKind::Crate => self
+                .crate_root(db)
+                .map_or(RsVisibility::Public, RsVisibility::Restricted),
+            RsVisStubKind::Restricted => self
+                .vis_restriction(db)
+                .and_then(|restriction| restriction.path(db))
+                .and_then(|path| path.reference(db))
+                .and_then(|reference| reference.resolve(db))
+                .and_then(|resolved| AnyRsMod::from_psi_node(resolved.psi()))
+                .map_or(RsVisibility::Public, RsVisibility::Restricted),
+        }
     }
+}
+
+/// The number of `mod` declarations of the file, `RsFile.declarations.size`.
+fn file_declaration_count(db: &RoverDb, file: &RsFile) -> usize {
+    let RsFileBase::File(original) = file.original_file(db) else {
+        return 0;
+    };
+    if original.psi_node().is_crate_root(db) {
+        return 0;
+    }
+    RsModulesIndex::get_declarations_for(db, &original).len()
 }
