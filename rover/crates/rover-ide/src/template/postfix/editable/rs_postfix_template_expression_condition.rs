@@ -3,8 +3,13 @@
 use std::collections::BTreeMap;
 
 use rover_base::bundle::RsBundle;
+use rover_core::presentation::type_rendering::TypeRenderingExt;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::{RsElementExt, RsNamedElement, RsQualifiedNamedElement};
+use rover_core::types::extensions::ExtensionsRsExprExt;
+use rover_core::types::ty::{AnyRsStructOrEnumItemElement, TyKind};
 use rover_db::RoverDb;
+use rustc_hash::FxHashSet;
 use rover_syntax::generated::nodes::RsExpr;
 
 /// The serialized form of a template setting, IntelliJ's JDOM `Element`.
@@ -147,13 +152,66 @@ impl RsPostfixTemplateExpressionCondition {
     }
 
     fn is_user_entered_type(&self, db: &RoverDb, element: &PsiNode<RsExpr>) -> bool {
-        todo!()
+        let type_path_without_params = Self::without_type_parameters(&self.user_entered_type_name);
+        let (type_path, type_name) = match type_path_without_params.rsplit_once("::") {
+            Some((path, name)) => (path, name),
+            None => ("", type_path_without_params.as_str()),
+        };
+        let type_name: String = type_name.chars().filter(|it| !it.is_whitespace()).collect();
+
+        let ty = element.type_(db);
+        if let TyKind::Adt(adt) = ty.strip_references().kind() {
+            let (name, crate_relative_path) = match &adt.item {
+                AnyRsStructOrEnumItemElement::StructItem(it) => {
+                    (it.name(db), it.crate_relative_path(db))
+                }
+                AnyRsStructOrEnumItemElement::EnumItem(it) => {
+                    (it.name(db), it.crate_relative_path(db))
+                }
+            };
+
+            let use_full_path = !type_path.is_empty();
+            if use_full_path {
+                let adt_full_path = format!(
+                    "{}{}",
+                    adt.item.containing_crate(db).presentable_name(),
+                    crate_relative_path.as_deref().unwrap_or("null")
+                );
+                format!("{type_path}::{type_name}") == adt_full_path
+            } else {
+                name.is_some_and(|name| type_name == name.as_str())
+            }
+        } else {
+            let rendered = ty.render_insertion_safe(
+                db,
+                None,
+                usize::MAX,
+                &FxHashSet::default(),
+                false,
+                false,
+                true,
+                true,
+            );
+            type_name == rendered.chars().filter(|it| !it.is_whitespace()).collect::<String>()
+        }
     }
 }
 
 impl PostfixTemplateExpressionCondition<PsiNode<RsExpr>> for RsPostfixTemplateExpressionCondition {
     fn value(&self, db: &RoverDb, element: &PsiNode<RsExpr>) -> bool {
-        todo!()
+        let ty = element.type_(db);
+        let stripped = ty.strip_references();
+        match self.expression_type {
+            Type::Ref => matches!(ty.kind(), TyKind::Reference(_)),
+            Type::Slice => matches!(stripped.kind(), TyKind::Slice(_)),
+            Type::Bool => matches!(stripped.kind(), TyKind::Bool(_)),
+            Type::Number => stripped.is_numeric(),
+            Type::Adt => matches!(stripped.kind(), TyKind::Adt(_)),
+            Type::Array => matches!(stripped.kind(), TyKind::Array(_)),
+            Type::Tuple => matches!(stripped.kind(), TyKind::Tuple(_)),
+            Type::Unit => matches!(stripped.kind(), TyKind::Unit(_)),
+            Type::UserEntered => self.is_user_entered_type(db, element),
+        }
     }
 
     fn presentable_name(&self) -> String {
