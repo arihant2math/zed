@@ -4,14 +4,33 @@ use rover_base::openapiext::Testmark;
 use rover_cargo::project::workspace::PackageOrigin;
 use rover_cargo::util::AutoInjectedCrates;
 use rover_core::crate_::Crate;
-use rover_core::import::{ImportCandidate, ImportInfo};
-use rover_core::psi::element::{AnyRsMod, PsiNode, RsElement};
-use rover_core::psi::ext::RsItemsOwner;
-use rover_core::psi::rs_file::Attributes;
+use rover_core::import::{
+    COMPARATOR_FOR_SPECKS_IN_USE_GROUP, ImportCandidate, ImportInfo, UseItemWrapper,
+};
+use rover_core::injected::RsDoctestLanguageInjectorRsElementExt;
+use rover_core::psi::element::{
+    AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode, set_tree_context,
+};
+use rover_core::psi::ext::{
+    AnyRsItemsOwner, PsiElementExt, RsDocAndAttributeOwnerExt, RsElementExt, RsFunctionExt,
+    RsItemsOwner, RsItemsOwnerExt, RsNameIdentifierOwner, RsOuterAttributeOwner,
+    RsQualifiedNamedElementExt, RsUseSpeckExt, RsVisibilityOwner,
+};
+use rover_core::psi::rs_code_fragment_factory::TMP_MOD_NAME;
+use rover_core::psi::rs_file::{Attributes, RsFile, RsFileBase};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::resolve2::find_file_inclusion_points_for;
+use rover_core::stubs::stub_implementations::RsStubPayload;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsUseItem;
+use rover_syntax::ast_traits::{AstNode, support};
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::{RsExternCrateItem, RsFunction, RsModItem, RsUseItem};
+use rover_syntax::literal::escape_identifier_if_needed;
+use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+
+use crate::intentions::util::macros::intention_in_macro_util::IntentionInMacroUtil;
+use crate::refactoring::rs_import_optimizer::RsImportOptimizer;
 
 pub use rover_core::import::IGNORE_PRIVATE_IMPORT_IN_PARENT_MOD;
 
@@ -47,7 +66,37 @@ pub trait ImportUtilsImportInfoExt {
 
 impl ImportUtilsImportInfoExt for ImportInfo {
     fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement) {
-        todo!()
+        // Imports are not very important for most intention preview,
+        // but would be nice to support it for `AddImportIntention`
+        if context.is_intention_preview_element(db) {
+            return;
+        }
+
+        let psi_factory = RsPsiFactory::new();
+
+        self.insert_extern_crate_if_needed(db, editor, context);
+
+        let Some(containing_file) = context.containing_file(db) else {
+            return;
+        };
+        let insertion_scope = insertion_scope(db, context, &containing_file)
+            .or_else(|| context.containing_mod(db).map(AnyRsItemsOwner::from));
+        let Some(insertion_scope) = insertion_scope else {
+            return;
+        };
+
+        let is_macro_expansion = insertion_scope.containing_file(db)
+            == Some(containing_file.original_file(db))
+            && containing_file
+                .as_file()
+                .is_some_and(IntentionInMacroUtil::is_mutable_expansion_file);
+        let insertion_scope_copy = if is_macro_expansion {
+            find_same_element_in_copy(db, &insertion_scope, &containing_file)
+                .unwrap_or(insertion_scope)
+        } else {
+            insertion_scope
+        };
+        insertion_scope_copy.insert_use_item_string(db, editor, &psi_factory, self.use_path());
     }
 
     fn insert_extern_crate_if_needed(
@@ -56,7 +105,33 @@ impl ImportUtilsImportInfoExt for ImportInfo {
         editor: &mut SyntaxEditor,
         context: &impl RsElement,
     ) {
-        todo!()
+        let ImportInfo::ExternCrateImportInfo(info) = self else {
+            return;
+        };
+        let crate_root = context.crate_root(db);
+        let attributes = crate_root.as_ref().map_or(Attributes::None, |crate_root| {
+            crate_root.stdlib_attributes(db)
+        });
+        // but if crate of imported element is `std` and there aren't `#![no_std]` and `#![no_core]`
+        // we don't add corresponding extern crate item manually
+        // because it will be done by compiler implicitly
+        if attributes == Attributes::None && info.crate_.is_std() {
+            AUTO_INJECTED_STD_CRATE.hit();
+        // if crate of imported element is `core` and there is `#![no_std]`
+        // we don't add corresponding extern crate item manually for the same reason
+        } else if attributes == Attributes::NoStd && info.crate_.is_core() {
+            AUTO_INJECTED_CORE_CRATE.hit();
+        } else if info.need_insert_extern_crate_item
+            && let Some(crate_root) = &crate_root
+        {
+            insert_extern_crate_item(
+                db,
+                editor,
+                crate_root,
+                &RsPsiFactory::new(),
+                &info.extern_crate_name,
+            );
+        }
     }
 }
 
@@ -88,7 +163,12 @@ impl<T: RsItemsOwner + ?Sized> ImportUtilsRsItemsOwnerExt for T {
         psi_factory: &RsPsiFactory,
         use_path: &str,
     ) {
-        todo!()
+        let use_item = psi_factory.create_use_item(use_path, "", None);
+        // needed for correct sorting of added import
+        if let Some(containing_mod) = self.containing_mod(db) {
+            set_tree_context(use_item.syntax(), AnyRsElement::from(containing_mod));
+        }
+        self.insert_use_item_rs_use_item(db, editor, psi_factory, &PsiNode::new(use_item));
     }
 
     fn insert_use_item_rs_use_item(
@@ -98,7 +178,21 @@ impl<T: RsItemsOwner + ?Sized> ImportUtilsRsItemsOwnerExt for T {
         psi_factory: &RsPsiFactory,
         use_item: &PsiNode<RsUseItem>,
     ) {
-        todo!()
+        if try_group_with_other_use_items(db, editor, self, psi_factory, use_item) {
+            return;
+        }
+        if try_insert_use_item_at_correct_location(db, editor, self, use_item) {
+            return;
+        }
+
+        // else handle case when mod is empty or has no `use`s / `extern crate`s
+        insert_before_first_item(
+            db,
+            editor,
+            self,
+            use_item.syntax(db),
+            psi_factory.create_newline(),
+        );
     }
 }
 
@@ -108,8 +202,14 @@ pub trait ImportUtilsListExt<T> {
 }
 
 impl<T: RsElement> ImportUtilsListExt<T> for [T] {
-    fn last_element(&self, db: &RoverDb) -> Option<&T> {
-        todo!()
+    fn last_element(&self, _db: &RoverDb) -> Option<&T> {
+        self.iter()
+            .fold(None, |last: Option<&T>, element| match last {
+                Some(last) if last.text_range().start() >= element.text_range().start() => {
+                    Some(last)
+                }
+                _ => Some(element),
+            })
     }
 }
 
@@ -127,11 +227,31 @@ pub trait ImportUtilsRsElementExt: RsElement {
 
 impl<T: RsElement + ?Sized> ImportUtilsRsElementExt for T {
     fn stdlib_attributes(&self, db: &RoverDb) -> Attributes {
-        todo!()
+        self.crate_root(db)
+            .and_then(|crate_root| crate_root.containing_file(db))
+            .and_then(|file| file.as_file().map(|file| file_stdlib_attributes(db, file)))
+            .unwrap_or(Attributes::None)
     }
 
     fn create_virtual_import_context(&self, db: &RoverDb) -> AnyRsMod {
-        todo!()
+        let factory = RsPsiFactory::new();
+        let source_context = self
+            .containing_file(db)
+            .and_then(|file| AnyRsElement::from_psi_node(file.psi()))
+            .or_else(|| AnyRsElement::from_psi_node(self.psi()))
+            .expect("invariant: the element belongs to a tree with a file context");
+
+        let qualified_path = self
+            .containing_mod(db)
+            .and_then(|containing_mod| containing_mod.qualified_name_in_crate(db, &self.psi()));
+        let default_use_item = match qualified_path {
+            Some(qualified_path) => format!("use {qualified_path}::*;"),
+            None => String::new(),
+        };
+        let module = factory.create_mod_item(TMP_MOD_NAME, &default_use_item);
+
+        set_tree_context(module.syntax(), source_context);
+        AnyRsMod::ModItem(PsiNode::new(module))
     }
 }
 
@@ -151,6 +271,119 @@ impl<T: Crate + ?Sized> ImportUtilsCrateExt for T {
     }
 }
 
+fn insertion_scope(
+    db: &RoverDb,
+    context: &impl RsElement,
+    containing_file: &RsFileBase,
+) -> Option<AnyRsItemsOwner> {
+    if context.is_doctest_injection(db) {
+        // In doctest injections all our code is located inside one invisible (main) function.
+        // If we try to change PSI outside of that function, we'll take a crash.
+        // So here we limit the module search with the last function (and never inert to an RsFile)
+        DOCTEST_INJECTION_IMPORT.hit();
+        let scope = context
+            .ancestors_of_type::<PsiNode<RsModItem>>(db)
+            .next()
+            .map(AnyRsItemsOwner::ModItem)
+            .or_else(|| {
+                let function = context
+                    .ancestors_of_type::<PsiNode<RsFunction>>(db)
+                    .last()?;
+                function.block(db).map(AnyRsItemsOwner::Block)
+            });
+        return scope;
+    }
+    match containing_file {
+        RsFileBase::CodeFragment(fragment) => fragment
+            .import_target()
+            .and_then(|target| target.cast::<AnyRsItemsOwner>()),
+        RsFileBase::File(file) if is_included_by_include_macro(db, file) => {
+            Some(AnyRsItemsOwner::File(file.psi_node().clone()))
+        }
+        RsFileBase::File(_) => None,
+    }
+}
+
+/// `RsFile.isIncludedByIncludeMacro`: the file is included into its crate by an `include!` macro
+/// call at the inclusion point the file is analyzed at.
+fn is_included_by_include_macro(db: &RoverDb, file: &RsFile) -> bool {
+    if file.is_macro_expansion_file(db) {
+        return false;
+    }
+    let RsFileBase::File(original) = file.original_file(db) else {
+        return false;
+    };
+    let points = find_file_inclusion_points_for(db, &original);
+    // A file can be included in multiple places, but only one is chosen
+    points
+        .iter()
+        .min_by_key(|point| point.mod_data.crate_)
+        .is_some_and(|point| point.include_macro_index.is_some())
+}
+
+/// `RsFile.stdlibAttributes`
+fn file_stdlib_attributes(db: &RoverDb, file: &RsFile) -> Attributes {
+    if let Some(stub) = file.stub(db)
+        && let Some(RsStubPayload::File(file_stub)) = stub.payload::<RsStubPayload>()
+        && !file_stub.may_have_stdlib_attributes()
+    {
+        return Attributes::None;
+    }
+    let attributes = file.psi_node().query_attributes(db);
+    if attributes.has_atom_attribute(db, "no_core") {
+        Attributes::NoCore
+    } else if attributes.has_atom_attribute(db, "no_std") {
+        Attributes::NoStd
+    } else {
+        Attributes::None
+    }
+}
+
+/// The element of `copy` at the position of `element`, `PsiTreeUtil.findSameElementInCopy`.
+fn find_same_element_in_copy(
+    db: &RoverDb,
+    element: &AnyRsItemsOwner,
+    copy: &RsFileBase,
+) -> Option<AnyRsItemsOwner> {
+    let (kind, range) = (element.raw_kind(), element.text_range());
+    let found = copy
+        .syntax(db)
+        .descendants()
+        .find(|node| node.kind() == kind && node.text_range() == range)?;
+    AnyRsItemsOwner::from_psi_node(PsiNode::new(RsNode::from(found)))
+}
+
+/// Inserts `item` followed by `newline` before the first item of `owner`, or at the end of its
+/// content if it has none.
+fn insert_before_first_item(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    owner: &(impl RsItemsOwner + ?Sized),
+    item: impl Into<SyntaxElement>,
+    newline: SyntaxToken,
+) {
+    let new = vec![item.into(), newline.into()];
+    let syntax = owner.syntax(db);
+    let anchor = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty() {
+        support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
+    } else {
+        owner
+            .first_item(db)
+            .map(|first_item| SyntaxElement::from(first_item.syntax(db)))
+    };
+    // `RsItemsOwner` without items: a block or a mod with only attributes
+    let anchor = anchor
+        .or_else(|| support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from));
+    match anchor {
+        Some(anchor) => editor.insert_all_before(anchor, new),
+        None => {
+            for element in new {
+                editor.append_child(&syntax, element);
+            }
+        }
+    }
+}
+
 fn insert_extern_crate_item(
     db: &RoverDb,
     editor: &mut SyntaxEditor,
@@ -158,17 +391,56 @@ fn insert_extern_crate_item(
     psi_factory: &RsPsiFactory,
     crate_name: &str,
 ) {
-    todo!()
+    let extern_crate_item =
+        psi_factory.create_extern_crate_item(&escape_identifier_if_needed(crate_name));
+    let extern_crate_items = crate_root.children_of_type::<PsiNode<RsExternCrateItem>>(db);
+    match extern_crate_items.last_element(db) {
+        Some(last_extern_crate_item) => editor.insert_all_after(
+            last_extern_crate_item.syntax(db),
+            vec![
+                psi_factory.create_newline().into(),
+                extern_crate_item.syntax().clone().into(),
+            ],
+        ),
+        None => insert_before_first_item(
+            db,
+            editor,
+            crate_root,
+            extern_crate_item.syntax().clone(),
+            psi_factory.create_newline(),
+        ),
+    }
 }
 
 fn try_group_with_other_use_items(
     db: &RoverDb,
     editor: &mut SyntaxEditor,
-    owner: &impl RsItemsOwner,
+    owner: &(impl RsItemsOwner + ?Sized),
     psi_factory: &RsPsiFactory,
     new_use_item: &PsiNode<RsUseItem>,
 ) -> bool {
-    todo!()
+    let Some(new_parent_path) = parent_path(db, new_use_item) else {
+        return false;
+    };
+    let Some(new_importing_name) = importing_names(db, new_use_item)
+        .and_then(|names| <[String; 1]>::try_from(names).ok())
+        .map(|[name]| name)
+    else {
+        return false;
+    };
+    owner
+        .children_of_type::<PsiNode<RsUseItem>>(db)
+        .iter()
+        .any(|use_item| {
+            try_group_with(
+                db,
+                editor,
+                use_item,
+                psi_factory,
+                &new_parent_path,
+                &new_importing_name,
+            )
+        })
 }
 
 fn try_group_with(
@@ -179,26 +451,151 @@ fn try_group_with(
     new_parent_path: &[String],
     new_importing_name: &str,
 ) -> bool {
-    todo!()
+    let use_speck = use_item.use_speck(db);
+    if use_item.vis(db).is_some()
+        || !use_item.outer_attr_list(db).is_empty()
+        || use_speck
+            .as_ref()
+            .is_some_and(|use_speck| use_speck.is_star_import(db))
+    {
+        return false;
+    }
+    let Some(parent_path) = parent_path(db, use_item) else {
+        return false;
+    };
+    if parent_path != new_parent_path {
+        return false;
+    }
+    let Some(mut importing_names) = importing_names(db, use_item) else {
+        return false;
+    };
+    if importing_names
+        .iter()
+        .any(|name| name == new_importing_name)
+    {
+        return true;
+    }
+    importing_names.push(new_importing_name.to_owned());
+    let new_use_path = format!(
+        "{}::{{{}}}",
+        parent_path.join("::"),
+        importing_names.join(", ")
+    );
+    let new_use_speck = psi_factory.create_use_speck(&new_use_path);
+
+    let Some(use_speck) = use_speck else {
+        return true;
+    };
+    let is_use_speck_sorted = use_speck
+        .use_group(db)
+        .map(|use_group| use_group.use_speck_list(db))
+        .is_none_or(|specks| {
+            specks
+                .windows(2)
+                .all(|pair| COMPARATOR_FOR_SPECKS_IN_USE_GROUP(db, &pair[0], &pair[1]).is_le())
+        });
+    editor.replace(use_speck.syntax(db), new_use_speck.syntax().clone());
+    if is_use_speck_sorted && let Some(use_group) = PsiNode::new(new_use_speck).use_group(db) {
+        RsImportOptimizer::sort_use_specks(db, editor, &use_group);
+    }
+    true
 }
 
 fn try_insert_use_item_at_correct_location(
     db: &RoverDb,
     editor: &mut SyntaxEditor,
-    mod_: &impl RsItemsOwner,
+    mod_: &(impl RsItemsOwner + ?Sized),
     use_item: &PsiNode<RsUseItem>,
 ) -> bool {
-    todo!()
+    let newline = RsPsiFactory::new().create_newline();
+    let uses: Vec<UseItemWrapper> = mod_
+        .children_of_type::<PsiNode<RsUseItem>>(db)
+        .into_iter()
+        .map(|use_item| UseItemWrapper::new(db, use_item))
+        .collect();
+    if uses.is_empty() {
+        let extern_crate_items = mod_.children_of_type::<PsiNode<RsExternCrateItem>>(db);
+        let Some(anchor) = extern_crate_items.last() else {
+            return false;
+        };
+        editor.insert_all_after(
+            anchor.syntax(db),
+            vec![newline.into(), use_item.syntax(db).into()],
+        );
+        return true;
+    }
+
+    let use_wrapper = UseItemWrapper::new(db, use_item.clone());
+    let anchor_before = uses.iter().rfind(|it| **it < use_wrapper);
+    let anchor_after = uses.iter().find(|it| !(**it < use_wrapper));
+    if let Some(anchor_before) = anchor_before {
+        editor.insert_all_after(
+            anchor_before.use_item.syntax(db),
+            vec![newline.into(), use_item.syntax(db).into()],
+        );
+    } else if let Some(anchor_after) = anchor_after {
+        editor.insert_all_before(
+            anchor_after.use_item.syntax(db),
+            vec![use_item.syntax(db).into(), newline.into()],
+        );
+    } else {
+        unreachable!("the mod has use items");
+    }
+    true
 }
 
 fn parent_path(db: &RoverDb, use_item: &PsiNode<RsUseItem>) -> Option<Vec<String>> {
-    todo!()
+    let mut path = path_as_list(db, use_item)?;
+    let has_use_group = use_item
+        .use_speck(db)
+        .is_some_and(|use_speck| use_speck.use_group(db).is_some());
+    if !has_use_group {
+        path.pop();
+    }
+    Some(path)
 }
 
+/// The names `use_item` brings into scope, in order and without duplicates.
 fn importing_names(db: &RoverDb, use_item: &PsiNode<RsUseItem>) -> Option<Vec<String>> {
-    todo!()
+    let use_speck = use_item.use_speck(db);
+    if use_speck
+        .as_ref()
+        .is_some_and(|use_speck| use_speck.is_star_import(db))
+    {
+        return None;
+    }
+    let path = path_as_list(db, use_item)?;
+    let grouped_names = use_speck
+        .as_ref()
+        .and_then(|use_speck| use_speck.use_group(db))
+        .map(|use_group| {
+            let mut names: Vec<String> = Vec::new();
+            for name in use_group
+                .use_speck_list(db)
+                .iter()
+                .map(|use_speck| use_speck.text(db))
+            {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            names
+        });
+    let last_name = path.last();
+    let alias = use_speck
+        .as_ref()
+        .and_then(|use_speck| use_speck.alias(db))
+        .and_then(|alias| alias.name_identifier(db))
+        .map(|identifier| identifier.text().to_owned());
+    match (grouped_names, last_name, alias) {
+        (Some(grouped_names), _, _) => Some(grouped_names),
+        (None, Some(last_name), Some(alias)) => Some(vec![format!("{last_name} as {alias}")]),
+        (None, Some(last_name), None) => Some(vec![last_name.clone()]),
+        (None, None, _) => None,
+    }
 }
 
 fn path_as_list(db: &RoverDb, use_item: &PsiNode<RsUseItem>) -> Option<Vec<String>> {
-    todo!()
+    let path = use_item.use_speck(db)?.path(db)?;
+    Some(path.text(db).split("::").map(str::to_owned).collect())
 }
