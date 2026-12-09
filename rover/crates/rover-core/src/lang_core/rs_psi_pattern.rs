@@ -9,18 +9,28 @@ use rover_syntax::ast_ext::AstExt;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsBlock, RsConstant, RsEnumItem, RsEnumVariant, RsExternCrateItem, RsForExpr, RsForeignModItem,
-    RsFunction, RsImplItem, RsIncludeMacroArgument, RsInnerAttr, RsLambdaExpr, RsLifetime,
-    RsLitExpr, RsLoopExpr, RsMacro, RsMembers, RsMetaItem, RsMetaItemArgs, RsModDeclItem,
-    RsModItem, RsNamedFieldDecl, RsOuterAttr, RsPath, RsStructItem, RsTraitItem, RsTupleFieldDecl,
-    RsTupleFields, RsWhileExpr,
+    RsBlock, RsCompactTT, RsConstant, RsEnumItem, RsEnumVariant, RsExternCrateItem, RsForExpr,
+    RsForeignModItem, RsFunction, RsImplItem, RsIncludeMacroArgument, RsInnerAttr, RsLambdaExpr,
+    RsLifetime, RsLitExpr, RsLoopExpr, RsMacro, RsMembers, RsMetaItem, RsMetaItemArgs,
+    RsModDeclItem, RsModItem, RsNamedFieldDecl, RsOuterAttr, RsPath, RsStructItem, RsTraitItem,
+    RsTupleFieldDecl, RsTupleFields, RsUseSpeck, RsWhileExpr,
 };
+use rover_syntax::literal::unescape_identifier;
 use rover_syntax::parser::RsFile;
 use rover_syntax::pattern::{
     ProcessingContext, PsiPattern, or, psi_element, psi_element_of, psi_element_of_kind,
 };
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::token_set::TokenSet;
+use rover_syntax::token_type::RS_COMMENTS;
+
+use crate::psi::builtin_attributes::{RS_BUILTIN_ATTRIBUTES, RS_BUILTIN_TOOL_ATTRIBUTES};
+use crate::psi::ext::{
+    AnyRsAttrProcMacroOwner, AnyRsDocAndAttributeOwner, PsiElementSyntaxElementExt, RsElementExt,
+    RsMod,
+};
+use crate::psi::rs_file::RsFileBase;
+use crate::resolve::known_items::KNOWN_DERIVABLE_TRAITS;
 
 const STATEMENT_BOUNDARIES: TokenSet = TokenSet::new(&[
     SyntaxKind::SEMICOLON.raw(),
@@ -138,11 +148,19 @@ impl RsPsiPattern {
     }
 
     pub fn on_static() -> PsiPattern {
-        todo!()
+        RsPsiPattern::on_item_with_pattern(
+            psi_element_of::<RsConstant>().with("onStaticCondition", |element| {
+                constant_kind(element) == ConstantKind::Static
+            }),
+        )
     }
 
     pub fn on_static_mut() -> PsiPattern {
-        todo!()
+        RsPsiPattern::on_item_with_pattern(
+            psi_element_of::<RsConstant>().with("onStaticMutCondition", |element| {
+                constant_kind(element) == ConstantKind::MutStatic
+            }),
+        )
     }
 
     pub fn on_macro() -> PsiPattern {
@@ -157,7 +175,19 @@ impl RsPsiPattern {
 
     /// Attributes of a crate root file.
     pub fn on_crate() -> DbPsiPattern {
-        todo!()
+        DbPsiPattern::new(
+            RsPsiPattern::on_item::<RsFile>(),
+            "onCrateCondition",
+            |db, element, _| {
+                let Some(file) = RsFileBase::from_root(&root_of(element)) else {
+                    return false;
+                };
+                let original = file.original_file(db);
+                original
+                    .as_file()
+                    .is_some_and(|file| RsMod::is_crate_root(file.psi_node(), db))
+            },
+        )
     }
 
     pub fn on_extern_block() -> PsiPattern {
@@ -191,7 +221,17 @@ impl RsPsiPattern {
 
     /// Attributes of functions in a proc-macro crate.
     pub fn on_proc_macro_fn() -> DbPsiPattern {
-        todo!()
+        DbPsiPattern::new(
+            RsPsiPattern::on_fn(),
+            "proc_macro crate",
+            |db, element, _| {
+                let Some(file) = RsFileBase::from_root(&root_of(element)) else {
+                    return false;
+                };
+                file.as_file()
+                    .is_some_and(|file| file.containing_crate(db).kind().is_proc_macro())
+            },
+        )
     }
 
     pub fn on_struct_like() -> PsiPattern {
@@ -233,11 +273,21 @@ impl RsPsiPattern {
     /// Supposed to capture outer attributes names, like `attribute` in
     /// `#[attribute(par1, par2)]`.
     pub fn non_std_outer_attribute_meta_item() -> PsiPattern {
-        todo!()
+        let derived_trait = RsPsiPattern::derived_trait_meta_item();
+        psi_element_of::<RsMetaItem>().with("nonBuiltinAttributeCondition", move |element| {
+            element
+                .as_node()
+                .is_some_and(|meta| can_be_proc_macro_call(&derived_trait, meta))
+        })
     }
 
     pub fn lint_attribute_meta_item() -> PsiPattern {
-        todo!()
+        RsPsiPattern::root_meta_item().with("lintAttributeCondition", |element| {
+            element
+                .as_node()
+                .and_then(meta_item_name)
+                .is_some_and(|name| LINT_ATTRIBUTES.contains(&name.as_str()))
+        })
     }
 
     pub fn literal() -> PsiPattern {
@@ -264,7 +314,21 @@ impl RsPsiPattern {
     }
 
     pub fn simple_path_pattern() -> PsiPattern {
-        todo!()
+        let simple_path = psi_element_of::<RsPath>().with("SimplePath", |element| {
+            let Some(path) = element.as_node().cloned().and_then(RsPath::cast) else {
+                return false;
+            };
+            path_kind_token(&path).is_some_and(|token| token.kind() == SyntaxKind::IDENTIFIER.raw())
+                && path.path().is_none()
+                && path.type_qual().is_none()
+                && path.coloncolon().is_none()
+                && !path
+                    .syntax()
+                    .ancestors()
+                    .skip(1)
+                    .any(|ancestor| RsUseSpeck::can_cast(ancestor.kind()))
+        });
+        psi_element().with_parent(simple_path)
     }
 
     /// `#[cfg()]`
@@ -373,7 +437,22 @@ impl RsPsiPattern {
     /// #[cfg(some_flag = foo)]   // Works for "foo" (leaf identifier)
     /// ```
     pub fn inside_any_cfg_flag_value(flag: &str) -> PsiPattern {
-        todo!()
+        let flag_name = flag.to_owned();
+        let identifier_value = psi_element_of_kind(SyntaxKind::IDENTIFIER.raw())
+            .with_parent(psi_element_of::<RsCompactTT>().with_parent(
+                psi_element_of::<RsMetaItem>().inside(RsPsiPattern::any_cfg_condition()),
+            ))
+            .with(flag, move |element| {
+                let eq = element.get_prev_non_comment_sibling();
+                let flag_element = eq
+                    .as_ref()
+                    .and_then(PsiElementSyntaxElementExt::get_prev_non_comment_sibling);
+                eq.is_some_and(|eq| eq.kind() == SyntaxKind::EQ.raw())
+                    && flag_element.is_some_and(|element| element.text() == flag_name)
+            });
+        psi_element()
+            .with_parent(RsPsiPattern::any_cfg_key_value_flag(flag))
+            .or(identifier_value)
     }
 
     fn identifier_statement_beginning_pattern(start_words: &[&str]) -> PsiPattern {
@@ -436,7 +515,13 @@ impl RsPsiPattern {
     }
 
     fn meta_item(key: &str) -> PsiPattern {
-        todo!()
+        let key = key.to_owned();
+        psi_element_of::<RsMetaItem>().with("MetaItemName", move |element| {
+            element
+                .as_node()
+                .and_then(meta_item_name)
+                .is_some_and(|name| name == key)
+        })
     }
 
     /// `key` is the required attribute name, `None` meaning any root attribute;
@@ -447,7 +532,178 @@ impl RsPsiPattern {
         key: Option<&str>,
         owner_pattern: Option<PsiPattern>,
     ) -> PsiPattern {
-        todo!()
+        let meta_item_pattern = match key {
+            Some(key) => RsPsiPattern::meta_item(key),
+            None => psi_element_of::<RsMetaItem>(),
+        };
+        let root_meta_item = meta_item_pattern
+            .with_context(RootMetaItemCondition::NAME, RootMetaItemCondition::accepts);
+        match owner_pattern {
+            Some(owner_pattern) => {
+                root_meta_item.with_context("ownerPattern", move |_, context| {
+                    let Some(attr) = context.get(&RsPsiPattern::META_ITEM_ATTR) else {
+                        return false;
+                    };
+                    attr_owner(&attr)
+                        .is_some_and(|owner| owner_pattern.accepts_in(&owner.into(), context))
+                })
+            }
+            None => root_meta_item,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConstantKind {
+    Static,
+    MutStatic,
+    Const,
+}
+
+fn constant_kind(element: &SyntaxElement) -> ConstantKind {
+    let constant = element.as_node().cloned().and_then(RsConstant::cast);
+    match constant {
+        Some(constant) if constant.mut_().is_some() => ConstantKind::MutStatic,
+        Some(constant) if constant.const_().is_some() => ConstantKind::Const,
+        _ => ConstantKind::Static,
+    }
+}
+
+fn root_of(element: &SyntaxElement) -> SyntaxNode {
+    match element {
+        SyntaxElement::Node(node) => node.root(),
+        SyntaxElement::Token(token) => token
+            .parent_ancestors()
+            .last()
+            .expect("invariant: a token always has a parent"),
+    }
+}
+
+/// The token naming a path segment: an identifier or one of `self`, `super`, `Self`, `crate`.
+fn path_kind_token(path: &RsPath) -> Option<SyntaxToken> {
+    path.syntax()
+        .children_with_tokens()
+        .filter_map(SyntaxElement::into_token)
+        .find(|token| {
+            [
+                SyntaxKind::IDENTIFIER,
+                SyntaxKind::SELF,
+                SyntaxKind::SUPER,
+                SyntaxKind::CSELF,
+                SyntaxKind::CRATE,
+            ]
+            .iter()
+            .any(|kind| kind.raw() == token.kind())
+        })
+}
+
+fn path_reference_name(path: &RsPath) -> Option<String> {
+    path_kind_token(path).map(|token| unescape_identifier(token.text()).to_owned())
+}
+
+/// The identifier if the path of the meta item consists only of this identifier.
+fn meta_item_name(meta: &SyntaxNode) -> Option<String> {
+    let path = RsMetaItem::cast(meta.clone())?.path()?;
+    if path.coloncolon().is_some() {
+        return None;
+    }
+    path_reference_name(&path)
+}
+
+/// The element the attribute is attached to, see `RsAttrExt::owner`.
+fn attr_owner(attr: &SyntaxNode) -> Option<SyntaxNode> {
+    let parent = attr.parent()?;
+    let owner = if RsOuterAttr::can_cast(attr.kind()) {
+        parent
+    } else if RsInnerAttr::can_cast(attr.kind()) {
+        if RsMembers::can_cast(parent.kind()) {
+            parent.parent()?
+        } else if RsBlock::can_cast(parent.kind()) {
+            match parent.parent() {
+                Some(grandparent) if RsFunction::can_cast(grandparent.kind()) => grandparent,
+                _ => parent,
+            }
+        } else {
+            parent
+        }
+    } else {
+        return None;
+    };
+    AnyRsDocAndAttributeOwner::can_cast(owner.kind()).then_some(owner)
+}
+
+/// See `RsMetaItemExt::is_root_meta_item`.
+fn is_root_meta_item(meta: &SyntaxNode, context: &ProcessingContext) -> bool {
+    if let Some(parent) = meta.parent()
+        && (RsOuterAttr::can_cast(parent.kind()) || RsInnerAttr::can_cast(parent.kind()))
+    {
+        context.put(&RsPsiPattern::META_ITEM_ATTR, parent);
+        return true;
+    }
+    is_cfg_attr_body(meta, context)
+}
+
+/// ```text
+/// #[cfg_attr(condition, attr)]
+///                     //^
+/// ```
+fn is_cfg_attr_body(meta: &SyntaxNode, context: &ProcessingContext) -> bool {
+    let Some(args) = meta.parent().and_then(RsMetaItemArgs::cast) else {
+        return false;
+    };
+    let Some(parent_meta) = args.syntax().parent() else {
+        return false;
+    };
+    if !RsMetaItem::can_cast(parent_meta.kind()) || !is_cfg_attr_meta_item(&parent_meta, context) {
+        return false;
+    }
+    let condition_part = args.meta_item_list().next();
+    condition_part.is_none_or(|condition| condition.syntax() != meta)
+}
+
+/// `#[cfg_attr()]`
+fn is_cfg_attr_meta_item(meta: &SyntaxNode, context: &ProcessingContext) -> bool {
+    meta_item_name(meta).is_some_and(|name| name == "cfg_attr") && is_root_meta_item(meta, context)
+}
+
+fn can_be_proc_macro_call(derived_trait: &PsiPattern, meta: &SyntaxNode) -> bool {
+    can_be_custom_derive(derived_trait, meta) || can_be_proc_macro_attribute_call(meta)
+}
+
+fn can_be_custom_derive(derived_trait: &PsiPattern, meta: &SyntaxNode) -> bool {
+    derived_trait.accepts(&meta.clone().into())
+        && meta_item_name(meta)
+            .and_then(|name| KNOWN_DERIVABLE_TRAITS.get(name.as_str()).copied())
+            .is_none_or(|known| !known.is_std())
+}
+
+fn can_be_proc_macro_attribute_call(meta: &SyntaxNode) -> bool {
+    let context = ProcessingContext::new();
+    if !is_root_meta_item(meta, &context) {
+        return false;
+    }
+    let Some(attr) = context.get(&RsPsiPattern::META_ITEM_ATTR) else {
+        return false;
+    };
+    if !RsOuterAttr::can_cast(attr.kind()) {
+        return false;
+    }
+    if !attr_owner(&attr).is_some_and(|owner| AnyRsAttrProcMacroOwner::can_cast(owner.kind())) {
+        return false;
+    }
+
+    match meta_item_name(meta) {
+        None => {
+            let Some(mut base) = RsMetaItem::cast(meta.clone()).and_then(|meta| meta.path()) else {
+                return false;
+            };
+            while let Some(qualifier) = base.path() {
+                base = qualifier;
+            }
+            path_reference_name(&base)
+                .is_some_and(|base| !RS_BUILTIN_TOOL_ATTRIBUTES.contains(&base.as_str()))
+        }
+        Some(name) => !RS_BUILTIN_ATTRIBUTES.contains_key(name.as_str()),
     }
 }
 
@@ -465,7 +721,15 @@ impl OnStatementBeginning {
     }
 
     fn accepts(&self, element: &SyntaxElement) -> bool {
-        todo!()
+        let prev = element.prev_visible_or_new_line();
+        if self.start_words.is_empty() {
+            prev.is_none_or(|prev| {
+                prev.kind() == SyntaxKind::WHITE_SPACE.raw()
+                    || STATEMENT_BOUNDARIES.contains(prev.kind())
+            })
+        } else {
+            prev.is_some_and(|prev| self.start_words.iter().any(|word| word == prev.text()))
+        }
     }
 }
 
@@ -476,7 +740,8 @@ impl RootMetaItemCondition {
     const NAME: &str = "rootMetaItem";
 
     fn accepts(meta: &SyntaxElement, context: &ProcessingContext) -> bool {
-        todo!()
+        meta.as_node()
+            .is_some_and(|meta| is_root_meta_item(meta, context))
     }
 }
 
@@ -487,7 +752,21 @@ impl VisibilityOwnerField {
     const NAME: &str = "visibilityOwnerField";
 
     fn accepts(field: &SyntaxElement) -> bool {
-        todo!()
+        let Some(node) = field.as_node() else {
+            return false;
+        };
+        let vis = if let Some(field) = RsNamedFieldDecl::cast(node.clone()) {
+            field.vis()
+        } else if let Some(field) = RsTupleFieldDecl::cast(node.clone()) {
+            field.vis()
+        } else {
+            return false;
+        };
+        let owner = node.ancestors().skip(1).find(|ancestor| {
+            RsStructItem::can_cast(ancestor.kind()) || RsEnumVariant::can_cast(ancestor.kind())
+        });
+        let in_enum_variant = owner.is_some_and(|owner| RsEnumVariant::can_cast(owner.kind()));
+        !in_enum_variant && vis.is_none()
     }
 }
 
@@ -518,6 +797,10 @@ pub trait RsPsiPatternPsiElementExt {
 
 impl RsPsiPatternPsiElementExt for SyntaxElement {
     fn prev_visible_or_new_line(&self) -> Option<SyntaxToken> {
-        todo!()
+        std::iter::successors(self.prev_token(), SyntaxToken::prev_token).find(|token| {
+            let kind = token.kind();
+            !RS_COMMENTS.contains(kind)
+                && (kind != SyntaxKind::WHITE_SPACE.raw() || token.text().contains('\n'))
+        })
     }
 }
