@@ -102,8 +102,7 @@ impl<'t> Parser<'t> {
 
     fn entry_line(&mut self) {
         if TOML_KEY_SEGMENT_TOKENS.contains(self.current(LexMode::Key).raw()) {
-            self.key_value(TokenSet::EMPTY);
-            self.line_end();
+            self.key_value(TokenSet::EMPTY, true);
         } else {
             self.error_line("expected a key or a table header");
         }
@@ -125,8 +124,9 @@ impl<'t> Parser<'t> {
         self.finish();
     }
 
-    /// Parses `key = value`. The current token must start a key.
-    fn key_value(&mut self, value_end: TokenSet) {
+    /// Parses `key = value`, followed by the rest of the line when `until_line_end` is set. The
+    /// current token must start a key.
+    fn key_value(&mut self, value_end: TokenSet, until_line_end: bool) {
         self.start(TOML_KEY_VALUE);
         self.key();
         if self.current(LexMode::Key) == EQ && !self.newline_before() {
@@ -138,6 +138,9 @@ impl<'t> Parser<'t> {
             }
         } else {
             self.error("expected `=`");
+        }
+        if until_line_end {
+            self.line_end();
         }
         self.finish();
     }
@@ -235,7 +238,7 @@ impl<'t> Parser<'t> {
                     break;
                 }
                 kind if TOML_KEY_SEGMENT_TOKENS.contains(kind.raw()) => {
-                    self.key_value(INLINE_TABLE_VALUE_END)
+                    self.key_value(INLINE_TABLE_VALUE_END, false)
                 }
                 _ => {
                     self.error_bump("expected a key", LexMode::Key);
