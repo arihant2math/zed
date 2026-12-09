@@ -1,12 +1,19 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/RsMacroDataWithHash.kt
 
+use std::sync::Arc;
+
 use rover_base::stdext::HashCode;
 use rover_db::RoverDb;
 
 use crate::macros::errors::ResolveMacroWithoutPsiError;
 use crate::macros::rs_macro_call_data_with_hash::RsMacroCallDataWithHash;
-use crate::macros::rs_macro_data::{MacroDefinitionData, RsMacroData};
+use crate::macros::rs_macro_data::{
+    MacroDefinitionData, RsBuiltinMacroData, RsDeclMacroData, RsMacroData, RsProcMacroData,
+};
 use crate::psi::element::AnyRsNamedElement;
+use crate::psi::ext::{
+    AnyRsMacroDefinitionBase, RsElementExt, RsFunctionExt, RsMacroDefinitionBase, RsNamedElement,
+};
 use crate::resolve2::MacroDefInfo;
 
 /// A macro definition together with the hash of its body. `body_hash` is `None` if the
@@ -51,7 +58,34 @@ impl RsMacroDataWithHash<RsMacroData> {
         db: &RoverDb,
         def: &AnyRsNamedElement,
     ) -> Option<RsMacroDataWithHash<RsMacroData>> {
-        todo!()
+        match def {
+            AnyRsNamedElement::Macro(_) | AnyRsNamedElement::Macro2(_) => {
+                let def: AnyRsMacroDefinitionBase = def.cast()?;
+                if def.has_rustc_builtin_macro(db) {
+                    Some(
+                        RsBuiltinMacroData::new(def.name(db)?)
+                            .with_hash()
+                            .into_macro_data(),
+                    )
+                } else {
+                    let body_hash = def.body_hash(db);
+                    Some(RsMacroDataWithHash::new(
+                        RsDeclMacroData::from_def(db, &def).into(),
+                        body_hash,
+                    ))
+                }
+            }
+            AnyRsNamedElement::Function(function) if function.is_proc_macro_def(db) => {
+                let name = function.proc_macro_name(db)?;
+                let artifact = function.containing_crate(db).proc_macro_artifact()?;
+                let hash = HashCode::mix(artifact.hash, HashCode::compute(&name));
+                Some(RsMacroDataWithHash::new(
+                    RsProcMacroData { name, artifact }.into(),
+                    Some(hash),
+                ))
+            }
+            _ => None,
+        }
     }
 
     /// The data of the macro defined by `def` in a `DefMap`. If `error_if_identity` is set,
@@ -61,6 +95,50 @@ impl RsMacroDataWithHash<RsMacroData> {
         def: &MacroDefInfo,
         error_if_identity: bool,
     ) -> Result<RsMacroDataWithHash<RsMacroData>, ResolveMacroWithoutPsiError> {
-        todo!()
+        match def {
+            MacroDefInfo::Decl(def) => {
+                if def.has_rustc_builtin_macro {
+                    Ok(RsBuiltinMacroData::new(def.path.name().clone())
+                        .with_hash()
+                        .into_macro_data())
+                } else {
+                    let def = Arc::clone(def);
+                    let body_hash = Some(def.body_hash);
+                    Ok(RsMacroDataWithHash::new(
+                        RsDeclMacroData::new(move || def.body()).into(),
+                        body_hash,
+                    ))
+                }
+            }
+            MacroDefInfo::Decl2(def) => {
+                if def.has_rustc_builtin_macro {
+                    Ok(RsBuiltinMacroData::new(def.path.name().clone())
+                        .with_hash()
+                        .into_macro_data())
+                } else {
+                    let def = Arc::clone(def);
+                    let body_hash = Some(def.body_hash);
+                    Ok(RsMacroDataWithHash::new(
+                        RsDeclMacroData::new(move || def.body()).into(),
+                        body_hash,
+                    ))
+                }
+            }
+            MacroDefInfo::Proc(def) => {
+                let name = def.path.name().clone();
+                let artifact = def
+                    .proc_macro_artifact
+                    .clone()
+                    .ok_or(ResolveMacroWithoutPsiError::NoProcMacroArtifact)?;
+                if error_if_identity && def.kind.treat_as_builtin_attr() {
+                    return Err(ResolveMacroWithoutPsiError::HardcodedProcMacroAttribute);
+                }
+                let hash = HashCode::mix(artifact.hash, HashCode::compute(&name));
+                Ok(RsMacroDataWithHash::new(
+                    RsProcMacroData { name, artifact }.into(),
+                    Some(hash),
+                ))
+            }
+        }
     }
 }
