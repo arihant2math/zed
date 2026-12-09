@@ -60,6 +60,29 @@ impl MirPlaceTy {
 
     // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_middle/src/mir/tcx.rs#L57
     pub fn projection_ty(&self, db: &RoverDb, element: &PlaceElem) -> MirPlaceTy {
-        todo!()
+        assert!(
+            self.variant_index.is_none() || matches!(element, MirProjectionElem::Field { .. }),
+            "cannot use non field projection on downcasted place"
+        );
+        match element {
+            MirProjectionElem::Field { elem, .. } => MirPlaceTy::from_ty(elem.clone()),
+            MirProjectionElem::Deref => {
+                let (ty, _) = self
+                    .ty
+                    .builtin_deref(db, None, true)
+                    .expect("deref projection of non-dereferenceable ty");
+                MirPlaceTy::from_ty(ty)
+            }
+            MirProjectionElem::Index(_) | MirProjectionElem::ConstantIndex { .. } => {
+                let ty = self
+                    .ty
+                    .builtin_index()
+                    .expect("index projection of non-indexable ty");
+                MirPlaceTy::from_ty(ty)
+            }
+            MirProjectionElem::Downcast { variant_index, .. } => {
+                MirPlaceTy::new(self.ty.clone(), Some(*variant_index))
+            }
+        }
     }
 }

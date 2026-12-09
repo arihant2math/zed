@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/schemas/MirTyples.kt
 
+use crate::mir::utils::UtilsTyExt;
 use crate::types::ty::{Mutability, Ty};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -13,7 +14,11 @@ pub enum MirCastTy {
 
 impl MirCastTy {
     pub fn from(ty: &Ty) -> Option<MirCastTy> {
-        todo!()
+        if ty.is_signed() {
+            Some(MirCastTy::Int(MirIntTy::I))
+        } else {
+            None
+        }
     }
 }
 
