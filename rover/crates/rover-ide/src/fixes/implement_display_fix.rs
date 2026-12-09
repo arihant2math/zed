@@ -17,6 +17,7 @@ use rover_syntax::generated::nodes::RsImplItem;
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::text_edit::{Indel, TextEdit};
 
+use crate::fixes::add_remaining_arms_fix::inserted_ranges;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::formatter::settings::RsCodeStyleSettings;
 use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
@@ -116,6 +117,10 @@ impl RsQuickFixBase for ImplementDisplayFix {
         let Some(range) = inserted_range(&edit, &created_impl.syntax().text()) else {
             return;
         };
+        let imports: Vec<TextRange> = inserted_ranges(&edit)
+            .into_iter()
+            .filter(|it| it.intersect(range).is_none())
+            .collect();
         if commit(ctx, file_id, edit).is_none() {
             return;
         }
@@ -126,6 +131,7 @@ impl RsQuickFixBase for ImplementDisplayFix {
         let Some(edit) = spacing_edit(&text, range) else {
             return;
         };
+        let imports: Vec<TextRange> = imports.iter().map(|&it| shift_range(&edit, it)).collect();
         let range = shift_range(&edit, range);
         if commit(ctx, file_id, edit).is_none() {
             return;
@@ -142,7 +148,8 @@ impl RsQuickFixBase for ImplementDisplayFix {
             RsCodeStyleSettings::default(),
         );
         let model = RsFormattingModelBuilder.create_model(&root, &settings);
-        let edit = format_ranges(&*model, &text, &[range], settings.common_settings());
+        let ranges: Vec<TextRange> = imports.into_iter().chain([range]).collect();
+        let edit = format_ranges(&*model, &text, &ranges, settings.common_settings());
         let range = shift_range(&edit, range);
         if commit(ctx, file_id, edit).is_none() {
             return;

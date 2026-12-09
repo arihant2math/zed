@@ -5,7 +5,7 @@ use std::cell::Ref;
 use parking_lot::RwLock;
 use rover_base::bundle::RsBundle;
 use rover_base::settings::RsCodeInsightSettings;
-use rover_base::text::TextRange;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::import::ImportCandidate;
 use rover_core::macros::RsExpandedElement;
 use rover_core::presentation::{ImportingPsiRenderer, PsiRenderingOptions, RsPsiRendererExt};
@@ -32,8 +32,10 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 use rustc_hash::FxHashMap;
 
+use crate::fixes::add_remaining_arms_fix::add_reformat_edit;
 use crate::framework::action::{ActionContext, flush_and_commit};
 use crate::framework::editor::{Editor, ErrorHint};
 use crate::framework::refactoring::TraitMemberChooserUi;
@@ -233,20 +235,63 @@ fn insert_new_trait_members(
             return;
         }
     };
+    let imports = ranges_inserted_outside(&edit.text_edit, members_syntax.text_range());
     if let Err(error) = transaction.add_file_edit(file_id, edit.text_edit) {
         tracing::error!("cannot insert trait members: {error}");
         return;
     }
 
-    let (Some(editor), Some((member, range))) = (editor, selection) else {
-        return;
-    };
-    if editor.file_id() != file_id {
+    let mut editor = editor.filter(|it| it.file_id() == file_id);
+    if let Some((member, range)) = selection
+        && let Some(editor) = editor.as_deref_mut()
+    {
+        select_inserted_member(db, editor, transaction, &edit.new_root, &member, range);
+    }
+
+    if imports.is_empty() {
         return;
     }
+    let result = flush_and_commit(db, editor.as_deref_mut(), transaction)
+        .and_then(|()| add_reformat_edit(db, transaction, file_id, &imports))
+        .and_then(|()| flush_and_commit(db, editor, transaction));
+    if let Err(error) = result {
+        tracing::error!("cannot reformat imported items: {error}");
+    }
+}
+
+/// The ranges, in the edited text, of the text `edit` inserts outside of `range`.
+fn ranges_inserted_outside(edit: &TextEdit, range: TextRange) -> Vec<TextRange> {
+    let mut shift = 0i64;
+    let mut ranges = Vec::new();
+    for indel in edit {
+        let inserted = i64::from(u32::from(TextSize::of(&indel.insert)));
+        let start = i64::from(u32::from(indel.delete.start())) + shift;
+        let outside = indel.delete.end() <= range.start() || indel.delete.start() >= range.end();
+        if outside
+            && inserted > 0
+            && let Ok(start) = u32::try_from(start)
+        {
+            ranges.push(TextRange::at(
+                TextSize::new(start),
+                TextSize::new(inserted as u32),
+            ));
+        }
+        shift += inserted - i64::from(u32::from(indel.delete.len()));
+    }
+    ranges
+}
+
+/// Selects `range` (relative to `member`) of the copy of `member` in `new_root`.
+fn select_inserted_member(
+    db: &RoverDb,
+    editor: &mut Editor,
+    transaction: &mut PsiTransaction,
+    new_root: &SyntaxNode,
+    member: &SyntaxNode,
+    range: TextRange,
+) {
     let member_text = member.text();
-    let Some(inserted) = edit
-        .new_root
+    let Some(inserted) = new_root
         .descendants()
         .find(|it| it.kind() == member.kind() && it.text() == member_text)
     else {
