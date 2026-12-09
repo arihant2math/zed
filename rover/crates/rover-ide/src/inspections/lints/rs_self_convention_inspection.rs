@@ -108,11 +108,15 @@ impl RsSelfConventionInspection {
 
         match m.self_parameter(db) {
             Some(self_parameter) => {
-                register_problem(db, holder, &self_parameter, None, convention);
+                if !self.is_suppressed_for(db, &self_parameter.psi()) {
+                    register_problem(db, holder, &self_parameter, None, convention);
+                }
             }
             None => {
-                let range = identifier.text_range() - m.text_range().start();
-                register_problem(db, holder, m, Some(range), convention);
+                if !self.is_suppressed_for(db, &m.psi()) {
+                    let range = identifier.text_range() - m.text_range().start();
+                    register_problem(db, holder, m, Some(range), convention);
+                }
             }
         }
     }
