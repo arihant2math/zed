@@ -9,10 +9,12 @@ use parking_lot::Mutex;
 use rustc_hash::FxHashMap;
 
 use crate::mir::WithIndex;
-use crate::mir::dataflow::framework::BitSet;
+use crate::mir::dataflow::framework::{BitSet, UtilsMirBodyExt};
+use crate::mir::dataflow::impls::BorrowsExt;
 use crate::mir::dataflow::move_::MoveData;
 use crate::mir::schemas::{
     MirBody, MirBorrowKind, MirLocal, MirLocation, MirPlace, MirPlaceContext, MirRvalue, MirVisitor,
+    MutatingUse, NonUse,
 };
 use crate::mir::util::{IndexAlloc, IndexKeyMap};
 
@@ -56,7 +58,27 @@ impl BorrowSet {
         locals_are_invalidated_at_exit: bool,
         move_data: &MoveData,
     ) -> BorrowSet {
-        todo!()
+        let mut visitor = GatherBorrows::new(
+            body,
+            IndexMap::new(),
+            FxHashMap::default(),
+            IndexKeyMap::new(),
+            IndexKeyMap::new(),
+            LocalsStateAtExit::build(locals_are_invalidated_at_exit, body, move_data),
+            IndexAlloc::new(),
+        );
+
+        for block in body.get_basic_blocks_in_pre_order() {
+            visitor.visit_basic_block(&block);
+        }
+
+        BorrowSet {
+            location_map: visitor.location_map,
+            activation_map: visitor.activation_map,
+            local_map: visitor.local_map,
+            locals_state_at_exit: visitor.locals_state_at_exit,
+            borrow_data: visitor.borrow_data,
+        }
     }
 }
 
@@ -152,7 +174,50 @@ impl LocalsStateAtExit {
         body: &MirBodyImpl,
         move_data: &MoveData,
     ) -> LocalsStateAtExit {
-        todo!()
+        if locals_are_invalidated_at_exit {
+            return LocalsStateAtExit::AllAreInvalidated;
+        }
+
+        let mut has_storage_dead_or_moved = BitSet::new(body.local_decls.len());
+
+        struct StorageDeadCollector<'a> {
+            return_place: MirLocal,
+            has_storage_dead_or_moved: &'a mut BitSet,
+        }
+
+        impl MirVisitor for StorageDeadCollector<'_> {
+            fn return_place(&self) -> MirLocal {
+                self.return_place.clone()
+            }
+
+            fn visit_local(
+                &mut self,
+                local: &MirLocal,
+                context: &MirPlaceContext,
+                _location: &MirLocation,
+            ) {
+                if matches!(context, MirPlaceContext::NonUse(NonUse::StorageDead)) {
+                    self.has_storage_dead_or_moved.set(local.index());
+                }
+            }
+        }
+
+        StorageDeadCollector {
+            return_place: body.return_place().clone(),
+            has_storage_dead_or_moved: &mut has_storage_dead_or_moved,
+        }
+        .visit_body(body);
+
+        for move_out in move_data.loc_map.values().flatten() {
+            let Some(local) = move_data.base_local(&move_out.path) else {
+                continue;
+            };
+            has_storage_dead_or_moved.set(local.index());
+        }
+
+        LocalsStateAtExit::SomeAreInvalidated {
+            has_storage_dead_or_moved,
+        }
     }
 }
 
@@ -201,7 +266,14 @@ impl<'a> GatherBorrows<'a> {
         kind: &MirBorrowKind,
         borrow_data: &Arc<BorrowData>,
     ) {
-        todo!()
+        if !kind.allow_two_phase_borrow() {
+            return;
+        }
+
+        borrow_data.set_activation_location(TwoPhaseActivation::NotActivated);
+
+        self.pending_activations
+            .put(&assigned_place.local, borrow_data.clone());
     }
 }
 
@@ -211,10 +283,66 @@ impl MirVisitor for GatherBorrows<'_> {
     }
 
     fn visit_assign(&mut self, place: &MirPlace, rvalue: &MirRvalue, location: &MirLocation) {
-        todo!()
+        if let MirRvalue::Ref {
+            borrow_kind,
+            place: borrowed_place,
+        } = rvalue
+        {
+            if borrowed_place.ignore_borrow(&self.locals_state_at_exit) {
+                return;
+            }
+            let borrow = Arc::new(self.borrow_data.allocate(|index| {
+                BorrowData::new(
+                    index,
+                    location.clone(),
+                    TwoPhaseActivation::NotTwoPhase,
+                    borrow_kind.clone(),
+                    borrowed_place.clone(),
+                    place.clone(),
+                )
+            }));
+            let borrow = self
+                .location_map
+                .entry(location.clone())
+                .or_insert(borrow)
+                .clone();
+            self.insert_as_pending_if_two_phase(place, borrow_kind, &borrow);
+            self.local_map
+                .get_or_put_with(&borrowed_place.local, IndexSet::new)
+                .insert(borrow);
+        }
+
+        self.visit_place(
+            place,
+            &MirPlaceContext::MutatingUse(MutatingUse::Store),
+            location,
+        );
+        self.visit_rvalue(rvalue, location);
     }
 
     fn visit_local(&mut self, local: &MirLocal, context: &MirPlaceContext, location: &MirLocation) {
-        todo!()
+        if !context.is_use() {
+            return;
+        }
+
+        // We found a use of some temporary TMP; check whether we (earlier) saw a 2-phase borrow like
+        //
+        //     TMP = &mut place
+        let Some(borrow_data) = self.pending_activations.get(local).cloned() else {
+            return;
+        };
+
+        // Watch out: the use of TMP in the borrow itself doesn't count as an activation.
+        if borrow_data.reserve_location == *location
+            && matches!(context, MirPlaceContext::MutatingUse(MutatingUse::Store))
+        {
+            return;
+        }
+
+        self.activation_map
+            .entry(location.clone())
+            .or_default()
+            .push(borrow_data.clone());
+        borrow_data.set_activation_location(TwoPhaseActivation::ActivatedAt(location.clone()));
     }
 }
