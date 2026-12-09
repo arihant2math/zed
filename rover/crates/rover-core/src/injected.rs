@@ -1,0 +1,10 @@
+pub mod rs_doctest_language_injector;
+pub use self::rs_doctest_language_injector::*;
+pub mod rs_macro_call_manipulator;
+pub use self::rs_macro_call_manipulator::*;
+pub mod rs_reg_exp_injector;
+pub use self::rs_reg_exp_injector::*;
+pub mod rs_string_literal_escaper;
+pub use self::rs_string_literal_escaper::*;
+pub mod rs_string_literal_manipulator;
+pub use self::rs_string_literal_manipulator::*;
