@@ -296,3 +296,90 @@ fn file_declaration_count(db: &RoverDb, file: &RsFile) -> usize {
     }
     RsModulesIndex::get_declarations_for(db, &original).len()
 }
+
+#[cfg(test)]
+mod tests {
+    use rover_base::ids::FileId;
+    use rover_db::stubs::StubTree;
+    use rover_syntax::ast_traits::AstNode;
+    use rover_syntax::generated::nodes::{RsEnumVariant, RsModItem};
+
+    use super::*;
+    use crate::psi::element::test_utils::*;
+    use crate::psi::ext::RsNamedElement;
+
+    const TEXT: &str = "
+mod inner {
+    pub enum Mode { Auto, Never }
+    enum Hidden { Secret, pub Marked }
+    mod child {}
+}
+mod user {}
+";
+
+    fn stub_based<N: AstNode>(db: &RoverDb, file: FileId, name: &str) -> PsiNode<N>
+    where
+        PsiNode<N>: RsNamedElement,
+    {
+        let tree = db.file_stub(file).unwrap();
+        let node = tree
+            .descendants(StubTree::ROOT)
+            .filter_map(|id| PsiNode::<N>::from_stub_tree(file, &tree, id))
+            .find(|it| it.name(db).as_deref() == Some(name))
+            .unwrap();
+        assert!(node.is_stub_based());
+        node
+    }
+
+    fn ast_based<N: AstNode>(db: &RoverDb, file: FileId, name: &str) -> PsiNode<N>
+    where
+        PsiNode<N>: RsNamedElement,
+    {
+        let node = db
+            .rust_syntax(file)
+            .unwrap()
+            .descendants()
+            .filter_map(N::cast)
+            .map(PsiNode::new)
+            .find(|it| it.name(db).as_deref() == Some(name))
+            .unwrap();
+        assert!(!node.is_stub_based());
+        node
+    }
+
+    fn module(db: &RoverDb, file: FileId, name: &str) -> AnyRsMod {
+        AnyRsMod::ModItem(stub_based::<RsModItem>(db, file, name))
+    }
+
+    #[test]
+    fn variants_of_a_public_enum_are_visible_outside_its_module() {
+        let db = db_with_stubs();
+        let file = add_file(&db, "/main.rs", TEXT);
+        let user = module(&db, file, "user");
+        let child = module(&db, file, "child");
+        for variant in [
+            stub_based::<RsEnumVariant>(&db, file, "Auto"),
+            ast_based::<RsEnumVariant>(&db, file, "Never"),
+        ] {
+            assert_eq!(variant.visibility(&db), RsVisibility::Public);
+            assert!(variant.is_public(&db));
+            assert!(variant.is_visible_from(&db, &user));
+            assert!(variant.is_visible_from(&db, &child));
+        }
+    }
+
+    #[test]
+    fn variants_take_the_visibility_of_their_enum() {
+        let db = db_with_stubs();
+        let file = add_file(&db, "/main.rs", TEXT);
+        for variant in [
+            stub_based::<RsEnumVariant>(&db, file, "Secret"),
+            ast_based::<RsEnumVariant>(&db, file, "Secret"),
+            stub_based::<RsEnumVariant>(&db, file, "Marked"),
+            ast_based::<RsEnumVariant>(&db, file, "Marked"),
+        ] {
+            assert_eq!(variant.visibility(&db), RsVisibility::Private);
+            assert!(!variant.is_public(&db));
+        }
+    }
+}

@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--binary", default="rover-lsp")
     parser.add_argument("--log-dir", default="/tmp")
     parser.add_argument("--items", type=int, default=15)
+    parser.add_argument("--expect", action="append", default=[], help="report the rank of this completion label")
     parser.add_argument("project")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
@@ -67,6 +68,9 @@ def main():
                 items.sort(key=lambda it: it.get("sortText") or it.get("label"))
                 labels = [it.get("label") for it in items]
                 print(f"  completion ({latency * 1000:.0f} ms, {len(items)} items): {labels[: args.items]}")
+                for name in args.expect:
+                    rank = labels.index(name) + 1 if name in labels else None
+                    print(f"  expected {name!r}: {f'rank {rank}' if rank else 'missing'}")
             elif method.endswith("hover"):
                 print(f"  hover: {hover_text(res)[:300]!r}")
             else:
