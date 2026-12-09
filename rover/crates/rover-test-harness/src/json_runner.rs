@@ -1276,6 +1276,10 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_by_text(call.string(0)?, call.string(1)?, c)
         }
+        "doTest" if class_is("RsEnterInStringLiteralHandlerTest") => RsTypingTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test_enter_with_caret(call.string(0)?, call.string(1)?),
         "doTestByText" if class_is("RsLineMarkerProviderTestBase") => {
             RsLineMarkerProviderTestBase::new()
                 .with_config(config)
@@ -1873,6 +1877,7 @@ impl CorpusRunner {
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
         runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
+        runner.register("RsEnterInStringLiteralHandlerTest", "doTest", editing_driver);
         runner.register(
             "RsLineMarkerProviderTestBase",
             "doTestByText",

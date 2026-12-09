@@ -2395,6 +2395,23 @@ impl RsTypingTestBase {
             );
         });
     }
+
+    /// `RsEnterInStringLiteralHandlerTest.doTest(before, after)`: types a newline into an
+    /// inline `main.rs` that must have a caret marker.
+    #[track_caller]
+    pub fn do_test_enter_with_caret(&self, before: &str, after: &str) {
+        let before = trim_indent(before);
+        assert!(
+            has_caret_marker(&before),
+            "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
+        );
+        self.base.run(|fixture| {
+            fixture.inline_main(&before);
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, "\n")));
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
 }
 
 test_base!(
