@@ -1,6 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/navigation/goto/RsNavigationContributorBase.kt
 
-use rover_core::psi::element::{AnyRsNamedElement, RsNode};
+use rover_core::macros::RsExpandedElementPsiElementExt;
+use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{AnyRsQualifiedNamedElement, PsiElementExt, RsQualifiedNamedElementExt};
 use rover_core::resolve::scope::RsWithMacrosScope;
 use rover_db::RoverDb;
 use rover_db::index::{GlobalSearchScope, StubIndex};
@@ -20,7 +22,11 @@ pub trait RsNavigationContributorBase {
         scope: &GlobalSearchScope,
         processor: &mut dyn FnMut(&str) -> bool,
     ) {
-        todo!()
+        for name in db.stub_index_all_keys(&self.index_key(), &with_macros_scope(scope)) {
+            if !processor(&name) {
+                return;
+            }
+        }
     }
 
     /// Processes the elements named `name` in `scope`, including the ones expanded from macro
@@ -32,11 +38,31 @@ pub trait RsNavigationContributorBase {
         scope: &GlobalSearchScope,
         processor: &mut dyn FnMut(AnyRsNamedElement) -> bool,
     ) {
-        todo!()
+        let key = SmolStr::new(name);
+        let found = db.stub_index_get(&self.index_key(), &key, &with_macros_scope(scope));
+        for (file_id, stub_id) in found {
+            let Some(tree) = db.file_stub(file_id) else {
+                continue;
+            };
+            let Some(node) = PsiNode::<RsNode>::from_stub_tree(file_id, &tree, stub_id) else {
+                continue;
+            };
+            let Some(element) = AnyRsNamedElement::from_psi_node(node) else {
+                continue;
+            };
+            let expanded_from_outside = element
+                .find_macro_call_expanded_from(db)
+                .and_then(|call| call.contextual_file(db))
+                .and_then(|file| file.original_file(db).psi().file_id())
+                .is_some_and(|file_id| !scope.contains(file_id, db.source_root(file_id)));
+            if !expanded_from_outside && !processor(element) {
+                return;
+            }
+        }
     }
 
     fn get_qualified_name(&self, db: &RoverDb, item: &AnyRsNamedElement) -> Option<String> {
-        todo!()
+        AnyRsQualifiedNamedElement::from_psi_node(item.psi())?.qualified_name(db)
     }
 
     fn get_qualified_name_separator(&self) -> &'static str {
