@@ -243,6 +243,12 @@ pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option
     )
 }
 
+pub fn documentation_urls(db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
+    let (element, original) = documentation_target(db, editor)?
+        .ok_or_else(|| HookError::Failed("no documentation target at the caret".to_owned()))?;
+    Ok(RsDocumentationProvider.get_url_for(db, &element, Some(&original)))
+}
+
 /// The parameter info of `handler` at the caret, the way `ShowParameterInfoHandler` drives it.
 pub fn parameter_info(
     db: &RoverDb,

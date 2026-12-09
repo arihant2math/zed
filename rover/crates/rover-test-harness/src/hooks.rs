@@ -928,6 +928,12 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("quick_navigation_info"))
     }
 
+    /// `RsDocumentationProvider.getUrlFor` of the documentation target at the caret: the URLs
+    /// of its external documentation.
+    fn documentation_urls(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("documentation_urls"))
+    }
+
     /// The MIR of function `fn_name` printed like `MirPrettyPrinter`.
     fn mir_dump(&self, _db: &RoverDb, _file: FileId, _fn_name: &str) -> HookResult<String> {
         Err(HookError::Unwired("mir_dump"))

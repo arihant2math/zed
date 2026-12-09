@@ -1394,6 +1394,18 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.optional_string(1)),
+        (_, "doUrlTestByText") => RsDocumentationTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_url_test_by_text(call.string(0)?, call.optional_string(1)),
+        (_, "doUrlTestByFileTree") => RsDocumentationTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_url_test_by_file_tree(call.string(0)?, call.optional_string(1)),
+        ("RsExternalDocUrlTest", "doCustomUrlTestByFileTree") => RsDocumentationTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_custom_url_test_by_file_tree(call.string(0)?, call.string(1)?, call.string(2)?),
         ("RsResolveLinkTest", "doTest") => RsResolveLinkTestBase::new()
             .with_config(config)
             .named(name)
@@ -1875,6 +1887,14 @@ impl CorpusRunner {
         runner.register("RsQuickDocumentationTest", "doTest", presentation_driver);
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
         runner.register("RsResolveLinkTest", "doTest", presentation_driver);
+        for callee in ["doUrlTestByText", "doUrlTestByFileTree"] {
+            runner.register("RsDocumentationProviderTest", callee, presentation_driver);
+        }
+        runner.register(
+            "RsExternalDocUrlTest",
+            "doCustomUrlTestByFileTree",
+            presentation_driver,
+        );
         runner.register("RsFoldingBuilderTest", "doTest", presentation_driver);
         runner.register(
             "RsHighlightExitPointsHandlerFactoryTest",

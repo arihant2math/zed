@@ -437,6 +437,10 @@ impl TestEngineHooks for RoverEngine {
         presentation::quick_navigation_info(db, editor)
     }
 
+    fn documentation_urls(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
+        presentation::documentation_urls(db, editor)
+    }
+
     fn mir_dump(&self, db: &RoverDb, file: FileId, fn_name: &str) -> HookResult<String> {
         mir_pretty_printer::mir_dump(db, file, fn_name)
     }

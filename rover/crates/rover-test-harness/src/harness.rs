@@ -15,6 +15,7 @@ use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
 use rover_core::utils::evaluation::ThreeValuedLogic;
+use rover_ide::docs::with_external_documentation_base_url;
 use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use rover_ide::refactoring::inline_value::InlineValueMode;
@@ -2940,6 +2941,52 @@ impl RsDocumentationTestBase {
                 actual.map(|it| it.trim().to_owned()),
                 expected.map(|it| trim_indent(it).trim().to_owned())
             );
+        });
+    }
+
+    /// `doUrlTestByText(text, expectedUrl)`: the external documentation URLs of the element at
+    /// `//^` are exactly `expected_url`, or none for `None`.
+    #[track_caller]
+    pub fn do_url_test_by_text(&self, text: &str, expected_url: Option<&str>) {
+        self.do_url_test(expected_url, |fixture| {
+            fixture.configure_by_text(text);
+        });
+    }
+
+    /// `doUrlTestByFileTree(text, expectedUrl)`.
+    #[track_caller]
+    pub fn do_url_test_by_file_tree(&self, text: &str, expected_url: Option<&str>) {
+        self.do_url_test(expected_url, |fixture| {
+            fixture.configure_by_file_tree(text);
+        });
+    }
+
+    /// `RsExternalDocUrlTest.doCustomUrlTestByFileTree(text, docBaseUrl, expectedUrl)`:
+    /// `doUrlTestByFileTree` with `doc_base_url` as the external documentation base URL.
+    #[track_caller]
+    pub fn do_custom_url_test_by_file_tree(
+        &self,
+        text: &str,
+        doc_base_url: &str,
+        expected_url: &str,
+    ) {
+        with_external_documentation_base_url(doc_base_url, || {
+            self.do_url_test_by_file_tree(text, Some(expected_url));
+        });
+    }
+
+    #[track_caller]
+    fn do_url_test(&self, expected_url: Option<&str>, configure: impl Fn(&mut TestFixture)) {
+        self.base.run(|fixture| {
+            configure(fixture);
+            Self::move_caret_to_marker(fixture);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .documentation_urls(fixture.db(), fixture.editor()),
+            );
+            let expected: Vec<String> = expected_url.into_iter().map(str::to_owned).collect();
+            assert_eq!(actual, expected);
         });
     }
 
