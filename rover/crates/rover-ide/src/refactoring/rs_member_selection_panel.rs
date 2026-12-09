@@ -1,9 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/RsMemberSelectionPanel.kt
 
-use rover_base::icons::IconKind;
-use rover_core::psi::element::AnyRsItemElement;
+use rover_base::icons::{IconKind, RsIcons};
+use rover_core::psi::element::{AnyRsItemElement, AnyRsMod};
+use rover_core::psi::ext::{
+    RsAbstractable, RsEnumItemExt, RsImplItemExt, RsMod, RsModItemExt, RsStructItemExt,
+    RsTraitAliasExt, RsTraitItemExt,
+};
 use rover_db::RoverDb;
 
+use crate::docs::rs_documentation_provider::RsDocumentationProviderExt;
 use crate::framework::refactoring::{ExtractTraitMember, RsMemberInfo};
 
 /// A titled list of members with check boxes, as shown by "Extract trait".
@@ -51,12 +56,23 @@ impl RsMemberSelectionTable {
 
     /// The rows of the table, identified by the index of their member.
     pub fn rows(&self, db: &RoverDb) -> Vec<ExtractTraitMember> {
-        todo!()
+        self.member_infos
+            .iter()
+            .enumerate()
+            .map(|(id, info)| ExtractTraitMember {
+                id: id as u32,
+                label: info.display_name.clone(),
+                icon_kind: item_icon_kind(db, &info.member),
+                selected: info.is_checked,
+            })
+            .collect()
     }
 
     /// Checks exactly the members whose rows are `selected`.
     pub fn set_selected(&mut self, selected: &[u32]) {
-        todo!()
+        for (id, info) in self.member_infos.iter_mut().enumerate() {
+            info.is_checked = selected.contains(&(id as u32));
+        }
     }
 
     pub fn selected_member_infos(&self) -> Vec<RsMemberInfo> {
@@ -84,6 +100,81 @@ impl RsMemberInfo {
     /// The info of `member`, displayed as `mod name` for modules and as its plain-text
     /// signature otherwise.
     pub fn from_member(db: &RoverDb, member: AnyRsItemElement, is_checked: bool) -> RsMemberInfo {
-        todo!()
+        let display_name = if let AnyRsItemElement::ModItem(mod_item) = &member {
+            let name = AnyRsMod::ModItem(mod_item.clone()).mod_name(db);
+            format!("mod {}", name.as_deref().unwrap_or_default())
+        } else {
+            let mut signature = String::new();
+            member.signature(db, &mut signature);
+            unescape_html(&remove_html_tags(&signature))
+        };
+        RsMemberInfo::new(member, is_checked, display_name)
     }
+}
+
+fn item_icon_kind(db: &RoverDb, item: &AnyRsItemElement) -> Option<IconKind> {
+    let icon = match item {
+        AnyRsItemElement::Constant(it) => RsAbstractable::icon(it, db, 0, true),
+        AnyRsItemElement::EnumItem(it) => RsEnumItemExt::icon(it, db, 0),
+        AnyRsItemElement::Function(it) => RsAbstractable::icon(it, db, 0, true),
+        AnyRsItemElement::ImplItem(it) => RsImplItemExt::icon(it, db, 0),
+        AnyRsItemElement::Macro2(_) => RsIcons::MACRO2,
+        AnyRsItemElement::ModItem(it) => RsModItemExt::icon(it, db, 0),
+        AnyRsItemElement::StructItem(it) => RsStructItemExt::icon(it, db, 0),
+        AnyRsItemElement::TraitAlias(it) => RsTraitAliasExt::icon(it, db, 0),
+        AnyRsItemElement::TraitItem(it) => RsTraitItemExt::icon(it, db, 0),
+        AnyRsItemElement::TypeAlias(it) => RsAbstractable::icon(it, db, 0, true),
+        AnyRsItemElement::ExternCrateItem(_)
+        | AnyRsItemElement::ForeignModItem(_)
+        | AnyRsItemElement::ModDeclItem(_)
+        | AnyRsItemElement::UseItem(_) => return None,
+    };
+    Some(icon.kind)
+}
+
+fn remove_html_tags(html: &str) -> String {
+    let mut result = String::with_capacity(html.len());
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => result.push(c),
+            _ => {}
+        }
+    }
+    result
+}
+
+fn unescape_html(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        result.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let entity = rest.find(';').filter(|&end| end <= 8).and_then(|end| {
+            let replacement = match &rest[1..end] {
+                "lt" => '<',
+                "gt" => '>',
+                "amp" => '&',
+                "quot" => '"',
+                "apos" | "#39" => '\'',
+                "nbsp" => '\u{a0}',
+                _ => return None,
+            };
+            Some((replacement, end + 1))
+        });
+        match entity {
+            Some((replacement, len)) => {
+                result.push(replacement);
+                rest = &rest[len..];
+            }
+            None => {
+                result.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    result.push_str(rest);
+    result
 }

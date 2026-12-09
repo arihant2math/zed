@@ -46,12 +46,18 @@ impl RsInlineUsageViewDescriptor {
 
     /// The header of the usages found in comments, strings and non-code files.
     pub fn get_comment_references_text(&self, usages_count: usize, files_count: usize) -> String {
-        todo!()
+        format!(
+            "Occurrences found in comments, strings and non-code files {}",
+            usage_count_text("occurrence", usages_count, files_count)
+        )
     }
 
     /// The header of the invocations to be inlined.
     pub fn get_code_references_text(&self, usages_count: usize, files_count: usize) -> String {
-        todo!()
+        format!(
+            "Invocations to be inlined {}",
+            usage_count_text("reference", usages_count, files_count)
+        )
     }
 
     pub fn get_elements(&self) -> Vec<AnyRsElement> {
@@ -60,5 +66,21 @@ impl RsInlineUsageViewDescriptor {
 
     pub fn get_processed_elements_header(&self) -> &str {
         &self.header
+    }
+}
+
+/// `3 references in 2 files`, `1 occurrence in 1 file`.
+fn usage_count_text(noun: &str, usages_count: usize, files_count: usize) -> String {
+    format!(
+        "{} in {}",
+        count_text(noun, usages_count),
+        count_text("file", files_count)
+    )
+}
+
+fn count_text(noun: &str, count: usize) -> String {
+    match count {
+        1 => format!("1 {noun}"),
+        _ => format!("{count} {noun}s"),
     }
 }
