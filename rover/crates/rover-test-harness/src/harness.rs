@@ -3350,6 +3350,20 @@ impl CargoTomlTestBase {
         self.completion().check_no_completion(code);
     }
 
+    /// `completionFixture.checkCompletion(lookupString, before, after, completionChar)` in
+    /// `Cargo.toml`.
+    #[track_caller]
+    pub fn check_completion(
+        &self,
+        lookup_string: &str,
+        before: &str,
+        after: &str,
+        completion_char: char,
+    ) {
+        self.completion()
+            .check_completion(lookup_string, before, after, completion_char);
+    }
+
     /// `doSingleCompletionByFileTree(fileTree, after)` with the caret in a `Cargo.toml`.
     #[track_caller]
     pub fn do_single_completion_by_tree(&self, tree: &FileTree, after: &str) {
