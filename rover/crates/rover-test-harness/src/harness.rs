@@ -28,7 +28,7 @@ use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
     extract_hints, has_caret_marker, parse_highlighting, render_folds, render_hints,
     replace_caret_marker, replace_highlighting_comments_with_xml_tags,
-    replace_highlighting_xml_tags_with_rust_comments,
+    replace_highlighting_xml_tags_with_rust_comments, replace_selection_marker,
 };
 use crate::test_wrapping::TestWrapping;
 use crate::util::{assert_same_lines, trim_indent};
@@ -1141,6 +1141,20 @@ impl RsRefactoringTestBase {
     /// `checkByText(before, after) { refactor }`, or a directory check for `//-` fixtures.
     #[track_caller]
     pub fn do_test(&self, before: &str, after: &str) {
+        self.do_test_with_trim(before, after, true);
+    }
+
+    /// Like [`RsRefactoringTestBase::do_test`], trimming the indent of single-file fixtures
+    /// only if `trim` is set, like `checkEditorAction(..., trimIndent)`.
+    #[track_caller]
+    pub fn do_test_with_trim(&self, before: &str, after: &str, trim: bool) {
+        let trim_if_needed = |text: &str| {
+            if trim {
+                trim_indent(text)
+            } else {
+                text.to_owned()
+            }
+        };
         self.base.run(|fixture| {
             if before.contains("//-") {
                 fixture.configure_by_file_tree(before);
@@ -1149,8 +1163,8 @@ impl RsRefactoringTestBase {
             } else {
                 check_by_text(
                     fixture,
-                    &trim_indent(before),
-                    &trim_indent(after),
+                    &trim_if_needed(before),
+                    &trim_if_needed(after),
                     "main.rs",
                     |it| self.perform(it, self.options.clone()),
                 );
@@ -1221,6 +1235,73 @@ impl RsInlineTestBase {
     #[track_caller]
     pub fn do_unavailable_test(&self, code: &str) {
         self.refactoring().do_error_test(code);
+    }
+}
+
+test_base!(
+    /// `RsExtractFunctionTest`: the `ExtractMethod` action on the selection, with the mock
+    /// dialog answering a function name, its visibility and parameter overrides.
+    RsExtractFunctionTestBase {}
+);
+
+impl Default for RsExtractFunctionTestBase {
+    fn default() -> Self {
+        RsExtractFunctionTestBase::new()
+    }
+}
+
+/// The answers of the mock extract function dialog, `withMockExtractFunctionUi`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExtractFunctionAnswers {
+    pub name: String,
+    pub public: bool,
+    /// Parameters to deselect, by name.
+    pub no_selected: Vec<String>,
+    /// Parameter mutability to force, by name.
+    pub mutability_override: Vec<(String, bool)>,
+}
+
+impl ExtractFunctionAnswers {
+    pub fn named(name: &str) -> ExtractFunctionAnswers {
+        ExtractFunctionAnswers {
+            name: name.to_owned(),
+            ..ExtractFunctionAnswers::default()
+        }
+    }
+
+    /// The options of the `extract_function` [`RefactoringRequest`].
+    pub fn to_options(&self) -> serde_json::Value {
+        let mutability: serde_json::Map<String, serde_json::Value> = self
+            .mutability_override
+            .iter()
+            .map(|(name, mutable)| (name.clone(), serde_json::Value::Bool(*mutable)))
+            .collect();
+        serde_json::json!({
+            "name": self.name,
+            "public": self.public,
+            "no_selected": self.no_selected,
+            "mutability_override": mutability,
+        })
+    }
+}
+
+impl RsExtractFunctionTestBase {
+    pub fn new() -> RsExtractFunctionTestBase {
+        RsExtractFunctionTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expected, name, pub, noSelected, mutabilityOverride)`: `/*selection*/`
+    /// markers become `<selection>` markers and the texts are not trimmed.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected: &str, answers: &ExtractFunctionAnswers) {
+        RsRefactoringTestBase {
+            base: self.base.clone(),
+            kind: SmolStr::new("extract_function"),
+            options: answers.to_options(),
+        }
+        .do_test_with_trim(&replace_selection_marker(code), expected, false);
     }
 }
 

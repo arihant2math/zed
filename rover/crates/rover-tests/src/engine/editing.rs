@@ -12,9 +12,11 @@ use rover_ide::formatter::CodeStyleSettings;
 use rover_ide::formatter::code_style_manager::{adjust_line_indent, reformat_editor};
 use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
-    ActionContext, CommonCodeStyleSettings, Editor, MockRefactoringUi, RefactoringContext,
-    RefactoringHandler, SurroundDescriptor, Surrounder, find_element_at,
+    ActionContext, CommonCodeStyleSettings, Editor, ExtractFunctionInput, ExtractFunctionParameter,
+    FunctionVisibility, MockRefactoringUi, RefactoringContext, RefactoringHandler,
+    RefactoringPrepareData, RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
+use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::RsInlineValueHandler;
@@ -420,15 +422,80 @@ fn move_top_level_items(
     Err(failed("Move is not available at the caret"))
 }
 
+/// The mock extract function dialog of `RsExtractFunctionTest`: answers with the `name` and
+/// `public` options, deselecting the `no_selected` parameters and forcing the mutability of
+/// the `mutability_override` ones.
+fn extract_function_ui(options: &serde_json::Value) -> HookResult<MockRefactoringUi> {
+    let name = options
+        .get("name")
+        .and_then(|it| it.as_str())
+        .ok_or_else(|| failed("no `name` option"))?
+        .to_owned();
+    let public = options
+        .get("public")
+        .and_then(|it| it.as_bool())
+        .unwrap_or(false);
+    let no_selected: Vec<String> = options
+        .get("no_selected")
+        .and_then(|it| it.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|it| it.as_str().map(str::to_owned))
+        .collect();
+    let mutability_override: Vec<(String, bool)> = options
+        .get("mutability_override")
+        .and_then(|it| it.as_object())
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, mutable)| Some((name.clone(), mutable.as_bool()?)))
+        .collect();
+    Ok(MockRefactoringUi::new().with_responder(move |data| {
+        let RefactoringPrepareData::ExtractFunction(data) = data else {
+            panic!("unexpected `{}` refactoring step", data.kind_name());
+        };
+        fn parameter<'a>(
+            parameters: &'a mut [ExtractFunctionParameter],
+            name: &str,
+        ) -> &'a mut ExtractFunctionParameter {
+            parameters
+                .iter_mut()
+                .find(|it| it.name == name)
+                .unwrap_or_else(|| panic!("no parameter `{name}` to extract"))
+        }
+        let mut parameters = data.parameters.clone();
+        for name in &no_selected {
+            parameter(&mut parameters, name).selected = false;
+        }
+        for (name, mutable) in &mutability_override {
+            parameter(&mut parameters, name).is_mutable = *mutable;
+        }
+        Some(RefactoringUserInput::ExtractFunction(
+            ExtractFunctionInput {
+                name: name.clone(),
+                visibility: if public {
+                    FunctionVisibility::Public
+                } else {
+                    FunctionVisibility::Private
+                },
+                parameters,
+            },
+        ))
+    }))
+}
+
 pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest) -> HookResult<()> {
     commit_editor(db, editor)?;
     let file = rs_file_base(db, editor)?;
     let hints_before = editor.error_hints().len();
-    let mut ui = MockRefactoringUi::new();
+    let mut ui = match request.kind.as_str() {
+        "extract_function" => extract_function_ui(&request.options)?,
+        _ => MockRefactoringUi::new(),
+    };
     let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
     match request.kind.as_str() {
         "inline" => inline(&mut ctx)?,
         "move_top_level_items" => move_top_level_items(&mut ctx, &request.options)?,
+        "extract_function" => RsExtractFunctionHandler.invoke(&mut ctx),
         other => {
             return Err(HookError::Unsupported(format!(
                 "refactoring `{other}` is not supported"

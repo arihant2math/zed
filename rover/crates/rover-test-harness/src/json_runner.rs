@@ -19,12 +19,12 @@ use crate::descriptors::ProjectDescriptor;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
-    HighlightFlags, MirBuildTestBase, RsAnnotationTestBase, RsCompletionTestBase,
-    RsDocumentationTestBase, RsFoldingTestBase, RsFormatterTestBase, RsInlayHintsTestBase,
-    RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
-    RsLineMarkerProviderTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase,
-    RsResolveTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase,
+    ExtractFunctionAnswers, HighlightFlags, MirBuildTestBase, RsAnnotationTestBase,
+    RsCompletionTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase,
+    RsFormatterTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
@@ -728,6 +728,52 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// The mock dialog answers of `RsExtractFunctionTest.doTest(code, expected, name, pub,
+/// noSelected, mutabilityOverride)`.
+fn extract_function_answers(call: &Call) -> Result<ExtractFunctionAnswers, Unsupported> {
+    let bad = |what: &str| Unsupported::new(format!("`doTest` has a non-literal `{what}`"));
+    let positional = call.positional();
+    let public = match call.named("pub").or_else(|| positional.get(3).copied()) {
+        Some(arg) => arg.as_bool().ok_or_else(|| bad("pub"))?,
+        None => false,
+    };
+    let no_selected = match call
+        .named("noSelected")
+        .or_else(|| positional.get(4).copied())
+    {
+        Some(arg) => arg
+            .as_strings()
+            .ok_or_else(|| bad("noSelected"))?
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        None => Vec::new(),
+    };
+    let mutability_override = match call
+        .named("mutabilityOverride")
+        .or_else(|| positional.get(5).copied())
+    {
+        Some(Arg::Call { callee, args }) if callee == "mapOf" => args
+            .iter()
+            .map(|it| match it {
+                Arg::Pair { first, second } => {
+                    Some((first.as_str()?.to_owned(), second.as_bool()?))
+                }
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| bad("mutabilityOverride"))?,
+        Some(_) => return Err(bad("mutabilityOverride")),
+        None => Vec::new(),
+    };
+    Ok(ExtractFunctionAnswers {
+        name: call.string(2)?.to_owned(),
+        public,
+        no_selected,
+        mutability_override,
+    })
+}
+
 fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let config = ctx.config.clone();
@@ -738,6 +784,14 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsExtractFunctionTest") => RsExtractFunctionTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(
+                call.string(0)?,
+                call.string(1)?,
+                &extract_function_answers(call)?,
+            ),
         "doTest" if class_is("RsMoveTopLevelItemsTestBase") => RsMoveTopLevelItemsTestBase::new()
             .with_config(config)
             .named(name)
@@ -1019,6 +1073,7 @@ impl CorpusRunner {
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
         runner.register("RsMoveTopLevelItemsTestBase", "doTest", editing_driver);
+        runner.register("RsExtractFunctionTest", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
