@@ -1,9 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/completion/RsCompletionContributor.kt
 
+use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
 
 use rover_core::lang_core::{DbPsiPattern, RsPsiPattern};
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::pattern::ProcessingContext;
 
 use crate::completion::lint::{RsClippyLintCompletionProvider, RsRustcLintCompletionProvider};
@@ -35,11 +37,16 @@ use crate::completion::rs_struct_pat_rest_completion_provider::RsStructPatRestCo
 use crate::completion::rs_tuple_field_completion_provider::RsTupleFieldCompletionProvider;
 use crate::completion::rs_vis_restriction_completion_provider::RsVisRestrictionCompletionProvider;
 use crate::completion::rs_visibility_completion_provider::RsVisibilityCompletionProvider;
-use crate::completion::sort::RsCompletionWeigher;
+use crate::completion::sort::{
+    RS_COMPLETION_WEIGHERS, RsCompletionWeigher, RsCompletionWeigherEntry, RsCompletionWeight,
+};
+use crate::completion::ALL_COMPLETION_PROVIDERS;
+use crate::framework::action::find_element_at;
 use crate::framework::completion::{
     CompletionContributor, CompletionInitializationContext, CompletionParameters,
-    CompletionProvider, CompletionProviders, CompletionResultSet, CompletionType, LookupElement,
-    LookupElementWeigher,
+    CompletionProvider, CompletionProviders, CompletionResultSet, CompletionSorter,
+    CompletionType, DUMMY_IDENTIFIER_TRIMMED, LookupElement, LookupElementWeigher,
+    collect_completions, find_prefix,
 };
 use crate::framework::prefix_matcher::CamelHumpMatcher;
 
@@ -107,10 +114,14 @@ impl RsCompletionContributor {
 
     /// Applies the Rust completion weighers (`RS_COMPLETION_WEIGHERS`) to `result`.
     pub fn with_rust_sorter(
-        parameters: &CompletionParameters,
+        _parameters: &CompletionParameters,
         result: &CompletionResultSet,
     ) -> CompletionResultSet {
-        todo!()
+        let mut sorter = CompletionSorter::default_sorter().without("liftShorter");
+        for group in RS_COMPLETION_WEIGHERS_GROUPED.iter() {
+            sorter = sorter.weigh_after(group.anchor, group.weighers.clone());
+        }
+        result.with_relevance_sorter(sorter)
     }
 }
 
@@ -122,7 +133,12 @@ impl Default for RsCompletionContributor {
 
 impl CompletionContributor for RsCompletionContributor {
     fn before_completion(&self, context: &mut CompletionInitializationContext) {
-        todo!()
+        // TODO use `in RS_IDENTIFIER_TOKENS` instead of `== IDENTIFIER`
+        let is_identifier = find_element_at(&context.file, context.start_offset)
+            .is_some_and(|token| token.kind() == SyntaxKind::IDENTIFIER.raw());
+        if is_identifier {
+            context.dummy_identifier = DUMMY_IDENTIFIER_TRIMMED.to_owned();
+        }
     }
 
     fn fill_completion_variants(
@@ -179,8 +195,19 @@ impl CompletionProvider for DbPatternCompletionProvider {
 
 /// Runs all the completion contributors at the position of `parameters`, e.g. in a code
 /// fragment or a macro expansion, adding their items to `result`.
-pub fn rerun_completion(db: &RoverDb, parameters: &CompletionParameters, result: &mut CompletionResultSet) {
-    todo!()
+pub fn rerun_completion(
+    db: &RoverDb,
+    parameters: &CompletionParameters,
+    result: &mut CompletionResultSet,
+) {
+    let contributors: Vec<&dyn CompletionContributor> = ALL_COMPLETION_PROVIDERS
+        .iter()
+        .map(|contributor| &**contributor)
+        .collect();
+    let prefix = find_prefix(&parameters.position, parameters.offset);
+    for item in collect_completions(db, &contributors, parameters, &prefix) {
+        result.add_element(item.element);
+    }
 }
 
 static RS_COMPLETION_WEIGHERS_GROUPED: LazyLock<Vec<AnchoredWeigherGroup>> =
@@ -189,7 +216,51 @@ static RS_COMPLETION_WEIGHERS_GROUPED: LazyLock<Vec<AnchoredWeigherGroup>> =
 /// Splits `RS_COMPLETION_WEIGHERS` into the groups of weighers that follow the same anchor (the
 /// id of a platform weigher).
 fn split_into_groups() -> Vec<AnchoredWeigherGroup> {
-    todo!()
+    let mut entries = RS_COMPLETION_WEIGHERS.iter();
+    let mut current_anchor = match entries.next() {
+        None => return Vec::new(),
+        Some(RsCompletionWeigherEntry::Platform(anchor)) => *anchor,
+        Some(RsCompletionWeigherEntry::Weigher(weigher)) => {
+            tracing::error!(
+                "the first element in the weigher list must be a platform weigher id like \"priority\"; \
+                 actually it is the weigher `{}`",
+                weigher.id()
+            );
+            return Vec::new();
+        }
+    };
+    let mut result = Vec::new();
+    let mut weigher_ids = HashSet::new();
+    let mut current_weighers: Vec<Arc<dyn LookupElementWeigher>> = Vec::new();
+    for entry in entries {
+        match entry {
+            RsCompletionWeigherEntry::Platform(anchor) => {
+                if !current_weighers.is_empty() {
+                    result.push(AnchoredWeigherGroup {
+                        anchor: current_anchor,
+                        weighers: std::mem::take(&mut current_weighers),
+                    });
+                }
+                current_anchor = anchor;
+            }
+            RsCompletionWeigherEntry::Weigher(weigher) => {
+                if !weigher_ids.insert(weigher.id()) {
+                    tracing::error!("found a `RsCompletionWeigher::id` duplicate: `{}`", weigher.id());
+                    continue;
+                }
+                current_weighers.push(Arc::new(RsCompletionWeigherAsLookupElementWeigher {
+                    weigher: &**weigher,
+                }));
+            }
+        }
+    }
+    if !current_weighers.is_empty() {
+        result.push(AnchoredWeigherGroup {
+            anchor: current_anchor,
+            weighers: current_weighers,
+        });
+    }
+    result
 }
 
 struct AnchoredWeigherGroup {
@@ -198,15 +269,35 @@ struct AnchoredWeigherGroup {
 }
 
 struct RsCompletionWeigherAsLookupElementWeigher {
-    weigher: Arc<dyn RsCompletionWeigher + Send + Sync>,
+    weigher: &'static dyn RsCompletionWeigher,
 }
 
 impl LookupElementWeigher for RsCompletionWeigherAsLookupElementWeigher {
     fn id(&self) -> &str {
-        todo!()
+        self.weigher.id()
     }
 
-    fn weigh(&self, element: &LookupElement, matcher: &CamelHumpMatcher) -> f64 {
-        todo!()
+    fn weigh(&self, element: &LookupElement, _matcher: &CamelHumpMatcher) -> f64 {
+        match self.weigher.weigh(element) {
+            RsCompletionWeight::Bool(weight) => f64::from(u8::from(weight)),
+            RsCompletionWeight::Int(weight) => f64::from(weight),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_weighers_follow_the_priority_weigher() {
+        let groups = split_into_groups();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].anchor, "priority");
+        assert_eq!(groups[0].weighers.len(), 7);
+        let sorter = CompletionSorter::default_sorter()
+            .weigh_after(groups[0].anchor, groups[0].weighers.clone());
+        let ids: Vec<_> = sorter.weigher_ids().collect();
+        assert_eq!(&ids[..3], ["middleMatching", "priority", "rust-impl-member-full-line-completion"]);
     }
 }

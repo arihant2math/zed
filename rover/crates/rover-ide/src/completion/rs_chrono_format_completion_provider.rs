@@ -2,13 +2,20 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::lang_core::DbPsiPattern;
-use rover_core::psi::element::{AnyRsElement, PsiNode};
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode, RsNode};
+use rover_core::psi::ext::*;
+use rover_core::types::ExtensionsRsExprExt;
+use rover_core::types::ty::{RsCallable, TyKind};
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsFunction;
-use rover_syntax::pattern::ProcessingContext;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::{RsFunction, RsLitExpr, RsValueArgumentList};
+use rover_syntax::pattern::{ProcessingContext, psi_element_of_kind};
 
 use crate::completion::rs_completion_provider::RsCompletionProvider;
-use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use crate::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
 
 /// Completes the format specifiers in the `fmt` string arguments of the functions of the
 /// `chrono` crate.
@@ -18,25 +25,102 @@ pub struct RsChronoFormatCompletionProvider;
 impl CompletionProvider for RsChronoFormatCompletionProvider {
     fn add_completion_variants(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        let position = &parameters.position;
+        let follows_percent = parameters
+            .offset
+            .checked_sub(position.text_range().start())
+            .and_then(|offset| position.text().get(..usize::from(offset)))
+            .is_some_and(|text| text.ends_with('%'));
+        let mut percent_prefixed;
+        let result = if follows_percent {
+            percent_prefixed = result.with_prefix_matcher("%");
+            &mut percent_prefixed
+        } else {
+            result
+        };
+        for (specifier, description) in
+            RsChronoFormatCompletionProvider::get_date_time_format_characters_with_descriptions()
+        {
+            result.add_element(LookupElement::create(specifier).with_type_text(description));
+        }
     }
 }
 
 impl RsCompletionProvider for RsChronoFormatCompletionProvider {
     fn element_pattern(&self) -> DbPsiPattern {
-        todo!()
+        DbPsiPattern::new(
+            psi_element_of_kind(SyntaxKind::STRING_LITERAL.raw()),
+            "isChronoFormatArgument",
+            |db, element, _| {
+                let Some(argument) = element.parent().and_then(RsLitExpr::cast) else {
+                    return false;
+                };
+                let Some(argument_list) = argument
+                    .syntax()
+                    .parent()
+                    .and_then(RsValueArgumentList::cast)
+                else {
+                    return false;
+                };
+                let Some(call) = argument_list
+                    .syntax()
+                    .parent()
+                    .and_then(|it| AnyRsElement::from_psi_node(PsiNode::new(RsNode::from(it))))
+                else {
+                    return false;
+                };
+                let Some(function) = RsChronoFormatCompletionProvider::resolve_function(db, &call)
+                else {
+                    return false;
+                };
+                if function
+                    .containing_cargo_package(db)
+                    .is_none_or(|package| package.name() != "chrono")
+                {
+                    return false;
+                }
+                let Some(index) = argument_list
+                    .expr_list()
+                    .position(|it| it.syntax() == argument.syntax())
+                else {
+                    return false;
+                };
+                function
+                    .value_parameters(db)
+                    .get(index)
+                    .and_then(|parameter| parameter.pat_text(db))
+                    .is_some_and(|text| text == "fmt")
+            },
+        )
+        .into()
     }
 }
 
 impl RsChronoFormatCompletionProvider {
     /// The function called by a call or method call expression.
     fn resolve_function(db: &RoverDb, call: &AnyRsElement) -> Option<PsiNode<RsFunction>> {
-        todo!()
+        match call {
+            AnyRsElement::CallExpr(call) => {
+                let callee_type = call.expr(db)?.type_(db);
+                match callee_type.kind() {
+                    TyKind::FunctionDef(function_def) => match &function_def.def {
+                        RsCallable::Function(function) => Some(function.clone()),
+                        RsCallable::EnumVariant(_) | RsCallable::StructItem(_) => None,
+                    },
+                    _ => None,
+                }
+            }
+            AnyRsElement::MethodCall(call) => call
+                .reference(db)?
+                .resolve(db)?
+                .cast::<PsiNode<RsFunction>>(),
+            _ => None,
+        }
     }
 
     fn get_date_time_format_characters_with_descriptions() -> Vec<(&'static str, String)> {

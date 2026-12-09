@@ -6,7 +6,10 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::pattern::{ProcessingContext, psi_element_of_kind};
 
 use crate::completion::rs_completion_provider::RsCompletionProvider;
-use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use crate::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
+use crate::inspections::lints::rs_unknown_crate_types_inspection::RsUnknownCrateTypesInspection;
 
 /// Completes the known crate types in `#![crate_type = "..."]`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -15,12 +18,16 @@ pub struct RsCrateTypeAttrCompletionProvider;
 impl CompletionProvider for RsCrateTypeAttrCompletionProvider {
     fn add_completion_variants(
         &self,
-        db: &RoverDb,
-        parameters: &CompletionParameters,
-        context: &ProcessingContext,
+        _db: &RoverDb,
+        _parameters: &CompletionParameters,
+        _context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        result.add_all_elements(
+            RsUnknownCrateTypesInspection::KNOWN_CRATE_TYPES
+                .iter()
+                .map(|&crate_type| LookupElement::create(crate_type)),
+        );
     }
 }
 
