@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{Sender, bounded};
 use lsp_types as lsp;
 use parking_lot::Mutex;
-use rover_base::cancel::check_canceled_current;
+use rover_base::cancel::{CancellationToken, check_canceled_current};
 use rover_base::colors::RsColor;
 use rover_base::ids::FileId;
 use rover_base::text::{LineIndex, TextRange, TextSize};
@@ -19,8 +19,10 @@ use rover_ide::framework::{
     Annotation, FilePosition, FileRange, HighlightRange, HighlightSeverity, NavigationTarget,
 };
 use rover_syntax::text_edit::TextEdit;
+use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
 
+use crate::config::ExternalLinterOptions;
 use crate::convert;
 use crate::handlers::{EngineHooks, HoverResult, NoEngine, SourceChange};
 use crate::protocol::{CargoRunnableArgs, ExpandedMacro, ExternalDocsUrls, Runnable, RunnableArgs};
@@ -433,9 +435,24 @@ impl EngineHooks for TestHooks {
         }]
     }
 
-    fn run_flycheck(&self, _db: &Arc<RoverDb>, file_id: Option<FileId>) {
-        assert!(file_id.is_some());
+    fn flycheck(
+        &self,
+        db: &Arc<RoverDb>,
+        file_id: Option<FileId>,
+        _options: &ExternalLinterOptions,
+        _cancel: &CancellationToken,
+    ) -> Option<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>> {
+        let file_id = file_id.expect("the flycheck of a document");
         self.flychecks.fetch_add(1, Ordering::SeqCst);
+        let uri = convert::file_url(db, file_id).unwrap();
+        let diagnostic = lsp::Diagnostic {
+            range: lsp::Range::default(),
+            severity: Some(lsp::DiagnosticSeverity::WARNING),
+            source: Some("rustc".to_owned()),
+            message: "unused variable".to_owned(),
+            ..lsp::Diagnostic::default()
+        };
+        Some(FxHashMap::from_iter([(uri, vec![diagnostic])]))
     }
 
     fn join_lines(
@@ -583,6 +600,16 @@ impl TestClient {
         request
     }
 
+    /// The next `rover/linterStatus` with `inProgress` as given.
+    fn linter_status(&mut self, in_progress: bool) -> Value {
+        loop {
+            let params = self.notification("rover/linterStatus");
+            if params["inProgress"] == in_progress {
+                return params;
+            }
+        }
+    }
+
     /// The diagnostics published for `uri` at `version`, skipping earlier publications.
     fn diagnostics(&mut self, uri: &str, version: i32) -> Value {
         loop {
@@ -676,7 +703,11 @@ fn initialize_advertises_capabilities() {
         capabilities["documentOnTypeFormattingProvider"]["firstTriggerCharacter"],
         "\n"
     );
-    assert_eq!(capabilities["experimental"]["rover"]["protocolVersion"], 1);
+    assert_eq!(
+        capabilities["experimental"]["rover"],
+        json!({ "protocolVersion": 1, "customNotifications": true, "interactiveRefactorings": true })
+    );
+    assert_eq!(capabilities["linkedEditingRangeProvider"], true);
     for provider in [
         "hoverProvider",
         "definitionProvider",
@@ -940,10 +971,20 @@ fn rust_analyzer_extensions() {
         "rust-analyzer/runFlycheck",
         json!({ "textDocument": { "uri": MAIN_RS } }),
     );
+    client.linter_status(true);
+    client.linter_status(false);
+    assert_eq!(hooks.flychecks.load(Ordering::SeqCst), 1);
+    let diagnostics = loop {
+        let diagnostics = client.diagnostics(MAIN_RS, 1);
+        if diagnostics != json!([]) {
+            break diagnostics;
+        }
+    };
+    assert_eq!(diagnostics[0]["message"], "unused variable");
+    assert_eq!(diagnostics[0]["source"], "rustc");
     client.notify("rust-analyzer/cancelFlycheck", Value::Null);
     client.notify("rust-analyzer/clearFlycheck", Value::Null);
-    client.text(MAIN_RS);
-    assert_eq!(hooks.flychecks.load(Ordering::SeqCst), 1);
+    assert_eq!(client.diagnostics(MAIN_RS, 1), json!([]));
     assert!(client.shutdown());
 }
 
@@ -1109,7 +1150,7 @@ fn requests_without_an_engine_get_empty_answers() {
         "rover/refactoring/apply",
         json!({
             "sessionId": "1",
-            "input": { "name": "foo" }
+            "input": { "kind": "extractStructFields", "name": "foo" }
         }),
     );
     assert_eq!(applied["status"], "error");
@@ -1169,8 +1210,8 @@ fn requests_without_an_engine_get_empty_answers() {
 #[test]
 fn custom_protocol_types_match_the_wire_format() {
     use crate::protocol::{
-        Health, MacroExpansion, MacroKind, RefactoringPrepareData, RefactoringPrepareResult,
-        ServerStatusParams,
+        ExtractStructFieldsData, Health, MacroExpansion, MacroKind, RefactoringPrepareData,
+        RefactoringPrepareResult, ServerStatusParams,
     };
 
     assert_eq!(
@@ -1208,14 +1249,15 @@ fn custom_protocol_types_match_the_wire_format() {
     let parsed: RefactoringPrepareResult = serde_json::from_value(prepared.clone()).unwrap();
     assert_eq!(
         parsed,
-        RefactoringPrepareResult::Prepared {
+        RefactoringPrepareResult::Ready {
             session_id: "7".into(),
-            data: RefactoringPrepareData::ExtractStructFields {
+            data: RefactoringPrepareData::ExtractStructFields(ExtractStructFieldsData {
                 suggested_name: "Fields".into(),
-            },
+            }),
         }
     );
     assert_eq!(serde_json::to_value(parsed).unwrap(), prepared);
 }
 
 mod engine;
+mod protocol;

@@ -6,11 +6,12 @@ use indexmap::IndexMap;
 use lsp_types::notification::Notification;
 use lsp_types::request::Request;
 use lsp_types::{
-    Location, LocationLink, Position, Range, TextDocumentIdentifier, TextDocumentPositionParams,
+    CompletionList, LocationLink, Position, Range, TextDocumentIdentifier, TextDocumentPositionParams,
     Url,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+
+use crate::config::LinterTool;
 
 // Extensions shared with rust-analyzer
 
@@ -337,7 +338,311 @@ pub struct SurroundWithApplyParams {
     pub surrounder_id: String,
 }
 
+pub enum ExpressionType {}
+
+impl Request for ExpressionType {
+    type Params = ExpressionTypeParams;
+    type Result = ExpressionTypeResult;
+    const METHOD: &'static str = "rover/expressionType";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpressionTypeParams {
+    pub text_document: TextDocumentIdentifier,
+    pub position: Position,
+    #[serde(default)]
+    pub selection: Option<Range>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpressionTypeResult {
+    /// The expressions around the position, the innermost first, or the selected one.
+    pub expressions: Vec<ExpressionTypeInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpressionTypeInfo {
+    pub range: Range,
+    pub text: String,
+    pub ty: String,
+    /// The type after the coercions applied at the expression, if it differs.
+    pub coerced_ty: Option<String>,
+    /// The type after auto-dereferencing, if it differs.
+    pub deref_ty: Option<String>,
+}
+
+pub enum SmartEnter {}
+
+impl Request for SmartEnter {
+    type Params = SmartEnterParams;
+    type Result = SmartEnterResult;
+    const METHOD: &'static str = "rover/smartEnter";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmartEnterParams {
+    pub text_document: TextDocumentIdentifier,
+    pub position: Position,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmartEnterResult {
+    pub applied: bool,
+    /// The caret once the edit is applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<Position>,
+}
+
+pub enum PasteTransform {}
+
+impl Request for PasteTransform {
+    type Params = PasteTransformParams;
+    type Result = PasteTransformResult;
+    const METHOD: &'static str = "rover/pasteTransform";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasteTransformParams {
+    pub text_document: TextDocumentIdentifier,
+    /// The range the text is pasted over.
+    pub range: Range,
+    pub pasted_text: String,
+    pub mode: PasteMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PasteMode {
+    Auto,
+    JsonToStruct,
+    AutoImport,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PasteKind {
+    JsonToStruct,
+    AutoImport,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasteTransformResult {
+    pub applied: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<PasteKind>,
+}
+
+pub enum ShareInPlayground {}
+
+impl Request for ShareInPlayground {
+    type Params = ShareInPlaygroundParams;
+    type Result = ShareInPlaygroundResult;
+    const METHOD: &'static str = "rover/shareInPlayground";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareInPlaygroundParams {
+    pub text_document: TextDocumentIdentifier,
+    #[serde(default)]
+    pub selection: Option<Range>,
+    /// Uploads the code instead of previewing it.
+    pub execute: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ShareInPlaygroundResult {
+    #[serde(rename_all = "camelCase")]
+    Preview {
+        code_preview: String,
+        has_selection: bool,
+        channel: String,
+        edition: String,
+    },
+    Shared { url: String },
+}
+
+// Files, crates and projects
+
+pub enum CreateFile {}
+
+impl Request for CreateFile {
+    type Params = CreateFileParams;
+    type Result = CreateFileResult;
+    const METHOD: &'static str = "rover/createFile";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateFileParams {
+    pub directory_uri: Url,
+    pub name: String,
+    pub attach_to_module: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateFileResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_uri: Option<Url>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation_error: Option<String>,
+}
+
+pub enum CreateCrate {}
+
+impl Request for CreateCrate {
+    type Params = CreateCrateParams;
+    type Result = CreateCrateResult;
+    const METHOD: &'static str = "rover/createCrate";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCrateParams {
+    pub parent_directory_uri: Url,
+    pub crate_name: String,
+    pub binary: bool,
+    pub validate_only: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCrateResult {
+    pub valid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_manifest_uri: Option<Url>,
+}
+
+pub enum NewProjectTemplates {}
+
+impl Request for NewProjectTemplates {
+    type Params = EmptyParams;
+    type Result = NewProjectTemplatesResult;
+    const METHOD: &'static str = "rover/newProject/templates";
+}
+
+/// The parameters of requests without any.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmptyParams {}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewProjectTemplatesResult {
+    pub templates: Vec<ProjectTemplate>,
+    pub cargo_generate_installed: bool,
+    pub detected_toolchain: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectTemplate {
+    pub id: String,
+    pub name: String,
+    pub kind: ProjectTemplateKind,
+    pub is_default: bool,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectTemplateKind {
+    /// Created by `cargo init`.
+    Generic,
+    /// Created by `cargo generate` from a repository.
+    Custom,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewProjectParams {
+    pub parent_dir: String,
+    pub project_name: String,
+    pub template_id: String,
+    #[serde(default)]
+    pub custom_url: Option<String>,
+    #[serde(default)]
+    pub toolchain_path: Option<String>,
+}
+
+pub enum NewProjectValidate {}
+
+impl Request for NewProjectValidate {
+    type Params = NewProjectParams;
+    type Result = NewProjectValidateResult;
+    const METHOD: &'static str = "rover/newProject/validate";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewProjectValidateResult {
+    pub valid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub need_install_cargo_generate: bool,
+}
+
+pub enum NewProjectCreate {}
+
+impl Request for NewProjectCreate {
+    type Params = NewProjectParams;
+    type Result = NewProjectCreateResult;
+    const METHOD: &'static str = "rover/newProject/create";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewProjectCreateResult {
+    pub created_path: String,
+}
+
+pub enum InstallCargoGenerate {}
+
+impl Request for InstallCargoGenerate {
+    type Params = InstallCargoGenerateParams;
+    type Result = InstallCargoGenerateResult;
+    const METHOD: &'static str = "rover/newProject/installCargoGenerate";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallCargoGenerateParams {
+    #[serde(default)]
+    pub toolchain_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallCargoGenerateResult {
+    pub success: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stderr: Option<String>,
+}
+
 // Interactive refactorings
+
+pub use rover_ide::framework::refactoring::{
+    ChangeSignatureData, ChangeSignatureInput, ChangeSignatureParameter, ChooserCandidate,
+    ExpressionChooserData, ExpressionChooserInput, ExpressionChooserStep, ExtractFunctionData,
+    ExtractFunctionInput, ExtractFunctionParameter, ExtractStructFieldsData,
+    ExtractStructFieldsInput, ExtractTraitData, ExtractTraitInput, ExtractTraitMember,
+    FunctionVisibility, InlineData, InlineInput, InlineMode, InlineSymbolKind, LspLocation,
+    LspPosition, LspRange, MemberChooserData, MemberChooserInput, MemberChooserItem,
+    MoveFileEntry, MoveFilesData, MoveFilesInput, MoveItemNode, MoveItemsData, MoveItemsInput,
+    RefactoringApplyParams, RefactoringApplyResult, RefactoringApplyStatus, RefactoringKind,
+    RefactoringPrepareData, RefactoringPrepareResult, RefactoringUserInput,
+    RefactoringValidateParams, RefactoringValidateResult,
+};
 
 pub enum RefactoringPrepare {}
 
@@ -345,25 +650,6 @@ impl Request for RefactoringPrepare {
     type Params = RefactoringPrepareParams;
     type Result = RefactoringPrepareResult;
     const METHOD: &'static str = "rover/refactoring/prepare";
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RefactoringKind {
-    ChangeSignature,
-    ExtractFunction,
-    Inline,
-    MoveItems,
-    MoveFiles,
-    ExtractTrait,
-    ExtractStructFields,
-    GenerateConstructor,
-    GenerateGetter,
-    GenerateSetter,
-    ImplementMembers,
-    IntroduceVariable,
-    IntroduceConstant,
-    IntroduceParameter,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -376,209 +662,12 @@ pub struct RefactoringPrepareParams {
     pub file_uris: Vec<Url>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum RefactoringPrepareResult {
-    #[serde(rename_all = "camelCase")]
-    Prepared {
-        session_id: String,
-        data: RefactoringPrepareData,
-    },
-    NotApplicable {
-        error: String,
-    },
-}
-
-/// What the client shows to collect the input of a refactoring.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum RefactoringPrepareData {
-    #[serde(rename_all = "camelCase")]
-    ChangeSignature {
-        name: String,
-        visibility: String,
-        allows_visibility_change: bool,
-        visibility_hints: Vec<String>,
-        return_type: String,
-        is_async: bool,
-        is_unsafe: bool,
-        parameters: Vec<SignatureParameter>,
-        signature_preview: String,
-    },
-    #[serde(rename_all = "camelCase")]
-    ExtractFunction {
-        suggested_name: String,
-        visibility: ExtractedVisibility,
-        parameters: Vec<ExtractedParameter>,
-        signature_preview: String,
-    },
-    #[serde(rename_all = "camelCase")]
-    Inline {
-        symbol_kind: InlineSymbolKind,
-        name: String,
-        occurrences_count: u32,
-        is_writable: bool,
-        invoked_on_reference: bool,
-        allow_inline_this_only: bool,
-        allow_keep_declaration: bool,
-    },
-    #[serde(rename_all = "camelCase")]
-    MoveItems {
-        source_file_path: String,
-        suggested_target_path: String,
-        nodes: Vec<MoveItemNode>,
-    },
-    #[serde(rename_all = "camelCase")]
-    MoveFiles {
-        files: Vec<MovedFile>,
-        initial_target_dir: String,
-        has_owning_module: bool,
-    },
-    #[serde(rename_all = "camelCase")]
-    ExtractTrait {
-        suggested_name: String,
-        members: Vec<ExtractTraitMember>,
-    },
-    #[serde(rename_all = "camelCase")]
-    ExtractStructFields { suggested_name: String },
-    #[serde(rename_all = "camelCase")]
-    MemberChooser {
-        title: String,
-        parent_name: String,
-        parent_icon_kind: String,
-        allow_empty_selection: bool,
-        members: Vec<ChooserMember>,
-    },
-    #[serde(rename_all = "camelCase")]
-    ExpressionChooser {
-        step: ExpressionChooserStep,
-        title: String,
-        candidates: Vec<ExpressionCandidate>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SignatureParameter {
-    /// The index of the parameter in the original signature, `None` for new parameters.
-    pub old_index: Option<u32>,
-    pub pattern: String,
-    pub ty: String,
-    pub default_value: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ExtractedVisibility {
-    Private,
-    Public,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExtractedParameter {
-    pub id: String,
-    pub name: String,
-    pub ty: String,
-    pub selected: bool,
-    pub is_mutable: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum InlineSymbolKind {
-    Function,
-    Method,
-    TypeAlias,
-    Variable,
-    Constant,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveItemNode {
-    pub id: String,
-    pub label: String,
-    pub kind: String,
-    pub icon_kind: String,
-    pub is_helper_group: bool,
-    pub selected: bool,
-    #[serde(default)]
-    pub children: Vec<MoveItemNode>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MovedFile {
-    pub uri: Url,
-    pub name: String,
-    pub is_directory: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExtractTraitMember {
-    pub id: String,
-    pub label: String,
-    pub icon_kind: String,
-    pub selected: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChooserMember {
-    pub id: String,
-    pub label: String,
-    pub icon_kind: String,
-    pub selected_by_default: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ExpressionChooserStep {
-    TargetExpression,
-    Occurrences,
-    Scope,
-    EnclosingFunction,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExpressionCandidate {
-    pub id: String,
-    pub label: String,
-    pub highlight_range: Range,
-}
-
-/// The values the user entered for a prepared refactoring, keyed by the field names of its
-/// [`RefactoringPrepareData`]; the session validates them against the kind it was prepared for.
-pub type RefactoringUserInput = Map<String, Value>;
-
 pub enum RefactoringValidate {}
 
 impl Request for RefactoringValidate {
     type Params = RefactoringValidateParams;
     type Result = RefactoringValidateResult;
     const METHOD: &'static str = "rover/refactoring/validate";
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RefactoringValidateParams {
-    pub session_id: String,
-    pub input: RefactoringUserInput,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RefactoringValidateResult {
-    pub valid: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signature_preview: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub warning: Option<String>,
 }
 
 pub enum RefactoringApply {}
@@ -589,48 +678,36 @@ impl Request for RefactoringApply {
     const METHOD: &'static str = "rover/refactoring/apply";
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RefactoringApplyParams {
-    pub session_id: String,
-    pub input: RefactoringUserInput,
-    #[serde(default)]
-    pub force_ignore_conflicts: bool,
+pub enum SuggestedRefactoringApply {}
+
+impl Request for SuggestedRefactoringApply {
+    type Params = SuggestedRefactoringApplyParams;
+    type Result = SuggestedRefactoringApplyResult;
+    const METHOD: &'static str = "rover/suggestedRefactoring/apply";
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RefactoringApplyResult {
-    pub status: RefactoringStatus,
-    pub next_step: Option<RefactoringPrepareData>,
+pub struct SuggestedRefactoringApplyParams {
+    pub id: String,
     #[serde(default)]
-    pub conflicts: Vec<String>,
-    pub next_selection: Option<Location>,
-    #[serde(default)]
-    pub linked_edit_ranges: Vec<Range>,
+    pub new_parameter_values: Vec<NewParameterValue>,
+}
+
+/// The expression passed at call sites for a parameter added by the user.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewParameterValue {
+    pub param_name: String,
+    pub expression: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedRefactoringApplyResult {
+    pub applied: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-}
-
-impl RefactoringApplyResult {
-    pub fn error(message: impl Into<String>) -> RefactoringApplyResult {
-        RefactoringApplyResult {
-            status: RefactoringStatus::Error,
-            next_step: None,
-            conflicts: Vec::new(),
-            next_selection: None,
-            linked_edit_ranges: Vec::new(),
-            error: Some(message.into()),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RefactoringStatus {
-    Applied,
-    NeedsStep,
-    Conflicts,
-    Error,
 }
 
 // Cargo
@@ -744,6 +821,169 @@ pub struct CargoRefreshResult {
     pub started: bool,
 }
 
+pub enum CargoAttach {}
+
+impl Request for CargoAttach {
+    type Params = ManifestParams;
+    type Result = CargoAttachResult;
+    const METHOD: &'static str = "rover/cargo/attach";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestParams {
+    pub manifest_path: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoAttachResult {
+    pub attached: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+pub enum CargoDetach {}
+
+impl Request for CargoDetach {
+    type Params = ManifestParams;
+    type Result = CargoDetachResult;
+    const METHOD: &'static str = "rover/cargo/detach";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoDetachResult {
+    pub detached: bool,
+}
+
+pub enum CargoModifyFeatures {}
+
+impl Request for CargoModifyFeatures {
+    type Params = CargoModifyFeaturesParams;
+    type Result = CargoModifyFeaturesResult;
+    const METHOD: &'static str = "rover/cargo/modifyFeatures";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoModifyFeaturesParams {
+    pub manifest_path: String,
+    pub package_id: String,
+    /// The features to change; all features of the package if empty.
+    pub features: Vec<String>,
+    pub state: FeatureState,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoModifyFeaturesResult {
+    pub applied: bool,
+}
+
+pub enum CargoRunTarget {}
+
+impl Request for CargoRunTarget {
+    type Params = CargoRunTargetParams;
+    type Result = Option<Runnable>;
+    const METHOD: &'static str = "rover/cargo/runTarget";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoRunTargetParams {
+    pub manifest_path: String,
+    pub package_name: String,
+    pub target_name: String,
+    pub target_kind: CargoTargetKind,
+}
+
+/// The arguments of `rover.toggleCargoFeature`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToggleCargoFeatureArgs {
+    pub manifest_path: String,
+    pub package_id: String,
+    pub feature: String,
+}
+
+/// The arguments of `rover.configureCargoFeatures`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigureCargoFeaturesArgs {
+    pub manifest_path: String,
+    pub package_id: String,
+}
+
+// External linter and toolchain
+
+pub enum LinterStatusRequest {}
+
+impl Request for LinterStatusRequest {
+    type Params = EmptyParams;
+    type Result = LinterStatus;
+    const METHOD: &'static str = "rover/linter/status";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinterStatus {
+    pub tool: LinterTool,
+    pub run_on_the_fly: bool,
+    pub in_progress: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_duration_ms: Option<u64>,
+}
+
+pub enum LinterConfigure {}
+
+impl Request for LinterConfigure {
+    type Params = LinterConfigureParams;
+    type Result = LinterConfigureResult;
+    const METHOD: &'static str = "rover/linter/configure";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinterConfigureParams {
+    #[serde(default)]
+    pub tool: Option<LinterTool>,
+    #[serde(default)]
+    pub run_on_the_fly: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinterConfigureResult {
+    pub tool: LinterTool,
+    pub run_on_the_fly: bool,
+}
+
+pub enum ToolchainConfigure {}
+
+impl Request for ToolchainConfigure {
+    type Params = ToolchainConfigureParams;
+    type Result = ToolchainConfigureResult;
+    const METHOD: &'static str = "rover/toolchain/configure";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainConfigureParams {
+    #[serde(default)]
+    pub toolchain_path: Option<String>,
+    #[serde(default)]
+    pub explicit_path_to_stdlib: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainConfigureResult {
+    pub valid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
 // Structural search and replace
 
 pub enum SsrPredefined {}
@@ -838,3 +1078,283 @@ pub struct SsrReplaceResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parse_error: Option<String>,
 }
+
+// Evcxr console
+
+pub enum ConsoleStart {}
+
+impl Request for ConsoleStart {
+    type Params = ConsoleStartParams;
+    type Result = ConsoleStartResult;
+    const METHOD: &'static str = "rover/console/start";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleStartParams {
+    #[serde(default)]
+    pub manifest_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleStartResult {
+    pub session_id: String,
+    pub evcxr_installed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleSessionParams {
+    pub session_id: String,
+}
+
+pub enum ConsoleEval {}
+
+impl Request for ConsoleEval {
+    type Params = ConsoleEvalParams;
+    type Result = ConsoleEvalResult;
+    const METHOD: &'static str = "rover/console/eval";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleEvalParams {
+    pub session_id: String,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleEvalResult {
+    pub accepted: bool,
+}
+
+pub enum ConsoleStop {}
+
+impl Request for ConsoleStop {
+    type Params = ConsoleSessionParams;
+    type Result = ConsoleStopResult;
+    const METHOD: &'static str = "rover/console/stop";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleStopResult {
+    pub stopped: bool,
+}
+
+pub enum ConsoleRestart {}
+
+impl Request for ConsoleRestart {
+    type Params = ConsoleSessionParams;
+    type Result = ConsoleRestartResult;
+    const METHOD: &'static str = "rover/console/restart";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleRestartResult {
+    pub session_id: String,
+}
+
+pub enum ConsoleVariables {}
+
+impl Request for ConsoleVariables {
+    type Params = ConsoleSessionParams;
+    type Result = ConsoleVariablesResult;
+    const METHOD: &'static str = "rover/console/variables";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleVariablesResult {
+    pub items: Vec<ConsoleVariable>,
+}
+
+/// A declaration of the commands run in a console: a variable, function, type, ...
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleVariable {
+    pub name: String,
+    pub kind: String,
+    pub detail: String,
+    pub type_text: String,
+    #[serde(default)]
+    pub children: Vec<ConsoleVariable>,
+}
+
+pub enum ConsoleComplete {}
+
+impl Request for ConsoleComplete {
+    type Params = ConsoleCompleteParams;
+    type Result = CompletionList;
+    const METHOD: &'static str = "rover/console/complete";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleCompleteParams {
+    pub session_id: String,
+    pub code: String,
+    pub position: Position,
+}
+
+// Server to client notifications
+
+pub enum CargoProjectsChanged {}
+
+impl Notification for CargoProjectsChanged {
+    type Params = CargoProjectsChangedParams;
+    const METHOD: &'static str = "rover/cargoProjectsChanged";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CargoProjectsChangedParams {
+    pub project_count: u32,
+}
+
+pub enum BannerState {}
+
+impl Notification for BannerState {
+    type Params = BannerStateParams;
+    const METHOD: &'static str = "rover/bannerState";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BannerStateParams {
+    pub banners: Vec<Banner>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Banner {
+    pub kind: BannerKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uri: Option<Url>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BannerKind {
+    NoCargoProjects,
+    FileNotInCargoProject,
+    NoRustToolchain,
+    NoAttachedStdlib,
+}
+
+impl BannerKind {
+    pub fn message(self) -> &'static str {
+        match self {
+            BannerKind::NoCargoProjects => "No Cargo projects found.",
+            BannerKind::FileNotInCargoProject => {
+                "This file does not belong to any Cargo project."
+            }
+            BannerKind::NoRustToolchain => "No Rust toolchain configured.",
+            BannerKind::NoAttachedStdlib => "Cannot attach standard library sources.",
+        }
+    }
+}
+
+pub enum LinterStatusNotification {}
+
+impl Notification for LinterStatusNotification {
+    type Params = LinterStatusParams;
+    const METHOD: &'static str = "rover/linterStatus";
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinterStatusParams {
+    #[serde(flatten)]
+    pub status: LinterStatus,
+    /// All of the last five runs were slower than `externalLinter.maxDurationMs`.
+    pub slow_run_warning: bool,
+}
+
+pub enum SuggestedRefactoringNotification {}
+
+impl Notification for SuggestedRefactoringNotification {
+    type Params = SuggestedRefactoringParams;
+    const METHOD: &'static str = "rover/suggestedRefactoring";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SuggestedRefactoringParams {
+    #[serde(rename_all = "camelCase")]
+    Suggested {
+        uri: Url,
+        range: Range,
+        id: String,
+        kind: SuggestedRefactoringKind,
+        label: String,
+        old_signature: String,
+        new_signature: String,
+        new_parameters: Vec<SuggestedParameter>,
+    },
+    Cleared { uri: Url, cleared: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SuggestedRefactoringKind {
+    Rename,
+    ChangeSignature,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedParameter {
+    pub name: String,
+    pub ty: String,
+}
+
+pub enum ConsoleOutput {}
+
+impl Notification for ConsoleOutput {
+    type Params = ConsoleOutputParams;
+    const METHOD: &'static str = "rover/consoleOutput";
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleOutputParams {
+    pub session_id: String,
+    pub stream: ConsoleStream,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_finished: Option<ExecutionFinished>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConsoleStream {
+    Stdout,
+    Stderr,
+    System,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExecutionFinished {
+    pub success: bool,
+}
+
+// Commands
+
+/// Toggles a feature of a workspace package, run by the server.
+pub const TOGGLE_CARGO_FEATURE_COMMAND: &str = "rover.toggleCargoFeature";
+/// Reloads the Cargo projects, run by the server.
+pub const REFRESH_CARGO_COMMAND: &str = "rover.refreshCargo";
+/// Offers to enable or disable all features of a package, run by the client.
+pub const CONFIGURE_CARGO_FEATURES_COMMAND: &str = "rover.configureCargoFeatures";
+/// Opens a URL, run by the client.
+pub const OPEN_EXTERNAL_DOC_COMMAND: &str = "rover.openExternalDoc";
+/// Opens the dialog of an interactive refactoring, run by the client.
+pub const TRIGGER_REFACTORING_COMMAND: &str = "rover.triggerRefactoring";

@@ -5,12 +5,19 @@
 //! [`EngineHooks`]; every hook defaults to an empty answer, so a server without an engine still
 //! answers every request gracefully.
 
+pub mod cargo;
+pub mod console;
+pub mod creation;
+pub mod refactoring;
+pub mod ssr;
+
 use std::fmt;
 use std::sync::Arc;
 
 use anyhow::anyhow;
 use lsp_types as lsp;
 use lsp_types::request as req;
+use rover_base::cancel::CancellationToken;
 use rover_base::ids::FileId;
 use rover_base::text::{LineIndex, TextRange, TextSize};
 use rover_base::vfs::VfsPath;
@@ -21,25 +28,31 @@ use rover_ide::framework::{
     InlayHint, NavigationTarget, ParameterInfo, StructureViewElement, UsageInfo,
 };
 use rover_syntax::text_edit::TextEdit;
+use rustc_hash::FxHashMap;
 use serde_json::Value;
 
+use crate::config::ExternalLinterOptions;
 use crate::convert;
+use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
 use crate::protocol::{
-    self, CargoRefresh, CargoRefreshParams, CargoRefreshResult, CargoWorkspace,
-    CargoWorkspaceParams, CargoWorkspaceResult, EditActionResult, ExpandMacro, ExpandMacroParams,
-    ExpandedMacro, ExternalDocs, ExternalDocsUrls, GotoSuper, GotoSuperResult, JoinLines,
-    JoinLinesParams, MacroExpansion, MoveDirection, MoveStatement, MoveStatementParams,
-    ParentModule, RefactoringApply, RefactoringApplyParams, RefactoringApplyResult,
-    RefactoringKind, RefactoringPrepare, RefactoringPrepareParams, RefactoringPrepareResult,
-    RefactoringStatus, RefactoringUserInput, RefactoringValidate, RefactoringValidateParams,
-    RefactoringValidateResult, RoverExpandMacro, RoverExpandMacroParams, Runnable, Runnables,
-    RunnablesParams, SsrMatch, SsrPredefined, SsrPredefinedParams, SsrPredefinedResult, SsrReplace,
-    SsrReplaceParams, SsrReplaceResult, SsrSearch, SsrSearchParams, SsrSearchResult, SsrTemplate,
-    SurroundWithApply, SurroundWithApplyParams, SurroundWithList, SurroundWithListParams,
-    SurroundWithListResult, Surrounder,
+    self, Banner, CONFIGURE_CARGO_FEATURES_COMMAND, CargoRunTargetParams, CargoWorkspaceResult,
+    ConfigureCargoFeaturesArgs, ConsoleVariable, CreateCrateResult, EditActionResult,
+    ExpandMacro, ExpandMacroParams, ExpandedMacro, ExpressionType, ExpressionTypeInfo,
+    ExpressionTypeParams, ExpressionTypeResult, ExternalDocs, ExternalDocsUrls, FeatureState,
+    GotoSuper, GotoSuperResult, InstallCargoGenerateResult, JoinLines, JoinLinesParams,
+    MacroExpansion, MoveDirection, MoveStatement, MoveStatementParams, NewParameterValue,
+    NewProjectParams, NewProjectTemplatesResult, NewProjectValidateResult,
+    OPEN_EXTERNAL_DOC_COMMAND, ParentModule, PasteKind, PasteMode, PasteTransform,
+    PasteTransformParams, PasteTransformResult, RefactoringKind, RefactoringPrepareData,
+    RefactoringUserInput, RoverExpandMacro, RoverExpandMacroParams, Runnable, Runnables,
+    RunnablesParams, ShareInPlayground, ShareInPlaygroundParams, ShareInPlaygroundResult,
+    SmartEnter, SmartEnterParams, SmartEnterResult, SsrTemplate, SurroundWithApply,
+    SurroundWithApplyParams, SurroundWithList, SurroundWithListParams, SurroundWithListResult,
+    Surrounder, TOGGLE_CARGO_FEATURE_COMMAND, ToggleCargoFeatureArgs,
 };
 use crate::sandbox::Sandbox;
 use crate::server::{ClientConfig, Notifier, RequestDispatcher};
+use crate::state::{SharedState, SuggestedRefactoring};
 use crate::transport::error_code;
 
 /// Hover information of an element.
@@ -66,12 +79,82 @@ pub struct SourceChange {
     pub selection: Option<FileRange>,
 }
 
-/// The outcome of applying a refactoring session.
+/// A run of an interactive refactoring, replaying the answers the user gave so far.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RefactoringRun<'a> {
+    pub kind: RefactoringKind,
+    pub selection: FileRange,
+    /// The files of `moveFiles`.
+    pub files: &'a [FileId],
+    /// The answers to the steps of the refactoring, in order.
+    pub answers: &'a [RefactoringUserInput],
+    /// Applies the refactoring despite conflicts instead of reporting them.
+    pub ignore_conflicts: bool,
+}
+
+/// How far a [`RefactoringRun`] got.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RefactoringOutcome {
-    pub result: RefactoringApplyResult,
-    /// Applied by the editor before the result is reported.
-    pub edit: Option<WorkspaceEdit>,
+pub enum RefactoringRunOutcome {
+    /// The refactoring is not available for the selection.
+    NotApplicable(String),
+    /// The refactoring asks the user for the next step.
+    NeedsInput(RefactoringPrepareData),
+    /// The refactoring would cause these problems.
+    Conflicts(Vec<String>),
+    /// The refactoring refused the input of the user.
+    Failed(String),
+    Done(RefactoringChange),
+}
+
+/// The changes of a completed refactoring.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RefactoringChange {
+    pub edit: WorkspaceEdit,
+    /// Where the selection ends up, in the edited text.
+    pub selection: Option<FileRange>,
+    /// The ranges the user edits together afterwards, in the edited text.
+    pub linked_ranges: Vec<FileRange>,
+}
+
+/// The type of an expression, `rover/expressionType`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpressionTypeEntry {
+    pub range: TextRange,
+    pub ty: String,
+    pub coerced_ty: Option<String>,
+    pub deref_ty: Option<String>,
+}
+
+/// The code `rover/shareInPlayground` shares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaygroundCode {
+    pub text: String,
+    pub has_selection: bool,
+    pub channel: String,
+    pub edition: String,
+}
+
+/// A code lens of a Cargo manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CargoLens {
+    pub range: TextRange,
+    pub manifest_path: String,
+    pub package_id: String,
+    pub kind: CargoLensKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CargoLensKind {
+    /// A feature, toggled by clicking it in workspace packages.
+    Feature {
+        name: String,
+        enabled: bool,
+        toggleable: bool,
+    },
+    /// The `[features]` table of a workspace package.
+    ConfigureFeatures,
+    /// The documentation of a dependency.
+    Docs { url: String },
 }
 
 /// A match of a structural search.
@@ -246,6 +329,11 @@ pub trait EngineHooks: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The occurrences of the local binding at `position`, renamed together as it is edited.
+    fn linked_editing_ranges(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Vec<TextRange> {
+        Vec::new()
+    }
+
     /// The ranges extend selection goes through from `position`, the innermost first.
     fn selection_ranges(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Vec<TextRange> {
         Vec::new()
@@ -290,13 +378,18 @@ pub trait EngineHooks: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// A `workspace/executeCommand` other than the commands of the server.
     fn execute_command(
         &self,
-        db: &DbSnapshot<'_>,
+        db: &Arc<RoverDb>,
         command: &str,
         arguments: &[Value],
     ) -> anyhow::Result<Option<Value>> {
-        Ok(None)
+        Err(LspError {
+            code: error_code::INVALID_PARAMS,
+            message: format!("unknown command `{command}`"),
+        }
+        .into())
     }
 
     fn expand_macro(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Option<ExpandedMacro> {
@@ -325,11 +418,21 @@ pub trait EngineHooks: Send + Sync + 'static {
         Vec::new()
     }
 
-    fn run_flycheck(&self, db: &Arc<RoverDb>, file_id: Option<FileId>) {}
+    /// Runs the external linter on the Cargo project of `file_id`, or on all of them, on a
+    /// thread of its own; returns its diagnostics by document, `None` if it was cancelled
+    /// through `cancel` or failed.
+    fn flycheck(
+        &self,
+        db: &Arc<RoverDb>,
+        file_id: Option<FileId>,
+        options: &ExternalLinterOptions,
+        cancel: &CancellationToken,
+    ) -> Option<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>> {
+        Some(FxHashMap::default())
+    }
 
-    fn cancel_flycheck(&self, db: &Arc<RoverDb>) {}
-
-    fn clear_flycheck(&self, db: &Arc<RoverDb>) {}
+    /// The external linter settings changed.
+    fn configure_linter(&self, db: &Arc<RoverDb>, options: &ExternalLinterOptions) {}
 
     fn did_save(&self, db: &Arc<RoverDb>, file_id: FileId) {}
 
@@ -378,44 +481,200 @@ pub trait EngineHooks: Send + Sync + 'static {
         None
     }
 
-    fn prepare_refactoring(
-        &self,
-        db: &DbSnapshot<'_>,
-        kind: RefactoringKind,
-        selection: FileRange,
-        files: &[FileId],
-    ) -> RefactoringPrepareResult {
-        RefactoringPrepareResult::NotApplicable {
-            error: "The refactoring is not available here".to_owned(),
-        }
+    /// Runs an interactive refactoring in the sandbox up to the first step the user did not
+    /// answer yet.
+    fn run_refactoring(&self, sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
+        RefactoringRunOutcome::NotApplicable("The refactoring is not available here".to_owned())
     }
 
-    fn validate_refactoring(
+    /// A refactoring to suggest for the last edit of `file_id`, whose text was `old_text`.
+    fn suggested_refactoring(
         &self,
         db: &DbSnapshot<'_>,
-        session_id: &str,
-        input: &RefactoringUserInput,
-    ) -> RefactoringValidateResult {
-        RefactoringValidateResult {
+        file_id: FileId,
+        old_text: &str,
+    ) -> Option<SuggestedRefactoring> {
+        None
+    }
+
+    fn apply_suggested_refactoring(
+        &self,
+        sandbox: &Sandbox,
+        refactoring: &SuggestedRefactoring,
+        new_parameter_values: &[NewParameterValue],
+    ) -> Result<WorkspaceEdit, String> {
+        Err("The refactoring is not available anymore".to_owned())
+    }
+
+    /// The types of the expressions at `offset`, the innermost first, or of the expression
+    /// exactly covering `selection`.
+    fn expression_types(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+        selection: Option<TextRange>,
+    ) -> Vec<ExpressionTypeEntry> {
+        Vec::new()
+    }
+
+    /// Completes the statement at `position`; the selection of the change is the caret.
+    fn smart_enter(&self, sandbox: &Sandbox, position: FilePosition) -> Option<SourceChange> {
+        None
+    }
+
+    /// Transforms text pasted over `range`: JSON into Rust structs, or adds the imports of the
+    /// pasted code.
+    fn paste_transform(
+        &self,
+        sandbox: &Sandbox,
+        range: FileRange,
+        pasted_text: &str,
+        mode: PasteMode,
+    ) -> Option<(SourceChange, PasteKind)> {
+        None
+    }
+
+    /// The code to share: the selection, or the whole file if it is empty.
+    fn playground_code(&self, db: &DbSnapshot<'_>, selection: FileRange) -> Option<PlaygroundCode> {
+        None
+    }
+
+    /// Uploads the code of `selection` to the playground, returning its URL.
+    fn share_in_playground(&self, db: &Arc<RoverDb>, selection: FileRange) -> Result<String, String> {
+        Err("Sharing code is not supported".to_owned())
+    }
+
+    /// The declaration of the module `name`, a new file of `directory`, in the module owning
+    /// the directory.
+    fn attach_module(
+        &self,
+        sandbox: &Sandbox,
+        directory: &VfsPath,
+        name: &str,
+    ) -> Result<WorkspaceEdit, String> {
+        Err("Cannot find the module owning the directory".to_owned())
+    }
+
+    /// Creates a Cargo package in `parent` with `cargo init` and attaches it.
+    fn create_crate(
+        &self,
+        db: &Arc<RoverDb>,
+        parent: &VfsPath,
+        name: &str,
+        binary: bool,
+    ) -> CreateCrateResult {
+        CreateCrateResult {
             valid: false,
-            error: Some(format!("Unknown refactoring session `{session_id}`")),
-            ..RefactoringValidateResult::default()
+            error: Some("Creating crates is not supported".to_owned()),
+            created_manifest_uri: None,
         }
     }
 
-    fn apply_refactoring(
-        &self,
-        db: &DbSnapshot<'_>,
-        session_id: &str,
-        input: &RefactoringUserInput,
-        force_ignore_conflicts: bool,
-    ) -> RefactoringOutcome {
-        RefactoringOutcome {
-            result: RefactoringApplyResult::error(format!(
-                "Unknown refactoring session `{session_id}`"
-            )),
-            edit: None,
+    fn new_project_templates(&self, db: &Arc<RoverDb>) -> NewProjectTemplatesResult {
+        creation::default_templates(None, false)
+    }
+
+    fn validate_new_project(&self, params: &NewProjectParams) -> NewProjectValidateResult {
+        creation::validate_project(params, false)
+    }
+
+    /// Creates a project as `params` describe, returning its directory.
+    fn create_new_project(&self, params: &NewProjectParams) -> Result<String, String> {
+        Err("Creating projects is not supported".to_owned())
+    }
+
+    fn install_cargo_generate(&self, toolchain_path: Option<&str>) -> InstallCargoGenerateResult {
+        InstallCargoGenerateResult {
+            success: false,
+            stderr: Some("No Rust toolchain".to_owned()),
         }
+    }
+
+    /// The banners of the workspace and of the open files.
+    fn banners(&self, db: &DbSnapshot<'_>, open_files: &[FileId]) -> Vec<Banner> {
+        Vec::new()
+    }
+
+    /// The feature toggles and documentation links of a Cargo manifest.
+    fn cargo_lenses(&self, db: &DbSnapshot<'_>, file_id: FileId) -> Vec<CargoLens> {
+        Vec::new()
+    }
+
+    fn attach_cargo_project(&self, db: &Arc<RoverDb>, manifest_path: &str) -> Result<(), String> {
+        Err("Cargo projects are not supported".to_owned())
+    }
+
+    fn detach_cargo_project(&self, db: &Arc<RoverDb>, manifest_path: &str) -> bool {
+        false
+    }
+
+    /// Sets the state of `features` of a package, all of its features if empty.
+    fn modify_features(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: &str,
+        package_id: &str,
+        features: &[String],
+        state: FeatureState,
+    ) -> bool {
+        false
+    }
+
+    /// Toggles a feature of a workspace package, `rover.toggleCargoFeature`.
+    fn toggle_cargo_feature(&self, db: &Arc<RoverDb>, args: &ToggleCargoFeatureArgs) -> bool {
+        false
+    }
+
+    fn run_target(&self, db: &DbSnapshot<'_>, params: &CargoRunTargetParams) -> Option<Runnable> {
+        None
+    }
+
+    fn configure_toolchain(
+        &self,
+        db: &Arc<RoverDb>,
+        toolchain_path: Option<&str>,
+        explicit_path_to_stdlib: Option<&str>,
+    ) -> Result<(), String> {
+        Err("Toolchains are not supported".to_owned())
+    }
+
+    /// How to start the console of the Cargo project of `manifest_path`, or of the first one.
+    fn console_launch(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: Option<&str>,
+    ) -> Result<ConsoleLaunch, ConsoleLaunchError> {
+        Err(ConsoleLaunchError::NoCargoProject)
+    }
+
+    fn console_opened(&self, db: &Arc<RoverDb>, session_id: &str) {}
+
+    /// A command of the console finished; `command` is `None` for empty input.
+    fn console_executed(
+        &self,
+        db: &Arc<RoverDb>,
+        session_id: &str,
+        command: Option<&str>,
+        success: bool,
+    ) {
+    }
+
+    fn console_closed(&self, session_id: &str) {}
+
+    /// The declarations of the commands run in the console.
+    fn console_variables(&self, db: &DbSnapshot<'_>, session_id: &str) -> Vec<ConsoleVariable> {
+        Vec::new()
+    }
+
+    /// Completes `code` typed in the console at `offset`, in the context of its commands.
+    fn console_complete(
+        &self,
+        sandbox: &Sandbox,
+        session_id: &str,
+        code: &str,
+        offset: TextSize,
+    ) -> Option<lsp::CompletionList> {
+        None
     }
 
     fn cargo_workspace(&self, db: &DbSnapshot<'_>) -> CargoWorkspaceResult {
@@ -503,6 +762,7 @@ pub struct RequestContext<'a, 'db> {
     pub db: &'a DbSnapshot<'db>,
     pub hooks: &'a dyn EngineHooks,
     pub client: &'a ClientConfig,
+    pub state: &'a SharedState,
 }
 
 impl RequestContext<'_, '_> {
@@ -565,10 +825,11 @@ pub struct ExclusiveContext<'a> {
     pub sandbox: &'a Sandbox,
     pub hooks: &'a dyn EngineHooks,
     pub client: &'a ClientConfig,
+    pub state: &'a SharedState,
 }
 
 impl ExclusiveContext<'_> {
-    fn db(&self) -> &RoverDb {
+    pub fn db(&self) -> &RoverDb {
         self.sandbox.db()
     }
 
@@ -606,7 +867,7 @@ impl ExclusiveContext<'_> {
     }
 
     /// The range `selection` has once `edit` is applied.
-    fn range_after_edit(
+    pub fn range_after_edit(
         &self,
         edit: &WorkspaceEdit,
         selection: FileRange,
@@ -655,6 +916,38 @@ impl ExclusiveContext<'_> {
 pub struct SyncContext<'a> {
     pub db: &'a Arc<RoverDb>,
     pub hooks: &'a dyn EngineHooks,
+    pub state: &'a SharedState,
+}
+
+/// What a handler running on a thread of its own sees: it may block, on processes or on the
+/// network, without holding a snapshot of the database.
+pub struct SlowContext<'a> {
+    pub db: &'a Arc<RoverDb>,
+    pub hooks: &'a dyn EngineHooks,
+    pub client: &'a ClientConfig,
+    pub state: &'a SharedState,
+}
+
+impl SlowContext<'_> {
+    /// Runs `f` with a snapshot of the database, released when it returns.
+    pub fn read<T>(
+        &self,
+        f: impl FnOnce(&RequestContext<'_, '_>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let snapshot = self.db.snapshot();
+        let cx = RequestContext {
+            db: &snapshot,
+            hooks: self.hooks,
+            client: self.client,
+            state: self.state,
+        };
+        snapshot
+            .run(|_| f(&cx))
+            .map_err(|_| anyhow!(LspError {
+                code: error_code::CONTENT_MODIFIED,
+                message: "the document changed".to_owned(),
+            }))?
+    }
 }
 
 pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
@@ -681,38 +974,63 @@ pub(crate) fn dispatch(dispatcher: &mut RequestDispatcher<'_>) {
         .on::<req::Rename>(rename)
         .on::<req::FoldingRangeRequest>(folding_range)
         .on::<req::SelectionRangeRequest>(selection_range)
+        .on::<req::LinkedEditingRange>(linked_editing_range)
         .on::<req::SemanticTokensFullRequest>(semantic_tokens_full)
         .on::<req::SemanticTokensRangeRequest>(semantic_tokens_range)
         .on::<req::InlayHintRequest>(inlay_hint)
         .on::<req::CallHierarchyPrepare>(call_hierarchy_prepare)
         .on::<req::CallHierarchyIncomingCalls>(incoming_calls)
         .on::<req::CallHierarchyOutgoingCalls>(outgoing_calls)
-        .on::<req::ExecuteCommand>(execute_command)
+        .on_sync::<req::ExecuteCommand>(cargo::execute_command)
         .on::<ExpandMacro>(expand_macro)
         .on::<ParentModule>(parent_module)
         .on::<ExternalDocs>(external_docs)
         .on::<Runnables>(runnables)
         .on::<RoverExpandMacro>(rover_expand_macro)
         .on::<GotoSuper>(goto_super)
+        .on::<ExpressionType>(expression_type)
         .on_exclusive_edit::<JoinLines>(join_lines)
         .on_exclusive_edit::<MoveStatement>(move_statement)
+        .on_exclusive_edit::<SmartEnter>(smart_enter)
         .on::<SurroundWithList>(surround_with_list)
         .on_exclusive_edit::<SurroundWithApply>(surround_with_apply)
-        .on::<RefactoringPrepare>(refactoring_prepare)
-        .on::<RefactoringValidate>(refactoring_validate)
-        .on_edit::<RefactoringApply>(refactoring_apply)
-        .on::<CargoWorkspace>(cargo_workspace)
-        .on_sync::<CargoRefresh>(cargo_refresh)
-        .on::<SsrPredefined>(ssr_predefined)
-        .on::<SsrSearch>(ssr_search)
-        .on_edit::<SsrReplace>(ssr_replace)
+        .on_exclusive_edit::<PasteTransform>(paste_transform)
+        .on_slow::<ShareInPlayground>(share_in_playground)
+        .on_exclusive_edit::<protocol::CreateFile>(creation::create_file)
+        .on_sync::<protocol::CreateCrate>(creation::create_crate)
+        .on_sync::<protocol::NewProjectTemplates>(creation::templates)
+        .on_slow::<protocol::NewProjectValidate>(creation::validate)
+        .on_slow::<protocol::NewProjectCreate>(creation::create_project)
+        .on_slow::<protocol::InstallCargoGenerate>(creation::install_cargo_generate)
+        .on_exclusive::<protocol::RefactoringPrepare>(refactoring::prepare)
+        .on_exclusive::<protocol::RefactoringValidate>(refactoring::validate)
+        .on_exclusive_edit::<protocol::RefactoringApply>(refactoring::apply)
+        .on_exclusive_edit::<protocol::SuggestedRefactoringApply>(refactoring::apply_suggested)
+        .on::<protocol::CargoWorkspace>(cargo::workspace)
+        .on_sync::<protocol::CargoRefresh>(cargo::refresh)
+        .on_sync::<protocol::CargoAttach>(cargo::attach)
+        .on_sync::<protocol::CargoDetach>(cargo::detach)
+        .on_sync::<protocol::CargoModifyFeatures>(cargo::modify_features)
+        .on::<protocol::CargoRunTarget>(cargo::run_target)
+        .on_sync::<protocol::LinterStatusRequest>(cargo::linter_status)
+        .on_sync::<protocol::LinterConfigure>(cargo::linter_configure)
+        .on_sync::<protocol::ToolchainConfigure>(cargo::toolchain_configure)
+        .on::<protocol::SsrPredefined>(ssr::predefined)
+        .on::<protocol::SsrSearch>(ssr::search)
+        .on_edit::<protocol::SsrReplace>(ssr::replace)
+        .on_sync::<protocol::ConsoleStart>(console::start)
+        .on_sync::<protocol::ConsoleEval>(console::eval)
+        .on_sync::<protocol::ConsoleStop>(console::stop)
+        .on_sync::<protocol::ConsoleRestart>(console::restart)
+        .on::<protocol::ConsoleVariables>(console::variables)
+        .on_exclusive::<protocol::ConsoleComplete>(console::complete)
         .finish();
 }
 
 /// The client command running a runnable, handled by the editor.
 pub const RUN_SINGLE_COMMAND: &str = "rust-analyzer.runSingle";
 
-type Handled<R> = anyhow::Result<<R as lsp::request::Request>::Result>;
+pub(crate) type Handled<R> = anyhow::Result<<R as lsp::request::Request>::Result>;
 
 fn completion(
     cx: &RequestContext<'_, '_>,
@@ -933,7 +1251,58 @@ fn code_lens(
     for entry in cx.hooks.code_vision(cx.db, file_id) {
         lenses.push(convert::code_lens(cx.db, &line_index, &uri, &entry)?);
     }
+    lenses.extend(
+        cx.hooks
+            .cargo_lenses(cx.db, file_id)
+            .iter()
+            .map(|lens| cargo_lens(&line_index, lens)),
+    );
     Ok(Some(lenses))
+}
+
+/// The code lens of a Cargo manifest, IntelliJ-Rust's `CargoFeatureLineMarkerProvider` and
+/// `CargoCrateDocLineMarkerProvider`.
+fn cargo_lens(line_index: &LineIndex, lens: &CargoLens) -> lsp::CodeLens {
+    let command = match &lens.kind {
+        CargoLensKind::Feature {
+            name,
+            enabled,
+            toggleable,
+        } => {
+            let title = format!("[{}] {name}", if *enabled { "✓" } else { " " });
+            let arguments = toggleable.then(|| {
+                vec![serde_json::json!(ToggleCargoFeatureArgs {
+                    manifest_path: lens.manifest_path.clone(),
+                    package_id: lens.package_id.clone(),
+                    feature: name.clone(),
+                })]
+            });
+            let command = if *toggleable {
+                TOGGLE_CARGO_FEATURE_COMMAND
+            } else {
+                ""
+            };
+            lsp::Command::new(title, command.to_owned(), arguments)
+        }
+        CargoLensKind::ConfigureFeatures => lsp::Command::new(
+            "Configure features".to_owned(),
+            CONFIGURE_CARGO_FEATURES_COMMAND.to_owned(),
+            Some(vec![serde_json::json!(ConfigureCargoFeaturesArgs {
+                manifest_path: lens.manifest_path.clone(),
+                package_id: lens.package_id.clone(),
+            })]),
+        ),
+        CargoLensKind::Docs { url } => lsp::Command::new(
+            "Docs".to_owned(),
+            OPEN_EXTERNAL_DOC_COMMAND.to_owned(),
+            Some(vec![Value::String(url.clone())]),
+        ),
+    };
+    lsp::CodeLens {
+        range: convert::range(line_index, lens.range),
+        command: Some(command),
+        data: None,
+    }
 }
 
 fn formatting_edits(
@@ -1055,6 +1424,41 @@ fn selection_range(
     Ok(Some(ranges))
 }
 
+/// The occurrences of the binding at the position, edited together.
+fn linked_editing_range(
+    cx: &RequestContext<'_, '_>,
+    params: lsp::LinkedEditingRangeParams,
+) -> Handled<req::LinkedEditingRange> {
+    let position = cx.file_position(&params.text_document_position_params)?;
+    let ranges = cx.hooks.linked_editing_ranges(cx.db, position);
+    if !ranges
+        .iter()
+        .any(|range| range.contains_inclusive(position.offset))
+        || ranges.len() < 2
+    {
+        return Ok(None);
+    }
+    let text = cx
+        .db
+        .file_text(position.file_id)
+        .ok_or_else(|| anyhow!("file {:?} has no text", position.file_id))?;
+    let names: Vec<&str> = ranges
+        .iter()
+        .filter_map(|range| text.get(std::ops::Range::<usize>::from(*range)))
+        .collect();
+    if names.len() != ranges.len() || names.windows(2).any(|pair| pair[0] != pair[1]) {
+        return Ok(None);
+    }
+    let line_index = cx.line_index(position.file_id)?;
+    Ok(Some(lsp::LinkedEditingRanges {
+        ranges: ranges
+            .iter()
+            .map(|range| convert::range(&line_index, *range))
+            .collect(),
+        word_pattern: Some(r"[\p{L}_][\p{L}\p{N}_]*".to_owned()),
+    }))
+}
+
 fn semantic_tokens_full(
     cx: &RequestContext<'_, '_>,
     params: lsp::SemanticTokensParams,
@@ -1167,14 +1571,6 @@ fn outgoing_calls(
         .map(Some)
 }
 
-fn execute_command(
-    cx: &RequestContext<'_, '_>,
-    params: lsp::ExecuteCommandParams,
-) -> Handled<req::ExecuteCommand> {
-    cx.hooks
-        .execute_command(cx.db, &params.command, &params.arguments)
-}
-
 fn expand_macro(cx: &RequestContext<'_, '_>, params: ExpandMacroParams) -> Handled<ExpandMacro> {
     let position = cx.file_position(&lsp::TextDocumentPositionParams::new(
         params.text_document,
@@ -1282,147 +1678,128 @@ fn surround_with_apply(
     )
 }
 
-fn refactoring_prepare(
+fn expression_type(
     cx: &RequestContext<'_, '_>,
-    params: RefactoringPrepareParams,
-) -> Handled<RefactoringPrepare> {
-    let selection = cx.file_range(&params.text_document, params.selection)?;
-    let files = params
-        .file_uris
-        .iter()
-        .map(|uri| cx.file_id(uri))
-        .collect::<anyhow::Result<Vec<_>>>()?;
-    Ok(cx
-        .hooks
-        .prepare_refactoring(cx.db, params.kind, selection, &files))
-}
-
-fn refactoring_validate(
-    cx: &RequestContext<'_, '_>,
-    params: RefactoringValidateParams,
-) -> Handled<RefactoringValidate> {
-    Ok(cx
-        .hooks
-        .validate_refactoring(cx.db, &params.session_id, &params.input))
-}
-
-fn refactoring_apply(
-    cx: &RequestContext<'_, '_>,
-    params: RefactoringApplyParams,
-) -> anyhow::Result<Edited<RefactoringApplyResult>> {
-    let RefactoringOutcome { result, edit } = cx.hooks.apply_refactoring(
-        cx.db,
-        &params.session_id,
-        &params.input,
-        params.force_ignore_conflicts,
-    );
-    let edit = edit.filter(|edit| !edit.is_empty());
-    match edit {
-        Some(edit) if result.status == RefactoringStatus::Applied => Ok(Edited::ApplyEdit {
-            edit: convert::workspace_edit(cx.db, &edit)?,
-            label: None,
-            applied: result,
-            rejected: RefactoringApplyResult::error("The editor did not apply the refactoring"),
-        }),
-        _ => Ok(Edited::Immediate(result)),
-    }
-}
-
-fn cargo_workspace(
-    cx: &RequestContext<'_, '_>,
-    _params: CargoWorkspaceParams,
-) -> Handled<CargoWorkspace> {
-    Ok(cx.hooks.cargo_workspace(cx.db))
-}
-
-fn cargo_refresh(cx: &SyncContext<'_>, params: CargoRefreshParams) -> Handled<CargoRefresh> {
-    Ok(CargoRefreshResult {
-        started: cx
-            .hooks
-            .refresh_cargo(cx.db, params.manifest_path.as_deref()),
-    })
-}
-
-fn ssr_predefined(
-    cx: &RequestContext<'_, '_>,
-    _params: SsrPredefinedParams,
-) -> Handled<SsrPredefined> {
-    Ok(SsrPredefinedResult {
-        templates: cx.hooks.ssr_templates(cx.db),
-    })
-}
-
-fn ssr_match(cx: &RequestContext<'_, '_>, found: SsrFound) -> anyhow::Result<SsrMatch> {
+    params: ExpressionTypeParams,
+) -> Handled<ExpressionType> {
+    let position = cx.file_position(&lsp::TextDocumentPositionParams::new(
+        params.text_document.clone(),
+        params.position,
+    ))?;
+    let selection = params
+        .selection
+        .map(|range| cx.file_range(&params.text_document, range))
+        .transpose()?
+        .map(|range| range.range)
+        .filter(|range| !range.is_empty());
     let text = cx
         .db
-        .file_text(found.range.file_id)
-        .ok_or_else(|| anyhow!("file {:?} has no text", found.range.file_id))?;
-    let line_index = cx.line_index(found.range.file_id)?;
-    let range = convert::range(&line_index, found.range.range);
-    let preview_line = line_index
-        .line_range(range.start.line)
-        .map(|line| text[line].trim_end_matches(['\r', '\n']).to_owned())
-        .unwrap_or_default();
-    Ok(SsrMatch {
-        id: found.id,
-        uri: convert::file_url(cx.db, found.range.file_id)?,
-        range,
-        preview_line,
-        line_number: range.start.line + 1,
+        .file_text(position.file_id)
+        .ok_or_else(|| anyhow!("file {:?} has no text", position.file_id))?;
+    let line_index = cx.line_index(position.file_id)?;
+    let expressions = cx
+        .hooks
+        .expression_types(cx.db, position, selection)
+        .into_iter()
+        .map(|entry| ExpressionTypeInfo {
+            range: convert::range(&line_index, entry.range),
+            text: text
+                .get(std::ops::Range::<usize>::from(entry.range))
+                .unwrap_or_default()
+                .to_owned(),
+            ty: entry.ty,
+            coerced_ty: entry.coerced_ty,
+            deref_ty: entry.deref_ty,
+        })
+        .collect();
+    Ok(ExpressionTypeResult { expressions })
+}
+
+fn smart_enter(
+    cx: &ExclusiveContext<'_>,
+    params: SmartEnterParams,
+) -> anyhow::Result<Edited<SmartEnterResult>> {
+    let position = cx.file_position(&lsp::TextDocumentPositionParams::new(
+        params.text_document,
+        params.position,
+    ))?;
+    let Some(change) = cx.hooks.smart_enter(cx.sandbox, position) else {
+        return Ok(Edited::Immediate(SmartEnterResult::default()));
+    };
+    let caret = change
+        .selection
+        .map(|selection| cx.range_after_edit(&change.edit, selection))
+        .transpose()?
+        .map(|range| range.end);
+    if change.edit.is_empty() {
+        return Ok(Edited::Immediate(SmartEnterResult {
+            applied: false,
+            position: caret,
+        }));
+    }
+    Ok(Edited::ApplyEdit {
+        edit: convert::workspace_edit(cx.db(), &change.edit)?,
+        label: Some("Complete current statement".to_owned()),
+        applied: SmartEnterResult {
+            applied: true,
+            position: caret,
+        },
+        rejected: SmartEnterResult::default(),
     })
 }
 
-fn ssr_search(cx: &RequestContext<'_, '_>, params: SsrSearchParams) -> Handled<SsrSearch> {
-    let file_id = match (params.scope, &params.text_document) {
-        (protocol::SsrScope::CurrentFile, Some(document)) => Some(cx.file_id(&document.uri)?),
-        (protocol::SsrScope::CurrentFile, None) => {
-            return Err(LspError {
-                code: error_code::INVALID_PARAMS,
-                message: "searching the current file requires `textDocument`".to_owned(),
-            }
-            .into());
-        }
-        (protocol::SsrScope::Workspace, _) => None,
+fn paste_transform(
+    cx: &ExclusiveContext<'_>,
+    params: PasteTransformParams,
+) -> anyhow::Result<Edited<PasteTransformResult>> {
+    let range = cx.file_range(&params.text_document, params.range)?;
+    let Some((change, kind)) =
+        cx.hooks
+            .paste_transform(cx.sandbox, range, &params.pasted_text, params.mode)
+    else {
+        return Ok(Edited::Immediate(PasteTransformResult::default()));
     };
-    match cx.hooks.ssr_search(cx.db, &params.search_pattern, file_id) {
-        Ok(found) => Ok(SsrSearchResult {
-            matches: found
-                .into_iter()
-                .map(|found| ssr_match(cx, found))
-                .collect::<anyhow::Result<_>>()?,
-            parse_error: None,
-        }),
-        Err(parse_error) => Ok(SsrSearchResult {
-            matches: Vec::new(),
-            parse_error: Some(parse_error),
-        }),
+    if change.edit.is_empty() {
+        return Ok(Edited::Immediate(PasteTransformResult::default()));
     }
+    Ok(Edited::ApplyEdit {
+        edit: convert::workspace_edit(cx.db(), &change.edit)?,
+        label: Some("Paste".to_owned()),
+        applied: PasteTransformResult {
+            applied: true,
+            kind: Some(kind),
+        },
+        rejected: PasteTransformResult::default(),
+    })
 }
 
-fn ssr_replace(
-    cx: &RequestContext<'_, '_>,
-    params: SsrReplaceParams,
-) -> anyhow::Result<Edited<SsrReplaceResult>> {
-    let replaced = cx.hooks.ssr_replace(
-        cx.db,
-        &params.search_pattern,
-        &params.replace_pattern,
-        &params.match_ids,
-    );
-    match replaced {
-        Ok((edit, replaced_count)) if !edit.is_empty() => Ok(Edited::ApplyEdit {
-            edit: convert::workspace_edit(cx.db, &edit)?,
-            label: Some("Structural replace".to_owned()),
-            applied: SsrReplaceResult {
-                replaced_count,
-                parse_error: None,
+fn share_in_playground(
+    cx: &SlowContext<'_>,
+    params: ShareInPlaygroundParams,
+) -> Handled<ShareInPlayground> {
+    let (selection, code) = cx.read(|cx| {
+        let file_id = cx.file_id(&params.text_document.uri)?;
+        let selection = match params.selection {
+            Some(range) => cx.file_range(&params.text_document, range)?,
+            None => FileRange {
+                file_id,
+                range: TextRange::empty(TextSize::new(0)),
             },
-            rejected: SsrReplaceResult::default(),
-        }),
-        Ok(_) => Ok(Edited::Immediate(SsrReplaceResult::default())),
-        Err(parse_error) => Ok(Edited::Immediate(SsrReplaceResult {
-            replaced_count: 0,
-            parse_error: Some(parse_error),
-        })),
+        };
+        Ok((selection, cx.hooks.playground_code(cx.db, selection)))
+    })?;
+    let code = code.ok_or_else(|| LspError::request_failed("Nothing to share here"))?;
+    if !params.execute {
+        return Ok(ShareInPlaygroundResult::Preview {
+            code_preview: code.text,
+            has_selection: code.has_selection,
+            channel: code.channel,
+            edition: code.edition,
+        });
     }
+    let url = cx
+        .hooks
+        .share_in_playground(cx.db, selection)
+        .map_err(LspError::request_failed)?;
+    Ok(ShareInPlaygroundResult::Shared { url })
 }

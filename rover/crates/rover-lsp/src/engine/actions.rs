@@ -98,7 +98,7 @@ fn rustfmt(
     }
 }
 
-fn editor_at(db: &RoverDb, range: FileRange) -> Option<Editor> {
+pub(crate) fn editor_at(db: &RoverDb, range: FileRange) -> Option<Editor> {
     let mut editor = Editor::for_file(db, range.file_id)?;
     editor.move_caret_to_offset(range.range.start());
     if !range.range.is_empty() {

@@ -155,7 +155,7 @@ fn diagnostic_tags(
     }
 }
 
-fn diagnostic_code(code: &str) -> (lsp::NumberOrString, Option<lsp::CodeDescription>) {
+pub fn diagnostic_code(code: &str) -> (lsp::NumberOrString, Option<lsp::CodeDescription>) {
     let is_rustc_code = code.len() == 5
         && code.starts_with('E')
         && code[1..].bytes().all(|byte| byte.is_ascii_digit());
@@ -756,6 +756,68 @@ pub fn semantic_token(color: RsColor) -> (&'static str, &'static [&'static str])
     }
 }
 
+/// The token types of the legend, in order: the ones of Zed's `semantic_token_rules.json` for
+/// Rust and the additive ones of Rover.
+pub const TOKEN_TYPES: &[&str] = &[
+    "variable",
+    "parameter",
+    "selfKeyword",
+    "property",
+    "const",
+    "constParameter",
+    "static",
+    "function",
+    "method",
+    "macro",
+    "procMacro",
+    "lifetime",
+    "typeParameter",
+    "builtinType",
+    "struct",
+    "union",
+    "enum",
+    "interface",
+    "typeAlias",
+    "enumMember",
+    "namespace",
+    "keyword",
+    "attribute",
+    "builtinAttribute",
+    "escapeSequence",
+    "invalidEscapeSequence",
+    "formatSpecifier",
+    "comment",
+    "string",
+    "number",
+    "brace",
+    "bracket",
+    "parenthesis",
+    "operator",
+    "semicolon",
+    "dot",
+    "comma",
+    "unsafeCode",
+    "cfgDisabled",
+    "generatedItem",
+];
+
+/// The token modifiers of the legend, in order.
+pub const TOKEN_MODIFIERS: &[&str] = &[
+    "mutable",
+    "constant",
+    "declaration",
+    "static",
+    "crateRoot",
+    "unsafe",
+    "documentation",
+    "docHeading",
+    "docLink",
+    "docCode",
+    "controlFlow",
+    "inactive",
+    "macro",
+];
+
 struct Legend {
     legend: lsp::SemanticTokensLegend,
     /// The token type index and modifier bitset of every color.
@@ -763,37 +825,33 @@ struct Legend {
 }
 
 static LEGEND: LazyLock<Legend> = LazyLock::new(|| {
-    let mut types: Vec<&'static str> = Vec::new();
-    let mut modifiers: Vec<&'static str> = Vec::new();
-    let mut encoding = FxHashMap::default();
-    for color in RsColor::ALL {
-        let (token_type, token_modifiers) = semantic_token(color);
-        let type_index = types
+    let index_of = |names: &[&str], name: &str| {
+        names
             .iter()
-            .position(|it| *it == token_type)
-            .unwrap_or_else(|| {
-                types.push(token_type);
-                types.len() - 1
-            });
-        let mut bitset = 0u32;
-        for modifier in token_modifiers {
-            let index = modifiers
+            .position(|it| *it == name)
+            .unwrap_or_else(|| panic!("`{name}` is missing from the semantic token legend"))
+    };
+    let encoding = RsColor::ALL
+        .into_iter()
+        .map(|color| {
+            let (token_type, token_modifiers) = semantic_token(color);
+            let bitset = token_modifiers
                 .iter()
-                .position(|it| it == modifier)
-                .unwrap_or_else(|| {
-                    modifiers.push(modifier);
-                    modifiers.len() - 1
+                .fold(0u32, |bitset, modifier| {
+                    bitset | 1 << index_of(TOKEN_MODIFIERS, modifier)
                 });
-            bitset |= 1 << index;
-        }
-        encoding.insert(color, (type_index as u32, bitset));
-    }
+            (color, (index_of(TOKEN_TYPES, token_type) as u32, bitset))
+        })
+        .collect();
     Legend {
         legend: lsp::SemanticTokensLegend {
-            token_types: types.into_iter().map(lsp::SemanticTokenType::new).collect(),
-            token_modifiers: modifiers
-                .into_iter()
-                .map(lsp::SemanticTokenModifier::new)
+            token_types: TOKEN_TYPES
+                .iter()
+                .map(|it| lsp::SemanticTokenType::new(it))
+                .collect(),
+            token_modifiers: TOKEN_MODIFIERS
+                .iter()
+                .map(|it| lsp::SemanticTokenModifier::new(it))
                 .collect(),
         },
         encoding,

@@ -6,14 +6,15 @@ use rover_lsp::{Connection, RoverEngine, ServerOptions};
 use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "\
-Usage: rover-lsp [--stdio]
+Usage: rover-lsp [--stdio | --print-config-schema]
 
 Runs the Rover language server, speaking LSP over stdin and stdout.
 
 Options:
-      --stdio    Communicate over stdin and stdout (the default)
-  -V, --version  Print the version
-  -h, --help     Print this help
+      --stdio                Communicate over stdin and stdout (the default)
+      --print-config-schema  Print the JSON schema of the initialization options
+  -V, --version              Print the version
+  -h, --help                 Print this help
 
 Logs go to stderr; the filter is read from ROVER_LOG (default: info).";
 
@@ -27,6 +28,12 @@ fn main() -> ExitCode {
             }
             "--help" | "-h" => {
                 println!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            "--print-config-schema" => {
+                let schema = serde_json::to_string_pretty(&rover_lsp::config::schema())
+                    .expect("the schema serializes to JSON");
+                println!("{schema}");
                 return ExitCode::SUCCESS;
             }
             "--stdio" => {}

@@ -3,22 +3,29 @@
 
 pub mod actions;
 pub mod analysis;
+pub mod cargo;
 pub mod completion;
+pub mod console;
+pub mod creation;
 pub mod diagnostics;
 pub mod diff;
+pub mod editing;
+pub mod flycheck;
 pub mod hover;
+pub mod join_lines;
 pub mod macros;
 pub mod navigation;
 pub mod presentation;
 pub mod project;
+pub mod refactoring;
 
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 
-use camino::Utf8PathBuf;
 use lsp_types as lsp;
 use parking_lot::RwLock;
-use rover_base::cancel::Cancelled;
+use rover_base::cancel::{CancellationToken, Cancelled};
+use rustc_hash::FxHashMap;
 use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
@@ -26,98 +33,39 @@ use rover_db::edit::WorkspaceEdit;
 use rover_db::events::FilesChanged;
 use rover_db::macro_overlay::MacroExpansionOverlay;
 use rover_db::{DbSnapshot, RoverDb};
+use rover_ide::ssr::RsPredefinedConfigurations;
 use rover_ide::framework::{
     Annotation, CodeVisionEntry, FilePosition, FileRange, FoldingDescriptor, HighlightRange,
     InlayHint, NavigationTarget, ParameterInfo, StructureViewElement, UsageInfo,
 };
 use rover_syntax::text_edit::TextEdit;
-use serde::Deserialize;
 use serde_json::Value;
 
+pub use crate::config::{
+    CodeVisionOptions, ExternalLinterOptions, InitializationOptions, InlayHintsOptions, RustfmtOptions,
+};
 use crate::engine::diagnostics::Passes;
 use crate::engine::project::{ProjectEvent, ProjectModel};
-use crate::handlers::{EngineHooks, HoverResult};
-use crate::protocol::{ExpandedMacro, ExternalDocsUrls, Health, MacroExpansion, Runnable};
+use crate::handlers::console::{ConsoleLaunch, ConsoleLaunchError};
+use crate::handlers::{
+    CargoLens, EngineHooks, ExpressionTypeEntry, HoverResult, PlaygroundCode, RefactoringRun,
+    RefactoringRunOutcome, SourceChange,
+};
+use crate::protocol::{
+    Banner, CargoProjectsChanged, ConsoleVariable, SsrTemplate, CreateCrateResult, InstallCargoGenerateResult, NewProjectParams,
+    NewProjectTemplatesResult, NewProjectValidateResult, CargoProjectsChangedParams, CargoRunTargetParams,
+    CargoWorkspaceResult, ExpandedMacro, ExternalDocsUrls, FeatureState, Health,
+    MacroExpansion, MoveDirection, PasteKind, PasteMode, Runnable, Surrounder,
+    ToggleCargoFeatureArgs,
+};
 use crate::sandbox::Sandbox;
 use crate::server::Notifier;
-
-/// The options the client passes in `initializationOptions`, the `lsp.rover` settings of
-/// Zed.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct InitializationOptions {
-    /// The directory of the `cargo` and `rustc` binaries to use.
-    pub toolchain_path: Option<Utf8PathBuf>,
-    /// The sources of the standard library, if they are not found through the toolchain.
-    pub explicit_path_to_stdlib: Option<String>,
-    /// Manifests of Cargo projects to load in addition to the ones of the workspace folders.
-    pub linked_projects: Vec<Utf8PathBuf>,
-    pub inlay_hints: InlayHintsOptions,
-    pub code_vision: CodeVisionOptions,
-    pub rustfmt: RustfmtOptions,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct InlayHintsOptions {
-    pub type_hints: bool,
-    pub parameter_hints: bool,
-    pub chaining_hints: bool,
-    /// Hints marking the end of exclusive ranges, `..` shown as `..<`.
-    pub range_exclusive_hints: bool,
-}
-
-impl Default for InlayHintsOptions {
-    fn default() -> InlayHintsOptions {
-        InlayHintsOptions {
-            type_hints: true,
-            parameter_hints: true,
-            chaining_hints: true,
-            range_exclusive_hints: true,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct CodeVisionOptions {
-    pub implementations: bool,
-    pub references: bool,
-    /// Usages of elements whose search may be slow: fields, variants, associated items.
-    pub references_slow: bool,
-}
-
-impl Default for CodeVisionOptions {
-    fn default() -> CodeVisionOptions {
-        CodeVisionOptions {
-            implementations: true,
-            references: true,
-            references_slow: false,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct RustfmtOptions {
-    /// Formats whole files with rustfmt instead of the formatter of the engine.
-    pub use_rustfmt: bool,
-    pub additional_arguments: String,
-}
-
-impl Default for RustfmtOptions {
-    fn default() -> RustfmtOptions {
-        RustfmtOptions {
-            use_rustfmt: true,
-            additional_arguments: String::new(),
-        }
-    }
-}
 
 /// The engine of `rover-core`, `rover-ide` and `rover-toml`.
 #[derive(Debug, Default)]
 pub struct RoverEngine {
     options: RwLock<InitializationOptions>,
+    consoles: console::Consoles,
 }
 
 impl RoverEngine {
@@ -158,13 +106,7 @@ impl EngineHooks for RoverEngine {
         initialization_options: Option<&Value>,
         notifier: &Notifier,
     ) {
-        let options: InitializationOptions = initialization_options
-            .and_then(|options| {
-                serde_json::from_value(options.clone())
-                    .inspect_err(|error| tracing::warn!("invalid initialization options: {error}"))
-                    .ok()
-            })
-            .unwrap_or_default();
+        let options = InitializationOptions::parse(initialization_options);
         let model = ProjectModel::install(db);
         if let Some(path) = &options.toolchain_path {
             model.set_toolchain_home(path);
@@ -175,6 +117,7 @@ impl EngineHooks for RoverEngine {
                 .modify(|settings| settings.explicit_path_to_stdlib = Some(path.clone()));
         }
         *self.options.write() = options.clone();
+        flycheck::configure(db, &options.external_linter);
         let reporter = notifier.clone();
         model.set_event_sink(Arc::new(move |event| report(&reporter, event)));
         refresh_on_macro_expansions(db, notifier.clone());
@@ -323,9 +266,9 @@ impl EngineHooks for RoverEngine {
         db: &DbSnapshot<'_>,
         position: FilePosition,
         recursive: bool,
-        _step: Option<u32>,
+        step: Option<u32>,
     ) -> Option<MacroExpansion> {
-        macros::expand(db, position, recursive)
+        macros::expand(db, position, recursive, step)
     }
 
     fn goto_super(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Vec<NavigationTarget> {
@@ -374,6 +317,229 @@ impl EngineHooks for RoverEngine {
     fn refresh_cargo(&self, db: &Arc<RoverDb>, manifest_path: Option<&str>) -> bool {
         ProjectModel::install(db).refresh(manifest_path.map(camino::Utf8Path::new))
     }
+
+    fn flycheck(
+        &self,
+        db: &Arc<RoverDb>,
+        file_id: Option<FileId>,
+        options: &ExternalLinterOptions,
+        cancel: &CancellationToken,
+    ) -> Option<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>> {
+        flycheck::run(db, file_id, options, cancel)
+    }
+
+    fn configure_linter(&self, db: &Arc<RoverDb>, options: &ExternalLinterOptions) {
+        self.options.write().external_linter = options.clone();
+        flycheck::configure(db, options);
+    }
+
+    fn new_project_templates(&self, db: &Arc<RoverDb>) -> NewProjectTemplatesResult {
+        creation::templates(db)
+    }
+
+    fn validate_new_project(&self, params: &NewProjectParams) -> NewProjectValidateResult {
+        creation::validate(params)
+    }
+
+    fn create_new_project(&self, params: &NewProjectParams) -> Result<String, String> {
+        creation::create(params)
+    }
+
+    fn install_cargo_generate(&self, toolchain_path: Option<&str>) -> InstallCargoGenerateResult {
+        creation::install_cargo_generate(toolchain_path)
+    }
+
+    fn create_crate(
+        &self,
+        db: &Arc<RoverDb>,
+        parent: &VfsPath,
+        name: &str,
+        binary: bool,
+    ) -> CreateCrateResult {
+        creation::create_crate(db, parent, name, binary)
+    }
+
+    fn attach_module(
+        &self,
+        sandbox: &Sandbox,
+        directory: &VfsPath,
+        name: &str,
+    ) -> Result<WorkspaceEdit, String> {
+        creation::attach_module(sandbox.db(), directory, name)
+    }
+
+    fn join_lines(
+        &self,
+        sandbox: &Sandbox,
+        file_id: FileId,
+        ranges: &[TextRange],
+    ) -> Option<SourceChange> {
+        editing::join_lines(sandbox, file_id, ranges)
+    }
+
+    fn move_statement(
+        &self,
+        sandbox: &Sandbox,
+        selection: FileRange,
+        direction: MoveDirection,
+    ) -> Option<SourceChange> {
+        editing::move_statement(sandbox, selection, direction)
+    }
+
+    fn surrounders(&self, db: &DbSnapshot<'_>, selection: FileRange) -> Vec<Surrounder> {
+        editing::surrounders(db, selection)
+    }
+
+    fn surround_with(
+        &self,
+        sandbox: &Sandbox,
+        selection: FileRange,
+        surrounder_id: &str,
+    ) -> Option<SourceChange> {
+        editing::surround_with(sandbox, selection, surrounder_id)
+    }
+
+    fn smart_enter(&self, sandbox: &Sandbox, position: FilePosition) -> Option<SourceChange> {
+        editing::smart_enter(sandbox, position)
+    }
+
+    fn paste_transform(
+        &self,
+        sandbox: &Sandbox,
+        range: FileRange,
+        pasted_text: &str,
+        mode: PasteMode,
+    ) -> Option<(SourceChange, PasteKind)> {
+        editing::paste_transform(sandbox, range, pasted_text, mode)
+    }
+
+    fn expression_types(
+        &self,
+        db: &DbSnapshot<'_>,
+        position: FilePosition,
+        selection: Option<TextRange>,
+    ) -> Vec<ExpressionTypeEntry> {
+        editing::expression_types(db, position, selection)
+    }
+
+    fn linked_editing_ranges(&self, db: &DbSnapshot<'_>, position: FilePosition) -> Vec<TextRange> {
+        editing::linked_editing_ranges(db, position)
+    }
+
+    fn playground_code(&self, db: &DbSnapshot<'_>, selection: FileRange) -> Option<PlaygroundCode> {
+        editing::playground_code(db, selection)
+    }
+
+    fn share_in_playground(&self, db: &Arc<RoverDb>, selection: FileRange) -> Result<String, String> {
+        let snapshot = db.snapshot();
+        snapshot
+            .run(|db| editing::share_in_playground(db, selection))
+            .unwrap_or_else(|_| Err("The document changed".to_owned()))
+    }
+
+    fn ssr_templates(&self, _db: &DbSnapshot<'_>) -> Vec<SsrTemplate> {
+        RsPredefinedConfigurations::create_predefined_templates()
+            .into_iter()
+            .map(|configuration| SsrTemplate {
+                id: configuration.ref_name,
+                name: configuration.name,
+                search_pattern: configuration.pattern,
+                replace_pattern: None,
+            })
+            .collect()
+    }
+
+    fn console_opened(&self, db: &Arc<RoverDb>, session_id: &str) {
+        self.consoles.open(db, session_id);
+    }
+
+    fn console_executed(
+        &self,
+        db: &Arc<RoverDb>,
+        session_id: &str,
+        command: Option<&str>,
+        success: bool,
+    ) {
+        self.consoles.executed(db, session_id, command, success);
+    }
+
+    fn console_closed(&self, session_id: &str) {
+        self.consoles.close(session_id);
+    }
+
+    fn console_variables(&self, db: &DbSnapshot<'_>, session_id: &str) -> Vec<ConsoleVariable> {
+        self.consoles.variables(db, session_id)
+    }
+
+    fn console_complete(
+        &self,
+        sandbox: &Sandbox,
+        session_id: &str,
+        code: &str,
+        offset: TextSize,
+    ) -> Option<lsp::CompletionList> {
+        self.consoles.complete(sandbox, session_id, code, offset)
+    }
+
+    fn run_refactoring(&self, sandbox: &Sandbox, run: &RefactoringRun<'_>) -> RefactoringRunOutcome {
+        refactoring::run(sandbox, run)
+    }
+
+    fn cargo_workspace(&self, db: &DbSnapshot<'_>) -> CargoWorkspaceResult {
+        cargo::workspace(db)
+    }
+
+    fn attach_cargo_project(&self, db: &Arc<RoverDb>, manifest_path: &str) -> Result<(), String> {
+        cargo::attach(db, manifest_path)
+    }
+
+    fn detach_cargo_project(&self, db: &Arc<RoverDb>, manifest_path: &str) -> bool {
+        cargo::detach(db, manifest_path)
+    }
+
+    fn modify_features(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: &str,
+        package_id: &str,
+        features: &[String],
+        state: FeatureState,
+    ) -> bool {
+        cargo::modify_features(db, manifest_path, package_id, features, state)
+    }
+
+    fn toggle_cargo_feature(&self, db: &Arc<RoverDb>, args: &ToggleCargoFeatureArgs) -> bool {
+        cargo::toggle_feature(db, args)
+    }
+
+    fn run_target(&self, db: &DbSnapshot<'_>, params: &CargoRunTargetParams) -> Option<Runnable> {
+        cargo::run_target(db, params)
+    }
+
+    fn cargo_lenses(&self, db: &DbSnapshot<'_>, file_id: FileId) -> Vec<CargoLens> {
+        cargo::lenses(db, file_id)
+    }
+
+    fn banners(&self, db: &DbSnapshot<'_>, open_files: &[FileId]) -> Vec<Banner> {
+        cargo::banners(db, open_files)
+    }
+
+    fn configure_toolchain(
+        &self,
+        db: &Arc<RoverDb>,
+        toolchain_path: Option<&str>,
+        explicit_path_to_stdlib: Option<&str>,
+    ) -> Result<(), String> {
+        cargo::configure_toolchain(db, toolchain_path, explicit_path_to_stdlib)
+    }
+
+    fn console_launch(
+        &self,
+        db: &Arc<RoverDb>,
+        manifest_path: Option<&str>,
+    ) -> Result<ConsoleLaunch, ConsoleLaunchError> {
+        cargo::console_launch(db, manifest_path)
+    }
 }
 
 /// Macros are expanded in the background; the analysis results change once their expansions
@@ -407,11 +573,15 @@ fn report(notifier: &Notifier, event: ProjectEvent) {
                 true,
                 Some(format!("Loaded {projects} Cargo project(s), {files} files")),
             );
+            notifier.notify::<CargoProjectsChanged>(CargoProjectsChangedParams {
+                project_count: u32::try_from(projects).unwrap_or(u32::MAX),
+            });
             notifier.refresh();
         }
         ProjectEvent::Failed { message } => {
             notifier.status(Health::Warning, true, Some(message.clone()));
             notifier.show_message(lsp::MessageType::WARNING, message);
+            notifier.refresh();
         }
         ProjectEvent::Message { message } => {
             notifier.show_message(lsp::MessageType::INFO, message);

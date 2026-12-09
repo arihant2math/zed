@@ -15,32 +15,39 @@ use std::ops::ControlFlow;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use anyhow::Context;
 use crossbeam_channel::{Receiver, Sender, select, unbounded};
 use lsp_types as lsp;
 use lsp_types::notification::{self as notif, Notification as _};
 use lsp_types::request::{self as req, Request as _};
-use rover_base::cancel::Cancelled;
+use rover_base::cancel::{CancellationSource, Cancelled};
 use rover_base::ids::FileId;
 use rover_base::mod_tracker::Revision;
 use rover_base::text::LineIndex;
 use rover_base::vfs::VfsPath;
 use rover_db::{Change, RoverDb};
 use rover_syntax::text_edit::TextEdit;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::convert;
 use crate::handlers::{
-    self, Edited, EngineHooks, ExclusiveContext, LspError, RequestContext, SyncContext,
+    self, Edited, EngineHooks, ExclusiveContext, LspError, RequestContext, SlowContext,
+    SyncContext,
 };
+use crate::config::{self, InitializationOptions};
+use crate::handlers::console::FinishedExecution;
 use crate::protocol::{
-    CancelFlycheck, ClearFlycheck, Health, RunFlycheck, RunFlycheckParams,
-    ServerStatusNotification, ServerStatusParams,
+    Banner, BannerState, BannerStateParams, CancelFlycheck, ClearFlycheck,
+    FLYCHECK_PROGRESS_TOKEN, Health, LinterStatusNotification, REFRESH_CARGO_COMMAND,
+    RunFlycheck, RunFlycheckParams, ServerStatusNotification, ServerStatusParams,
+    SuggestedRefactoringNotification, SuggestedRefactoringParams, TOGGLE_CARGO_FEATURE_COMMAND,
 };
+use crate::state::{SharedState, SuggestedRefactoring};
 use crate::sandbox::Sandbox;
 use crate::transport::{
     Connection, Message, Notification, Request, RequestId, Response, ResponseError, error_code,
@@ -50,7 +57,7 @@ use crate::transport::{
 pub const SERVER_NAME: &str = "rover";
 
 /// Server-side commands of `workspace/executeCommand`.
-pub const COMMANDS: &[&str] = &["rover.toggleCargoFeature", "rover.refreshCargo"];
+pub const COMMANDS: &[&str] = &[TOGGLE_CARGO_FEATURE_COMMAND, REFRESH_CARGO_COMMAND];
 
 /// Files whose changes on disk the client is asked to report.
 const WATCHED_FILES: &[&str] = &[
@@ -90,6 +97,7 @@ pub struct ClientConfig {
     pub semantic_tokens_refresh: bool,
     pub inlay_hint_refresh: bool,
     pub code_lens_refresh: bool,
+    pub work_done_progress: bool,
 }
 
 impl ClientConfig {
@@ -134,6 +142,11 @@ impl ClientConfig {
             code_lens_refresh: workspace
                 .and_then(|it| it.code_lens.as_ref())
                 .and_then(|it| it.refresh_support)
+                .unwrap_or(false),
+            work_done_progress: capabilities
+                .window
+                .as_ref()
+                .and_then(|it| it.work_done_progress)
                 .unwrap_or(false),
         }
     }
@@ -207,6 +220,9 @@ pub fn server_capabilities() -> lsp::ServerCapabilities {
         })),
         folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
         selection_range_provider: Some(lsp::SelectionRangeProviderCapability::Simple(true)),
+        linked_editing_range_provider: Some(lsp::LinkedEditingRangeServerCapabilities::Simple(
+            true,
+        )),
         semantic_tokens_provider: Some(
             lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
                 lsp::SemanticTokensOptions {
@@ -239,7 +255,11 @@ pub fn server_capabilities() -> lsp::ServerCapabilities {
             "externalDocs": true,
             "parentModule": true,
             "runnables": { "kinds": ["cargo", "shell"] },
-            "rover": { "protocolVersion": 1 },
+            "rover": {
+                "protocolVersion": 1,
+                "customNotifications": true,
+                "interactiveRefactorings": true,
+            },
         })),
         ..lsp::ServerCapabilities::default()
     }
@@ -274,6 +294,20 @@ impl Notifier {
             .sender
             .send(Task::ShowMessage(lsp::ShowMessageParams { typ, message }));
     }
+
+    /// Sends a notification to the client.
+    pub fn notify<N: lsp::notification::Notification>(&self, params: N::Params) {
+        let _ = self
+            .sender
+            .send(Task::Notify(Notification::new(N::METHOD, params)));
+    }
+
+    pub(crate) fn console_executed(&self, session_id: &str, finished: FinishedExecution) {
+        let _ = self.sender.send(Task::ConsoleExecuted {
+            session_id: session_id.to_owned(),
+            finished,
+        });
+    }
 }
 
 /// Runs the server until the client sends `exit` or disconnects. Returns whether the server
@@ -286,6 +320,11 @@ pub fn run(
 ) -> anyhow::Result<bool> {
     let pool = WorkerPool::new(options.worker_threads.max(1))?;
     let (task_sender, task_receiver) = unbounded();
+    let notifier = Notifier {
+        sender: task_sender.clone(),
+        status_reported: Arc::new(AtomicBool::new(false)),
+    };
+    let state = Arc::new(SharedState::new(notifier.clone()));
     let server = Server {
         sender: connection.sender,
         receiver: connection.receiver,
@@ -304,8 +343,17 @@ pub fn run(
         documents: FxHashMap::default(),
         diagnostics_generation: 0,
         exclusive: None,
+        notifier,
+        shared: state.clone(),
+        ignored_documents: FxHashSet::default(),
+        flycheck: None,
+        flycheck_generation: 0,
+        flycheck_diagnostics: FxHashMap::default(),
+        banners: Vec::new(),
     };
-    Ok(server.run())
+    let clean = server.run();
+    state.consoles.stop_all();
+    Ok(clean)
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -406,6 +454,28 @@ enum Task {
     Status(ServerStatusParams),
     Refresh,
     ShowMessage(lsp::ShowMessageParams),
+    Notify(Notification),
+    ConsoleExecuted {
+        session_id: String,
+        finished: FinishedExecution,
+    },
+    FlycheckFinished {
+        generation: u64,
+        duration_ms: u64,
+        diagnostics: Option<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>>,
+    },
+    Banners(Vec<Banner>),
+    Suggested {
+        uri: lsp::Url,
+        file_id: FileId,
+        suggestion: Option<(SuggestedRefactoring, lsp::Range)>,
+    },
+}
+
+/// The external linter run in progress.
+struct Flycheck {
+    generation: u64,
+    cancel: CancellationSource,
 }
 
 pub(crate) struct Server {
@@ -427,6 +497,15 @@ pub(crate) struct Server {
     diagnostics_generation: u64,
     /// The request running exclusively: no other message is handled until it is answered.
     exclusive: Option<(RequestId, Revision)>,
+    notifier: Notifier,
+    shared: Arc<SharedState>,
+    /// Open TOML documents of other tools, left to other servers.
+    ignored_documents: FxHashSet<lsp::Url>,
+    flycheck: Option<Flycheck>,
+    flycheck_generation: u64,
+    /// The diagnostics of the last external linter run.
+    flycheck_diagnostics: FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>,
+    banners: Vec<Banner>,
 }
 
 impl Server {
@@ -508,13 +587,37 @@ impl Server {
             (State::Running, req::Shutdown::METHOD) => {
                 self.state = State::ShutDown;
                 self.cancel_in_flight_requests();
+                self.cancel_flycheck();
+                self.shared.consoles.stop_all();
                 self.respond(Response::ok(request.id, ()));
+            }
+            (State::Running, _) if self.targets_ignored_document(&request) => {
+                self.respond(Response::ok(request.id, Value::Null));
             }
             (State::Running, _) => handlers::dispatch(&mut RequestDispatcher {
                 server: self,
                 request: Some(request),
             }),
         }
+    }
+
+    /// Whether the request is about a TOML document of another tool.
+    fn targets_ignored_document(&self, request: &Request) -> bool {
+        let Some(uri) = request
+            .params
+            .get("textDocument")
+            .and_then(|document| document.get("uri"))
+            .and_then(Value::as_str)
+            .and_then(|uri| lsp::Url::parse(uri).ok())
+        else {
+            return false;
+        };
+        if self.ignored_documents.contains(&uri) {
+            return true;
+        }
+        !self.documents.contains_key(&uri)
+            && convert::vfs_path(&uri)
+                .is_ok_and(|path| config::is_ignored_document(&path, None))
     }
 
     fn initialize(&mut self, request: Request) {
@@ -530,6 +633,8 @@ impl Server {
             }
         };
         self.client = Arc::new(ClientConfig::new(&params.capabilities));
+        let options = InitializationOptions::parse(params.initialization_options.as_ref());
+        self.shared.linter.lock().options = options.external_linter;
         self.initialization_options = params.initialization_options;
         #[allow(deprecated)]
         let roots: Vec<lsp::Url> = match (params.workspace_folders, params.root_uri) {
@@ -591,11 +696,12 @@ impl Server {
             notif::DidChangeConfiguration::METHOD => Ok(()),
             RunFlycheck::METHOD => parse(params).map(|params| self.run_flycheck(params)),
             CancelFlycheck::METHOD => {
-                self.hooks.cancel_flycheck(&self.db);
+                self.cancel_flycheck();
                 Ok(())
             }
             ClearFlycheck::METHOD => {
-                self.hooks.clear_flycheck(&self.db);
+                self.cancel_flycheck();
+                self.clear_flycheck();
                 Ok(())
             }
             _ => {
@@ -682,6 +788,10 @@ impl Server {
                         .get(&uri)
                         .is_some_and(|document| document.version == version);
                 if is_current {
+                    let mut diagnostics = diagnostics;
+                    if let Some(flycheck) = self.flycheck_diagnostics.get(&uri) {
+                        diagnostics.extend(flycheck.iter().cloned());
+                    }
                     self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
                         uri,
                         diagnostics,
@@ -694,9 +804,264 @@ impl Server {
                     self.notify::<ServerStatusNotification>(status);
                 }
             }
-            Task::Refresh => self.refresh(),
+            Task::Refresh => {
+                self.refresh();
+                self.update_banners();
+            }
             Task::ShowMessage(params) => self.notify::<notif::ShowMessage>(params),
+            Task::Notify(notification) => self.send(notification),
+            Task::ConsoleExecuted {
+                session_id,
+                finished,
+            } => self.hooks.console_executed(
+                &self.db,
+                &session_id,
+                finished.command.as_deref(),
+                finished.success,
+            ),
+            Task::FlycheckFinished {
+                generation,
+                duration_ms,
+                diagnostics,
+            } => self.flycheck_finished(generation, duration_ms, diagnostics),
+            Task::Banners(banners) => {
+                if banners != self.banners {
+                    self.banners = banners.clone();
+                    self.notify::<BannerState>(BannerStateParams { banners });
+                }
+            }
+            Task::Suggested {
+                uri,
+                file_id,
+                suggestion,
+            } => self.suggested_refactoring(uri, file_id, suggestion),
         }
+    }
+
+    fn notify_linter_status(&self) {
+        let params = self.shared.linter.lock().params();
+        self.notify::<LinterStatusNotification>(params);
+    }
+
+    fn flycheck_progress(&self, value: lsp::WorkDoneProgress) {
+        if self.client.work_done_progress {
+            self.notify::<notif::Progress>(lsp::ProgressParams {
+                token: lsp::NumberOrString::String(FLYCHECK_PROGRESS_TOKEN.to_owned()),
+                value: lsp::ProgressParamsValue::WorkDone(value),
+            });
+        }
+    }
+
+    fn end_flycheck_progress(&self) {
+        self.flycheck_progress(lsp::WorkDoneProgress::End(lsp::WorkDoneProgressEnd {
+            message: None,
+        }));
+    }
+
+    /// Runs the external linter, cancelling the run in progress.
+    fn start_flycheck(&mut self, file_id: Option<FileId>) {
+        self.cancel_flycheck();
+        self.flycheck_generation += 1;
+        let generation = self.flycheck_generation;
+        let cancel = CancellationSource::new();
+        let token = cancel.token();
+        self.flycheck = Some(Flycheck { generation, cancel });
+        let options = {
+            let mut linter = self.shared.linter.lock();
+            linter.in_progress = true;
+            linter.options.clone()
+        };
+        if self.client.work_done_progress {
+            self.send_request::<req::WorkDoneProgressCreate>(
+                lsp::WorkDoneProgressCreateParams {
+                    token: lsp::NumberOrString::String(FLYCHECK_PROGRESS_TOKEN.to_owned()),
+                },
+                Outgoing::Other {
+                    method: req::WorkDoneProgressCreate::METHOD,
+                },
+            );
+        }
+        self.flycheck_progress(lsp::WorkDoneProgress::Begin(lsp::WorkDoneProgressBegin {
+            title: options.tool.title().to_owned(),
+            cancellable: Some(true),
+            message: None,
+            percentage: None,
+        }));
+        self.notify_linter_status();
+        let db = self.db.clone();
+        let hooks = self.hooks.clone();
+        let sender = self.task_sender.clone();
+        let spawned = std::thread::Builder::new()
+            .name("rover-flycheck".to_owned())
+            .spawn(move || {
+                let started = Instant::now();
+                let diagnostics = panic::catch_unwind(AssertUnwindSafe(|| {
+                    hooks.flycheck(&db, file_id, &options, &token)
+                }))
+                .unwrap_or_else(|payload| {
+                    tracing::error!("the external linter panicked: {}", panic_message(&*payload));
+                    None
+                });
+                let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                let diagnostics = diagnostics.filter(|_| !token.is_cancelled());
+                let _ = sender.send(Task::FlycheckFinished {
+                    generation,
+                    duration_ms,
+                    diagnostics,
+                });
+            });
+        if let Err(error) = spawned {
+            tracing::error!("cannot start the external linter: {error}");
+            self.cancel_flycheck();
+        }
+    }
+
+    fn cancel_flycheck(&mut self) {
+        let Some(flycheck) = self.flycheck.take() else {
+            return;
+        };
+        flycheck.cancel.cancel();
+        self.shared.linter.lock().in_progress = false;
+        self.end_flycheck_progress();
+        self.notify_linter_status();
+    }
+
+    fn flycheck_finished(
+        &mut self,
+        generation: u64,
+        duration_ms: u64,
+        diagnostics: Option<FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>>,
+    ) {
+        if self
+            .flycheck
+            .as_ref()
+            .is_none_or(|flycheck| flycheck.generation != generation)
+        {
+            return;
+        }
+        self.flycheck = None;
+        {
+            let mut linter = self.shared.linter.lock();
+            linter.in_progress = false;
+            if diagnostics.is_some() {
+                linter.report_duration(duration_ms);
+            }
+        }
+        self.end_flycheck_progress();
+        if let Some(diagnostics) = diagnostics {
+            self.set_flycheck_diagnostics(diagnostics);
+        }
+        self.notify_linter_status();
+    }
+
+    fn clear_flycheck(&mut self) {
+        self.set_flycheck_diagnostics(FxHashMap::default());
+    }
+
+    /// Replaces the diagnostics of the external linter, publishing them for the documents
+    /// that are not open; the ones of open documents are merged with the other diagnostics.
+    fn set_flycheck_diagnostics(&mut self, diagnostics: FxHashMap<lsp::Url, Vec<lsp::Diagnostic>>) {
+        let old = std::mem::replace(&mut self.flycheck_diagnostics, diagnostics);
+        let mut closed: Vec<&lsp::Url> = old
+            .keys()
+            .chain(self.flycheck_diagnostics.keys())
+            .filter(|uri| !self.documents.contains_key(*uri))
+            .collect();
+        closed.sort();
+        closed.dedup();
+        for uri in closed {
+            self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+                uri: uri.clone(),
+                diagnostics: self
+                    .flycheck_diagnostics
+                    .get(uri)
+                    .cloned()
+                    .unwrap_or_default(),
+                version: None,
+            });
+        }
+        self.update_diagnostics();
+    }
+
+    /// Recomputes the banners of the open documents.
+    fn update_banners(&mut self) {
+        let files: Vec<FileId> = self
+            .documents
+            .values()
+            .map(|document| document.file_id)
+            .collect();
+        let revision = self.db.revisions().global_rev();
+        let db = self.db.clone();
+        let hooks = self.hooks.clone();
+        let client = self.client.clone();
+        let shared = self.shared.clone();
+        let sender = self.task_sender.clone();
+        self.pool.spawn(move || {
+            let banners = execute(&db, &*hooks, &client, &shared, revision, "banners", |cx| {
+                Ok(cx.hooks.banners(cx.db, &files))
+            });
+            if let Ok(banners) = banners {
+                let _ = sender.send(Task::Banners(banners));
+            }
+        });
+    }
+
+    /// Looks for a refactoring to suggest for the edit of `file_id` from `old_text`.
+    fn suggest_refactoring(&mut self, uri: lsp::Url, file_id: FileId, old_text: Arc<str>) {
+        let revision = self.db.revisions().global_rev();
+        let db = self.db.clone();
+        let hooks = self.hooks.clone();
+        let client = self.client.clone();
+        let shared = self.shared.clone();
+        let sender = self.task_sender.clone();
+        self.pool.spawn(move || {
+            let suggestion = execute(&db, &*hooks, &client, &shared, revision, "suggestion", |cx| {
+                let Some(refactoring) = cx.hooks.suggested_refactoring(cx.db, file_id, &old_text)
+                else {
+                    return Ok(None);
+                };
+                let line_index = cx.line_index(refactoring.range.file_id)?;
+                let range = convert::range(&line_index, refactoring.range.range);
+                Ok(Some((refactoring, range)))
+            });
+            if let Ok(suggestion) = suggestion {
+                let _ = sender.send(Task::Suggested {
+                    uri,
+                    file_id,
+                    suggestion,
+                });
+            }
+        });
+    }
+
+    fn suggested_refactoring(
+        &mut self,
+        uri: lsp::Url,
+        file_id: FileId,
+        suggestion: Option<(SuggestedRefactoring, lsp::Range)>,
+    ) {
+        let params = match suggestion {
+            Some((refactoring, range)) => {
+                let id = self.shared.next_id();
+                let params = SuggestedRefactoringParams::Suggested {
+                    uri,
+                    range,
+                    id: id.clone(),
+                    kind: refactoring.kind,
+                    label: refactoring.label.clone(),
+                    old_signature: refactoring.old_signature.clone(),
+                    new_signature: refactoring.new_signature.clone(),
+                    new_parameters: refactoring.new_parameters.clone(),
+                };
+                self.shared.suggested.lock().suggest(id, refactoring);
+                params
+            }
+            None if self.shared.suggested.lock().clear(file_id) => {
+                SuggestedRefactoringParams::Cleared { uri, cleared: true }
+            }
+            None => return,
+        };
+        self.notify::<SuggestedRefactoringNotification>(params);
     }
 
     /// Ends the exclusive request `id`; the diagnostics are recomputed if it changed the
@@ -767,10 +1132,7 @@ impl Server {
                 },
             );
         }
-        let notifier = Notifier {
-            sender: self.task_sender.clone(),
-            status_reported: Arc::new(AtomicBool::new(false)),
-        };
+        let notifier = self.notifier.clone();
         self.hooks.initialized(
             &self.db,
             &self.workspace_roots,
@@ -786,6 +1148,7 @@ impl Server {
                 message: None,
             });
         }
+        self.notify_linter_status();
     }
 
     fn cancel_request(&mut self, params: lsp::CancelParams) {
@@ -833,6 +1196,10 @@ impl Server {
         let Some(path) = vfs_path(&document.uri) else {
             return;
         };
+        if config::is_ignored_document(&path, Some(&document.language_id)) {
+            self.ignored_documents.insert(document.uri);
+            return;
+        }
         let mut change = Change::new();
         change.set_file_text(path.clone(), document.text);
         self.apply_change(change);
@@ -846,20 +1213,21 @@ impl Server {
             },
         );
         self.update_diagnostics();
+        self.update_banners();
     }
 
     fn did_change(&mut self, params: lsp::DidChangeTextDocumentParams) {
         let uri = params.text_document.uri;
+        if self.ignored_documents.contains(&uri) {
+            return;
+        }
         let Some(document) = self.documents.get(&uri) else {
             tracing::warn!("`didChange` for a document that is not open: {uri}");
             return;
         };
         let file_id = document.file_id;
-        let mut text = self
-            .db
-            .file_text(file_id)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
+        let old_text = self.db.file_text(file_id).unwrap_or_else(|| Arc::from(""));
+        let mut text = old_text.to_string();
         let mut change = Change::new();
         for content_change in params.content_changes {
             match content_change.range {
@@ -887,29 +1255,53 @@ impl Server {
         }
         self.apply_change(change);
         self.update_diagnostics();
+        self.suggest_refactoring(uri, file_id, old_text);
     }
 
     fn did_close(&mut self, params: lsp::DidCloseTextDocumentParams) {
         let uri = params.text_document.uri;
+        if self.ignored_documents.remove(&uri) {
+            return;
+        }
         let Some(document) = self.documents.remove(&uri) else {
             return;
         };
+        if self.shared.suggested.lock().clear(document.file_id) {
+            self.notify::<SuggestedRefactoringNotification>(SuggestedRefactoringParams::Cleared {
+                uri: uri.clone(),
+                cleared: true,
+            });
+        }
         if document.path.is_local() {
             let mut change = Change::new();
             change.remove_overlay(document.path);
             self.apply_change(change);
         }
+        let diagnostics = self
+            .flycheck_diagnostics
+            .get(&uri)
+            .cloned()
+            .unwrap_or_default();
         self.notify::<notif::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
             uri,
-            diagnostics: Vec::new(),
+            diagnostics,
             version: None,
         });
         self.update_diagnostics();
+        self.update_banners();
     }
 
     fn did_save(&mut self, params: lsp::DidSaveTextDocumentParams) {
-        if let Some(document) = self.documents.get(&params.text_document.uri) {
-            self.hooks.did_save(&self.db, document.file_id);
+        let Some(file_id) = self
+            .documents
+            .get(&params.text_document.uri)
+            .map(|document| document.file_id)
+        else {
+            return;
+        };
+        self.hooks.did_save(&self.db, file_id);
+        if self.shared.linter.lock().options.run_on_the_fly {
+            self.start_flycheck(Some(file_id));
         }
     }
 
@@ -951,7 +1343,7 @@ impl Server {
             .text_document
             .and_then(|document| self.documents.get(&document.uri))
             .map(|document| document.file_id);
-        self.hooks.run_flycheck(&self.db, file_id);
+        self.start_flycheck(file_id);
     }
 
     /// Recomputes the diagnostics of all open documents.
@@ -966,9 +1358,10 @@ impl Server {
             let db = self.db.clone();
             let hooks = self.hooks.clone();
             let client = self.client.clone();
+            let shared = self.shared.clone();
             let sender = self.task_sender.clone();
             self.pool.spawn(move || {
-                let diagnostics = execute(&db, &*hooks, &client, revision, "diagnostics", |cx| {
+                let diagnostics = execute(&db, &*hooks, &client, &shared, revision, "diagnostics", |cx| {
                     let line_index = cx.line_index(file_id)?;
                     Ok(cx
                         .hooks
@@ -1015,6 +1408,7 @@ impl Server {
         let db = self.db.clone();
         let hooks = self.hooks.clone();
         let client = self.client.clone();
+        let shared = self.shared.clone();
         let sender = self.task_sender.clone();
         self.pool.spawn(move || {
             if cancelled.load(Ordering::Acquire) {
@@ -1022,10 +1416,58 @@ impl Server {
             }
             let task = outcome_task(
                 id,
-                execute(&db, &*hooks, &client, revision, method, compute),
+                execute(&db, &*hooks, &client, &shared, revision, method, compute),
             );
             let _ = sender.send(task);
         });
+    }
+
+    fn spawn_slow(
+        &mut self,
+        id: RequestId,
+        method: &'static str,
+        compute: impl FnOnce(&SlowContext<'_>) -> anyhow::Result<Outcome> + Send + 'static,
+    ) {
+        self.requests.insert(
+            id.clone(),
+            InFlight {
+                method,
+                cancelled: Arc::new(AtomicBool::new(false)),
+            },
+        );
+        let db = self.db.clone();
+        let hooks = self.hooks.clone();
+        let client = self.client.clone();
+        let shared = self.shared.clone();
+        let sender = self.task_sender.clone();
+        let spawned = std::thread::Builder::new()
+            .name(format!("rover-lsp-{method}"))
+            .spawn({
+                let id = id.clone();
+                move || {
+                    let cx = SlowContext {
+                        db: &db,
+                        hooks: &*hooks,
+                        client: &client,
+                        state: &shared,
+                    };
+                    let outcome = match panic::catch_unwind(AssertUnwindSafe(|| compute(&cx))) {
+                        Ok(Ok(outcome)) => Ok(outcome),
+                        Ok(Err(error)) => Err(response_error(method, error)),
+                        Err(payload) if payload.is::<Cancelled>() => Err(cancelled_error()),
+                        Err(payload) => Err(panic_error(method, payload.as_ref())),
+                    };
+                    let _ = sender.send(outcome_task(id, outcome));
+                }
+            });
+        if let Err(error) = spawned {
+            self.requests.remove(&id);
+            self.respond(Response::err(
+                id,
+                error_code::INTERNAL_ERROR,
+                format!("cannot start `{method}`: {error}"),
+            ));
+        }
     }
 
     /// Runs `compute` on a worker thread with the database itself instead of a snapshot; no
@@ -1054,12 +1496,14 @@ impl Server {
         let sandbox = Sandbox::new(self.db.clone(), documents);
         let hooks = self.hooks.clone();
         let client = self.client.clone();
+        let shared = self.shared.clone();
         let sender = self.task_sender.clone();
         self.pool.spawn(move || {
             let cx = ExclusiveContext {
                 sandbox: &sandbox,
                 hooks: &*hooks,
                 client: &client,
+                state: &shared,
             };
             let outcome = match panic::catch_unwind(AssertUnwindSafe(|| compute(&cx))) {
                 Ok(Ok(outcome)) => Ok(outcome),
@@ -1160,6 +1604,7 @@ fn execute<T>(
     db: &RoverDb,
     hooks: &dyn EngineHooks,
     client: &ClientConfig,
+    state: &SharedState,
     revision: Revision,
     method: &str,
     compute: impl FnOnce(&RequestContext<'_, '_>) -> anyhow::Result<T>,
@@ -1172,6 +1617,7 @@ fn execute<T>(
         db: &snapshot,
         hooks,
         client,
+        state,
     };
     let outcome = panic::catch_unwind(AssertUnwindSafe(|| snapshot.run(|_| compute(&cx))));
     match outcome {
@@ -1226,6 +1672,11 @@ fn edited_outcome<T: Serialize>(edited: Edited<T>) -> anyhow::Result<Outcome> {
         },
     })
 }
+
+type SlowHandler<R> = for<'a, 'b> fn(
+    &'a SlowContext<'b>,
+    <R as lsp::request::Request>::Params,
+) -> anyhow::Result<<R as lsp::request::Request>::Result>;
 
 type SyncHandler<R> = for<'a, 'b> fn(
     &'a SyncContext<'b>,
@@ -1285,6 +1736,17 @@ impl RequestDispatcher<'_> {
         self
     }
 
+    /// Handles the request on a thread of its own, for requests waiting on processes or on
+    /// the network.
+    pub(crate) fn on_slow<R: lsp::request::Request>(&mut self, handler: SlowHandler<R>) -> &mut Self {
+        if let Some((id, params)) = self.parse::<R>() {
+            self.server.spawn_slow(id, R::METHOD, move |cx| {
+                handler(cx, params).map(|result| Outcome::Response(to_value(result)))
+            });
+        }
+        self
+    }
+
     /// Handles the request on the main loop.
     pub(crate) fn on_sync<R: lsp::request::Request>(
         &mut self,
@@ -1294,6 +1756,7 @@ impl RequestDispatcher<'_> {
             let cx = SyncContext {
                 db: &self.server.db,
                 hooks: &*self.server.hooks,
+                state: &self.server.shared,
             };
             let response = match handler(&cx, params) {
                 Ok(result) => Response::ok(id, result),

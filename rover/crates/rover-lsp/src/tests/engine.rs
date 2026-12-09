@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::TestClient;
 use crate::convert;
 use crate::engine::RoverEngine;
-use crate::transport::error_code;
+use crate::transport::{Message, error_code};
 
 /// Loading the project and resolving the standard library take a while in debug builds.
 const ENGINE_TIMEOUT: Duration = Duration::from_secs(900);
@@ -917,5 +917,206 @@ fn analyzes_cargo_manifests() {
     let completion = session.result("textDocument/completion", at(&uri, text, "ed\n", 2));
     let edition = find(&completion["items"], "label", "edition");
     assert_eq!(text_at(text, &edition["textEdit"]["range"]), "ed");
+    session.close(&uri);
+}
+
+impl Session {
+    /// Sends a request that may edit the workspace, applying its edit; returns the edit and the
+    /// result.
+    fn edit(&mut self, method: &str, params: Value) -> (Option<Value>, Value) {
+        let id = self.client.send_request(method, params);
+        let message = self.client.take(|message| match message {
+            Message::Response(response) => response.id == id,
+            Message::Request(request) => request.method == "workspace/applyEdit",
+            Message::Notification(_) => false,
+        });
+        match message {
+            Message::Request(request) => {
+                self.client
+                    .reply(request.id, json!({ "applied": true }));
+                let result = self.client.response(&id).into_result().unwrap();
+                (Some(request.params["edit"].clone()), result)
+            }
+            Message::Response(response) => (None, response.into_result().unwrap()),
+            Message::Notification(_) => unreachable!(),
+        }
+    }
+}
+
+/// The text of `text` once the text edits of the first document change of `edit` are applied.
+fn edited(text: &str, edit: &Value) -> String {
+    apply_edits(text, &edit["documentChanges"][0]["edits"])
+}
+
+#[test]
+fn describes_the_cargo_workspace_and_runs_its_targets() {
+    let mut session = session();
+    let workspace = session.result("rover/cargo/workspace", json!({}));
+    let project = &workspace["projects"][0];
+    assert_eq!(project["status"]["kind"], "upToDate", "{project}");
+    assert!(
+        project["manifestPath"]
+            .as_str()
+            .unwrap()
+            .ends_with("rover-lsp-fixture/Cargo.toml")
+    );
+    let package = &project["rootPackage"];
+    assert_eq!(package["name"], "fixture");
+    let lib = find(&package["targets"], "kind", "lib");
+    assert_eq!(lib["launchCommand"], "build");
+    let bin = find(&package["targets"], "kind", "bin");
+    assert_eq!(bin["launchCommand"], "run");
+    assert_eq!(project["workspaceMembers"], json!([]));
+
+    let runnable = session.result(
+        "rover/cargo/runTarget",
+        json!({
+            "manifestPath": project["manifestPath"],
+            "packageName": "fixture",
+            "targetName": bin["name"],
+            "targetKind": "bin"
+        }),
+    );
+    assert_eq!(
+        runnable["args"]["cargoArgs"],
+        json!(["run", "--package", "fixture", "--bin", bin["name"]])
+    );
+    assert_eq!(
+        session.result(
+            "rover/cargo/detach",
+            json!({ "manifestPath": "/nowhere/Cargo.toml" })
+        ),
+        json!({ "detached": false })
+    );
+}
+
+#[test]
+fn shows_expression_types_and_surrounds_selections() {
+    let mut session = session();
+    let text = "fn check() -> usize {\n    let s = String::new();\n    s.len()\n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let types = session.result(
+        "rover/expressionType",
+        at(&uri, text, "String::new()", 9),
+    );
+    let call = find(&types["expressions"], "text", "String::new()");
+    assert_eq!(call["ty"], "String");
+
+    let statement = json!({
+        "start": position_of(text, "s.len()", 0),
+        "end": position_of(text, "s.len()", 7)
+    });
+    let surrounders = session.result(
+        "rover/surroundWith/list",
+        json!({ "textDocument": { "uri": uri }, "selection": statement }),
+    );
+    let parentheses = find(&surrounders["items"], "id", "RsWithParenthesesSurrounder");
+    assert_eq!(parentheses["category"], "expression");
+    let (edit, result) = session.edit(
+        "rover/surroundWith/apply",
+        json!({
+            "textDocument": { "uri": uri },
+            "selection": statement,
+            "surrounderId": "RsWithParenthesesSurrounder"
+        }),
+    );
+    assert_eq!(result["applied"], true);
+    assert!(edited(text, &edit.unwrap()).contains("(s.len())"));
+    session.close(&uri);
+}
+
+#[test]
+fn joins_lines_and_completes_statements() {
+    let mut session = session();
+    let text = "fn check() -> i32 {\n    let a =\n        1;\n    a\n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let caret = position_of(text, "let a =", 7);
+    let (edit, result) = session.edit(
+        "rover/joinLines",
+        json!({ "textDocument": { "uri": uri }, "ranges": [{ "start": caret, "end": caret }] }),
+    );
+    assert_eq!(result["applied"], true);
+    assert!(edited(text, &edit.unwrap()).contains("let a = 1;"));
+
+    let (edit, result) = session.edit(
+        "rover/moveStatement",
+        json!({
+            "textDocument": { "uri": uri },
+            "selection": { "start": position_of(text, "    a\n", 4), "end": position_of(text, "    a\n", 4) },
+            "direction": "up"
+        }),
+    );
+    assert_eq!(result["applied"], true, "{result}");
+    let moved = edited(text, &edit.unwrap());
+    assert!(moved.find("    a\n").unwrap() < moved.find("let a").unwrap(), "{moved}");
+    session.close(&uri);
+
+    let text = "fn check() {\n    let x = 1\n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let (edit, result) = session.edit(
+        "rover/smartEnter",
+        at(&uri, text, "let x = 1", 9),
+    );
+    assert_eq!(result["applied"], true);
+    assert!(edited(text, &edit.unwrap()).contains("let x = 1;"));
+    session.close(&uri);
+}
+
+#[test]
+fn runs_interactive_refactorings() {
+    let mut session = session();
+    let text = "pub struct Point {\n    x: i32,\n    y: i32,\n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let caret = position_of(text, "Point", 1);
+    let prepared = session.result(
+        "rover/refactoring/prepare",
+        json!({
+            "kind": "generateConstructor",
+            "textDocument": { "uri": uri },
+            "selection": { "start": caret, "end": caret }
+        }),
+    );
+    assert_eq!(prepared["data"]["kind"], "memberChooser", "{prepared}");
+    let members: Vec<&str> = prepared["data"]["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| it["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(members.len(), 2, "{members:?}");
+    let (edit, result) = session.edit(
+        "rover/refactoring/apply",
+        json!({
+            "sessionId": prepared["sessionId"],
+            "input": { "kind": "memberChooser", "selected": [0, 1] }
+        }),
+    );
+    assert_eq!(result["status"], "applied", "{result}");
+    let generated = edited(text, &edit.unwrap());
+    assert!(generated.contains("pub fn new(x: i32, y: i32) -> Self"), "{generated}");
+    session.close(&uri);
+
+    let text = "fn check() -> i32 {\n    let a = 1;\n    a + 2\n}\n";
+    let (uri, _) = session.open_text(PLAYGROUND, text);
+    let prepared = session.result(
+        "rover/refactoring/prepare",
+        json!({
+            "kind": "inline",
+            "textDocument": { "uri": uri },
+            "selection": { "start": position_of(text, "a + 2", 0), "end": position_of(text, "a + 2", 0) }
+        }),
+    );
+    assert_eq!(prepared["data"]["kind"], "inline", "{prepared}");
+    assert_eq!(prepared["data"]["symbolKind"], "variable");
+    let (edit, result) = session.edit(
+        "rover/refactoring/apply",
+        json!({
+            "sessionId": prepared["sessionId"],
+            "input": { "kind": "inline", "mode": "inlineAllAndRemove" }
+        }),
+    );
+    assert_eq!(result["status"], "applied", "{result}");
+    let inlined = edited(text, &edit.unwrap());
+    assert!(inlined.contains("1 + 2") && !inlined.contains("let a"), "{inlined}");
     session.close(&uri);
 }
