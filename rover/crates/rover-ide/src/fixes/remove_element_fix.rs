@@ -5,6 +5,7 @@ use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::remove_assoc_type_binding_fix::commit_and_reformat_junctions;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -66,7 +67,7 @@ impl RsQuickFixBase for RemoveElementFix {
             editor.delete(whitespace);
         }
         editor.delete(element);
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = commit_and_reformat_junctions(ctx, editor) {
             tracing::error!("cannot remove {}: {error}", self.removing_element_name);
         }
     }

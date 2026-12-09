@@ -65,7 +65,7 @@ impl RsQuickFixBase for RemoveAssocTypeBindingFix {
 
 /// Commits the edit built by `editor` and reformats the whitespace around the places it changed,
 /// IntelliJ's postponed reformatting of the junctions left by removed PSI elements.
-fn commit_and_reformat_junctions(
+pub(crate) fn commit_and_reformat_junctions(
     ctx: &mut ActionContext<'_>,
     editor: SyntaxEditor,
 ) -> Result<(), PsiTransactionError> {
