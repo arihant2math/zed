@@ -2,7 +2,11 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::{RsExprRsUnaryExprExt, UnaryOperator};
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsUnaryExpr;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,6 +39,24 @@ impl RsQuickFixBase for ChangeRefToMutableFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsUnaryExpr>) {
-        todo!()
+        let db = ctx.db;
+        if element.operator_type(db) != UnaryOperator::Ref {
+            return;
+        }
+        let Some(inner_expr) = element.syntax_node(db).expr() else {
+            return;
+        };
+        let inner_text = inner_expr.syntax().text().to_string();
+        let Some(mutable_expr) =
+            RsPsiFactory::new().try_create_expression(&format!("&mut {inner_text}"))
+        else {
+            return;
+        };
+        let old = element.syntax(db);
+        let mut editor = SyntaxEditor::new(old.clone());
+        editor.replace(old, mutable_expr.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot change the reference to mutable: {error}");
+        }
     }
 }

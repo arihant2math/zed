@@ -1,8 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ChangeTryMacroToTryOperator.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::PsiNode;
-use rover_syntax::generated::nodes::RsMacroCall;
+use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::ext::RsMacroCallExt;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::generated::nodes::{RsExpr, RsMacroCall};
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,6 +38,19 @@ impl RsQuickFixBase for ChangeTryMacroToTryOperator {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsMacroCall>) {
-        todo!()
+        let db = ctx.db;
+        let factory = RsPsiFactory::new();
+        let Some(body) = element.macro_body(db) else {
+            return;
+        };
+        let Some(expr) = factory.try_create_expression(&body) else {
+            return;
+        };
+        let try_expr = PsiNode::new(RsExpr::TryExpr(factory.create_try_expression(&expr)));
+        let mut editor = SyntaxEditor::new(element.syntax(db));
+        element.replace_with_expr(db, &mut editor, &try_expr);
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot change `try!` to `?`: {error}");
+        }
     }
 }

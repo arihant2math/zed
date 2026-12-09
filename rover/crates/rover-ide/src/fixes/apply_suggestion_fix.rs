@@ -6,6 +6,7 @@ use rover_base::bundle::RsBundle;
 use rover_base::text::TextRange;
 use rover_cargo::toolchain::impl_::rustc_message::Applicability;
 use rover_syntax::red::SyntaxToken;
+use rover_syntax::text_edit::TextEdit;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
 
@@ -54,7 +55,22 @@ impl LocalQuickFix for ApplySuggestionFix {
     }
 
     fn apply(&self, ctx: &mut ActionContext<'_>) {
-        todo!()
+        let range = TextRange::new(
+            self.start_element.text_range().start(),
+            self.end_element.text_range().end(),
+        );
+        let result = match (ctx.editor.as_deref_mut(), self.start_element.file_id()) {
+            (Some(editor), file_id) if file_id.is_none_or(|it| it == editor.file_id()) => {
+                editor.replace_string(range, &self.replacement)
+            }
+            (_, Some(file_id)) => ctx
+                .transaction
+                .add_file_edit(file_id, TextEdit::replace(range, self.replacement.clone())),
+            (_, None) => return,
+        };
+        if let Err(error) = result {
+            tracing::error!("cannot apply the suggestion of the external linter: {error}");
+        }
     }
 }
 
