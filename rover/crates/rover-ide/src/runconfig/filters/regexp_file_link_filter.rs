@@ -2,11 +2,13 @@
 
 use std::sync::LazyLock;
 
+use camino::Utf8Path;
 use regex::{Captures, Regex};
 use rover_base::vfs::VfsPath;
+use rover_cargo::project::settings::RustProjectSettingsService;
 use rover_db::RoverDb;
 
-use super::{Filter, FilterResult};
+use super::{Filter, FilterResult, HyperlinkInfo};
 
 macro_rules! file_position_re {
     () => {
@@ -51,21 +53,76 @@ impl RegexpFileLinkFilter {
     }
 
     fn zero_based_number(number: &str) -> u32 {
-        number
-            .parse::<i64>()
-            .map_or(0, |it| it.saturating_sub(1).clamp(0, i64::from(i32::MAX)) as u32)
+        number.parse::<i64>().map_or(0, |it| {
+            it.saturating_sub(1).clamp(0, i64::from(i32::MAX)) as u32
+        })
     }
 
     fn resolve_file_path(&self, db: &RoverDb, file_name: &str) -> Option<ResolvedPath> {
-        todo!()
+        let path = file_name.replace('\\', "/");
+        let workspace_file = db
+            .vfs()
+            .find_file(&self.cargo_project_directory)
+            .and_then(|directory| directory.find_file_by_relative_path(&path));
+        if let Some(file) = workspace_file {
+            return Some(ResolvedPath {
+                file: file.path(),
+                kind: ResolvedPathKind::Workspace,
+            });
+        }
+
+        let external_path = self
+            .resolve_stdlib_path(db, file_name)
+            .or_else(|| self.resolve_cargo_path(db, file_name));
+        if external_path.is_some() {
+            return external_path;
+        }
+
+        self.find_absolute_file(db, &path).map(|file| ResolvedPath {
+            file,
+            kind: ResolvedPathKind::Unknown,
+        })
     }
 
     fn resolve_cargo_path(&self, db: &RoverDb, path: &str) -> Option<ResolvedPath> {
-        todo!()
+        let relative = path.strip_prefix("/cargo")?;
+        let cargo_root = Self::get_cargo_root(db);
+        let full_path = if cargo_root.is_empty() {
+            relative.to_owned()
+        } else if relative.is_empty() {
+            cargo_root
+        } else {
+            format!(
+                "{}/{}",
+                cargo_root.trim_end_matches('/'),
+                relative.trim_start_matches('/')
+            )
+        };
+        self.find_absolute_file(db, &full_path)
+            .map(|file| ResolvedPath {
+                file,
+                kind: ResolvedPathKind::CargoDependency,
+            })
     }
 
     fn resolve_stdlib_path(&self, db: &RoverDb, path: &str) -> Option<ResolvedPath> {
-        todo!()
+        let sysroot = Self::get_sysroot(db)?;
+        let normalized_path = Self::normalize_std_lib_path(path);
+        let full_path = format!("{sysroot}/lib/rustlib/src/rust/{normalized_path}");
+        self.find_absolute_file(db, &full_path)
+            .map(|file| ResolvedPath {
+                file,
+                kind: ResolvedPathKind::Stdlib,
+            })
+    }
+
+    /// Looks `path` up in the file system of the project directory; relative paths never resolve.
+    fn find_absolute_file(&self, db: &RoverDb, path: &str) -> Option<VfsPath> {
+        if !path.starts_with('/') && !Utf8Path::new(path).is_absolute() {
+            return None;
+        }
+        let path = self.cargo_project_directory.join(path);
+        db.vfs().find_file(&path).map(|file| file.path())
     }
 
     /// `/rustc/<commit hash>/src/libstd/...` -> `src/libstd/...`
@@ -77,23 +134,54 @@ impl RegexpFileLinkFilter {
     }
 
     fn get_sysroot(db: &RoverDb) -> Option<String> {
-        todo!()
+        let projects = db.cargo_projects()?.all_projects();
+        let project = projects.first()?;
+        Some(project.rustc_info()?.sysroot.clone())
     }
 
     fn get_cargo_root(db: &RoverDb) -> String {
-        todo!()
+        db.try_service::<RustProjectSettingsService>()
+            .and_then(|settings| settings.toolchain())
+            .and_then(|toolchain| toolchain.location().parent().map(|it| it.to_string()))
+            .unwrap_or_else(|| "null".to_owned())
     }
 }
 
 impl Filter for RegexpFileLinkFilter {
     /// `line` is a single line, with the line separator included.
-    fn apply_filter(
-        &self,
-        db: &RoverDb,
-        line: &str,
-        entire_length: usize,
-    ) -> Option<FilterResult> {
-        todo!()
+    fn apply_filter(&self, db: &RoverDb, line: &str, entire_length: usize) -> Option<FilterResult> {
+        let captures = self.match_line(line)?;
+        let file_group = captures.get(1)?;
+        let line_number = captures
+            .get(2)
+            .map_or(0, |it| Self::zero_based_number(it.as_str()));
+        let column_number = captures
+            .get(3)
+            .map_or(0, |it| Self::zero_based_number(it.as_str()));
+
+        let line_start = entire_length.saturating_sub(line.len());
+
+        let file = self.resolve_file_path(db, file_group.as_str());
+        let grayed_out = file
+            .as_ref()
+            .is_some_and(|it| it.kind != ResolvedPathKind::Workspace);
+        let link = file.map(|it| HyperlinkInfo::OpenFile {
+            file: it.file,
+            line: line_number,
+            column: column_number,
+        });
+
+        let end = captures
+            .get(3)
+            .or_else(|| captures.get(2))
+            .unwrap_or(file_group)
+            .end();
+        Some(FilterResult::single(
+            line_start + file_group.start(),
+            line_start + end,
+            link,
+            grayed_out,
+        ))
     }
 }
 
