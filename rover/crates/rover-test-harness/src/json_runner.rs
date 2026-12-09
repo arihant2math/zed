@@ -887,6 +887,7 @@ fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             None => base.check_by_code(call.string(0)?),
         },
         "stubOnlyResolve" => base.stub_only_resolve(call.string(0)?),
+        "checkResolve" => base.stub_only_resolve_to_containing_file(call.string(0)?),
         other => return Err(Unsupported::new(format!("no resolve driver for `{other}`"))),
     }
     Ok(())
@@ -1678,6 +1679,7 @@ impl CorpusRunner {
         );
         runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
         runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
+        runner.register("RsIncludeMacroResolveTest", "checkResolve", resolve_driver);
         runner.register("RsTypificationTestBase", "testExpr", typification_driver);
         runner.register(
             "RsTypificationTestBase",

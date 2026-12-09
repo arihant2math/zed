@@ -297,6 +297,40 @@ pub fn check_resolved_file(
     Ok(())
 }
 
+/// The file of a resolved element that `resolveByFileTree` checks (its `resolveFileProducer`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResolveFile {
+    /// `getActualResolveFile`: the directory itself, or the file of the element or of the macro
+    /// call it is expanded from (`contextualFile`).
+    Contextual,
+    /// `containingFile.virtualFile`: the file the element is in.
+    Containing,
+}
+
+impl ResolveFile {
+    #[track_caller]
+    fn of(self, fixture: &TestFixture, element: &ResolvedElement) -> VfsPath {
+        match self {
+            ResolveFile::Contextual => element.file.clone(),
+            ResolveFile::Containing => {
+                let key = element
+                    .key
+                    .unwrap_or_else(|| panic!("{} is a directory, not in a file", element.file));
+                let file = key.tree_id.file_id().unwrap_or_else(|| {
+                    panic!(
+                        "Should resolve into a file, was {} in a macro expansion of {} instead",
+                        element.text, element.file
+                    )
+                });
+                fixture
+                    .db()
+                    .file_path(file)
+                    .unwrap_or_else(|| panic!("no path for the file of {}", element.text))
+            }
+        }
+    }
+}
+
 impl RsResolveTestBase {
     pub fn new() -> RsResolveTestBase {
         RsResolveTestBase {
@@ -350,35 +384,43 @@ impl RsResolveTestBase {
     /// syntax tree of any file but the one with the caret is loaded.
     #[track_caller]
     pub fn stub_only_resolve(&self, code: &str) {
-        self.resolve_by_file_tree_with(code, true);
+        self.resolve_by_file_tree_with(code, true, ResolveFile::Contextual);
+    }
+
+    /// `stubOnlyResolve(code) { it.containingFile.virtualFile }`: like
+    /// [`RsResolveTestBase::stub_only_resolve`], checking the file containing the resolved
+    /// element instead of the file of its macro call.
+    #[track_caller]
+    pub fn stub_only_resolve_to_containing_file(&self, code: &str) {
+        self.resolve_by_file_tree_with(code, true, ResolveFile::Containing);
     }
 
     /// `resolveByFileTree`: the reference at `//^ path` resolves into the file `path` (or one of
     /// `a.rs|b.rs`, or a path ending with `...suffix`).
     #[track_caller]
     pub fn resolve_by_file_tree(&self, code: &str) {
-        self.resolve_by_file_tree_with(code, false);
+        self.resolve_by_file_tree_with(code, false, ResolveFile::Contextual);
     }
 
     /// `resolveByFileTree` of a tree built by a `FileTreeBuilder`.
     #[track_caller]
     pub fn resolve_by_tree(&self, tree: &FileTree) {
-        self.resolve_by_tree_with(tree, false);
+        self.resolve_by_tree_with(tree, false, ResolveFile::Contextual);
     }
 
     /// `stubOnlyResolve` of a tree built by a `FileTreeBuilder`.
     #[track_caller]
     pub fn stub_only_resolve_tree(&self, tree: &FileTree) {
-        self.resolve_by_tree_with(tree, true);
+        self.resolve_by_tree_with(tree, true, ResolveFile::Contextual);
     }
 
     #[track_caller]
-    fn resolve_by_file_tree_with(&self, code: &str, stub_only: bool) {
-        self.resolve_by_tree_with(&file_tree_from_text(code), stub_only);
+    fn resolve_by_file_tree_with(&self, code: &str, stub_only: bool, resolve_file: ResolveFile) {
+        self.resolve_by_tree_with(&file_tree_from_text(code), stub_only, resolve_file);
     }
 
     #[track_caller]
-    fn resolve_by_tree_with(&self, tree: &FileTree, stub_only: bool) {
+    fn resolve_by_tree_with(&self, tree: &FileTree, stub_only: bool, resolve_file: ResolveFile) {
         self.base.run(|fixture| {
             let project = fixture.create_and_open_file_with_caret_marker(tree);
             if stub_only {
@@ -395,18 +437,18 @@ impl RsResolveTestBase {
                 return;
             }
             let element = checked_resolve(fixture, marker.offset, "");
+            let actual = resolve_file.of(fixture, &element);
             let expected: Vec<&str> = marker.data.split('|').collect();
             let results: Vec<Result<(), String>> = expected
                 .iter()
-                .map(|it| check_resolved_file(fixture, &element.file, it))
+                .map(|it| check_resolved_file(fixture, &actual, it))
                 .collect();
             if let [Err(message)] = results.as_slice() {
                 panic!("{message}");
             }
             assert!(
                 results.iter().any(Result::is_ok),
-                "Should resolve to any of {expected:?}, was {} instead",
-                element.file
+                "Should resolve to any of {expected:?}, was {actual} instead"
             );
         });
     }
