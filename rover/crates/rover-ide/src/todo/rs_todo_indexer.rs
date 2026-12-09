@@ -77,7 +77,36 @@ impl<'a> BaseFilterLexer<'a> {
         may_have_file_refs: bool,
         may_have_escapes: bool,
     ) {
-        todo!()
+        let text = self.delegate.buffer_sequence();
+        let (start, end) = (self.delegate.token_start(), self.delegate.token_end());
+        scan_words(text, start, end, may_have_escapes, |word_start, word_end| {
+            self.consumer
+                .add_occurrence(text, word_start, word_end, occurrence_mask);
+        });
+        if may_have_file_refs {
+            self.process_possible_complex_file_name(text, start, end);
+        }
+    }
+
+    fn process_possible_complex_file_name(&mut self, text: &str, start: usize, end: usize) {
+        let is_separator = |byte: &u8| matches!(byte, b'/' | b'\\');
+        let bytes = text.as_bytes();
+        let mut start = start;
+        while start < end {
+            let offset = bytes[start..end]
+                .iter()
+                .position(is_separator)
+                .map_or(end, |it| start + it);
+            if start != offset {
+                self.consumer.add_occurrence(
+                    text,
+                    start,
+                    offset,
+                    UsageSearchContext::IN_FOREIGN_LANGUAGES,
+                );
+            }
+            start = offset + 1;
+        }
     }
 
     /// Records the whole current token as a single occurrence.
@@ -93,6 +122,82 @@ impl<'a> BaseFilterLexer<'a> {
     /// Counts the TODO items in the current token.
     pub fn advance_todo_item_counts_in_token(&mut self) {
         self.consumer.inc_todo_occurrences(self.delegate.token_text());
+    }
+}
+
+/// The longest word that is indexed.
+const MAX_WORD_LENGTH: usize = 100;
+
+/// Java's `Character.isJavaIdentifierStart` without `$`, plus the ASCII alphanumerics.
+fn is_word_char(c: char) -> bool {
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric() || c == '_';
+    }
+    c.is_alphabetic()
+        || matches!(
+            c,
+            '\u{a2}'..='\u{a5}'
+                | '\u{58f}'
+                | '\u{60b}'
+                | '\u{7fe}'..='\u{7ff}'
+                | '\u{9f2}'..='\u{9f3}'
+                | '\u{9fb}'
+                | '\u{af1}'
+                | '\u{bf9}'
+                | '\u{e3f}'
+                | '\u{17db}'
+                | '\u{203f}'..='\u{2040}'
+                | '\u{2054}'
+                | '\u{20a0}'..='\u{20c0}'
+                | '\u{a838}'
+                | '\u{fdfc}'
+                | '\u{fe33}'..='\u{fe34}'
+                | '\u{fe4d}'..='\u{fe4f}'
+                | '\u{fe69}'
+                | '\u{ff04}'
+                | '\u{ff3f}'
+                | '\u{ffe0}'..='\u{ffe1}'
+                | '\u{ffe5}'..='\u{ffe6}'
+        )
+}
+
+/// Calls `processor` with the range of every maximal run of word characters in
+/// `text[start..end]`, IntelliJ's `IdTableBuilding.scanWords`.
+fn scan_words(
+    text: &str,
+    start: usize,
+    end: usize,
+    may_have_escapes: bool,
+    mut processor: impl FnMut(usize, usize),
+) {
+    let mut chars = text[start..end].char_indices();
+    let offset = |index: usize| start + index;
+    loop {
+        let word_start;
+        let mut word_end;
+        loop {
+            let Some((index, c)) = chars.next() else {
+                return;
+            };
+            if is_word_char(c) {
+                word_start = offset(index);
+                word_end = offset(index + c.len_utf8());
+                break;
+            }
+            if may_have_escapes && c == '\\' {
+                chars.next();
+            }
+        }
+        for (index, c) in chars.by_ref() {
+            if !is_word_char(c) {
+                break;
+            }
+            word_end = offset(index + c.len_utf8());
+        }
+        if text[word_start..word_end].encode_utf16().count() > MAX_WORD_LENGTH {
+            continue;
+        }
+        processor(word_start, word_end);
     }
 }
 
@@ -160,5 +265,35 @@ impl<'a> Lexer<'a> for RsFilterLexer<'a> {
 
     fn buffer_end(&self) -> usize {
         self.base.delegate.buffer_end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan_words;
+
+    fn words(text: &str, may_have_escapes: bool) -> Vec<&str> {
+        let mut words = Vec::new();
+        scan_words(text, 0, text.len(), may_have_escapes, |start, end| {
+            words.push(&text[start..end]);
+        });
+        words
+    }
+
+    #[test]
+    fn splits_on_non_word_characters() {
+        assert_eq!(words("// TODO: fix_me, ñandú $x", false), ["TODO", "fix_me", "ñandú", "x"]);
+    }
+
+    #[test]
+    fn skips_escaped_characters() {
+        assert_eq!(words(r"\ab c", true), ["b", "c"]);
+        assert_eq!(words(r"\ab c", false), ["ab", "c"]);
+    }
+
+    #[test]
+    fn skips_too_long_words() {
+        let long = "a".repeat(101);
+        assert_eq!(words(&format!("{long} ok"), false), ["ok"]);
     }
 }
