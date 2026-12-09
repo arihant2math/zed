@@ -4,6 +4,7 @@ use rover_base::bundle::RsBundle;
 use rover_base::text::TextSize;
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::stubs::common::RsMetaItemPsiOrStub;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsMetaItem, RsMetaItemArgs};
@@ -54,17 +55,12 @@ impl ConvertMalformedCfgNotPatternToCfgAllPatternFix {
         format!("all({})", arguments.join(", "))
     }
 
-    /// The fix for `element` if it is a meta item with more than one argument list.
+    /// The fix for `element` if it has more than one argument.
     pub fn create_if_compatible(
         db: &RoverDb,
         element: &PsiNode<RsMetaItem>,
     ) -> Option<ConvertMalformedCfgNotPatternToCfgAllPatternFix> {
-        let args_count = element
-            .syntax(db)
-            .children()
-            .filter(|child| RsMetaItemArgs::can_cast(child.kind()))
-            .count();
-        (args_count > 1)
+        (element.meta_item_args_list(db).len() > 1)
             .then(|| ConvertMalformedCfgNotPatternToCfgAllPatternFix::new(db, element.clone()))
     }
 }

@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/RemoveElementFix.kt
 
 use rover_base::bundle::RsBundle;
-use rover_syntax::red::SyntaxElement;
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::red::{SyntaxElement, SyntaxToken};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
@@ -62,15 +62,38 @@ impl RsQuickFixBase for RemoveElementFix {
             return;
         };
         let mut editor = SyntaxEditor::new(parent);
-        if element.prev_sibling_or_token().is_none()
-            && let Some(SyntaxElement::Token(whitespace)) = element.next_sibling_or_token()
-            && whitespace.kind() == SyntaxKind::WHITE_SPACE.raw()
-        {
+        if let Some(whitespace) = redundant_whitespace_after_removal(&element) {
             editor.delete(whitespace);
         }
         editor.delete(element);
         if let Err(error) = ctx.add_syntax_edit(editor) {
             tracing::error!("cannot remove {}: {error}", self.removing_element_name);
         }
+    }
+}
+
+/// The whitespace made redundant by removing `element`, after `CodeEditUtil.removeChild`.
+///
+/// Of two whitespaces brought together the one with fewer line breaks goes, or the left one if it
+/// becomes trailing in its parent. A whitespace that starts the parent after the removal goes too.
+fn redundant_whitespace_after_removal(element: &SyntaxElement) -> Option<SyntaxToken> {
+    let is_whitespace = |token: &SyntaxToken| token.kind() == SyntaxKind::WHITE_SPACE.raw();
+    let next = element.next_token().filter(is_whitespace)?;
+    match element.prev_token().filter(is_whitespace) {
+        Some(prev) => {
+            let is_trailing = element.next_sibling_or_token().is_none()
+                && prev
+                    .next_sibling_or_token()
+                    .is_none_or(|it| it == *element);
+            let line_breaks = |token: &SyntaxToken| token.text().matches('\n').count();
+            if is_trailing || line_breaks(&prev) < line_breaks(&next) {
+                Some(prev)
+            } else {
+                Some(next)
+            }
+        }
+        None => (element.prev_sibling_or_token().is_none()
+            && element.next_sibling_or_token() == Some(SyntaxElement::Token(next.clone())))
+        .then_some(next),
     }
 }
