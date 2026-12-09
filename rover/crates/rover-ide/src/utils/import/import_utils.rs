@@ -50,6 +50,56 @@ impl ImportUtilsImportCandidateExt for ImportCandidate {
     }
 }
 
+/// Imports `candidates` into the mod where `context` is located with the edits of one
+/// `editor`, as importing them one after another would: the candidates whose use paths share
+/// the parent path are imported by a single use item, grouped with an existing one if possible.
+pub fn import_candidates(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    candidates: &[ImportCandidate],
+    context: &impl RsElement,
+) {
+    let mut groups: Vec<(Option<&str>, Vec<&ImportCandidate>)> = Vec::new();
+    for candidate in candidates {
+        let parent = candidate
+            .info
+            .use_path()
+            .rsplit_once("::")
+            .map(|(parent, _)| parent);
+        match groups
+            .iter_mut()
+            .find(|(it, _)| parent.is_some() && *it == parent)
+        {
+            Some((_, group)) => group.push(candidate),
+            None => groups.push((parent, vec![candidate])),
+        }
+    }
+    for (parent, group) in groups {
+        match (parent, group.as_slice()) {
+            (Some(parent), [first, _, ..]) => {
+                let mut names: Vec<&str> = Vec::new();
+                for candidate in &group {
+                    let name = candidate
+                        .info
+                        .use_path()
+                        .rsplit_once("::")
+                        .map_or(candidate.info.use_path(), |(_, name)| name);
+                    if !names.contains(&name) {
+                        names.push(name);
+                    }
+                }
+                let use_path = format!("{parent}::{{{}}}", names.join(", "));
+                import_use_path(db, editor, &first.info, context, &use_path, true);
+            }
+            _ => {
+                for candidate in group {
+                    candidate.import(db, editor, context);
+                }
+            }
+        }
+    }
+}
+
 pub trait ImportUtilsImportInfoExt {
     /// Inserts a use declaration to the mod where `context` located for importing the item.
     fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement);
@@ -66,37 +116,7 @@ pub trait ImportUtilsImportInfoExt {
 
 impl ImportUtilsImportInfoExt for ImportInfo {
     fn import(&self, db: &RoverDb, editor: &mut SyntaxEditor, context: &impl RsElement) {
-        // Imports are not very important for most intention preview,
-        // but would be nice to support it for `AddImportIntention`
-        if context.is_intention_preview_element(db) {
-            return;
-        }
-
-        let psi_factory = RsPsiFactory::new();
-
-        self.insert_extern_crate_if_needed(db, editor, context);
-
-        let Some(containing_file) = context.containing_file(db) else {
-            return;
-        };
-        let insertion_scope = insertion_scope(db, context, &containing_file)
-            .or_else(|| context.containing_mod(db).map(AnyRsItemsOwner::from));
-        let Some(insertion_scope) = insertion_scope else {
-            return;
-        };
-
-        let is_macro_expansion = insertion_scope.containing_file(db)
-            == Some(containing_file.original_file(db))
-            && containing_file
-                .as_file()
-                .is_some_and(IntentionInMacroUtil::is_mutable_expansion_file);
-        let insertion_scope_copy = if is_macro_expansion {
-            find_same_element_in_copy(db, &insertion_scope, &containing_file)
-                .unwrap_or(insertion_scope)
-        } else {
-            insertion_scope
-        };
-        insertion_scope_copy.insert_use_item_string(db, editor, &psi_factory, self.use_path());
+        import_use_path(db, editor, self, context, self.use_path(), false);
     }
 
     fn insert_extern_crate_if_needed(
@@ -135,6 +155,98 @@ impl ImportUtilsImportInfoExt for ImportInfo {
     }
 }
 
+/// Inserts a use declaration of `use_path`, which imports the item of `info`, to the mod where
+/// `context` located. `use_path` may import several names of one parent path only if `grouped`.
+fn import_use_path(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    info: &ImportInfo,
+    context: &impl RsElement,
+    use_path: &str,
+    grouped: bool,
+) {
+    // Imports are not very important for most intention preview,
+    // but would be nice to support it for `AddImportIntention`
+    if context.is_intention_preview_element(db) {
+        return;
+    }
+
+    let psi_factory = RsPsiFactory::new();
+
+    info.insert_extern_crate_if_needed(db, editor, context);
+
+    let Some(containing_file) = context.containing_file(db) else {
+        return;
+    };
+    let insertion_scope = insertion_scope(db, context, &containing_file)
+        .or_else(|| context.containing_mod(db).map(AnyRsItemsOwner::from));
+    let Some(insertion_scope) = insertion_scope else {
+        return;
+    };
+
+    let is_macro_expansion = insertion_scope.containing_file(db)
+        == Some(containing_file.original_file(db))
+        && containing_file
+            .as_file()
+            .is_some_and(IntentionInMacroUtil::is_mutable_expansion_file);
+    let insertion_scope_copy = if is_macro_expansion {
+        find_same_element_in_copy(db, &insertion_scope, &containing_file).unwrap_or(insertion_scope)
+    } else {
+        insertion_scope
+    };
+    let use_item = create_use_item(db, &insertion_scope_copy, &psi_factory, use_path);
+    insert_use_item(
+        db,
+        editor,
+        &insertion_scope_copy,
+        &psi_factory,
+        &use_item,
+        grouped,
+    );
+}
+
+fn create_use_item(
+    db: &RoverDb,
+    owner: &(impl RsItemsOwner + ?Sized),
+    psi_factory: &RsPsiFactory,
+    use_path: &str,
+) -> PsiNode<RsUseItem> {
+    let use_item = psi_factory.create_use_item(use_path, "", None);
+    // needed for correct sorting of added import
+    if let Some(containing_mod) = owner.containing_mod(db) {
+        set_tree_context(use_item.syntax(), AnyRsElement::from(containing_mod));
+    }
+    PsiNode::new(use_item)
+}
+
+/// Inserts `use_item` in the sorted place among the uses of `owner`, grouping it with the other
+/// uses of the same parent path if it imports a single name, or any number of names if
+/// `grouped`.
+fn insert_use_item(
+    db: &RoverDb,
+    editor: &mut SyntaxEditor,
+    owner: &(impl RsItemsOwner + ?Sized),
+    psi_factory: &RsPsiFactory,
+    use_item: &PsiNode<RsUseItem>,
+    grouped: bool,
+) {
+    if try_group_with_other_use_items(db, editor, owner, psi_factory, use_item, grouped) {
+        return;
+    }
+    if try_insert_use_item_at_correct_location(db, editor, owner, use_item) {
+        return;
+    }
+
+    // else handle case when mod is empty or has no `use`s / `extern crate`s
+    insert_before_first_item(
+        db,
+        editor,
+        owner,
+        use_item.syntax(db),
+        psi_factory.create_newline(),
+    );
+}
+
 pub trait ImportUtilsRsItemsOwnerExt: RsItemsOwner {
     /// Inserts the `use` item importing `use_path` in the sorted place among the uses of the
     /// owner, grouping it with the other uses of the same parent path.
@@ -163,12 +275,8 @@ impl<T: RsItemsOwner + ?Sized> ImportUtilsRsItemsOwnerExt for T {
         psi_factory: &RsPsiFactory,
         use_path: &str,
     ) {
-        let use_item = psi_factory.create_use_item(use_path, "", None);
-        // needed for correct sorting of added import
-        if let Some(containing_mod) = self.containing_mod(db) {
-            set_tree_context(use_item.syntax(), AnyRsElement::from(containing_mod));
-        }
-        self.insert_use_item_rs_use_item(db, editor, psi_factory, &PsiNode::new(use_item));
+        let use_item = create_use_item(db, self, psi_factory, use_path);
+        self.insert_use_item_rs_use_item(db, editor, psi_factory, &use_item);
     }
 
     fn insert_use_item_rs_use_item(
@@ -178,21 +286,7 @@ impl<T: RsItemsOwner + ?Sized> ImportUtilsRsItemsOwnerExt for T {
         psi_factory: &RsPsiFactory,
         use_item: &PsiNode<RsUseItem>,
     ) {
-        if try_group_with_other_use_items(db, editor, self, psi_factory, use_item) {
-            return;
-        }
-        if try_insert_use_item_at_correct_location(db, editor, self, use_item) {
-            return;
-        }
-
-        // else handle case when mod is empty or has no `use`s / `extern crate`s
-        insert_before_first_item(
-            db,
-            editor,
-            self,
-            use_item.syntax(db),
-            psi_factory.create_newline(),
-        );
+        insert_use_item(db, editor, self, psi_factory, use_item, false);
     }
 }
 
@@ -418,13 +512,13 @@ fn try_group_with_other_use_items(
     owner: &(impl RsItemsOwner + ?Sized),
     psi_factory: &RsPsiFactory,
     new_use_item: &PsiNode<RsUseItem>,
+    grouped: bool,
 ) -> bool {
     let Some(new_parent_path) = parent_path(db, new_use_item) else {
         return false;
     };
-    let Some(new_importing_name) = importing_names(db, new_use_item)
-        .and_then(|names| <[String; 1]>::try_from(names).ok())
-        .map(|[name]| name)
+    let Some(new_importing_names) =
+        importing_names(db, new_use_item).filter(|names| grouped || names.len() == 1)
     else {
         return false;
     };
@@ -438,7 +532,7 @@ fn try_group_with_other_use_items(
                 use_item,
                 psi_factory,
                 &new_parent_path,
-                &new_importing_name,
+                &new_importing_names,
             )
         })
 }
@@ -449,7 +543,7 @@ fn try_group_with(
     use_item: &PsiNode<RsUseItem>,
     psi_factory: &RsPsiFactory,
     new_parent_path: &[String],
-    new_importing_name: &str,
+    new_importing_names: &[String],
 ) -> bool {
     let use_speck = use_item.use_speck(db);
     if use_item.vis(db).is_some()
@@ -469,13 +563,15 @@ fn try_group_with(
     let Some(mut importing_names) = importing_names(db, use_item) else {
         return false;
     };
-    if importing_names
+    let missing_names: Vec<String> = new_importing_names
         .iter()
-        .any(|name| name == new_importing_name)
-    {
+        .filter(|name| !importing_names.contains(name))
+        .cloned()
+        .collect();
+    if missing_names.is_empty() {
         return true;
     }
-    importing_names.push(new_importing_name.to_owned());
+    importing_names.extend(missing_names);
     let new_use_path = format!(
         "{}::{{{}}}",
         parent_path.join("::"),

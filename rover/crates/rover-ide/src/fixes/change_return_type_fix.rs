@@ -22,7 +22,7 @@ use rustc_hash::FxHashSet;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
-use crate::utils::import::import_utils::ImportUtilsImportCandidateExt;
+use crate::utils::import::import_utils::import_candidates;
 
 /// Changes the return type of the function or closure a returned expression belongs to into
 /// the type of the expression.
@@ -171,7 +171,7 @@ impl RsQuickFixBase for ChangeReturnTypeFix {
             return;
         };
         let old_ret_type = owner.ret_type(db);
-        let mut editor = SyntaxEditor::new(owner.syntax(db));
+        let mut editor = SyntaxEditor::new(owner.syntax(db).root());
 
         if self.actual_ty.is_unit() {
             let Some(old_ret_type) = old_ret_type else {
@@ -225,14 +225,16 @@ impl RsQuickFixBase for ChangeReturnTypeFix {
                 );
             }
         }
+        let mut candidates = Vec::new();
         RsImportHelper::import_type_references_from_ty(
             db,
             &owner,
             &self.actual_ty,
             true,
             true,
-            &mut |candidate| candidate.import(db, &mut editor, &owner),
+            &mut |candidate| candidates.push(candidate.clone()),
         );
+        import_candidates(db, &mut editor, &candidates, &owner);
         add_edit(ctx, editor);
     }
 }

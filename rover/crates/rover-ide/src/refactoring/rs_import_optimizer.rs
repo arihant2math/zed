@@ -18,7 +18,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsExternCrateItem, RsUseGroup, RsUseItem, RsUseSpeck};
 use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use rover_syntax::syntax_editor::SyntaxEditor;
 use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::FxHashMap;
@@ -270,7 +270,12 @@ impl RsImportOptimizer {
         sorted.sort_by(|a, b| COMPARATOR_FOR_SPECKS_IN_USE_GROUP(db, a, b));
         for (speck, sorted_speck) in specks.iter().zip(&sorted) {
             if speck != sorted_speck {
-                editor.replace(speck.syntax(db), sorted_speck.syntax(db));
+                // A copy, so that swapping specks of a tree inserted by the editor isn't cyclic
+                let copy = SyntaxNode::new_root(
+                    sorted_speck.syntax(db).green().clone(),
+                    TreeOrigin::synthetic(),
+                );
+                editor.replace(speck.syntax(db), copy);
             }
         }
     }
