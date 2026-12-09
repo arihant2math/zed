@@ -157,10 +157,8 @@ impl RsMacroExpansionHighlightingPass {
             RsMacroExpansionHighlightingPass::create_annotators();
 
         while let Some(macro_) = macros.pop() {
-            let Some(expansion_file_id) = macro_.expansion.file.file_id() else {
-                continue;
-            };
-            let session = AnnotationSession::new(expansion_file_id);
+            let mut session = AnnotationSession::new(self.file_id);
+            session.tree_id = macro_.expansion.file.psi_node().syntax(db).tree_id();
             session.set_current_crate(crate_.clone());
             let mut holder = AnnotationHolder::new(session);
             let annotators = if macro_.is_deeply_attr_macro {

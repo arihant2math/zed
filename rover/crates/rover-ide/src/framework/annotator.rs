@@ -17,6 +17,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 
+use crate::annotator::RsMacroExpansionHighlightingPassFactory;
 use crate::framework::action::LocalQuickFix;
 
 /// The severity of an annotation, IntelliJ's `HighlightSeverity`, ordered from the weakest.
@@ -827,7 +828,9 @@ pub trait LocalInspection: Send + Sync {
     fn visit(&self, db: &RoverDb, element: &SyntaxElement, holder: &mut RsProblemsHolder<'_>);
 }
 
-/// Runs `annotators` over every element of the tree of `root`.
+/// Runs `annotators` over every element of the tree of `root`. In a session mapping macro
+/// expansions to their calls, the bodies of the macro calls of a file are also highlighted by
+/// their expansions, like the daemon does.
 pub fn annotate_tree(
     db: &RoverDb,
     root: &SyntaxNode,
@@ -840,6 +843,14 @@ pub fn annotate_tree(
         for annotator in annotators {
             annotator.annotate(db, &element, holder);
         }
+    }
+    if holder.session.expansion_mapper.is_some()
+        && let Some(file_id) = root.file_id()
+        && let Some(mut pass) = RsMacroExpansionHighlightingPassFactory::default()
+            .create_highlighting_pass(db, file_id, Some(root.text_range()))
+    {
+        pass.do_collect_information(db);
+        holder.annotations.extend(pass.into_results());
     }
 }
 
