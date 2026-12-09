@@ -5,13 +5,20 @@ use std::sync::Arc;
 
 use dashmap::DashMap;
 use parking_lot::Mutex;
+use rover_base::cancel::check_canceled_current;
+use rover_base::ids::TreeId;
 use rover_base::openapiext::Testmark;
-use rover_db::events::RustPsiChanged;
-use rover_db::{CacheNs, RoverDb};
+use rover_base::stdext::{mark_stack, recursion_guard};
+use rover_db::events::{FilesChanged, RustPsiChanged, RustStructureChanged};
+use rover_db::{CacheKey, CacheNs, Deps, RoverDb};
+use rover_syntax::generated::syntax_kind::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
+use rover_syntax::red::TreeOrigin;
+use rover_syntax::token_set::TokenSet;
 use rustc_hash::FxBuildHasher;
 
 use crate::psi::element::PsiElement;
+use crate::psi::ext::{RsModificationTrackerOwner, RsModificationTrackerOwnerExt};
 
 type CachedValue = Arc<dyn Any + Send + Sync>;
 
@@ -30,7 +37,36 @@ pub struct RsResolveCache {
 impl RsResolveCache {
     /// Creates the cache and subscribes it to the Rust structure and PSI change events of `db`.
     pub fn new(db: &RoverDb) -> Arc<RsResolveCache> {
-        todo!()
+        let cache = Arc::new(RsResolveCache {
+            rust_structure_dependent_cache: Mutex::new(None),
+            any_psi_change_dependent_cache: Mutex::new(None),
+        });
+        let events = db.events();
+        events.subscribe::<RustStructureChanged>({
+            let cache = Arc::downgrade(&cache);
+            move |_| {
+                if let Some(cache) = cache.upgrade() {
+                    cache.on_rust_structure_changed();
+                }
+            }
+        });
+        events.subscribe::<FilesChanged>({
+            let cache = Arc::downgrade(&cache);
+            move |_| {
+                if let Some(cache) = cache.upgrade() {
+                    cache.on_any_psi_changed();
+                }
+            }
+        });
+        events.subscribe::<RustPsiChanged>({
+            let cache = Arc::downgrade(&cache);
+            move |event| {
+                if let Some(cache) = cache.upgrade() {
+                    cache.on_rust_psi_changed(event);
+                }
+            }
+        });
+        cache
     }
 
     pub fn get_instance(db: &RoverDb) -> Arc<RsResolveCache> {
@@ -51,7 +87,19 @@ impl RsResolveCache {
         K: PsiElement,
         V: Clone + Send + Sync + 'static,
     {
-        todo!()
+        check_canceled_current();
+        let dep = self.refine_dependency(db, key, dep);
+        let map = self.get_cache_for(db, key, dep);
+        let node_key = key.node_key();
+        if let Some(cached) = map.get(&node_key).and_then(|it| downcast_cached(&it)) {
+            return Some(cached);
+        }
+        let stamp = mark_stack();
+        let result = recursion_guard(ResolveGuardKey(node_key), || resolver(key))?;
+        if stamp.may_cache_now() {
+            self.cache(&map, node_key, Arc::new(result.clone()));
+        }
+        Some(result)
     }
 
     pub fn get_cached<V>(
@@ -63,7 +111,10 @@ impl RsResolveCache {
     where
         V: Clone + Send + Sync + 'static,
     {
-        todo!()
+        let dep = self.refine_dependency(db, key, dep);
+        let map = self.get_cache_for(db, key, dep);
+        let cached = map.get(&key.node_key())?;
+        downcast_cached(&cached)
     }
 
     /// Elements of trees without change tracking (code fragments, injected code) depend on any
@@ -74,7 +125,15 @@ impl RsResolveCache {
         key: &impl PsiElement,
         dep: ResolveCacheDependency,
     ) -> ResolveCacheDependency {
-        todo!()
+        if key.tree_id().is_physical() {
+            return dep;
+        }
+        match key.syntax(db).origin() {
+            TreeOrigin::MacroExpansion {
+                file_id: Some(_), ..
+            } => dep,
+            _ => ResolveCacheDependency::AnyPsiChange,
+        }
     }
 
     fn get_cache_for(
@@ -83,11 +142,32 @@ impl RsResolveCache {
         element: &impl PsiElement,
         dep: ResolveCacheDependency,
     ) -> Arc<ResolveMap> {
-        todo!()
+        match dep {
+            ResolveCacheDependency::Local | ResolveCacheDependency::LocalAndRustStructure => {
+                let Some(owner) = element.find_modification_tracker_owner(db, false) else {
+                    return self.rust_structure_dependent_cache();
+                };
+                let local_revision = owner.modification_tracker(db).get();
+                let (ns, deps) = if dep == ResolveCacheDependency::Local {
+                    (LOCAL_CACHE_KEY, Deps::NONE)
+                } else {
+                    (LOCAL_CACHE_KEY2, Deps::RUST_STRUCTURE)
+                };
+                let key = CacheKey::new(ns, owner.node_key()).with_discriminator(local_revision);
+                db.cached(key, deps, create_map)
+            }
+            ResolveCacheDependency::RustStructure => self.rust_structure_dependent_cache(),
+            ResolveCacheDependency::AnyPsiChange => self.any_psi_change_dependent_cache(),
+        }
     }
 
     fn cache(&self, map: &ResolveMap, element: NodeKey, result: CachedValue) {
-        todo!()
+        let is_cached = map
+            .get(&element)
+            .is_some_and(|cached| Arc::ptr_eq(&cached, &result));
+        if !is_cached {
+            map.insert(element, result);
+        }
     }
 
     fn rust_structure_dependent_cache(&self) -> Arc<ResolveMap> {
@@ -99,18 +179,26 @@ impl RsResolveCache {
     }
 
     fn on_rust_structure_changed(&self) {
-        todo!()
+        RsResolveCacheTestmarks::RUST_STRUCTURE_DEPENDENT_CACHE_CLEARED.hit();
+        *self.rust_structure_dependent_cache.lock() = None;
     }
 
     fn on_any_psi_changed(&self) {
-        todo!()
+        *self.any_psi_change_dependent_cache.lock() = None;
     }
 
     /// Drops the values of reference elements of the changed file from the Rust structure
     /// dependent cache: the file may have changed without a Rust structure change, so the
     /// cached values of its references may be stale.
     fn on_rust_psi_changed(&self, event: &RustPsiChanged) {
-        todo!()
+        RsResolveCacheTestmarks::REMOVE_CHANGED_ELEMENT.hit();
+        let Some(map) = self.rust_structure_dependent_cache.lock().clone() else {
+            return;
+        };
+        let tree_id = TreeId::from_file(event.file);
+        map.retain(|key, _| {
+            key.tree_id != tree_id || !REFERENCE_ELEMENT_KINDS.contains(key.ptr.raw_kind)
+        });
     }
 }
 
@@ -148,3 +236,30 @@ fn create_map() -> Arc<ResolveMap> {
 
 const LOCAL_CACHE_KEY: CacheNs = CacheNs::new("LOCAL_CACHE_KEY");
 const LOCAL_CACHE_KEY2: CacheNs = CacheNs::new("LOCAL_CACHE_KEY2");
+
+/// Guards the resolution of an element against recursive requests, see
+/// [`RsResolveCache::resolve_with_caching`].
+#[derive(PartialEq)]
+struct ResolveGuardKey(NodeKey);
+
+fn downcast_cached<V: Clone + 'static>(value: &CachedValue) -> Option<V> {
+    value.downcast_ref::<V>().cloned()
+}
+
+/// The kinds of elements implementing `RsReferenceElement`.
+const REFERENCE_ELEMENT_KINDS: TokenSet = TokenSet::EMPTY
+    .with(SyntaxKind::PATH.raw())
+    .with(SyntaxKind::LIFETIME.raw())
+    .with(SyntaxKind::PAT_BINDING.raw())
+    .with(SyntaxKind::PAT_FIELD_FULL.raw())
+    .with(SyntaxKind::EXTERN_CRATE_ITEM.raw())
+    .with(SyntaxKind::MOD_DECL_ITEM.raw())
+    .with(SyntaxKind::BINARY_OP.raw())
+    .with(SyntaxKind::STRUCT_LITERAL_FIELD.raw())
+    .with(SyntaxKind::LABEL.raw())
+    .with(SyntaxKind::INDEX_EXPR.raw())
+    .with(SyntaxKind::FIELD_LOOKUP.raw())
+    .with(SyntaxKind::METHOD_CALL.raw())
+    .with(SyntaxKind::MACRO_REFERENCE.raw())
+    .with(SyntaxKind::MACRO_BODY_IDENT.raw())
+    .with(SyntaxKind::MACRO_BODY_QUOTE_IDENT.raw());
