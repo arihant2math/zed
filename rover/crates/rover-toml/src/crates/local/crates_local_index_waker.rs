@@ -1,0 +1,31 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/toml/crates/local/CratesLocalIndexWaker.kt
+
+use std::sync::{Arc, Weak};
+
+use rover_cargo::project::model::{CargoEventListener, CargoProject, CargoProjectsService};
+use rover_db::RoverDb;
+
+/// Loads the crates local index and starts updating the crates.io index once there are Cargo
+/// projects.
+#[derive(Debug, Clone)]
+pub struct CratesLocalIndexWaker {
+    db: Weak<RoverDb>,
+}
+
+impl CratesLocalIndexWaker {
+    pub fn new(db: &Arc<RoverDb>) -> CratesLocalIndexWaker {
+        CratesLocalIndexWaker {
+            db: Arc::downgrade(db),
+        }
+    }
+}
+
+impl CargoEventListener for CratesLocalIndexWaker {
+    fn cargo_projects_updated(
+        &self,
+        service: &dyn CargoProjectsService,
+        projects: &[Arc<CargoProject>],
+    ) {
+        todo!()
+    }
+}
