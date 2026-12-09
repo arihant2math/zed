@@ -1,8 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/CrateModificationTracker.kt
 
+use rover_base::cancel::check_canceled_current;
 use rover_cargo::cargo::CfgOptions;
 use rover_cargo::project::workspace::{Edition, FeatureState, ProcMacroArtifact};
 use rover_db::RoverDb;
+use rover_db::index::SourceRootKind;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::crate_::{CratePersistentId, CrateRef};
@@ -10,12 +12,53 @@ use crate::macros::proc::proc_macro_application_service::ProcMacroApplicationSer
 use crate::psi::rs_file::RsFile;
 use crate::resolve2::crate_def_map::{CrateDefMap, FileId};
 use crate::resolve2::def_map_service::DefMapHolder;
+use crate::resolve2::file_modification_tracker::{FileModificationTrackerExt, is_file_changed};
 
 impl DefMapHolder {
     /// Calculates the new value of the `should_rebuild` field. Also clears `should_recheck` and
     /// `changed_files`.
     pub fn get_should_rebuild(&self, db: &RoverDb, crate_: &CrateRef) -> bool {
-        todo!()
+        if self.should_rebuild() {
+            return true;
+        }
+        if !self.should_recheck() && self.changed_files.lock().is_empty() {
+            return false;
+        }
+        // If `should_rebuild == false` then `def_map` was built at least once. If `def_map` is
+        // `None` then `crate_` is weird (e.g. with `None` `id` or `root_mod`) and can be ignored.
+        let Some(def_map) = self.def_map() else {
+            return false;
+        };
+
+        // We could just add all crate files to `changed_files` if `should_recheck`, but getting
+        // all crate files can be slow.
+        let changed_files_copy = if self.should_recheck() {
+            self.changed_files.lock().clone()
+        } else {
+            FxHashSet::default()
+        };
+        if self.process_changed_files(db, crate_, &def_map) {
+            return true;
+        }
+
+        if self.should_recheck() {
+            if is_crate_changed(db, crate_, &def_map) {
+                return true;
+            }
+            let Some(all_changed_files) = def_map.get_all_changed_files(db, &changed_files_copy)
+            else {
+                return true;
+            };
+            self.changed_files
+                .lock()
+                .extend(all_changed_files.iter().filter_map(RsFile::file_id));
+            self.set_should_recheck(false);
+
+            if self.process_changed_files(db, crate_, &def_map) {
+                return true;
+            }
+        }
+        false
     }
 
     fn process_changed_files(
@@ -24,7 +67,20 @@ impl DefMapHolder {
         crate_: &CrateRef,
         def_map: &CrateDefMap,
     ) -> bool {
-        todo!()
+        // Files are removed one by one in order not to lose progress if `is_file_changed` is
+        // cancelled.
+        let files: Vec<FileId> = self.changed_files.lock().iter().copied().collect();
+        for file_id in files {
+            check_canceled_current();
+            let Some(file) = RsFile::from_file_id(db, file_id) else {
+                return true;
+            };
+            if is_file_changed(db, &file, def_map, crate_) {
+                return true;
+            }
+            self.changed_files.lock().remove(&file_id);
+        }
+        false
     }
 }
 
@@ -35,11 +91,30 @@ impl CrateDefMap {
         db: &RoverDb,
         ignored_files: &FxHashSet<FileId>,
     ) -> Option<Vec<RsFile>> {
-        todo!()
+        let stamps: Vec<(FileId, u64)> = self
+            .file_infos
+            .read()
+            .iter()
+            .map(|(&file_id, file_info)| (file_id, file_info.modification_stamp))
+            .collect();
+        let mut changed = Vec::new();
+        for (file_id, stamp) in stamps {
+            // The file was deleted, so the def map should be rebuilt.
+            let file = RsFile::from_file_id(db, file_id)?;
+            if !ignored_files.contains(&file_id) && file.modification_stamp_for_resolve(db) != stamp
+            {
+                changed.push(file);
+            }
+        }
+        Some(changed)
     }
 
     fn has_any_missed_file_created(&self, db: &RoverDb) -> bool {
-        todo!()
+        let vfs = db.vfs();
+        self.missed_files.read().iter().any(|path| {
+            vfs.find_file(path)
+                .is_some_and(|file| RsFile::from_file_id(db, file.file_id()).is_some())
+        })
     }
 }
 
@@ -87,5 +162,15 @@ impl CrateMetaData {
 }
 
 pub fn is_crate_changed(db: &RoverDb, crate_: &CrateRef, def_map: &CrateDefMap) -> bool {
-    todo!()
+    check_canceled_current();
+
+    let Some(crate_root_file) = crate_.root_mod_file() else {
+        return false;
+    };
+    debug_assert!(
+        db.source_root(crate_root_file) != SourceRootKind::MacroExpansion,
+        "is_crate_changed should not be called for crates which are not indexed"
+    );
+
+    def_map.meta_data != CrateMetaData::new(crate_) || def_map.has_any_missed_file_created(db)
 }
