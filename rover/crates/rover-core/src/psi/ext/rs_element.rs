@@ -225,6 +225,19 @@ impl<T: RsElement + ?Sized> RsElementExt for T {
             editor.delete(element);
         }
         self.delete_with_surrounding_comma(db, editor);
+
+        let element = SyntaxElement::from(self.syntax(db));
+        let at_list_start = element.prev_sibling_or_token().is_none_or(|prev| {
+            !is_whitespace_or_comment(&prev) && prev.kind() != SyntaxKind::COMMA.raw()
+        });
+        if at_list_start
+            && let Some(comma) = element.get_next_non_comment_sibling()
+            && comma.kind() == SyntaxKind::COMMA.raw()
+            && let Some(space) = comma.next_sibling_or_token()
+            && space.kind() == SyntaxKind::WHITE_SPACE.raw()
+        {
+            editor.delete(space);
+        }
     }
 
     fn delete_with_surrounding_plus(&self, db: &RoverDb, editor: &mut SyntaxEditor) {
