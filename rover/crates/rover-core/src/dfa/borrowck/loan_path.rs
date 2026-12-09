@@ -6,7 +6,7 @@ use smol_str::SmolStr;
 
 use crate::dfa;
 use crate::dfa::borrowck::BorrowCheckContext;
-use crate::dfa::{Cmt, MutabilityCategory, PointerKind};
+use crate::dfa::{Categorization, Cmt, MutabilityCategory, PointerKind};
 use crate::psi::element::AnyRsElement;
 use crate::types::regions::Scope;
 use crate::types::ty::Ty;
@@ -27,11 +27,72 @@ impl LoanPath {
     }
 
     pub fn kill_scope(&self, bccx: &BorrowCheckContext<'_>) -> Scope {
-        todo!()
+        match &self.kind {
+            LoanPathKind::Var { declaration } => match declaration {
+                AnyRsElement::PatBinding(variable) => bccx
+                    .cfg
+                    .region_scope_tree
+                    .get_variable_scope_rs_pat_binding(variable)
+                    .unwrap_or_else(|| Scope::Node(declaration.clone())),
+                _ => Scope::Node(declaration.clone()),
+            },
+            LoanPathKind::Downcast { loan_path, .. } | LoanPathKind::Extend { loan_path, .. } => {
+                loan_path.kill_scope(bccx)
+            }
+        }
     }
 
     pub fn compute_for(cmt: &Cmt) -> Option<LoanPath> {
-        todo!()
+        let loan_path = |kind| LoanPath::new(kind, cmt.ty.clone(), cmt.element.clone());
+
+        match cmt.category.as_ref()? {
+            Categorization::Rvalue { .. } | Categorization::StaticItem => None,
+
+            Categorization::Local { declaration } => Some(loan_path(LoanPathKind::Var {
+                declaration: declaration.clone(),
+            })),
+
+            Categorization::Deref {
+                cmt: base_cmt,
+                pointer_kind,
+            } => {
+                let base_lp = LoanPath::compute_for(base_cmt)?;
+                Some(loan_path(LoanPathKind::Extend {
+                    loan_path: Box::new(base_lp),
+                    mut_category: cmt.mutability_category,
+                    lp_element: LoanPathElement::Deref {
+                        kind: pointer_kind.clone(),
+                    },
+                }))
+            }
+
+            Categorization::Interior(category) => {
+                let base_cmt = &category.cmt;
+                let base_lp = LoanPath::compute_for(base_cmt)?;
+                let interior_element = match &base_cmt.category {
+                    Some(Categorization::Downcast { element, .. }) => Some(element.clone()),
+                    _ => None,
+                };
+                let lp_element =
+                    LoanPathElement::Interior(Interior::from_category(category, interior_element));
+                Some(loan_path(LoanPathKind::Extend {
+                    loan_path: Box::new(base_lp),
+                    mut_category: cmt.mutability_category,
+                    lp_element,
+                }))
+            }
+
+            Categorization::Downcast {
+                cmt: base_cmt,
+                element,
+            } => {
+                let base_lp = LoanPath::compute_for(base_cmt)?;
+                Some(loan_path(LoanPathKind::Downcast {
+                    loan_path: Box::new(base_lp),
+                    element: element.clone(),
+                }))
+            }
+        }
     }
 }
 
@@ -99,6 +160,11 @@ pub enum InteriorKind {
 
 impl Interior {
     pub fn from_category(category: &dfa::Interior, element: Option<AnyRsElement>) -> Interior {
-        todo!()
+        let kind = match &category.kind {
+            dfa::InteriorKind::Field { name } => InteriorKind::Field { name: name.clone() },
+            dfa::InteriorKind::Index => InteriorKind::Index,
+            dfa::InteriorKind::Pattern => InteriorKind::Pattern,
+        };
+        Interior { element, kind }
     }
 }
