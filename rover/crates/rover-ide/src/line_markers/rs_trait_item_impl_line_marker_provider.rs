@@ -2,10 +2,19 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::icons::{RsIcon, RsIcons};
+use rover_core::presentation::get_presentation;
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    AnyRsAbstractable, AnyRsNamedElement, RsAbstractable, RsAbstractableExt, RsConstantExt,
+    RsNamedElement,
+};
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::support;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsTraitItem;
 use rover_syntax::red::SyntaxElement;
 
-use crate::framework::LineMarkerInfo;
+use crate::framework::{GutterIconAlignment, LineMarkerInfo, NavigationTarget};
 
 /// A switchable kind of gutter icon, IntelliJ's `GutterIconDescriptor.Option`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -69,6 +78,70 @@ impl RsTraitItemImplLineMarkerProvider {
         db: &RoverDb,
         el: &SyntaxElement,
     ) -> Option<LineMarkerInfo> {
-        todo!()
+        let SyntaxElement::Node(node) = el else {
+            return None;
+        };
+        let el = AnyRsAbstractable::from_psi_node(PsiNode::new(RsNode::from(node.clone())))?;
+
+        let super_item = el.super_item(db)?;
+        let trait_ = super_item.ancestor_strict::<PsiNode<RsTraitItem>>(db)?;
+
+        let (action, icon) = if super_item.is_abstract(db) {
+            if !self.implementing_option.is_enabled {
+                return None;
+            }
+            (
+                RsBundle::message("tooltip.implements", &[]),
+                RsIcons::IMPLEMENTING_METHOD,
+            )
+        } else {
+            if !self.overriding_option.is_enabled {
+                return None;
+            }
+            (
+                RsBundle::message("tooltip.overrides", &[]),
+                RsIcons::OVERRIDING_METHOD,
+            )
+        };
+
+        let (type_, element) = match &el {
+            AnyRsAbstractable::Constant(constant) => ("constant", constant.name_like_element(db)),
+            AnyRsAbstractable::Function(function) => {
+                ("method", function.syntax_node(db).identifier()?)
+            }
+            AnyRsAbstractable::TypeAlias(type_alias) => {
+                ("type", type_alias.syntax_node(db).identifier()?)
+            }
+        };
+
+        let trait_name = trait_.name(db).unwrap_or_default();
+        Some(LineMarkerInfo {
+            range: element.text_range(),
+            icon,
+            tooltip: Some(RsBundle::message(
+                "tooltip.in",
+                &[&action, &type_, &trait_name],
+            )),
+            alignment: GutterIconAlignment::Left,
+            targets: navigation_target(db, &super_item).into_iter().collect(),
+        })
     }
+}
+
+fn navigation_target(db: &RoverDb, item: &AnyRsAbstractable) -> Option<NavigationTarget> {
+    let psi = item.psi();
+    let presentation = get_presentation(db, &AnyRsElement::from_psi_node(psi.clone())?);
+    let name = presentation.presentable_text.or_else(|| {
+        AnyRsNamedElement::from_psi_node(psi.clone())
+            .and_then(|named| named.name(db))
+            .map(|name| name.to_string())
+    });
+    let mut target =
+        NavigationTarget::new(psi.file_id()?, psi.text_range(), name.unwrap_or_default());
+    target.focus_range = support::token(&psi.syntax(db), SyntaxKind::IDENTIFIER.raw())
+        .map(|identifier| identifier.text_range());
+    target.kind = presentation.icon.map(|icon| icon.kind);
+    target.container_name = presentation.location_string.map(Into::into);
+    target.element = Some(psi.node_key());
+    Some(target)
 }
