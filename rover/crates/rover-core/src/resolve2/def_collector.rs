@@ -1,20 +1,45 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/DefCollector.kt
 
+use std::cmp::Reverse;
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
+use indexmap::IndexMap;
+use rayon::prelude::*;
+use rover_base::cancel::{
+    check_canceled_current, current_cancellation_token, with_cancellation_token,
+};
+use rover_base::openapiext::utils::{UtilsVirtualFileExt, is_unit_test_mode};
 use rover_base::stdext::HashCode;
+use rover_base::text::TextSize;
 use rover_cargo::project::workspace::ProcMacroArtifact;
 use rover_db::RoverDb;
 use rover_db::stubs::StubTree;
-use rover_syntax::generated::nodes::RsMacroBody;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsBlock, RsMacroBody};
+use rover_syntax::parser::MacroExpansionContext;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::crate_::{CratePersistentId, CrateRef};
 use crate::macros::errors::MacroExpansionError;
+use crate::macros::expanded_macro_storage::MACRO_STORAGE_VERSION;
+use crate::macros::macro_expander::MacroExpander;
+use crate::macros::macro_expansion_manager::{
+    MacroExpansionMode, MacroExpansionScope, macro_expansion_manager,
+};
+use crate::macros::proc::ProcMacroApplicationService;
+use crate::macros::rs_macro_call_data_with_hash::RsMacroCallDataWithHash;
+use crate::macros::rs_macro_data::RsMacroData;
+use crate::macros::rs_macro_data_with_hash::RsMacroDataWithHash;
 use crate::macros::shared_cache::{ExpansionResultOk, MacroExpansionSharedCache};
-use crate::macros::{FunctionLikeMacroExpander, MacroCallBody, RsMacroCallData, RsMacroData};
+use crate::macros::{FunctionLikeMacroExpander, MacroCallBody, RsMacroCallData};
+use crate::psi::element::{AnyRsMod, PsiElement};
+use crate::psi::ext::{
+    AnyRsItemsOwner, RsPossibleMacroCallMacroCallBodyExt,
+    do_prepare_attribute_proc_macro_call_body, do_prepare_custom_derive_macro_call_body,
+};
+use crate::psi::rs_file::RsFile;
 use crate::psi::rs_psi_factory::RsPsiFactory;
 use crate::psi::{KnownProcMacroKind, RsProcMacroKind};
 use crate::resolve::scope_entry::Namespaces;
@@ -22,10 +47,24 @@ use crate::resolve2::crate_def_map::{
     CrateDefMap, FileId, MacroIndex, ModData, ModPath, PerNs, VisItem, Visibility, VisibilityType,
 };
 use crate::resolve2::facade_build_def_map::CollectorContext;
-use crate::resolve2::mod_collector::ModCollectorContext;
-use crate::resolve2::util::DollarCrateMap;
+use crate::resolve2::mod_collector::{
+    ModCollectorContext, collect_expanded_elements, collect_scope,
+    record_child_file_in_unusual_location,
+};
+use crate::resolve2::mod_collector_base::MacroCallBodyWithHash;
+use crate::resolve2::path_resolution::ResolveMode;
+use crate::resolve2::util::{DollarCrateMap, RsBlockStubBuilderExt, create_dollar_crate_helper};
+use crate::stubs::stub_builder::RsStubBuilder;
+use crate::stubs::stub_implementations::RsStubNode;
 
 const CONSIDER_INDETERMINATE_IMPORTS_AS_RESOLVED: bool = false;
+
+/// The maximal depth of glob import chains through which a resolution is propagated.
+const MAX_GLOB_IMPORT_DEPTH: u32 = 100;
+
+/// Reversed glob-imports graph: for each target mod, the source mods containing a glob import
+/// from it, with the visibility of the import.
+type GlobImports = FxHashMap<Arc<ModData>, FxHashMap<Arc<ModData>, Visibility>>;
 
 /// Resolves all imports and expands macros (new items are added to the def map) using a fixed
 /// point iteration algorithm.
@@ -39,7 +78,7 @@ pub struct DefCollector<'a> {
 
     /// Reversed glob-imports graph, that is for each module (target mod) stores all modules
     /// (source mods) which contain a glob import to the target mod.
-    glob_imports: FxHashMap<Arc<ModData>, FxHashMap<Arc<ModData>, Visibility>>,
+    glob_imports: GlobImports,
     resolved_imports: Vec<Import>,
 
     macro_expander: FunctionLikeMacroExpander,
@@ -73,11 +112,42 @@ impl<'a> DefCollector<'a> {
         context: CollectorContext,
         pool: Option<&'a rayon::ThreadPool>,
     ) -> DefCollector<'a> {
-        todo!()
+        let macro_expander = FunctionLikeMacroExpander::for_crate(db, &context.crate_);
+        let should_expand_macros = match macro_expansion_manager(db).macro_expansion_mode(db) {
+            MacroExpansionMode::Disabled => false,
+            MacroExpansionMode::New { scope } => scope != MacroExpansionScope::None,
+            MacroExpansionMode::Old => true,
+        };
+        DefCollector {
+            db,
+            def_map,
+            context,
+            pool,
+            glob_imports: FxHashMap::default(),
+            resolved_imports: Vec::new(),
+            macro_expander,
+            macro_expander_shared: MacroExpansionSharedCache::get_instance(db),
+            macro_mix_hash_to_order: FxHashMap::default(),
+            should_expand_macros,
+            recursion_limit: def_map.recursion_limit(),
+        }
     }
 
-    pub fn collect(self) {
-        todo!()
+    pub fn collect(mut self) {
+        loop {
+            // Have to call it in loop, because macro can expand to two cfg-disabled mods with
+            // the same name (the first one will be shadowed).
+            remove_invalid_imports_and_macro_calls(self.def_map, &mut self.context);
+            sort_imports(&mut self.context.imports);
+
+            self.resolve_imports();
+            if !self.expand_macros() {
+                break;
+            }
+        }
+        if !self.context.is_hanging_mode() {
+            self.def_map.after_built();
+        }
     }
 
     /// Import resolution.
@@ -85,23 +155,206 @@ impl<'a> DefCollector<'a> {
     /// This is a fixed point algorithm. We resolve imports until no forward progress in
     /// resolving imports is made.
     fn resolve_imports(&mut self) {
-        todo!()
+        let mut unresolved_imports = std::mem::take(&mut self.context.imports);
+        loop {
+            let mut has_changed_indeterminate_imports = false;
+            let count_before = unresolved_imports.len();
+            unresolved_imports.retain_mut(|import| {
+                check_canceled_current();
+                let status = self.resolve_import(import);
+                let remove = match status {
+                    PartialResolvedImport::Indeterminate(_) => {
+                        if matches!(import.status, PartialResolvedImport::Indeterminate(_))
+                            && import.status == status
+                        {
+                            return true;
+                        }
+                        import.status = status;
+                        if self.record_resolved_import(import) {
+                            has_changed_indeterminate_imports = true;
+                        }
+                        if CONSIDER_INDETERMINATE_IMPORTS_AS_RESOLVED {
+                            self.resolved_imports.push(import.clone());
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    PartialResolvedImport::Resolved(_) => {
+                        import.status = status;
+                        self.record_resolved_import(import);
+                        self.resolved_imports.push(import.clone());
+                        true
+                    }
+                    PartialResolvedImport::Unresolved => false,
+                };
+                !remove
+            });
+            let has_resolved_imports = unresolved_imports.len() != count_before;
+            if !has_resolved_imports && !has_changed_indeterminate_imports {
+                break;
+            }
+        }
+        unresolved_imports.append(&mut self.context.imports);
+        self.context.imports = unresolved_imports;
     }
 
     fn resolve_import(&self, import: &Import) -> PartialResolvedImport {
-        todo!()
+        if import.is_extern_crate {
+            let [extern_crate_name] = import.use_path.as_slice() else {
+                tracing::error!("Unexpected extern crate import path: {import}");
+                return PartialResolvedImport::Unresolved;
+            };
+            let Some(extern_crate_def_map) = self
+                .def_map
+                .resolve_extern_crate_as_def_map(extern_crate_name)
+            else {
+                return PartialResolvedImport::Unresolved;
+            };
+            let def = extern_crate_def_map
+                .root_as_per_ns
+                .adjust(&import.visibility, true);
+            return PartialResolvedImport::Resolved(def);
+        }
+
+        let result = self.def_map.resolve_path_fp(
+            &import.containing_mod,
+            &import.use_path,
+            ResolveMode::Import,
+            import.visibility.is_invisible(),
+        );
+        let per_ns = result.resolved_def;
+
+        if !result.reached_fixed_point || per_ns.is_empty() {
+            return PartialResolvedImport::Unresolved;
+        }
+
+        // For path `mod1::mod2::mod3::foo`, if any of `mod1`, ..., `mod3` is from another crate,
+        // then the def map of that crate is already completely filled.
+        if result.visited_other_crate {
+            return PartialResolvedImport::Resolved(per_ns);
+        }
+
+        let is_resolved_in_all_namespaces = per_ns.has_all_namespaces();
+        let is_resolved_glob_import = import.is_glob && !per_ns.types.is_empty();
+        if is_resolved_in_all_namespaces || is_resolved_glob_import {
+            PartialResolvedImport::Resolved(per_ns)
+        } else {
+            PartialResolvedImport::Indeterminate(per_ns)
+        }
     }
 
     fn record_resolved_import(&mut self, import: &Import) -> bool {
-        todo!()
+        let def = match &import.status {
+            PartialResolvedImport::Resolved(per_ns)
+            | PartialResolvedImport::Indeterminate(per_ns) => per_ns,
+            PartialResolvedImport::Unresolved => {
+                tracing::error!("Expected resolved import: {import}");
+                return false;
+            }
+        };
+
+        if import.is_glob {
+            self.record_resolved_glob_import(import, def)
+        } else {
+            self.record_resolved_named_import(import, def)
+        }
     }
 
     fn record_resolved_glob_import(&mut self, import: &Import, def: &PerNs) -> bool {
-        todo!()
+        let mut mods_or_enums = def.types.iter().filter(|it| it.is_mod_or_enum);
+        let (Some(types), None) = (mods_or_enums.next(), mods_or_enums.next()) else {
+            if is_unit_test_mode() {
+                panic!("Glob import from not module or enum: {import}");
+            }
+            return false;
+        };
+
+        let Some(target_mod) = self
+            .def_map
+            .try_cast_to_mod_data(types, self.context.hanging_mod_data.as_ref())
+        else {
+            return false;
+        };
+        let containing_mod = &import.containing_mod;
+        if import.is_prelude {
+            *self.def_map.prelude.write() = Some(target_mod);
+            true
+        } else if target_mod.crate_ == self.def_map.crate_ {
+            // Glob import from the same crate => we do an initial import, and then need to
+            // propagate any further additions.
+            let items = target_mod.get_visible_items(|it| it.is_visible_from_mod(containing_mod));
+            let changed = self.update(containing_mod, &items, &import.visibility, ImportType::Glob);
+
+            if !self.context.is_hanging_mode() {
+                // See `CrateDefMap::has_transitive_glob_import`.
+                self.def_map.glob_import_graph.write().record_glob_import(
+                    containing_mod,
+                    &target_mod,
+                    import.visibility.clone(),
+                );
+            }
+
+            // Record the glob import in case we add further items.
+            let glob_imports = self.glob_imports.entry(target_mod).or_default();
+            let is_existing_more_permissive = glob_imports
+                .get(containing_mod)
+                .is_some_and(|existing| existing.is_strictly_more_permissive(&import.visibility));
+            if !is_existing_more_permissive {
+                glob_imports.insert(containing_mod.clone(), import.visibility.clone());
+            }
+            changed
+        } else {
+            // Glob import from another crate => we can just import everything once.
+            let items = target_mod.get_visible_items(Visibility::is_visible_from_other_crate);
+            self.update(containing_mod, &items, &import.visibility, ImportType::Glob)
+        }
     }
 
     fn record_resolved_named_import(&mut self, import: &Import, def: &PerNs) -> bool {
-        todo!()
+        let containing_mod = &import.containing_mod;
+        let name = &import.name_in_scope;
+
+        // Extern crates in the crate root are special-cased to insert entries into the extern
+        // prelude: https://github.com/rust-lang/rust/pull/54658
+        if import.is_extern_crate
+            && containing_mod.is_crate_root()
+            && name != "_"
+            && !self.context.is_hanging_mode()
+        {
+            if let [types] = def.types.as_slice() {
+                if let Some(extern_crate_def_map) = self.def_map.get_def_map(types.path.crate_) {
+                    let crate_ = extern_crate_def_map.crate_;
+                    self.def_map
+                        .extern_prelude
+                        .write()
+                        .insert(name.clone(), crate_);
+                    self.def_map
+                        .extern_crates_in_root
+                        .write()
+                        .insert(name.clone(), crate_);
+                }
+            } else {
+                tracing::error!("Unexpected PerNs.types for extern crate import: {import}");
+            }
+        }
+
+        let def_with_adjusted_visible = def.map_items(|it| {
+            if it.visibility.is_invisible() || it.visibility.is_visible_from_mod(containing_mod) {
+                it.clone()
+            } else {
+                VisItem {
+                    visibility: Visibility::Invisible,
+                    ..it.clone()
+                }
+            }
+        });
+        self.update(
+            containing_mod,
+            &[(name.clone(), def_with_adjusted_visible)],
+            &import.visibility,
+            ImportType::Named,
+        )
     }
 
     /// `resolutions` were added (imported or expanded from macro) to `mod_data` with
@@ -114,33 +367,43 @@ impl<'a> DefCollector<'a> {
         visibility: &Visibility,
         import_type: ImportType,
     ) -> bool {
-        todo!()
-    }
-
-    /// All resolutions are imported with `visibility`, the visibilities in the `PerNs` values
-    /// are ignored and overwritten.
-    fn update_recursive(
-        &self,
-        mod_data: &Arc<ModData>,
-        resolutions: &[(SmolStr, PerNs)],
-        visibility: &Visibility,
-        import_type: ImportType,
-        depth: u32,
-    ) -> bool {
-        todo!()
-    }
-
-    fn push_trait_resolution_from_import(
-        &self,
-        mod_data: &ModData,
-        def: &PerNs,
-        visibility: &Visibility,
-    ) -> bool {
-        todo!()
+        update(
+            &self.glob_imports,
+            mod_data,
+            resolutions,
+            visibility,
+            import_type,
+        )
     }
 
     fn expand_macros(&mut self) -> bool {
-        todo!()
+        if !self.should_expand_macros {
+            return false;
+        }
+        let mut macros_to_expand_in_parallel = Vec::new();
+        let mut macro_calls_to_expand = std::mem::take(&mut self.context.macro_calls);
+        let changed = in_place_remove_if(&mut macro_calls_to_expand, |calls, index| {
+            check_canceled_current();
+            let remove = if self.try_expand_include_macro_call(&calls[index]) {
+                true
+            } else {
+                match &mut calls[index] {
+                    MacroCallInfoBase::Macro(call) => {
+                        self.prepare_macro_call(call, &mut macros_to_expand_in_parallel)
+                    }
+                    MacroCallInfoBase::ProcMacro(call) => {
+                        self.prepare_proc_macro_call(call, &mut macros_to_expand_in_parallel)
+                    }
+                }
+            };
+            // Macro calls collected from `include!`-ed files are expanded in the same pass.
+            calls.append(&mut self.context.macro_calls);
+            remove
+        });
+        macro_calls_to_expand.append(&mut self.context.macro_calls);
+        self.context.macro_calls = macro_calls_to_expand;
+        self.expand_macros_in_parallel(macros_to_expand_in_parallel);
+        changed
     }
 
     fn prepare_macro_call(
@@ -148,7 +411,22 @@ impl<'a> DefCollector<'a> {
         call: &MacroCallInfo,
         macros_to_expand: &mut Vec<ExpansionInput>,
     ) -> bool {
-        todo!()
+        let Some(def) = self
+            .def_map
+            .resolve_macro_call_to_macro_def_info(
+                &call.containing_mod,
+                &call.path,
+                &call.macro_index,
+            )
+            .filter(|it| it.proc_macro_kind() == call.body.kind())
+        else {
+            return false;
+        };
+        macros_to_expand.push(ExpansionInput {
+            call: call.clone(),
+            def,
+        });
+        true
     }
 
     fn prepare_proc_macro_call(
@@ -156,23 +434,216 @@ impl<'a> DefCollector<'a> {
         call: &mut ProcMacroCallInfo,
         macros_to_expand: &mut Vec<ExpansionInput>,
     ) -> bool {
-        todo!()
+        // If all attrs are identity, we expand nothing. Otherwise, we expand all attrs (even
+        // identity ones). We could expand only the first non-identity macro, but then it would be
+        // harder to remove the correct attribute in `lower_body`, and it makes little sense to
+        // skip the expansion of the first attribute if we still need to expand the next ones.
+        let mut has_attr_macro = false;
+        let mut has_non_identity_attr_macro_to_expand = false;
+        for attr in &mut call.attrs {
+            if attr.resolved.is_some() {
+                continue;
+            }
+            let kind = attr.proc_macro_kind();
+            let def = match self.def_map.resolve_macro_call_to_macro_def_info(
+                &call.containing_mod,
+                &attr.path,
+                &call.macro_index,
+            ) {
+                Some(MacroDefInfo::Proc(def)) if def.proc_macro_kind == kind => def,
+                _ if kind == RsProcMacroKind::Attribute => return false,
+                _ => continue,
+            };
+            let treat_as_builtin_attr = def.kind.treat_as_builtin_attr();
+            attr.resolved = Some(def);
+            if kind == RsProcMacroKind::Attribute {
+                has_attr_macro = true;
+                if !treat_as_builtin_attr {
+                    has_non_identity_attr_macro_to_expand = true;
+                    break;
+                }
+            }
+        }
+
+        let has_derives = call
+            .attrs
+            .iter()
+            .any(|it| it.proc_macro_kind() == RsProcMacroKind::Derive);
+        if has_non_identity_attr_macro_to_expand || has_attr_macro && has_derives {
+            let Some(attr) = call.attrs.first() else {
+                return true;
+            };
+            let Some(prepared_call) =
+                call.into_macro_call_info(self.db, &self.context.crate_, attr, 0)
+            else {
+                return true;
+            };
+            let Some(resolved) = attr.resolved.clone() else {
+                tracing::error!("The first attribute of a proc macro call is unresolved: {call}");
+                return true;
+            };
+            macros_to_expand.push(ExpansionInput {
+                call: prepared_call,
+                def: MacroDefInfo::Proc(resolved),
+            });
+            true
+        } else {
+            if !call.expanded_as_identity
+                && call
+                    .attrs
+                    .iter()
+                    .any(|it| it.proc_macro_kind() == RsProcMacroKind::Attribute)
+            {
+                call.expanded_as_identity = true;
+                self.treat_as_identity_macro(call);
+            }
+            for index in 0..call.attrs.len() {
+                let attr = &call.attrs[index];
+                if attr.proc_macro_kind() != RsProcMacroKind::Derive || attr.expanded {
+                    continue;
+                }
+                let Some(resolved) = attr.resolved.clone() else {
+                    continue;
+                };
+                let Some(prepared_call) = call.into_macro_call_info(
+                    self.db,
+                    &self.context.crate_,
+                    attr,
+                    attr.derive_index,
+                ) else {
+                    continue;
+                };
+                macros_to_expand.push(ExpansionInput {
+                    call: prepared_call,
+                    def: MacroDefInfo::Proc(resolved),
+                });
+                call.attrs[index].expanded = true;
+            }
+            call.attrs
+                .iter()
+                .filter(|it| it.proc_macro_kind() == RsProcMacroKind::Derive)
+                .all(|it| it.expanded)
+        }
     }
 
     fn treat_as_identity_macro(&self, call: &ProcMacroCallInfo) {
-        todo!()
+        let Some((vis_item, namespaces, proc_macro_kind)) = &call.original_item else {
+            return;
+        };
+
+        // See also `ModCollector::collect_simple_item`.
+        let per_ns = PerNs::from(vis_item.clone(), *namespaces);
+        let name = vis_item.name().clone();
+        self.update(
+            &call.containing_mod,
+            &[(name.clone(), per_ns)],
+            &vis_item.visibility,
+            ImportType::Named,
+        );
+        if let Some(proc_macro_kind) = proc_macro_kind {
+            call.containing_mod
+                .proc_macros
+                .write()
+                .insert(name, *proc_macro_kind);
+        }
     }
 
     fn expand_macros_in_parallel(&mut self, macros: Vec<ExpansionInput>) {
-        todo!()
+        if macros.is_empty() {
+            return;
+        }
+        let batches = split_in_batches(macros, 100);
+
+        let result: Vec<Vec<ExpansionOutput>> = match self.pool {
+            Some(pool) => {
+                let token = current_cancellation_token();
+                let this = &*self;
+                pool.install(|| {
+                    batches
+                        .into_par_iter()
+                        .with_max_len(1)
+                        .map(|batch| {
+                            with_cancellation_token(token.clone(), || {
+                                this.expand_macros_in_batch(batch)
+                            })
+                        })
+                        .collect()
+                })
+            }
+            None => batches
+                .into_iter()
+                .map(|batch| self.expand_macros_in_batch(batch))
+                .collect(),
+        };
+        for output in result.into_iter().flatten() {
+            self.record_expansion(output);
+        }
     }
 
     fn expand_macros_in_batch(&self, batch: Vec<ExpansionInput>) -> Vec<ExpansionOutput> {
-        todo!()
+        batch
+            .into_iter()
+            .filter_map(|ExpansionInput { call, def }| self.expand_macro(call, def))
+            .collect()
     }
 
     fn expand_macro(&self, call: MacroCallInfo, def: MacroDefInfo) -> Option<ExpansionOutput> {
-        todo!()
+        let def_data = RsMacroDataWithHash::from_def_info(&def, false).ok()?;
+        let env = self
+            .def_map
+            .meta_data
+            .env
+            .iter()
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let call_data = RsMacroCallDataWithHash::new(
+            RsMacroCallData::new(call.body.clone(), env),
+            call.body_hash,
+        );
+        let mix_hash = def_data.mix_hash(&call_data)?;
+
+        if matches!(def_data.data, RsMacroData::Proc(_))
+            && matches!(
+                call_data.data.macro_body,
+                MacroCallBody::FunctionLike { .. }
+            )
+            && !ProcMacroApplicationService::is_function_like_enabled()
+        {
+            return None;
+        }
+
+        let expansion = if call.containing_mod.is_block {
+            self.expand_macro_in_block(&call_data.data, &def_data.data, mix_hash)
+                .map(|(expanded_file, expansion)| (Some(expanded_file), expansion))
+        } else {
+            self.macro_expander_shared
+                .create_expansion_stub(
+                    mix_hash,
+                    || {
+                        self.macro_expander.expand_macro_as_text_with_err(
+                            self.db,
+                            &def_data.data,
+                            &call_data.data,
+                        )
+                    },
+                    |text| {
+                        let file = RsPsiFactory::new().create_file(text);
+                        Some(Arc::new(RsStubBuilder::build(&file.syntax(self.db))))
+                    },
+                )
+                .ok()
+        };
+        let (expanded_file, expansion) = match expansion {
+            Some((expanded_file, expansion)) => (expanded_file, Some(expansion)),
+            None => (None, None),
+        };
+        Some(ExpansionOutput {
+            call,
+            def,
+            expanded_file,
+            expansion,
+            mix_hash,
+        })
     }
 
     /// ```text
@@ -187,41 +658,266 @@ impl<'a> DefCollector<'a> {
         def_data: &RsMacroData,
         mix_hash: HashCode,
     ) -> Option<(Arc<StubTree>, Arc<ExpansionResultOk>)> {
-        todo!()
+        let expansion = self
+            .macro_expander_shared
+            .cached_expand(mix_hash, || {
+                self.macro_expander
+                    .expand_macro_as_text_with_err(self.db, def_data, call_data)
+            })
+            .ok()?;
+        let macro_expansion_context = MacroExpansionContext::Stmt;
+        let expanded_text =
+            macro_expansion_context.prepare_expanded_text_for_parsing(&expansion.text);
+        let expanded_file = RsPsiFactory::new().create_file(&expanded_text);
+        let expanded_block = expanded_file
+            .syntax(self.db)
+            .descendants()
+            .skip(1)
+            .find_map(RsBlock::cast)?;
+        let expanded_stub = expanded_block.build_stub()?;
+        let start_offset = u32::from(macro_expansion_context.expansion_file_start_offset());
+        Some((
+            Arc::new(expanded_stub),
+            Arc::new(expansion.shift_dst_ranges_right(start_offset)),
+        ))
     }
 
     fn record_expansion(&mut self, result: ExpansionOutput) {
-        todo!()
+        let ExpansionOutput {
+            call,
+            def,
+            expanded_file,
+            expansion,
+            mix_hash,
+        } = result;
+
+        // If the expansion is `None`, we still need to record the `mix_hash` <-> `macro_index`
+        // mapping in order to propagate a proper error in
+        // `get_reason_why_expansion_file_not_found`.
+        self.record_expansion_file_name(&call, mix_hash);
+        let (Some(expanded_file), Some(expansion)) = (expanded_file, expansion) else {
+            return;
+        };
+        let Some(scope) = RsStubNode::root(&expanded_file) else {
+            return;
+        };
+
+        let dollar_crate_helper = create_dollar_crate_helper(&call, &def, &expansion);
+        let db = self.db;
+        let Some(mut context) = self.get_mod_collector_context_for_expanded_elements(&call) else {
+            return;
+        };
+        collect_expanded_elements(db, scope, &call, &mut context, dollar_crate_helper.as_ref());
     }
 
     fn record_expansion_file_name(&mut self, call: &MacroCallInfo, mix_hash: HashCode) {
-        todo!()
+        if self.context.is_hanging_mode() {
+            return;
+        }
+        let order = self.macro_mix_hash_to_order.entry(mix_hash).or_insert(0);
+        *order += 1;
+        let expansion_name = format!("{mix_hash}_{order}_{MACRO_STORAGE_VERSION}.rs");
+        let light_info = MacroCallLightInfo {
+            containing_mod: call.containing_mod.clone(),
+            macro_index: call.macro_index.clone(),
+            kind: call.body.kind(),
+        };
+        self.def_map
+            .macro_call_to_expansion_name
+            .write()
+            .insert(call.macro_index.clone(), expansion_name.clone());
+        self.def_map
+            .expansion_name_to_macro_call
+            .write()
+            .insert(expansion_name, light_info);
     }
 
     fn try_expand_include_macro_call(&mut self, call: &MacroCallInfoBase) -> bool {
-        todo!()
+        // TODO: Actually resolve the macro instead of checking its name.
+        match call {
+            MacroCallInfoBase::Macro(call)
+                if call.path.last().is_some_and(|it| it == "include") =>
+            {
+                self.expand_include_macro_call(call);
+                true
+            }
+            _ => false,
+        }
     }
 
     fn expand_include_macro_call(&mut self, call: &MacroCallInfo) {
-        todo!()
+        let db = self.db;
+        let Some(containing_file) = call
+            .containing_file_id
+            .and_then(|file_id| db.vfs().file(file_id))
+        else {
+            return;
+        };
+        let MacroCallBody::FunctionLike { text: include_path } = &call.body else {
+            return;
+        };
+        let Some(parent_directory) = containing_file.parent() else {
+            return;
+        };
+        let including_file = parent_directory.find_file_by_maybe_relative_path(include_path);
+        let including_rs_file =
+            including_file.and_then(|file| RsFile::from_file_id(db, file.file_id()));
+        if let Some(including_rs_file) = including_rs_file {
+            let scope = AnyRsItemsOwner::from(AnyRsMod::from(including_rs_file));
+            let Some(mut context) = self.get_mod_collector_context_for_expanded_elements(call)
+            else {
+                return;
+            };
+            collect_scope(
+                db,
+                &scope,
+                &call.containing_mod,
+                &mut context,
+                call.macro_index.clone(),
+                None,
+                Some(call.macro_index.clone()),
+                true,
+            );
+        } else if !self.context.is_hanging_mode() {
+            let file_path = parent_directory.path().join(include_path);
+            self.def_map.missed_files.write().push(file_path);
+        }
+        if let Some(including_file) = including_file {
+            record_child_file_in_unusual_location(
+                db,
+                &call.containing_mod,
+                including_file.file_id(),
+            );
+        }
     }
 
     fn get_mod_collector_context_for_expanded_elements(
         &mut self,
         call: &MacroCallInfo,
     ) -> Option<ModCollectorContext<'_>> {
-        todo!()
+        if call.depth >= self.recursion_limit {
+            return None;
+        }
+        let glob_imports = &self.glob_imports;
+        Some(ModCollectorContext::new_with_on_add_item(
+            self.def_map,
+            &mut self.context,
+            call.depth + 1,
+            Box::new(move |mod_data, name, per_ns, visibility| {
+                on_add_item(glob_imports, mod_data, name, per_ns, visibility)
+            }),
+        ))
+    }
+}
+
+fn on_add_item(
+    glob_imports: &GlobImports,
+    mod_data: &Arc<ModData>,
+    name: &str,
+    per_ns: PerNs,
+    visibility: &Visibility,
+) -> bool {
+    update(
+        glob_imports,
+        mod_data,
+        &[(SmolStr::new(name), per_ns)],
+        visibility,
+        ImportType::Named,
+    )
+}
+
+fn update(
+    glob_imports: &GlobImports,
+    mod_data: &Arc<ModData>,
+    resolutions: &[(SmolStr, PerNs)],
+    visibility: &Visibility,
+    import_type: ImportType,
+) -> bool {
+    update_recursive(
+        glob_imports,
+        mod_data,
+        resolutions,
+        visibility,
+        import_type,
+        0,
+    )
+}
+
+/// All resolutions are imported with `visibility`, the visibilities in the `PerNs` values are
+/// ignored and overwritten.
+fn update_recursive(
+    glob_imports: &GlobImports,
+    mod_data: &Arc<ModData>,
+    resolutions: &[(SmolStr, PerNs)],
+    visibility: &Visibility,
+    import_type: ImportType,
+    depth: u32,
+) -> bool {
+    if depth > MAX_GLOB_IMPORT_DEPTH {
+        tracing::error!("infinite recursion in glob imports!");
+        return false;
     }
 
-    fn on_add_item(
-        &self,
-        mod_data: &Arc<ModData>,
-        name: &str,
-        per_ns: PerNs,
-        visibility: &Visibility,
-    ) -> bool {
-        todo!()
+    let resolutions_new: Vec<(SmolStr, PerNs)> = resolutions
+        .iter()
+        .filter(|(name, def)| {
+            if name != "_" {
+                let def_adjusted = def
+                    .adjust(visibility, import_type == ImportType::Named)
+                    .adjust_multiresolve();
+                push_resolution_from_import(mod_data, name, def_adjusted)
+            } else {
+                // TODO: What if `def` is not a trait?
+                push_trait_resolution_from_import(mod_data, def, visibility)
+            }
+        })
+        .cloned()
+        .collect();
+    if resolutions_new.is_empty() {
+        return false;
     }
+
+    if let Some(glob_importing_mods) = glob_imports.get(mod_data) {
+        for (glob_importing_mod, glob_import_vis) in glob_importing_mods {
+            // We know all resolutions have the same `visibility`, so we just need to check that
+            // once.
+            if !visibility.is_visible_from_mod(glob_importing_mod) {
+                continue;
+            }
+            update_recursive(
+                glob_imports,
+                glob_importing_mod,
+                &resolutions_new,
+                glob_import_vis,
+                ImportType::Glob,
+                depth + 1,
+            );
+        }
+    }
+    true
+}
+
+fn push_trait_resolution_from_import(
+    mod_data: &ModData,
+    def: &PerNs,
+    visibility: &Visibility,
+) -> bool {
+    debug_assert!(!def.is_empty());
+    let mut changed = false;
+    let mut unnamed_trait_imports = mod_data.unnamed_trait_imports.write();
+    for trait_ in &def.types {
+        if trait_.is_mod_or_enum {
+            continue;
+        }
+        let should_record = unnamed_trait_imports
+            .get(&trait_.path)
+            .is_none_or(|old_visibility| visibility.is_strictly_more_permissive(old_visibility));
+        if should_record {
+            unnamed_trait_imports.insert(trait_.path.clone(), visibility.clone());
+            changed = true;
+        }
+    }
+    changed
 }
 
 #[derive(Debug, Clone)]
@@ -262,7 +958,34 @@ impl Import {
 
 impl fmt::Display for Import {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        let visibility = match &self.visibility {
+            Visibility::Public => "pub ".to_owned(),
+            Visibility::Restricted(_) => match self.visibility.in_mod() {
+                Some(in_mod) if Arc::ptr_eq(&in_mod, &self.containing_mod) => String::new(),
+                Some(in_mod) if in_mod.is_crate_root() => "pub(crate) ".to_owned(),
+                Some(in_mod) => format!("pub(in {in_mod}) "),
+                None => String::new(),
+            },
+            Visibility::Invisible => "invisible ".to_owned(),
+            Visibility::CfgDisabled => "#[cfg(false)] ".to_owned(),
+        };
+        let use_ = if self.is_extern_crate {
+            "extern crate"
+        } else {
+            "use"
+        };
+        let glob = if self.is_glob { "::*" } else { "" };
+        let alias = if self.is_glob || self.use_path.last() == Some(&self.name_in_scope) {
+            String::new()
+        } else {
+            format!(" as {}", self.name_in_scope)
+        };
+        write!(
+            f,
+            "`{visibility}{use_} {}{glob}{alias};` in {}",
+            self.use_path.join("::"),
+            self.containing_mod.path
+        )
     }
 }
 
@@ -531,7 +1254,23 @@ impl ProcMacroCallInfo {
         attr: &ProcMacroCallInfoAttrInfo,
         derive_index: i32,
     ) -> Option<MacroCallInfo> {
-        todo!()
+        let MacroCallBodyWithHash { body, hash } = self.lower_body(db, crate_, attr.index)?;
+        let macro_index = if attr.proc_macro_kind() == RsProcMacroKind::Attribute {
+            self.macro_index.clone()
+        } else {
+            self.macro_index.append(derive_index)
+        };
+        Some(MacroCallInfo {
+            containing_mod: self.containing_mod.clone(),
+            macro_index,
+            path: attr.path.clone(),
+            body,
+            body_hash: Some(hash),
+            // Not used for proc macro calls.
+            containing_file_id: None,
+            depth: self.depth,
+            dollar_crate_map: self.dollar_crate_map.clone(),
+        })
     }
 
     fn lower_body(
@@ -539,8 +1278,26 @@ impl ProcMacroCallInfo {
         db: &RoverDb,
         crate_: &CrateRef,
         attr_index: i32,
-    ) -> Option<crate::resolve2::mod_collector_base::MacroCallBodyWithHash> {
-        todo!()
+    ) -> Option<MacroCallBodyWithHash> {
+        let end_of_attrs_offset = TextSize::new(u32::try_from(self.end_of_attrs_offset).ok()?);
+        let body = match usize::try_from(attr_index) {
+            Ok(attr_index) => do_prepare_attribute_proc_macro_call_body(
+                db,
+                &self.body,
+                end_of_attrs_offset,
+                crate_,
+                attr_index,
+                self.fixup_rust_syntax_errors,
+            ),
+            Err(_) => do_prepare_custom_derive_macro_call_body(
+                db,
+                &self.body,
+                end_of_attrs_offset,
+                crate_,
+            ),
+        }?;
+        let hash = self.body_hash.unwrap_or_else(|| body.body_hash());
+        Some(MacroCallBodyWithHash { body, hash })
     }
 }
 
@@ -575,7 +1332,13 @@ pub struct MacroCallInfo {
 
 impl fmt::Display for MacroCallInfo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        write!(
+            f,
+            "{}:  {}! {{ {:?} }}",
+            self.containing_mod.path,
+            self.path.join("::"),
+            self.body
+        )
     }
 }
 
@@ -591,35 +1354,98 @@ pub struct MacroCallLightInfo {
 /// module, which we collect first (with its imports), and then a cfg-enabled module overrides
 /// the previously created [`ModData`].
 fn remove_invalid_imports_and_macro_calls(def_map: &CrateDefMap, context: &mut CollectorContext) {
-    todo!()
+    if context.is_hanging_mode() {
+        return;
+    }
+    let mut all_mods = FxHashSet::default();
+    collect_child_mods(&def_map.root, &mut all_mods);
+    context
+        .imports
+        .retain(|it| all_mods.contains(&it.containing_mod));
+    context
+        .macro_calls
+        .retain(|it| all_mods.contains(it.containing_mod()));
 }
 
 fn collect_child_mods(mod_: &Arc<ModData>, all_mods: &mut FxHashSet<Arc<ModData>>) {
-    todo!()
+    all_mods.insert(mod_.clone());
+    let children: Vec<Arc<ModData>> = mod_.child_modules.read().values().cloned().collect();
+    for child in &children {
+        collect_child_mods(child, all_mods);
+    }
 }
 
 /// This is a workaround for some real-project cases. See:
 /// - `RsUseResolveTest::test_import_adds_same_name_as_existing`
 /// - <https://github.com/rust-lang/cargo/blob/875e0123259b0b6299903fe4aea0a12ecde9324f/src/cargo/util/mod.rs#L23>
 fn sort_imports(imports: &mut [Import]) {
-    todo!()
+    imports.sort_by_cached_key(|it| {
+        (
+            // cfg-enabled imports first
+            matches!(it.visibility, Visibility::CfgDisabled),
+            // named imports first
+            it.is_glob,
+            Reverse(
+                it.containing_mod
+                    .visible_items
+                    .read()
+                    .contains_key(&it.name_in_scope),
+            ),
+            // imports from nested modules first
+            Reverse(it.containing_mod.path.segments.len()),
+        )
+    });
 }
 
 /// A faster alternative to `retain` that doesn't preserve element order. `filter` is allowed to
 /// append to `list`. Returns `true` if any elements were removed.
 fn in_place_remove_if<T>(
     list: &mut Vec<T>,
-    filter: impl FnMut(&mut Vec<T>, usize) -> bool,
+    mut filter: impl FnMut(&mut Vec<T>, usize) -> bool,
 ) -> bool {
-    todo!()
+    let mut removed = false;
+    let mut index = 0;
+    while index < list.len() {
+        if filter(list, index) {
+            removed = true;
+            list.swap_remove(index);
+        } else {
+            index += 1;
+        }
+    }
+    removed
 }
 
 fn split_in_batches<T>(list: Vec<T>, batch_size: usize) -> Vec<Vec<T>> {
-    todo!()
+    if list.len() <= batch_size {
+        return vec![list];
+    }
+    let number_batches = list.len().div_ceil(batch_size);
+    let adjusted_batch_size = list.len().div_ceil(number_batches);
+    let mut batches = Vec::with_capacity(number_batches);
+    let mut iter = list.into_iter().peekable();
+    while iter.peek().is_some() {
+        batches.push(iter.by_ref().take(adjusted_batch_size).collect());
+    }
+    batches
 }
 
 pub fn push_resolution_from_import(mod_data: &ModData, name: &str, def: PerNs) -> bool {
-    todo!()
+    debug_assert!(!def.is_empty());
+
+    // Optimization: fast path.
+    let def_existing = {
+        let mut visible_items = mod_data.visible_items.write();
+        match visible_items.get(name) {
+            Some(def_existing) => def_existing,
+            None => {
+                visible_items.put(SmolStr::new(name), def);
+                return true;
+            }
+        }
+    };
+
+    merge_resolution_from_import(mod_data, name, def, def_existing)
 }
 
 fn merge_resolution_from_import(
@@ -628,18 +1454,81 @@ fn merge_resolution_from_import(
     def: PerNs,
     def_existing: PerNs,
 ) -> bool {
-    todo!()
+    let types_new = merge_resolution_one_ns(&def.types, &def_existing.types);
+    let values_new = merge_resolution_one_ns(&def.values, &def_existing.values);
+    let macros_new = merge_resolution_one_ns(&def.macros, &def_existing.macros);
+    if def_existing.types == types_new
+        && def_existing.values == values_new
+        && def_existing.macros == macros_new
+    {
+        return false;
+    }
+    mod_data.visible_items.write().put(
+        SmolStr::new(name),
+        PerNs::new(types_new, values_new, macros_new),
+    );
+    true
 }
 
 fn merge_resolution_one_ns(vis_items: &[VisItem], vis_items_existing: &[VisItem]) -> Vec<VisItem> {
-    todo!()
+    if vis_items.is_empty() {
+        return vis_items_existing.to_vec();
+    }
+    if vis_items_existing.is_empty() {
+        return vis_items.to_vec();
+    }
+
+    // All existing items must have the same visibility type.
+    let visibility_type = vis_items.visibility_type();
+    let visibility_type_existing = vis_items_existing.visibility_type();
+    if visibility_type.is_wider(visibility_type_existing) {
+        return vis_items.to_vec();
+    }
+    if visibility_type_existing.is_wider(visibility_type) {
+        return vis_items_existing.to_vec();
+    }
+
+    // All existing items must have the same import type.
+    match (import_type(vis_items), import_type(vis_items_existing)) {
+        (ImportType::Glob, ImportType::Named) => return vis_items_existing.to_vec(),
+        (ImportType::Named, ImportType::Glob) => return vis_items.to_vec(),
+        _ => {}
+    }
+
+    // For performance reasons.
+    if visibility_type_existing == VisibilityType::CfgDisabled
+        && visibility_type == VisibilityType::CfgDisabled
+    {
+        return vis_items.to_vec();
+    }
+
+    // Actual multiresolve: unite items, and if there are two same items (same path), choose the
+    // widest visibility.
+    merge_resolution_one_ns_multiresolve(vis_items, vis_items_existing)
 }
 
 fn merge_resolution_one_ns_multiresolve(
     vis_items: &[VisItem],
     vis_items_existing: &[VisItem],
 ) -> Vec<VisItem> {
-    todo!()
+    let mut result: IndexMap<&ModPath, &VisItem> =
+        vis_items_existing.iter().map(|it| (&it.path, it)).collect();
+    for vis_item in vis_items {
+        match result.get_mut(&vis_item.path) {
+            None => {
+                result.insert(&vis_item.path, vis_item);
+            }
+            Some(vis_item_existing) => {
+                if vis_item
+                    .visibility
+                    .is_strictly_more_permissive(&vis_item_existing.visibility)
+                {
+                    *vis_item_existing = vis_item;
+                }
+            }
+        }
+    }
+    result.into_values().cloned().collect()
 }
 
 pub trait DefCollectorVisItemsExt {
@@ -677,5 +1566,46 @@ impl CrateDefMap {
     fn after_built(&self) {
         self.root
             .visit_descendants(&mut |it| it.set_is_shadowed_by_other_file(false));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_place_remove_if_processes_appended_elements() {
+        let mut list = vec![1, 2, 3, 4];
+        let removed = in_place_remove_if(&mut list, |list, index| {
+            let value = list[index];
+            if value == 2 {
+                list.push(10);
+            }
+            value % 2 == 0
+        });
+        assert!(removed);
+        list.sort();
+        assert_eq!(list, vec![1, 3]);
+    }
+
+    #[test]
+    fn in_place_remove_if_without_removals() {
+        let mut list = vec![1, 3, 5];
+        assert!(!in_place_remove_if(&mut list, |list, index| list[index]
+            % 2
+            == 0));
+        assert_eq!(list, vec![1, 3, 5]);
+    }
+
+    #[test]
+    fn split_in_batches_balances_batch_sizes() {
+        assert_eq!(split_in_batches(vec![1, 2, 3], 5), vec![vec![1, 2, 3]]);
+        let batches = split_in_batches((0..201).collect::<Vec<_>>(), 100);
+        let sizes: Vec<usize> = batches.iter().map(Vec::len).collect();
+        assert_eq!(sizes, vec![67, 67, 67]);
+        assert_eq!(
+            batches.into_iter().flatten().collect::<Vec<_>>(),
+            (0..201).collect::<Vec<_>>()
+        );
     }
 }
