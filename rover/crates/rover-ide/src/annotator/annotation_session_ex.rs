@@ -4,8 +4,11 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use rover_base::user_data::Key;
-use rover_core::crate_::CrateRef;
-use rover_core::psi::attr_cache::AttrCache;
+use rover_core::crate_::{CrateExt, CrateRef};
+use rover_core::psi::attr_cache::{AttrCache, HashMapCache};
+use rover_core::psi::element::AnyRsElement;
+use rover_core::psi::ext::RsElementExt;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 
 use crate::framework::annotator::{AnnotationHolder, AnnotationSession};
@@ -22,7 +25,15 @@ pub trait AnnotationSessionExAnnotationSessionExt {
 
 impl AnnotationSessionExAnnotationSessionExt for AnnotationSession {
     fn current_crate(&self, db: &RoverDb) -> Option<CrateRef> {
-        todo!()
+        self.user_data
+            .get_or_insert_with(&CRATE_KEY, || {
+                let file = RsFile::from_file_id(db, self.file_id)?;
+                AnyRsElement::from(file.into_psi_node())
+                    .containing_crate(db)
+                    .as_not_fake()
+            })
+            .as_ref()
+            .clone()
     }
 
     fn set_current_crate(&self, crate_: Option<CrateRef>) {
@@ -43,6 +54,11 @@ impl AnnotationSessionExAnnotationHolderExt for AnnotationHolder {
     }
 
     fn attr_cache(&self, db: &RoverDb) -> Arc<Mutex<AttrCache>> {
-        todo!()
+        let session = self.session();
+        session.user_data.get_or_insert_with(&ATTR_CACHE_KEY, || {
+            Mutex::new(AttrCache::HashMapCache(HashMapCache::new(
+                session.current_crate(db),
+            )))
+        })
     }
 }
