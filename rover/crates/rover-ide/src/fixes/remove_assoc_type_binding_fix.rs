@@ -1,11 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/RemoveAssocTypeBindingFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::psi::ext::RsElementExt;
+use rover_db::edit::PsiTransactionError;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::reformat_ranges;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -54,8 +57,34 @@ impl RsQuickFixBase for RemoveAssocTypeBindingFix {
         {
             editor.delete(parent);
         }
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = commit_and_reformat_junctions(ctx, editor) {
             tracing::error!("cannot remove the associated type binding: {error}");
         }
     }
+}
+
+/// Commits the edit built by `editor` and reformats the whitespace around the places it changed,
+/// IntelliJ's postponed reformatting of the junctions left by removed PSI elements.
+fn commit_and_reformat_junctions(
+    ctx: &mut ActionContext<'_>,
+    editor: SyntaxEditor,
+) -> Result<(), PsiTransactionError> {
+    let file_id = editor
+        .root()
+        .file_id()
+        .ok_or(PsiTransactionError::DetachedTree)?;
+    let edit = editor.finish()?.text_edit;
+    let mut shift = 0i64;
+    let mut junctions = Vec::new();
+    for indel in edit.iter() {
+        let start = i64::from(u32::from(indel.delete.start())) + shift;
+        let inserted = TextSize::of(&indel.insert);
+        if let Ok(start) = u32::try_from(start) {
+            junctions.push(TextRange::at(TextSize::new(start), inserted));
+        }
+        shift += i64::from(u32::from(inserted)) - i64::from(u32::from(indel.delete.len()));
+    }
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()?;
+    reformat_ranges(ctx, file_id, &junctions)
 }

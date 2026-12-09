@@ -18,6 +18,9 @@ use rover_syntax::red::SyntaxElement;
 use smol_str::SmolStr;
 
 use crate::completion::lookup_elements::LookupElementsRsElementExt;
+use crate::fixes::add_assoc_type_bindings_fix::AddAssocTypeBindingsFix;
+use crate::fixes::remove_assoc_type_binding_fix::RemoveAssocTypeBindingFix;
+use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 use crate::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspectionVisitor;
@@ -164,7 +167,9 @@ fn check_unknown_assoc_types(
                 trait_: trait_name,
             },
         );
-        add_to_holder(db, holder, argument, &diagnostic);
+        let fixes: Vec<Box<dyn LocalQuickFix>> =
+            vec![Box::new(RemoveAssocTypeBindingFix::new(argument.upcast()))];
+        add_to_holder(db, holder, argument, &diagnostic, fixes);
     }
 }
 
@@ -196,6 +201,10 @@ fn check_missing_assoc_types(
         return;
     }
     missing_types.sort_by(|a, b| a.name.cmp(&b.name));
+    let fixes: Vec<Box<dyn LocalQuickFix>> = vec![Box::new(AddAssocTypeBindingsFix::new(
+        element.clone(),
+        missing_types.iter().map(|it| it.name.to_string()).collect(),
+    ))];
     let diagnostic = RsDiagnostic::new(
         element.node_key(),
         RsDiagnosticKind::MissingAssocTypeBindings {
@@ -203,7 +212,7 @@ fn check_missing_assoc_types(
             missing_types,
         },
     );
-    add_to_holder(db, holder, element, &diagnostic);
+    add_to_holder(db, holder, element, &diagnostic, fixes);
 }
 
 /// Whether `element` is the trait reference of an `impl Trait` type, as in
@@ -230,6 +239,7 @@ fn add_to_holder(
     holder: &mut RsProblemsHolder<'_>,
     element: &impl PsiElement,
     diagnostic: &RsDiagnostic,
+    fixes: Vec<Box<dyn LocalQuickFix>>,
 ) {
     let prepared = diagnostic.prepare(db);
     let highlight_type = match prepared.severity {
@@ -243,6 +253,6 @@ fn add_to_holder(
         element,
         prepared.full_description(),
         highlight_type,
-        Vec::new(),
+        fixes,
     );
 }
