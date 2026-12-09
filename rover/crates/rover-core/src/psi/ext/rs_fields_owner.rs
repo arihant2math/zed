@@ -10,8 +10,10 @@ use smol_str::SmolStr;
 
 use crate::psi::element::{AnyRsMod, PsiNode};
 use crate::psi::ext::{
-    AnyRsFieldDecl, RsNameIdentifierOwner, RsNamedElement, RsQualifiedNamedElement,
+    AnyRsFieldDecl, RsDocAndAttributeOwnerExt, RsFieldDecl, RsNameIdentifierOwner, RsNamedElement,
+    RsQualifiedNamedElement, RsVisibilityRsVisibleExt,
 };
+use crate::types::extensions::ExtensionsRsTypeReferenceExt;
 use crate::types::ty::Ty;
 
 /// A struct or an enum variant.
@@ -120,18 +122,35 @@ pub trait RsFieldsOwnerExt: RsFieldsOwner {
 
 impl<T: RsFieldsOwner + ?Sized> RsFieldsOwnerExt for T {
     fn named_fields(&self, db: &RoverDb) -> Vec<PsiNode<RsNamedFieldDecl>> {
-        todo!()
+        self.block_fields(db)
+            .map(|fields| fields.named_field_decl_list(db))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|it| it.exists_after_expansion_self(db))
+            .collect()
     }
 
     fn positional_fields(&self, db: &RoverDb) -> Vec<PsiNode<RsTupleFieldDecl>> {
-        todo!()
+        self.tuple_fields(db)
+            .map(|fields| fields.tuple_field_decl_list(db))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|it| it.exists_after_expansion_self(db))
+            .collect()
     }
 
     fn can_be_instantiated_in(&self, db: &RoverDb, mod_: &AnyRsMod) -> bool {
-        todo!()
+        self.fields(db)
+            .iter()
+            .all(|it| it.is_visible_from(db, mod_))
     }
 
     fn field_types(&self, db: &RoverDb) -> Vec<Ty> {
-        todo!()
+        self.fields(db)
+            .iter()
+            .filter(|it| it.exists_after_expansion_self(db))
+            .filter_map(|it| it.type_reference(db))
+            .map(|it| it.norm_type(db))
+            .collect()
     }
 }

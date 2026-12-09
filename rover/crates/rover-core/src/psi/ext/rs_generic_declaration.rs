@@ -8,11 +8,18 @@ use rover_syntax::generated::nodes::{
     RsWherePred,
 };
 
-use crate::psi::element::{PsiNode, RsElement};
-use crate::psi::ext::AnyRsGenericParameter;
+use crate::psi::element::{AnyRsNamedElement, FromPsiNode, PsiNode, RsElement};
+use crate::psi::ext::{
+    AnyRsGenericParameter, RsAbstractableExt, RsAbstractableOwner, RsNamedElement,
+    RsTypeParameterListExt,
+};
 use crate::types::BoundElement;
-use crate::types::substitution::Substitution;
-use crate::types::ty::Ty;
+use crate::types::consts::const_::{Const, CtConstParameter};
+use crate::types::extensions::ExtensionsRsTypeReferenceExt;
+use crate::types::regions::{ReEarlyBound, Region};
+use crate::types::substitution::{FxIndexMap, Substitution, TypeSubstExt};
+use crate::types::ty::{Ty, TyTypeParameter};
+use smol_str::SmolStr;
 
 /// An element that can have generic parameters and a where clause.
 pub trait RsGenericDeclaration: RsElement {
@@ -112,26 +119,107 @@ impl<T: RsGenericDeclaration + ?Sized> RsGenericDeclarationExt for T {
         include_types: bool,
         include_consts: bool,
     ) -> Vec<AnyRsGenericParameter> {
-        todo!()
+        self.type_parameter_list(db)
+            .map(|list| {
+                list.get_generic_parameters(db, include_lifetimes, include_types, include_consts)
+            })
+            .unwrap_or_default()
     }
 
     fn required_generic_parameters(&self, db: &RoverDb) -> Vec<AnyRsGenericParameter> {
-        todo!()
+        self.get_generic_parameters(db, true, true, true)
+            .into_iter()
+            .filter(|it| match it {
+                AnyRsGenericParameter::TypeParameter(it) => it.type_reference(db).is_none(),
+                AnyRsGenericParameter::ConstParameter(it) => it.expr(db).is_none(),
+                AnyRsGenericParameter::LifetimeParameter(_) => false,
+            })
+            .collect()
     }
 
     fn where_preds(&self, db: &RoverDb) -> Vec<PsiNode<RsWherePred>> {
-        todo!()
+        let type_alias = self
+            .psi()
+            .cast::<RsTypeAlias>()
+            .filter(|it| matches!(it.owner(db), RsAbstractableOwner::Impl { .. }));
+        match type_alias {
+            Some(alias) => alias
+                .where_clause_list(db)
+                .into_iter()
+                .flat_map(|it| it.where_pred_list(db))
+                .collect(),
+            None => self
+                .where_clause(db)
+                .map(|it| it.where_pred_list(db))
+                .unwrap_or_default(),
+        }
     }
 
     fn with_subst(&self, db: &RoverDb, subst: &[Ty]) -> BoundElement<T>
     where
         T: Sized + Clone,
     {
-        todo!()
+        let type_parameters = self.type_parameters(db);
+        let non_default_count = type_parameters
+            .iter()
+            .take_while(|it| it.type_reference(db).is_none())
+            .count();
+        let substitution = if subst.len() < non_default_count || subst.len() > type_parameters.len()
+        {
+            let name = AnyRsNamedElement::from_psi_node(self.psi())
+                .and_then(|it| it.name(db))
+                .unwrap_or_else(|| SmolStr::new_static("unnamed"));
+            tracing::warn!(
+                "Item `{name}` has {} type parameters but received {} types for substitution",
+                type_parameters.len(),
+                subst.len()
+            );
+            Substitution::empty()
+        } else {
+            type_parameters
+                .iter()
+                .enumerate()
+                .map(|(i, par)| {
+                    let param_ty = TyTypeParameter::named(db, par);
+                    let ty = subst
+                        .get(i)
+                        .cloned()
+                        .or_else(|| par.type_reference(db).map(|it| it.raw_type(db)))
+                        .unwrap_or_else(|| Ty::from(param_ty.clone()));
+                    (param_ty, ty)
+                })
+                .collect::<FxIndexMap<_, _>>()
+                .to_type_subst()
+        };
+        BoundElement::with_subst(self.clone(), substitution)
     }
 }
 
 /// The substitution mapping every generic parameter of `item` to itself.
 fn default_substitution<T: RsGenericDeclaration + ?Sized>(db: &RoverDb, item: &T) -> Substitution {
-    todo!()
+    let type_subst = item
+        .type_parameters(db)
+        .iter()
+        .map(|it| {
+            let parameter = TyTypeParameter::named(db, it);
+            (parameter.clone(), Ty::from(parameter))
+        })
+        .collect();
+    let region_subst = item
+        .lifetime_parameters(db)
+        .iter()
+        .map(|it| {
+            let parameter = ReEarlyBound::new(db, it);
+            (parameter.clone(), Region::from(parameter))
+        })
+        .collect();
+    let const_subst = item
+        .const_parameters(db)
+        .iter()
+        .map(|it| {
+            let parameter = CtConstParameter::new(db, it);
+            (parameter.clone(), Const::from(parameter))
+        })
+        .collect();
+    Substitution::new(type_subst, region_subst, const_subst)
 }

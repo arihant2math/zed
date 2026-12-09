@@ -4,7 +4,9 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsLambdaExpr, RsRetType, RsValueParameterList};
 
 use crate::psi::element::PsiNode;
-use crate::psi::ext::{RsDocAndAttributeOwner, RsOuterAttributeOwner};
+use crate::psi::ext::{
+    RsDocAndAttributeOwner, RsFunctionExt, RsLambdaExprExt, RsOuterAttributeOwner,
+};
 
 /// A function or a closure.
 pub trait RsFunctionOrLambda: RsOuterAttributeOwner {
@@ -63,6 +65,9 @@ pub trait RsFunctionOrLambdaExt: RsFunctionOrLambda {
 
 impl RsFunctionOrLambdaExt for AnyRsFunctionOrLambda {
     fn is_async(&self, db: &RoverDb) -> bool {
-        todo!()
+        match self {
+            AnyRsFunctionOrLambda::Function(it) => RsFunctionExt::is_async(it, db),
+            AnyRsFunctionOrLambda::LambdaExpr(it) => RsLambdaExprExt::is_async(it, db),
+        }
     }
 }

@@ -7,24 +7,24 @@ use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{RsReferenceElement, RsReferenceElementBase};
-use crate::resolve::ref_::RsReference;
+use crate::resolve::ref_::{RsIndexExprReferenceImpl, RsReference};
 
 impl RsReferenceElementBase for PsiNode<RsIndexExpr> {
     /// None: an index expression refers to the index operator without a name.
-    fn reference_name_element(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+    fn reference_name_element(&self, _db: &RoverDb) -> Option<SyntaxToken> {
+        None
     }
 
-    fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+    fn reference_name(&self, _db: &RoverDb) -> Option<SmolStr> {
+        None
     }
 }
 
 impl RsReferenceElement for PsiNode<RsIndexExpr> {
     type Reference = dyn RsReference;
 
-    fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
-        todo!()
+    fn reference(&self, _db: &RoverDb) -> Option<Box<dyn RsReference>> {
+        Some(Box::new(RsIndexExprReferenceImpl::new(self.clone())))
     }
 }
 

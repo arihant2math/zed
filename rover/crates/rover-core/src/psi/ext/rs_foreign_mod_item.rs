@@ -5,6 +5,7 @@ use rover_syntax::generated::nodes::RsForeignModItem;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
+use crate::psi::ext::{PsiElementPsiNodeExt, RsLitExprExt};
 
 pub trait RsForeignModItemExt {
     /// The ABI of the block, `C` if it has none.
@@ -18,6 +19,10 @@ pub trait RsForeignModItemExt {
 
 impl RsForeignModItemExt for PsiNode<RsForeignModItem> {
     fn abi(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        if let Some(stub) = self.green_stub(db) {
+            return stub.abi.clone();
+        }
+        let lit = self.syntax_node(db).extern_abi()?.lit_expr()?;
+        PsiNode::new(lit).string_value(db).map(SmolStr::from)
     }
 }
