@@ -11,7 +11,11 @@ use rover_core::psi::ext::RsReferenceElement;
 use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
-use rover_ide::navigation::goto::{RsTargetElementEvaluator, RsTypeDeclarationProvider};
+use rover_ide::navigation::goto::{
+    RsGoToDeclarationRunningService, RsTargetElementEvaluator, RsTypeDeclarationProvider,
+};
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::RsImplItem;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{HookError, HookResult};
 
@@ -30,10 +34,37 @@ pub fn goto_type_declaration(db: &RoverDb, editor: &mut Editor) -> HookResult<()
         return Ok(());
     };
     let declarations = find_symbol_types(db, &root, editor.text(), editor.caret_offset());
-    let [declaration] = declarations.as_slice() else {
+    navigate_to_single_target(db, editor, &declarations)
+}
+
+/// `GotoDeclarationAction`: moves the caret to the declaration of the symbol referenced at the
+/// caret when there is exactly one. Declarations at the caret show their usages instead, which
+/// leaves the caret where it is.
+pub fn goto_declaration(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
+    editor
+        .commit(db)
+        .map_err(|error| HookError::Failed(format!("cannot commit the editor: {error}")))?;
+    let Some(root) = db.rust_syntax(editor.file_id()) else {
         return Ok(());
     };
-    let Some((file_id, offset)) = navigation_offset(db, declaration) else {
+    let service = RsGoToDeclarationRunningService::get_instance(db);
+    let targets = {
+        let _running = service.go_to_declaration_action();
+        referenced_targets(db, &root, editor.text(), editor.caret_offset())
+    };
+    navigate_to_single_target(db, editor, &targets)
+}
+
+/// Moves the caret to the navigation offset of the only element of `targets`, if any.
+fn navigate_to_single_target(
+    db: &RoverDb,
+    editor: &mut Editor,
+    targets: &[AnyRsElement],
+) -> HookResult<()> {
+    let [target] = targets else {
+        return Ok(());
+    };
+    let Some((file_id, offset)) = navigation_offset(db, target) else {
         return Ok(());
     };
     if file_id != editor.file_id() {
@@ -43,6 +74,46 @@ pub fn goto_type_declaration(db: &RoverDb, editor: &mut Editor) -> HookResult<()
     }
     editor.move_caret_to_offset(offset);
     Ok(())
+}
+
+/// The targets of the reference at `offset` the way `declaredReferencedData` computes them
+/// with `fromTargetEvaluator`: the target element, or the navigatable resolve results of the
+/// reference. A reference to the element declared at `offset` is a declaration, not a
+/// reference, so it has no targets.
+fn referenced_targets(
+    db: &RoverDb,
+    root: &SyntaxNode,
+    text: &str,
+    offset: TextSize,
+) -> Vec<AnyRsElement> {
+    let reference = find_reference(db, root, text, offset);
+    let targets = match find_target_element(db, root, text, offset, REFERENCED_ELEMENT_ACCEPTED) {
+        Some(target) => vec![target],
+        None => match &reference {
+            Some(reference) => reference.multi_resolve(db),
+            None => return Vec::new(),
+        },
+    };
+    if let [target] = targets.as_slice()
+        && named_element_around(db, root, offset).as_ref() == Some(target)
+    {
+        return Vec::new();
+    }
+    targets
+}
+
+/// `namedElement` of `declaredReferencedData`: the element named by one of the leaves around
+/// `offset`.
+fn named_element_around(db: &RoverDb, root: &SyntaxNode, offset: TextSize) -> Option<AnyRsElement> {
+    let at_offset = find_element_at(root, offset);
+    let before_offset = offset
+        .checked_sub(TextSize::from(1))
+        .and_then(|before| find_element_at(root, before))
+        .filter(|leaf| at_offset.as_ref() != Some(leaf));
+    at_offset
+        .into_iter()
+        .chain(before_offset)
+        .find_map(|leaf| named_element(db, &leaf))
 }
 
 /// `GotoTypeDeclarationAction.findSymbolTypes`: the type declarations of the target element at
@@ -142,8 +213,19 @@ fn named_element(db: &RoverDb, token: &SyntaxToken) -> Option<AnyRsElement> {
 }
 
 /// `PsiElement.getTextOffset`: the start of the name identifier, or of the element if it has
-/// none.
+/// none. Impls start at their type, or at the `impl` keyword if they have none.
 fn text_offset(db: &RoverDb, element: &PsiNode<RsNode>) -> TextSize {
+    if let Some(impl_item) = element.cast::<RsImplItem>() {
+        let impl_item = impl_item.syntax_node(db);
+        let start = match impl_item.type_reference() {
+            Some(type_reference) => type_reference.syntax().text_range().start(),
+            None => impl_item.impl_().map_or_else(
+                || element.text_range().start(),
+                |keyword| keyword.text_range().start(),
+            ),
+        };
+        return start;
+    }
     name_identifier(db, element).map_or_else(
         || element.text_range().start(),
         |identifier| identifier.text_range().start(),
