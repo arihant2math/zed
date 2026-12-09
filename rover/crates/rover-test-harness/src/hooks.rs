@@ -772,6 +772,21 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("documentation"))
     }
 
+    /// `RsDocumentationProvider.getDocumentationElementForLink(link, context)` with the innermost
+    /// `RsNamedElement` containing `offset` as the context: the named element the documentation
+    /// link `link` refers to, if any. `follow_macro_expansions` is as in
+    /// [`TestEngineHooks::resolve_at`].
+    fn documentation_element_for_link(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _link: &str,
+        _follow_macro_expansions: bool,
+    ) -> HookResult<Option<NodeKey>> {
+        Err(HookError::Unwired("documentation_element_for_link"))
+    }
+
     /// The quick navigation info (ctrl+hover) of the element at the caret.
     fn quick_navigation_info(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Option<String>> {
         Err(HookError::Unwired("quick_navigation_info"))

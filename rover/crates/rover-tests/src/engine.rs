@@ -334,6 +334,23 @@ impl TestEngineHooks for RoverEngine {
         presentation::documentation(db, editor)
     }
 
+    fn documentation_element_for_link(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        link: &str,
+        follow_macro_expansions: bool,
+    ) -> HookResult<Option<NodeKey>> {
+        presentation::documentation_element_for_link(
+            db,
+            file,
+            offset,
+            link,
+            follow_macro_expansions,
+        )
+    }
+
     fn quick_navigation_info(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
         presentation::quick_navigation_info(db, editor)
     }

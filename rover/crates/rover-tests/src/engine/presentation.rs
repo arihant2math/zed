@@ -2,7 +2,8 @@
 //! the IntelliJ daemon and views collect them from the Rust extensions.
 
 use rover_base::ids::FileId;
-use rover_core::psi::element::PsiElement;
+use rover_base::text::TextSize;
+use rover_core::psi::element::{AnyRsNamedElement, PsiElement};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
@@ -19,11 +20,12 @@ use rover_ide::line_markers::{
     RsTraitItemImplLineMarkerProvider,
 };
 use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
+use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_test_harness::hooks::{HookError, HookResult};
 use rover_test_harness::markers::HintMarker;
 
-use super::resolve::{adjust_offset, find_target_element};
+use super::resolve::{adjust_offset, element_at_marker, find_target_element};
 
 fn rs_file(db: &RoverDb, file: FileId) -> HookResult<RsFile> {
     RsFile::from_file_id(db, file).ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))
@@ -187,6 +189,24 @@ pub fn documentation(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>
             RsDocumentationProvider.generate_doc(db, &element, Some(&original))
         }),
     )
+}
+
+pub fn documentation_element_for_link(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    link: &str,
+    follow_macro_expansions: bool,
+) -> HookResult<Option<NodeKey>> {
+    let context = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+        AnyRsNamedElement::can_cast(it.raw_kind())
+    })?
+    .ok_or_else(|| HookError::Failed("no named element at the context offset".to_owned()))?;
+    let context = SyntaxElement::Node(context.syntax(db));
+    Ok(RsDocumentationProvider
+        .get_documentation_element_for_link(db, link, &context)
+        .and_then(SyntaxElement::into_node)
+        .map(|it| it.node_key()))
 }
 
 pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {

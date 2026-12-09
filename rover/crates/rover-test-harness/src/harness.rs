@@ -2528,6 +2528,58 @@ impl RsDocumentationTestBase {
 }
 
 test_base!(
+    /// `RsResolveLinkTest`: documentation links resolved in the context of a named element.
+    RsResolveLinkTestBase {}
+);
+
+impl Default for RsResolveLinkTestBase {
+    fn default() -> Self {
+        RsResolveLinkTestBase::new()
+    }
+}
+
+impl RsResolveLinkTestBase {
+    pub fn new() -> RsResolveLinkTestBase {
+        RsResolveLinkTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, link)`: `link`, resolved in the context of the named element at `//^`,
+    /// refers to the named element at `//X`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, link: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_file(code, "lib.rs");
+            let follow_macro_expansions = fixture.config().follow_macro_expansions;
+            let named_element_at = |marker: &str| {
+                let marker = fixture.find_marker(marker);
+                assert!(marker.data.is_empty(), "Did not expect marker data");
+                let element = expect_hook(fixture.hooks().named_element_at(
+                    fixture.db(),
+                    fixture.file_id(),
+                    marker.offset,
+                    follow_macro_expansions,
+                ));
+                (marker.offset, element)
+            };
+            let (context_offset, context) = named_element_at("^");
+            assert!(context.is_some(), "No named element at the `//^` marker");
+            let (_, expected) = named_element_at("X");
+            let expected = expected.expect("No named element at the `//X` marker");
+            let actual = expect_hook(fixture.hooks().documentation_element_for_link(
+                fixture.db(),
+                fixture.file_id(),
+                context_offset,
+                link,
+                follow_macro_expansions,
+            ));
+            assert_eq!(actual, Some(expected));
+        });
+    }
+}
+
+test_base!(
     /// `MirBuildTest`: the MIR of `main` compared with `.mir` golden files.
     MirBuildTestBase {}
 );
