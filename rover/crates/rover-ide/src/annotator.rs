@@ -39,3 +39,25 @@ pub mod rs_syntax_errors_annotator;
 pub use self::rs_syntax_errors_annotator::*;
 pub mod rs_unsafe_expression_annotator;
 pub use self::rs_unsafe_expression_annotator::*;
+
+use self::format::RsFormatMacroAnnotator;
+use crate::framework::annotator::Annotator;
+
+/// The annotators of Rust files with their class names, in the registration order of
+/// `rust-core.xml`.
+pub static ALL_ANNOTATORS: &[(&str, &dyn Annotator)] = &[
+    (RsDoctestAnnotator::NAME, &RsDoctestAnnotator),
+    (RsAttrErrorAnnotator::NAME, &RsAttrErrorAnnotator),
+    (RsDocHighlightingAnnotator::NAME, &RsDocHighlightingAnnotator),
+    (RsSyntaxErrorsAnnotator::NAME, &RsSyntaxErrorsAnnotator),
+    (RsEdition2018KeywordsAnnotator::NAME, &RsEdition2018KeywordsAnnotator),
+    (RsLiteralAnnotator::NAME, &RsLiteralAnnotator),
+    (RsFormatMacroAnnotator::NAME, &RsFormatMacroAnnotator),
+    (RsAttrHighlightingAnnotator::NAME, &RsAttrHighlightingAnnotator),
+    (RsHighlightingAnnotator::NAME, &RsHighlightingAnnotator),
+    (RsHighlightingMutableAnnotator::NAME, &RsHighlightingMutableAnnotator),
+    (RsExpressionAnnotator::NAME, &RsExpressionAnnotator),
+    (RsErrorAnnotator::NAME, &RsErrorAnnotator),
+    (RsUnsafeExpressionAnnotator::NAME, &RsUnsafeExpressionAnnotator),
+    (RsCfgDisabledCodeAnnotator::NAME, &RsCfgDisabledCodeAnnotator),
+];
