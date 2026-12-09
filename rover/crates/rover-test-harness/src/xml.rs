@@ -83,11 +83,42 @@ fn escape(text: &str) -> String {
 }
 
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let Some(end) = rest.find(';') else {
+            break;
+        };
+        let entity = &rest[1..end];
+        let resolved = match entity {
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "amp" => Some('&'),
+            _ => entity.strip_prefix('#').and_then(|code| {
+                let code = match code.strip_prefix(['x', 'X']) {
+                    Some(hex) => u32::from_str_radix(hex, 16),
+                    None => code.parse(),
+                };
+                code.ok().and_then(char::from_u32)
+            }),
+        };
+        match resolved {
+            Some(c) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `elementFromXmlString`: parses an XML document consisting of elements with attributes.
@@ -101,7 +132,9 @@ pub fn element_from_xml_string(xml: &str) -> XmlElement {
             .expect("an unterminated XML declaration");
         parser.rest = parser.rest[end + 2..].trim_start();
     }
+    parser.skip_comments();
     let element = parser.element();
+    parser.skip_comments();
     assert!(
         parser.rest.trim().is_empty(),
         "trailing content after the root element: `{}`",
@@ -115,6 +148,18 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    #[track_caller]
+    fn skip_comments(&mut self) {
+        loop {
+            self.rest = self.rest.trim_start();
+            let Some(comment) = self.rest.strip_prefix("<!--") else {
+                return;
+            };
+            let end = comment.find("-->").expect("an unterminated XML comment");
+            self.rest = &comment[end + 3..];
+        }
+    }
+
     #[track_caller]
     fn expect(&mut self, token: &str) {
         assert!(
@@ -165,6 +210,10 @@ impl Parser<'_> {
         loop {
             let text_end = self.rest.find('<').expect("an unterminated element");
             self.rest = &self.rest[text_end..];
+            if self.rest.starts_with("<!--") {
+                self.skip_comments();
+                continue;
+            }
             if self.rest.starts_with("</") {
                 self.rest = &self.rest[2..];
                 let name = self.name();
@@ -310,6 +359,17 @@ mod tests {
         assert_eq!(
             "<Bean />",
             serialize_bean("Bean", &Bean::default()).to_xml_string()
+        );
+    }
+
+    #[test]
+    fn reads_comments_and_character_references() {
+        let xml = "<?xml version='1.0'?>\n<!-- a -->\n<set>\n  <!-- b -->\n  <t value=\"x&#10;&#x41;&amp;&unknown;\" />\n</set>\n<!-- c -->";
+        let element = element_from_xml_string(xml);
+        assert_eq!(element.children.len(), 1);
+        assert_eq!(
+            element.children[0].attribute("value"),
+            Some("x\nA&&unknown;")
         );
     }
 }

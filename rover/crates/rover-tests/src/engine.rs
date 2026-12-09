@@ -9,6 +9,7 @@ pub(crate) mod editing;
 pub(crate) mod highlight;
 mod highlight_usages;
 mod join_lines;
+mod live_templates;
 mod mir_pretty_printer;
 mod move_element;
 mod navigation;

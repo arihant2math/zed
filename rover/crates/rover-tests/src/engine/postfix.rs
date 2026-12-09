@@ -154,6 +154,21 @@ pub fn is_template_applicable(
     )))
 }
 
+/// `PostfixLiveTemplate.computeTemplateKey`: the key before the caret of the first provider
+/// having a template with that key applicable at the caret.
+pub fn template_key_at_caret(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+    let offset = usize::from(editor.caret_offset());
+    for provider in providers() {
+        let Some(key) = template_key(&*provider, editor.text(), offset) else {
+            continue;
+        };
+        if find_applicable_template(db, editor, &*provider, key)?.is_some() {
+            return Ok(Some(key.to_owned()));
+        }
+    }
+    Ok(None)
+}
+
 /// `PostfixLiveTemplate.computeTemplateKey` and `expand` as run by `TemplateManagerImpl` on
 /// Tab: deletes the key of the first applicable template before the caret and expands the
 /// template. Returns whether a template was expanded.
