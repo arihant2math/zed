@@ -415,24 +415,29 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("item_with_attrs"))
     }
 
-    /// Resolves the reference element containing `offset`.
+    /// Resolves the reference element containing `offset`. With `follow_macro_expansions`,
+    /// the element is looked up around the single token the token at `offset` expands to, if
+    /// there is one, like `findElementsWithDataAndOffsetInEditor` with `followMacroExpansions`.
     fn resolve_at(
         &self,
         _db: &RoverDb,
         _file: FileId,
         _offset: TextSize,
+        _follow_macro_expansions: bool,
     ) -> HookResult<ResolveOutcome> {
         Err(HookError::Unwired("resolve_at"))
     }
 
     /// `findElementInFile<T>()` followed by `reference.resolve()`: the innermost element of the
     /// PSI class `psi_class` (e.g. `RsPath` or `RsMethodCall`) containing `offset`, if any.
+    /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
     fn resolve_reference_of(
         &self,
         _db: &RoverDb,
         _file: FileId,
         _offset: TextSize,
         _psi_class: &str,
+        _follow_macro_expansions: bool,
     ) -> HookResult<Option<ReferenceElement>> {
         Err(HookError::Unwired("resolve_reference_of"))
     }
@@ -461,23 +466,27 @@ pub trait TestEngineHooks: Send + Sync {
     }
 
     /// The innermost `RsNamedElement` containing `offset`, the `//X` target of resolve tests.
+    /// `follow_macro_expansions` is as in [`TestEngineHooks::resolve_at`].
     fn named_element_at(
         &self,
         _db: &RoverDb,
         _file: FileId,
         _offset: TextSize,
+        _follow_macro_expansions: bool,
     ) -> HookResult<Option<NodeKey>> {
         Err(HookError::Unwired("named_element_at"))
     }
 
     /// The type of the innermost expression containing `offset`, rendered with
     /// `skipUnchangedDefaultGenericArguments = false` and `useAliasNames = false`; `None` if
-    /// there is no expression.
+    /// there is no expression. `follow_macro_expansions` is as in
+    /// [`TestEngineHooks::resolve_at`].
     fn expr_type_at(
         &self,
         _db: &RoverDb,
         _file: FileId,
         _offset: TextSize,
+        _follow_macro_expansions: bool,
     ) -> HookResult<Option<String>> {
         Err(HookError::Unwired("expr_type_at"))
     }
@@ -828,7 +837,7 @@ mod tests {
     #[test]
     fn unwired_hooks_panic_with_hook_error() {
         let db = RoverDb::new();
-        let result = UnwiredEngine.resolve_at(&db, FileId(0), TextSize::from(0));
+        let result = UnwiredEngine.resolve_at(&db, FileId(0), TextSize::from(0), false);
         assert_eq!(result, Err(HookError::Unwired("resolve_at")));
         let payload = std::panic::catch_unwind(|| expect_hook(result)).unwrap_err();
         assert_eq!(

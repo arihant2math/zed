@@ -12,7 +12,7 @@ use rover_ide::framework::{
 };
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::parser::parse_file;
-use rover_syntax::token_type::RS_COMMENTS;
+use rover_syntax::token_type::{RS_COMMENTS, RS_DOC_COMMENTS};
 use rover_test_harness::hooks::{HookError, HookResult};
 
 fn failed(message: impl std::fmt::Display) -> HookError {
@@ -79,14 +79,20 @@ fn commit(db: &RoverDb, editor: &mut Editor) -> HookResult<()> {
         .map_err(|error| failed(format!("cannot commit the editor: {error}")))
 }
 
-/// The comment token at `offset`, `PsiTreeUtil.getParentOfType(element, PsiComment, false)`.
+/// The comment at `offset`, `PsiTreeUtil.getParentOfType(element, PsiComment, false)`: the
+/// comment token itself, or the doc comment containing a leaf of its contents.
 fn comment_at(db: &RoverDb, editor: &Editor, offset: usize) -> Option<(SyntaxKind, TextRange)> {
     let root = db.rust_syntax(editor.file_id())?;
     let token = find_element_at(&root, size(offset))?;
-    RS_COMMENTS
-        .contains(token.kind())
-        .then(|| SyntaxKind::from_raw(token.kind()).map(|kind| (kind, token.text_range())))
-        .flatten()
+    let (kind, range) = if RS_COMMENTS.contains(token.kind()) {
+        (token.kind(), token.text_range())
+    } else {
+        let comment = token
+            .parent_ancestors()
+            .find(|it| RS_DOC_COMMENTS.contains(it.kind()))?;
+        (comment.kind(), comment.text_range())
+    };
+    SyntaxKind::from_raw(kind).map(|kind| (kind, range))
 }
 
 struct JoinLineProcessor<'a> {

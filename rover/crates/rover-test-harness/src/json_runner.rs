@@ -16,6 +16,7 @@ use smol_str::SmolStr;
 
 use crate::corpus::take_recorded_panic;
 use crate::descriptors::ProjectDescriptor;
+use crate::file_tree::file_tree_from_text;
 use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
@@ -211,6 +212,10 @@ pub struct CorpusFile {
     pub methods: Vec<TestMethod>,
     #[serde(default)]
     pub helpers: Vec<String>,
+    /// The source of the properties the class declares, e.g.
+    /// `override val followMacroExpansions: Boolean get() = true`.
+    #[serde(default)]
+    pub properties: Vec<String>,
 }
 
 impl CorpusFile {
@@ -242,6 +247,23 @@ impl CorpusFile {
             .iter()
             .filter_map(Arg::symbol_name)
             .collect()
+    }
+
+    /// The value of the boolean property `name` the class overrides with a constant, e.g.
+    /// `Some(true)` for `override val name: Boolean get() = true`.
+    pub fn overridden_boolean_property(&self, name: &str) -> Option<bool> {
+        self.properties.iter().find_map(|property| {
+            let property = property.split_whitespace().collect::<Vec<_>>().join(" ");
+            let rest = property.strip_prefix("override val ")?.strip_prefix(name)?;
+            if !rest.starts_with([':', ' ', '=']) {
+                return None;
+            }
+            match rest.rsplit_once('=')?.1.trim() {
+                "true" => Some(true),
+                "false" => Some(false),
+                _ => None,
+            }
+        })
     }
 
     pub fn base_class_strings(&self) -> Vec<&str> {
@@ -351,7 +373,12 @@ pub fn test_config(
     for annotation in file.class_annotations.iter().chain(&method.annotations) {
         by_name.insert(annotation.name.as_str(), annotation);
     }
-    let mut config = TestConfig::default();
+    let mut config = TestConfig {
+        follow_macro_expansions: file
+            .overridden_boolean_property("followMacroExpansions")
+            .unwrap_or(false),
+        ..TestConfig::default()
+    };
     let mut expectation = Expectation::Success;
     for (name, annotation) in by_name {
         let args = &annotation.args;
@@ -976,16 +1003,22 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .ok_or_else(|| Unsupported::new("completion variants are not literal"))
     };
     match call.callee.as_str() {
-        "doSingleCompletion" | "doSingleCompletionByFileTree" => {
-            base.do_single_completion(call.string(0)?, call.string(1)?)
-        }
+        "doSingleCompletion" => base.do_single_completion(call.string(0)?, call.string(1)?),
+        "doSingleCompletionByFileTree" => base.do_single_completion_by_tree(
+            &file_tree_from_text(call.string(0)?),
+            call.string(1)?,
+            true,
+        ),
         "doFirstCompletion" => base.do_first_completion(call.string(0)?, call.string(1)?),
-        "checkNoCompletion" | "checkNoCompletionByFileTree" => {
-            base.check_no_completion(call.string(0)?)
+        "checkNoCompletion" => base.check_no_completion(call.string(0)?),
+        "checkNoCompletionByFileTree" => {
+            base.check_no_completion_by_tree(&file_tree_from_text(call.string(0)?))
         }
-        "checkContainsCompletion" | "checkContainsCompletionByFileTree" => {
-            base.check_contains_completion(&variants(0)?, call.string(1)?)
-        }
+        "checkContainsCompletion" => base.check_contains_completion(&variants(0)?, call.string(1)?),
+        "checkContainsCompletionByFileTree" => base.check_contains_completion_by_tree(
+            &variants(0)?,
+            &file_tree_from_text(call.string(1)?),
+        ),
         "checkNotContainsCompletion" => {
             base.check_not_contains_completion(&variants(0)?, call.string(1)?)
         }
@@ -1965,6 +1998,26 @@ mod tests {
             Some((MacroExpansionScope::All, "std".to_owned()))
         );
 
+        assert!(!config.follow_macro_expansions);
+
+        let with_properties = CorpusFile {
+            properties: vec![
+                "override val followMacroExpansions: Boolean\n        get() = true".to_owned(),
+                "override val followMacroExpansionsLater: Boolean get() = false".to_owned(),
+            ],
+            ..file.clone()
+        };
+        assert_eq!(
+            with_properties.overridden_boolean_property("followMacroExpansionsLater"),
+            Some(false)
+        );
+        assert_eq!(
+            with_properties.overridden_boolean_property("dataPath"),
+            None
+        );
+        let (config, _) = test_config(&with_properties, &method, &UnwiredEngine).unwrap();
+        assert!(config.follow_macro_expansions);
+
         let unknown_testmark = TestMethod {
             annotations: serde_json::from_str(
                 r#"[{"name": "CheckTestmarkHit", "args": [{"kind": "symbol", "name": "Marks.Foo::class"}]}]"#,
@@ -2025,6 +2078,7 @@ mod tests {
             class_annotations: Vec::new(),
             methods: Vec::new(),
             helpers: Vec::new(),
+            properties: Vec::new(),
         };
         let method = TestMethod {
             name: "test a".to_owned(),
@@ -2064,6 +2118,7 @@ mod tests {
             class_annotations: Vec::new(),
             methods: Vec::new(),
             helpers: Vec::new(),
+            properties: Vec::new(),
         };
         let method = |name: &str| TestMethod {
             name: name.to_owned(),

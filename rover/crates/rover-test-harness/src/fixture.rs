@@ -110,6 +110,9 @@ pub struct TestConfig {
     pub enabled_inspections: Vec<SmolStr>,
     /// `@BatchMode`.
     pub batch_mode: bool,
+    /// `followMacroExpansions`: the element at a marker inside a macro call is the element its
+    /// token expands to.
+    pub follow_macro_expansions: bool,
     /// The engine the test runs against; [`engine_hooks`] when `None`.
     pub hooks: Option<Arc<dyn TestEngineHooks>>,
     /// Runs last when the fixture is set up.
@@ -129,6 +132,7 @@ impl fmt::Debug for TestConfig {
             .field("test_wrapping", &self.test_wrapping)
             .field("dumb_mode", &self.dumb_mode)
             .field("testmarks", &self.testmarks.len())
+            .field("follow_macro_expansions", &self.follow_macro_expansions)
             .finish_non_exhaustive()
     }
 }
@@ -310,6 +314,12 @@ impl RsTestBase {
 
     pub fn batch_mode(mut self) -> RsTestBase {
         self.config.batch_mode = true;
+        self
+    }
+
+    /// `override val followMacroExpansions = true`.
+    pub fn follow_macro_expansions(mut self) -> RsTestBase {
+        self.config.follow_macro_expansions = true;
         self
     }
 

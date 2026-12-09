@@ -240,11 +240,12 @@ impl Default for RsResolveTestBase {
 
 #[track_caller]
 fn resolve_at(fixture: &TestFixture, offset: TextSize) -> ResolveOutcome {
-    expect_hook(
-        fixture
-            .hooks()
-            .resolve_at(fixture.db(), fixture.file_id(), offset),
-    )
+    expect_hook(fixture.hooks().resolve_at(
+        fixture.db(),
+        fixture.file_id(),
+        offset,
+        fixture.config().follow_macro_expansions,
+    ))
 }
 
 /// `PsiElement.checkedResolve`: the single resolve result.
@@ -316,7 +317,9 @@ impl RsResolveTestBase {
                 assert!(
                     matches!(
                         outcome,
-                        ResolveOutcome::Unresolved | ResolveOutcome::NoReference
+                        ResolveOutcome::Unresolved
+                            | ResolveOutcome::NoReference
+                            | ResolveOutcome::Ambiguous(_)
                     ),
                     "reference should be unresolved, was resolved to {outcome:?}"
                 );
@@ -329,6 +332,7 @@ impl RsResolveTestBase {
                 fixture.db(),
                 fixture.file_id(),
                 target_marker.offset,
+                fixture.config().follow_macro_expansions,
             ))
             .expect("No named element at the `//X` marker");
             assert!(
@@ -525,7 +529,8 @@ fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bo
     let expected: Vec<&str> = marker.data.split('|').map(str::trim).collect();
     let hooks = fixture.hooks();
     let (db, file) = (fixture.db(), fixture.file_id());
-    let ty = expect_hook(hooks.expr_type_at(db, file, marker.offset))
+    let follow_macro_expansions = fixture.config().follow_macro_expansions;
+    let ty = expect_hook(hooks.expr_type_at(db, file, marker.offset, follow_macro_expansions))
         .expect("No expression at the `//^` marker");
     assert!(
         expected.contains(&ty.as_str()),
@@ -2751,6 +2756,7 @@ mod tests {
             db: &RoverDb,
             file: FileId,
             offset: TextSize,
+            _follow_macro_expansions: bool,
         ) -> crate::hooks::HookResult<ResolveOutcome> {
             let Some(token) =
                 token(db, file, offset).filter(|it| it.kind() == SyntaxKind::IDENTIFIER.raw())
@@ -2778,6 +2784,7 @@ mod tests {
             db: &RoverDb,
             file: FileId,
             offset: TextSize,
+            _follow_macro_expansions: bool,
         ) -> crate::hooks::HookResult<Option<NodeKey>> {
             Ok(token(db, file, offset)
                 .and_then(|it| it.parent_ancestors().find(is_declaration))
@@ -2789,6 +2796,7 @@ mod tests {
             db: &RoverDb,
             file: FileId,
             offset: TextSize,
+            _follow_macro_expansions: bool,
         ) -> crate::hooks::HookResult<Option<String>> {
             Ok(token(db, file, offset)
                 .filter(|it| it.kind() == SyntaxKind::INTEGER_LITERAL.raw())

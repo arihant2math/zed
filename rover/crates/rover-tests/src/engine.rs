@@ -104,8 +104,9 @@ impl TestEngineHooks for RoverEngine {
         db: &RoverDb,
         file: FileId,
         offset: TextSize,
+        follow_macro_expansions: bool,
     ) -> HookResult<ResolveOutcome> {
-        resolve::resolve_at(db, file, offset)
+        resolve::resolve_at(db, file, offset, follow_macro_expansions)
     }
 
     fn resolve_reference_of(
@@ -114,8 +115,9 @@ impl TestEngineHooks for RoverEngine {
         file: FileId,
         offset: TextSize,
         psi_class: &str,
+        follow_macro_expansions: bool,
     ) -> HookResult<Option<ReferenceElement>> {
-        resolve::resolve_reference_of(db, file, offset, psi_class)
+        resolve::resolve_reference_of(db, file, offset, psi_class, follow_macro_expansions)
     }
 
     fn named_element_at(
@@ -123,8 +125,9 @@ impl TestEngineHooks for RoverEngine {
         db: &RoverDb,
         file: FileId,
         offset: TextSize,
+        follow_macro_expansions: bool,
     ) -> HookResult<Option<NodeKey>> {
-        resolve::named_element_at(db, file, offset)
+        resolve::named_element_at(db, file, offset, follow_macro_expansions)
     }
 
     fn expr_type_at(
@@ -132,8 +135,9 @@ impl TestEngineHooks for RoverEngine {
         db: &RoverDb,
         file: FileId,
         offset: TextSize,
+        follow_macro_expansions: bool,
     ) -> HookResult<Option<String>> {
-        types::expr_type_at(db, file, offset)
+        types::expr_type_at(db, file, offset, follow_macro_expansions)
     }
 
     fn type_reference_types_at(

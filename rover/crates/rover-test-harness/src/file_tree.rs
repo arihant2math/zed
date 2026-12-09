@@ -474,7 +474,8 @@ impl<'a> ResolveExpectation<'a> {
 
 impl TestProject {
     /// `checkReferenceIsResolved<T>(path, shouldNotResolve, toCrate, toFile)`: the reference
-    /// of the `psi_class` element (e.g. `RsPath`) at the `//^` marker of `path`.
+    /// of the `psi_class` element (e.g. `RsPath`) at the `//^` marker of `path`, which always
+    /// follows macro expansions.
     #[track_caller]
     pub fn check_reference_is_resolved(
         &self,
@@ -495,6 +496,7 @@ impl TestProject {
             file_id,
             marker.offset,
             psi_class,
+            true,
         ))
         .unwrap_or_else(|| panic!("No {psi_class} at the `//^` marker of `{path}`"));
         let text = &element.text;

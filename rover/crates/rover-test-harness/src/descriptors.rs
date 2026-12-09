@@ -63,6 +63,11 @@ pub enum ProjectDescriptor {
     },
     /// `WithProcMacros(delegate)` for an arbitrary delegate, as made by test wrapping.
     WithProcMacrosOf(Box<ProjectDescriptor>),
+    /// `WithWorkspaceProjectDescriptor` of `RsPathCompletionTest`: the workspace packages
+    /// `crate-a` and `crate-b` below the content root.
+    WithWorkspace,
+    /// `WithWorkspaceAndStdLibProjectDescriptor` of `RsPathCompletionTest`.
+    WithWorkspaceAndStdLib,
 }
 
 /// The structure of a descriptor: a base project, possibly with stdlib or proc macros added.
@@ -87,6 +92,7 @@ enum BaseProject {
     WithDependency,
     StdlibLike,
     StdlibLikeDependency,
+    Workspace,
 }
 
 /// The stdlib a descriptor puts into the project.
@@ -133,6 +139,7 @@ impl ProjectDescriptor {
             "WithStdlibAndStdlibLikeDependencyRustProjectDescriptor" => {
                 ProjectDescriptor::WithStdlibAndStdlibLikeDependency
             }
+            "WithWorkspaceAndStdLibProjectDescriptor" => ProjectDescriptor::WithWorkspaceAndStdLib,
             _ => return None,
         })
     }
@@ -182,6 +189,8 @@ impl ProjectDescriptor {
                 stdlib_path: stdlib_path.clone(),
             },
             ProjectDescriptor::WithProcMacrosOf(delegate) => Layer::WithProcMacros(delegate),
+            ProjectDescriptor::WithWorkspace => Layer::Base(BaseProject::Workspace),
+            ProjectDescriptor::WithWorkspaceAndStdLib => rustup(ProjectDescriptor::WithWorkspace),
         }
     }
 
@@ -359,6 +368,10 @@ impl BaseProject {
                 external_package(&format!("{content_root}/std"), Some("lib.rs"), "std"),
             ],
             BaseProject::WithDependency => return Some(with_dependency_workspace(content_root)),
+            BaseProject::Workspace => vec![
+                test_cargo_package(&format!("{content_root}/crate-a"), "crate-a"),
+                test_cargo_package(&format!("{content_root}/crate-b"), "crate-b"),
+            ],
         };
         Some(deserialize(
             url_path(content_root).join("workspace/Cargo.toml"),
@@ -719,6 +732,27 @@ mod tests {
         assert!(!build.doctest());
         assert!(ProjectDescriptor::Default.skip_test_reason().is_none());
         assert!(ProjectDescriptor::Default.rustc_info().is_none());
+    }
+
+    #[test]
+    fn workspace_of_two_packages() {
+        assert_eq!(
+            ProjectDescriptor::from_kotlin_name("WithWorkspaceAndStdLibProjectDescriptor::class"),
+            Some(ProjectDescriptor::WithWorkspaceAndStdLib)
+        );
+        let ws = ProjectDescriptor::WithWorkspace
+            .create_test_cargo_workspace(ROOT)
+            .unwrap();
+        assert_eq!(ws.manifest_path(), "/src/workspace/Cargo.toml");
+        let names: Vec<_> = ws.packages().map(|it| it.name().to_owned()).collect();
+        assert_eq!(names, ["crate-a", "crate-b"]);
+        assert!(ws.is_crate_root(&VfsPath::new_memory("/src/crate-a/main.rs")));
+        assert!(ws.is_crate_root(&VfsPath::new_memory("/src/crate-b/lib.rs")));
+        assert!(!ws.is_crate_root(&VfsPath::new_memory("/src/main.rs")));
+        assert_eq!(
+            ProjectDescriptor::WithWorkspaceAndStdLib.macro_expansion_caching_key(),
+            Some("std")
+        );
     }
 
     #[test]

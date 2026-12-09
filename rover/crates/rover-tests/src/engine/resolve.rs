@@ -3,6 +3,8 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
+use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
+use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
 };
@@ -11,7 +13,7 @@ use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::SyntaxNode;
+use rover_syntax::red::{SyntaxNode, SyntaxToken};
 use rover_test_harness::hooks::{
     HookError, HookResult, ReferenceElement, ResolveOutcome, ResolvedElement,
 };
@@ -34,10 +36,43 @@ pub fn innermost_at(
     let Some(token) = find_element_at(&root, offset) else {
         return Ok(None);
     };
-    Ok(token
+    Ok(innermost_around(&token, accept))
+}
+
+fn innermost_around(
+    token: &SyntaxToken,
+    accept: impl Fn(&PsiNode<RsNode>) -> bool,
+) -> Option<PsiNode<RsNode>> {
+    token
         .parent_ancestors()
         .map(|node| PsiNode::new(RsNode::from(node)))
-        .find(|node| accept(node)))
+        .find(|node| accept(node))
+}
+
+/// The element at a marker, `findElementsWithDataAndOffsetInEditor`: like [`innermost_at`],
+/// but with `follow_macro_expansions`, the innermost accepted element around the single token
+/// the token at `offset` expands to comes first.
+pub fn element_at_marker(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    follow_macro_expansions: bool,
+    accept: impl Fn(&PsiNode<RsNode>) -> bool,
+) -> HookResult<Option<PsiNode<RsNode>>> {
+    let root = rust_root(db, file)?;
+    let Some(token) = find_element_at(&root, offset) else {
+        return Ok(None);
+    };
+    if follow_macro_expansions {
+        let expanded = token
+            .find_expansion_elements(db, &AttrCache::NoCache)
+            .and_then(|it| <[SyntaxToken; 1]>::try_from(it).ok())
+            .and_then(|[expanded]| innermost_around(&expanded, &accept));
+        if expanded.is_some() {
+            return Ok(expanded);
+        }
+    }
+    Ok(innermost_around(&token, accept))
 }
 
 /// The syntax kind of a PSI class like `RsMethodCall`.
@@ -92,8 +127,16 @@ fn resolve_reference(db: &RoverDb, element: &PsiNode<RsNode>) -> ResolveOutcome 
     }
 }
 
-pub fn resolve_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<ResolveOutcome> {
-    let Some(element) = innermost_at(db, file, offset, |it| it.is_reference_element())? else {
+pub fn resolve_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    follow_macro_expansions: bool,
+) -> HookResult<ResolveOutcome> {
+    let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+        it.is_reference_element()
+    })?;
+    let Some(element) = element else {
         return Ok(ResolveOutcome::NoReference);
     };
     Ok(resolve_reference(db, &element))
@@ -104,10 +147,13 @@ pub fn resolve_reference_of(
     file: FileId,
     offset: TextSize,
     psi_class: &str,
+    follow_macro_expansions: bool,
 ) -> HookResult<Option<ReferenceElement>> {
     let kind = kind_of_psi_class(psi_class)
         .ok_or_else(|| HookError::Unsupported(format!("unknown PSI class `{psi_class}`")))?;
-    let element = innermost_at(db, file, offset, |it| it.kind() == kind)?;
+    let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
+        it.kind() == kind
+    })?;
     Ok(element.map(|element| ReferenceElement {
         text: element.text(db),
         resolved: resolve_reference(db, &element),
@@ -118,11 +164,12 @@ pub fn named_element_at(
     db: &RoverDb,
     file: FileId,
     offset: TextSize,
+    follow_macro_expansions: bool,
 ) -> HookResult<Option<NodeKey>> {
-    Ok(innermost_at(db, file, offset, |it| {
+    let element = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
         AnyRsNamedElement::can_cast(it.raw_kind())
-    })?
-    .map(|it| it.node_key()))
+    })?;
+    Ok(element.map(|it| it.node_key()))
 }
 
 /// `TargetElementUtil.adjustOffset`: the offset of the identifier the caret is at or right

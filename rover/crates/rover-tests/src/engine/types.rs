@@ -30,7 +30,7 @@ use rover_syntax::generated::nodes::{
 };
 use rustc_hash::FxHashSet;
 
-use super::resolve::innermost_at;
+use super::resolve::{element_at_marker, innermost_at};
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, HookError, HookResult, TypeReferenceTypes,
     TypeRenderMode,
@@ -79,11 +79,16 @@ fn render(db: &RoverDb, ty: &Ty) -> String {
 }
 
 /// The type of the innermost expression at `offset`.
-pub fn expr_type_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<Option<String>> {
-    let Some(expr) = innermost_at(db, file, offset, |it| {
+pub fn expr_type_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    follow_macro_expansions: bool,
+) -> HookResult<Option<String>> {
+    let expr = element_at_marker(db, file, offset, follow_macro_expansions, |it| {
         PsiNode::<RsExpr>::from_psi_node(it.clone()).is_some()
-    })?
-    else {
+    })?;
+    let Some(expr) = expr else {
         return Ok(None);
     };
     let expr = PsiNode::<RsExpr>::from_psi_node(expr).expect("invariant: checked above");
