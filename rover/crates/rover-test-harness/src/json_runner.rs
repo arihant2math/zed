@@ -27,11 +27,14 @@ use crate::harness::{
     RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
     RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsParsingTestBase, RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsResolveLinkTestBase, RsResolveTestBase,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
     RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
 };
-use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
+use crate::hooks::{
+    HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
+    engine_hooks,
+};
 use crate::test_wrapping::TestWrapping;
 use crate::toolchain::RsWithToolchainTestBase;
 use crate::util::{intellij_testdata_dir, panic_message};
@@ -1312,6 +1315,69 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsParameterInfoHandlerTestBase.checkByText` in its `(code, hint, index)` and
+/// `(code, *hintWithIndex)` forms, and `RsGenericParameterInfoHandlerTest.checkByText(code,
+/// hint, where, index)`.
+fn parameter_info_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let handler = ctx
+        .file
+        .base_class_args
+        .iter()
+        .find_map(|arg| match arg {
+            Arg::Call { callee, .. } => ParameterInfoHandlerKind::from_class(callee),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            Unsupported::new(format!(
+                "no parameter info handler in {:?}",
+                ctx.file.base_class_args
+            ))
+        })?;
+    let index = |arg: &Arg| match arg {
+        Arg::Literal { value } => value
+            .as_i64()
+            .ok_or_else(|| Unsupported::new(format!("bad parameter index {value}"))),
+        other => Err(Unsupported::new(format!("bad parameter index {other:?}"))),
+    };
+    let code = call.string(0)?;
+    let args = call.positional();
+    let hints: Vec<(&str, i64)> =
+        if call.defined_in.as_deref() == Some("RsGenericParameterInfoHandlerTest") {
+            let hint = call.string(1)?;
+            let where_ = call.string(2)?;
+            let index = index(
+                args.get(3)
+                    .ok_or_else(|| Unsupported::new("`checkByText` without an index"))?,
+            )?;
+            if where_.is_empty() {
+                vec![(hint, index)]
+            } else {
+                vec![(hint, index), (where_, 0)]
+            }
+        } else if let [_, Arg::String { value }, last] = args.as_slice() {
+            vec![(value.as_str(), index(last)?)]
+        } else {
+            args[1..]
+                .iter()
+                .map(|arg| match arg {
+                    Arg::Pair { first, second } => Ok((
+                        first
+                            .as_str()
+                            .ok_or_else(|| Unsupported::new(format!("bad hint {first:?}")))?,
+                        index(second)?,
+                    )),
+                    other => Err(Unsupported::new(format!("bad hint {other:?}"))),
+                })
+                .collect::<Result<_, _>>()?
+        };
+    RsParameterInfoHandlerTestBase::new(handler)
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check_by_text(code, &hints);
+    Ok(())
+}
+
 fn macro_expansion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let hooks = ctx.config.hooks.clone().unwrap_or_else(engine_hooks);
@@ -1694,6 +1760,11 @@ impl CorpusRunner {
             presentation_driver,
         );
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
+        runner.register(
+            "RsParameterInfoHandlerTestBase",
+            "checkByText",
+            parameter_info_driver,
+        );
         runner.register("RsMacroExpansionTestBase", "doTest", macro_expansion_driver);
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);

@@ -10,7 +10,11 @@ use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
 use rover_ide::folding::rs_folding_builder::{CodeFoldingSettings, RsFoldingBuilder};
 use rover_ide::framework::{
     CommonCodeStyleSettings, Editor, FoldingDescriptor, InlayHintKind, InlayHintPresentation,
-    LineMarkerInfo, StructureViewElement, find_element_at,
+    LineMarkerInfo, ParameterInfo, StructureViewElement, find_element_at,
+};
+use rover_ide::hints::parameter::{
+    RsAsyncParameterInfoHandler, RsGenericParameterInfoHandler, RsParameterInfoHandler,
+    RsStructLiteralParameterInfoHandler,
 };
 use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodTypeHintsProvider;
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
@@ -22,7 +26,7 @@ use rover_ide::line_markers::{
 use rover_ide::structure::rs_structure_view_model::RsStructureViewModel;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
-use rover_test_harness::hooks::{HookError, HookResult};
+use rover_test_harness::hooks::{HookError, HookResult, ParameterInfoHandlerKind};
 use rover_test_harness::markers::HintMarker;
 
 use super::resolve::{adjust_offset, element_at_marker, find_target_element};
@@ -215,6 +219,25 @@ pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option
             RsDocumentationProvider.get_quick_navigate_info(db, &element, Some(&original))
         }),
     )
+}
+
+/// The parameter info of `handler` at the caret, the way `ShowParameterInfoHandler` drives it.
+pub fn parameter_info(
+    db: &RoverDb,
+    editor: &Editor,
+    handler: ParameterInfoHandlerKind,
+) -> HookResult<Option<ParameterInfo>> {
+    let file = rs_file(db, editor.file_id())?;
+    let offset = editor.caret_offset();
+    Ok(match handler {
+        ParameterInfoHandlerKind::Call => RsParameterInfoHandler.parameter_info(db, &file, offset),
+        ParameterInfoHandlerKind::Generic => {
+            RsGenericParameterInfoHandler.parameter_info(db, &file, offset)
+        }
+        ParameterInfoHandlerKind::StructLiteral => {
+            RsStructLiteralParameterInfoHandler.parameter_info(db, &file, offset)
+        }
+    })
 }
 
 pub fn run_configurations(_db: &RoverDb, _editor: &Editor) -> HookResult<String> {

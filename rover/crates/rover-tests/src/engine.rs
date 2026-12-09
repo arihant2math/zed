@@ -27,7 +27,8 @@ use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
 use rover_db::RoverDb;
 use rover_ide::framework::{
-    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
+    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
+    StructureViewElement,
 };
 use rover_ide::runconfig::buildtool::{BuildProgress, CargoBuildResult};
 use rover_ide::runconfig::command::CargoCommandConfiguration;
@@ -36,8 +37,8 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
-    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, ProducerContext,
-    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, ParameterInfoHandlerKind,
+    ProducerContext, RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
     RunConfigurationProducerKind, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
@@ -349,6 +350,15 @@ impl TestEngineHooks for RoverEngine {
             link,
             follow_macro_expansions,
         )
+    }
+
+    fn parameter_info(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        handler: ParameterInfoHandlerKind,
+    ) -> HookResult<Option<ParameterInfo>> {
+        presentation::parameter_info(db, editor, handler)
     }
 
     fn quick_navigation_info(&self, db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {

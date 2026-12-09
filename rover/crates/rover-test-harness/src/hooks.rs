@@ -15,7 +15,8 @@ use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_db::RoverDb;
 use rover_ide::framework::{
-    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
+    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
+    StructureViewElement,
 };
 use rover_ide::runconfig::buildtool::{
     BuildEvent, BuildEventId, BuildProgress, CargoBuildResult, EventResult,
@@ -114,6 +115,29 @@ pub enum TypeRenderMode {
     WithLifetimes,
     /// `render(useAliasNames = true, skipUnchangedDefaultGenericArguments = false)`.
     WithAliasNames,
+}
+
+/// The parameter info handler of an `RsParameterInfoHandlerTestBase` subclass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ParameterInfoHandlerKind {
+    /// `RsParameterInfoHandler`: the arguments of a call.
+    Call,
+    /// `RsGenericParameterInfoHandler`: the type arguments of a path.
+    Generic,
+    /// `RsStructLiteralParameterInfoHandler`: the fields of a struct literal.
+    StructLiteral,
+}
+
+impl ParameterInfoHandlerKind {
+    /// The kind of the handler class named `name`, e.g. `RsGenericParameterInfoHandler`.
+    pub fn from_class(name: &str) -> Option<ParameterInfoHandlerKind> {
+        match name {
+            "RsParameterInfoHandler" => Some(ParameterInfoHandlerKind::Call),
+            "RsGenericParameterInfoHandler" => Some(ParameterInfoHandlerKind::Generic),
+            "RsStructLiteralParameterInfoHandler" => Some(ParameterInfoHandlerKind::StructLiteral),
+            _ => None,
+        }
+    }
 }
 
 /// The rendered types of a type reference, `RsTypeResolvingTest.testType`.
@@ -785,6 +809,19 @@ pub trait TestEngineHooks: Send + Sync {
         _follow_macro_expansions: bool,
     ) -> HookResult<Option<NodeKey>> {
         Err(HookError::Unwired("documentation_element_for_link"))
+    }
+
+    /// The parameter info `handler` shows at the caret: `findElementForParameterInfo` with its
+    /// items rendered by `updateUI`, and the current parameter of
+    /// `findElementForUpdatingParameterInfo` and `updateParameterInfo`. `None` if the handler
+    /// finds no element.
+    fn parameter_info(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _handler: ParameterInfoHandlerKind,
+    ) -> HookResult<Option<ParameterInfo>> {
+        Err(HookError::Unwired("parameter_info"))
     }
 
     /// The quick navigation info (ctrl+hover) of the element at the caret.

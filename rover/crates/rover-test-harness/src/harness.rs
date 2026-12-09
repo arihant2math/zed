@@ -27,8 +27,9 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, HighlightRequest,
-    InspectionOption, ItemWithAttrs, MacroExpansionScope, ProcMacroAttributeKind,
-    RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
+    InspectionOption, ItemWithAttrs, MacroExpansionScope, ParameterInfoHandlerKind,
+    ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
+    expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -2606,6 +2607,54 @@ impl RsResolveLinkTestBase {
                 follow_macro_expansions,
             ));
             assert_eq!(actual, Some(expected));
+        });
+    }
+}
+
+test_base!(
+    /// `RsParameterInfoHandlerTestBase`: the parameter info shown at the caret.
+    RsParameterInfoHandlerTestBase {
+        handler: ParameterInfoHandlerKind
+    }
+);
+
+impl RsParameterInfoHandlerTestBase {
+    pub fn new(handler: ParameterInfoHandlerKind) -> RsParameterInfoHandlerTestBase {
+        RsParameterInfoHandlerTestBase {
+            base: RsTestBase::new(),
+            handler,
+        }
+    }
+
+    /// `checkByText(code, *hintWithIndex)`: the rendered items of the parameter info at the
+    /// caret with the current parameter index (`-1` for none); an empty list or an empty first
+    /// hint expects no parameter info.
+    #[track_caller]
+    pub fn check_by_text(&self, code: &str, hint_with_index: &[(&str, i64)]) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", code);
+            let info = expect_hook(fixture.hooks().parameter_info(
+                fixture.db(),
+                fixture.editor(),
+                self.handler,
+            ));
+            if hint_with_index
+                .first()
+                .is_some_and(|(hint, _)| !hint.is_empty())
+            {
+                let info = info.expect("Hint not found");
+                assert!(!info.items.is_empty(), "Parameters are empty");
+                assert_eq!(hint_with_index.len(), info.items.len());
+                let index = info.current_parameter.map_or(-1, |it| {
+                    i64::try_from(it).expect("invariant: a small index")
+                });
+                for ((hint, expected_index), item) in hint_with_index.iter().zip(&info.items) {
+                    assert_eq!(*hint, item.text);
+                    assert_eq!(*expected_index, index);
+                }
+            } else if info.is_some() {
+                panic!("Unexpected hint found");
+            }
         });
     }
 }
