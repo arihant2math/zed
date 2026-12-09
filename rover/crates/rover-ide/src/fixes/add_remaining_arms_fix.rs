@@ -1,14 +1,28 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/AddRemainingArmsFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::ids::FileId;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::check_match::Pattern;
+use rover_core::import::RsImportHelper;
 use rover_core::psi::element::{AnyRsElement, PsiNode};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::types::ExtensionsRsExprExt;
+use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsExpr, RsMatchArm, RsMatchExpr};
+use rover_db::edit::PsiTransactionError;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsExpr, RsMatchArm, RsMatchBody, RsMatchExpr};
+use rover_syntax::red::SyntaxElement;
+use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::text_edit::TextEdit;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
+use crate::formatter::settings::RsCodeStyleSettings;
+use crate::formatter::{CodeStyleSettings, RsFormattingModelBuilder};
 use crate::framework::action::ActionContext;
+use crate::framework::{CommonCodeStyleSettings, format_ranges};
+use crate::utils::import::ImportUtilsImportCandidateExt;
 use crate::utils::psi_insertion_place::PsiInsertionPlace;
 
 /// Where the new arms of a `match` go.
@@ -53,14 +67,20 @@ impl AddRemainingArmsFix {
         insert_arms(ctx, match_, expr, place, new_arms);
     }
 
-    /// One arm with a `todo!()` body for each missing pattern.
+    /// One arm with an empty block body for each missing pattern.
     pub fn create_new_arms(
         &self,
         db: &RoverDb,
         psi_factory: &RsPsiFactory,
         context: &AnyRsElement,
     ) -> Vec<RsMatchArm> {
-        todo!()
+        let arms = self
+            .patterns
+            .iter()
+            .map(|pattern| format!("{} => {{}}", pattern.text(db, Some(context))))
+            .collect::<Vec<_>>()
+            .join("\n");
+        match_arms(psi_factory, &arms)
     }
 
     /// Where arms can be added to `match_`; `None` if it has no scrutinee or nothing can be
@@ -69,7 +89,34 @@ impl AddRemainingArmsFix {
         db: &RoverDb,
         match_: &PsiNode<RsMatchExpr>,
     ) -> Option<ArmsInsertionPlace> {
-        todo!()
+        let match_ = match_.syntax_node(db);
+        let expr = match_.expr()?;
+        let Some(body) = match_.match_body() else {
+            let place = PsiInsertionPlace::after(db, &SyntaxElement::Node(expr.syntax().clone()))?;
+            return Some(ArmsInsertionPlace::AsNewBody {
+                place_for_body: place,
+            });
+        };
+        let place_for_comma = match body.match_arm_list().last() {
+            Some(last_arm)
+                if !matches!(last_arm.expr(), Some(RsExpr::BlockExpr(_)))
+                    && last_arm.comma().is_none() =>
+            {
+                Some(PsiInsertionPlace::after_last_child_in(
+                    db,
+                    last_arm.syntax(),
+                )?)
+            }
+            _ => None,
+        };
+        let place_for_arms = match body.rbrace() {
+            Some(rbrace) => PsiInsertionPlace::before(db, &SyntaxElement::Token(rbrace)),
+            None => PsiInsertionPlace::after_last_child_in(db, body.syntax()),
+        }?;
+        Some(ArmsInsertionPlace::ToExistingBody {
+            place_for_comma,
+            place_for_arms,
+        })
     }
 }
 
@@ -89,7 +136,10 @@ impl RsQuickFixBase for AddRemainingArmsFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsMatchExpr>) {
-        todo!()
+        let Some((expr, place)) = scrutinee_and_place(ctx.db, element) else {
+            return;
+        };
+        self.invoke_with_place(ctx, element, &expr, &place);
     }
 }
 
@@ -128,9 +178,13 @@ impl AddWildcardArmFix {
         &self,
         db: &RoverDb,
         psi_factory: &RsPsiFactory,
-        context: &AnyRsElement,
+        _context: &AnyRsElement,
     ) -> Vec<RsMatchArm> {
-        todo!()
+        let arm = Pattern::wild(Ty::unknown()).text(db, None);
+        match_arms(psi_factory, &format!("{arm} => {{}}"))
+            .into_iter()
+            .take(1)
+            .collect()
     }
 }
 
@@ -150,7 +204,38 @@ impl RsQuickFixBase for AddWildcardArmFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsMatchExpr>) {
-        todo!()
+        let Some((expr, place)) = scrutinee_and_place(ctx.db, element) else {
+            return;
+        };
+        self.invoke_with_place(ctx, element, &expr, &place);
+    }
+}
+
+fn scrutinee_and_place(
+    db: &RoverDb,
+    match_: &PsiNode<RsMatchExpr>,
+) -> Option<(PsiNode<RsExpr>, ArmsInsertionPlace)> {
+    let expr = PsiNode::new(match_.syntax_node(db).expr()?);
+    let place = AddRemainingArmsFix::find_arms_insertion_place_in(db, match_)?;
+    Some((expr, place))
+}
+
+/// The body of `match x { <arms> }`.
+fn match_body(psi_factory: &RsPsiFactory, arms: &str) -> Option<RsMatchBody> {
+    match psi_factory.try_create_expression(&format!("match x {{ {arms} }}"))? {
+        RsExpr::MatchExpr(match_) => match_.match_body(),
+        _ => None,
+    }
+}
+
+/// The arms of `match x { <arms> }`.
+fn match_arms(psi_factory: &RsPsiFactory, arms: &str) -> Vec<RsMatchArm> {
+    match match_body(psi_factory, arms) {
+        Some(body) => body.match_arm_list().collect(),
+        None => {
+            tracing::error!("cannot create match arms from `{arms}`");
+            Vec::new()
+        }
     }
 }
 
@@ -163,5 +248,174 @@ fn insert_arms(
     place: &ArmsInsertionPlace,
     new_arms: Vec<RsMatchArm>,
 ) {
-    todo!()
+    let db = ctx.db;
+    let psi_factory = RsPsiFactory::new();
+    let root = match place {
+        ArmsInsertionPlace::ToExistingBody { place_for_arms, .. } => place_for_arms.root(),
+        ArmsInsertionPlace::AsNewBody { place_for_body } => place_for_body.root(),
+    };
+    let mut editor = SyntaxEditor::new(root);
+    match place {
+        ArmsInsertionPlace::AsNewBody { place_for_body } => {
+            let arms = new_arms
+                .iter()
+                .map(|arm| arm.syntax().text())
+                .collect::<Vec<_>>()
+                .join("\n");
+            let Some(new_match_body) = match_body(&psi_factory, &arms) else {
+                tracing::error!("cannot create a match body from `{arms}`");
+                return;
+            };
+            place_for_body.insert(&mut editor, new_match_body.syntax().clone());
+        }
+        ArmsInsertionPlace::ToExistingBody {
+            place_for_comma,
+            place_for_arms,
+        } => {
+            if let Some(place_for_comma) = place_for_comma {
+                place_for_comma.insert(&mut editor, psi_factory.create_comma());
+            }
+            let arms = new_arms
+                .iter()
+                .map(|arm| SyntaxElement::Node(arm.syntax().clone()))
+                .collect();
+            place_for_arms.insert_multiple(&mut editor, arms);
+        }
+    }
+
+    let ty = expr.type_(db);
+    RsImportHelper::import_type_references_from_ty(db, match_, &ty, true, true, &mut |candidate| {
+        candidate.import(db, &mut editor, match_)
+    });
+    if let Err(error) = apply_and_reformat(ctx, editor) {
+        tracing::error!("cannot add match arms: {error}");
+    }
+}
+
+/// The result of [`commit_syntax_edit`].
+pub(crate) struct CommittedEdit {
+    pub file_id: FileId,
+    /// The ranges of the text the edit inserted, in the committed text.
+    pub inserted: Vec<TextRange>,
+}
+
+/// Commits the edit built by `editor`, the way IntelliJ's `PsiDocumentManager.commitAllDocuments`
+/// does after a PSI modification.
+pub(crate) fn commit_syntax_edit(
+    ctx: &mut ActionContext<'_>,
+    editor: SyntaxEditor,
+) -> Result<CommittedEdit, PsiTransactionError> {
+    let file_id = editor
+        .root()
+        .file_id()
+        .ok_or(PsiTransactionError::DetachedTree)?;
+    let edit = editor.finish()?.text_edit;
+    let inserted = inserted_ranges(&edit);
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()?;
+    Ok(CommittedEdit { file_id, inserted })
+}
+
+/// Reformats `ranges` of the file, IntelliJ's postponed reformatting of the code a PSI
+/// modification changed.
+pub(crate) fn reformat_ranges(
+    ctx: &mut ActionContext<'_>,
+    file_id: FileId,
+    ranges: &[TextRange],
+) -> Result<(), PsiTransactionError> {
+    let Some(root) = ctx.db.rust_syntax(file_id) else {
+        return Ok(());
+    };
+    let settings = CodeStyleSettings::new(
+        CommonCodeStyleSettings::default(),
+        RsCodeStyleSettings::default(),
+    );
+    let model = RsFormattingModelBuilder.create_model(&root, &settings);
+    let edit = format_ranges(&*model, &root.text(), ranges, settings.common_settings());
+    ctx.transaction.add_file_edit(file_id, edit)?;
+    ctx.commit()
+}
+
+/// Commits the edit built by `editor` and reformats the code it inserted.
+pub(crate) fn apply_and_reformat(
+    ctx: &mut ActionContext<'_>,
+    editor: SyntaxEditor,
+) -> Result<(), PsiTransactionError> {
+    let CommittedEdit { file_id, inserted } = commit_syntax_edit(ctx, editor)?;
+    reformat_ranges(ctx, file_id, &inserted)
+}
+
+fn inserted_ranges(edit: &TextEdit) -> Vec<TextRange> {
+    let mut shift = 0i64;
+    let mut ranges = Vec::new();
+    for indel in edit.iter() {
+        let inserted = i64::from(u32::from(TextSize::of(&indel.insert)));
+        let start = i64::from(u32::from(indel.delete.start())) + shift;
+        if inserted > 0
+            && let Ok(start) = u32::try_from(start)
+        {
+            ranges.push(TextRange::at(
+                TextSize::new(start),
+                TextSize::new(inserted as u32),
+            ));
+        }
+        shift += inserted - i64::from(u32::from(indel.delete.len()));
+    }
+    ranges
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::vfs::VfsPath;
+    use rover_db::Change;
+
+    use super::*;
+
+    fn match_expr(db: &RoverDb, text: &str) -> PsiNode<RsMatchExpr> {
+        let path = VfsPath::new_memory("/main.rs");
+        db.apply_change(Change::new().set_file_text(path.clone(), text).clone())
+            .unwrap();
+        let file_id = db.vfs().file_id(&path).unwrap();
+        let root = db.rust_syntax(file_id).unwrap();
+        PsiNode::new(root.descendants().find_map(RsMatchExpr::cast).unwrap())
+    }
+
+    fn arms_text(arms: Vec<RsMatchArm>) -> Vec<String> {
+        arms.iter().map(|arm| arm.syntax().text()).collect()
+    }
+
+    #[test]
+    fn creates_arms_for_patterns() {
+        let db = RoverDb::new();
+        let match_ = match_expr(&db, "fn f() { match a {} }");
+        let context = AnyRsElement::from(match_.clone());
+        let patterns = vec![Pattern::wild(Ty::unknown()), Pattern::wild(Ty::unknown())];
+        let fix = AddRemainingArmsFix::new(match_.clone(), patterns);
+        assert_eq!(
+            arms_text(fix.create_new_arms(&db, &RsPsiFactory::new(), &context)),
+            ["_ => {}", "_ => {}"]
+        );
+        let fix = AddWildcardArmFix::new(match_);
+        assert_eq!(
+            arms_text(fix.create_new_arms(&db, &RsPsiFactory::new(), &context)),
+            ["_ => {}"]
+        );
+    }
+
+    #[test]
+    fn inserted_ranges_are_in_the_new_text() {
+        let edit = TextEdit::from_indels(vec![
+            rover_syntax::text_edit::Indel::replace(TextRange::new(2.into(), 4.into()), "x"),
+            rover_syntax::text_edit::Indel::insert(6.into(), "yy"),
+            rover_syntax::text_edit::Indel::delete(TextRange::new(8.into(), 9.into())),
+        ])
+        .unwrap();
+        assert_eq!(
+            inserted_ranges(&edit),
+            [
+                TextRange::new(2.into(), 3.into()),
+                TextRange::new(5.into(), 7.into())
+            ]
+        );
+    }
 }
