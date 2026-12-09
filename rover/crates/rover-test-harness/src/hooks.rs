@@ -1,0 +1,435 @@
+//! The seam between the harness and the semantic engine.
+//!
+//! The harness is built before name resolution, type inference, macro expansion and the IDE
+//! features exist, so it reaches them through [`TestEngineHooks`]. Every hook has a default
+//! implementation failing with [`HookError::Unwired`]; the engine wiring overrides them with the
+//! concrete `CrateGraphService`, `DefMapService`, `MacroExpansionManager`, `RsInferenceContext`,
+//! `rover-ide` and `rover-toml` implementations and installs itself with [`set_engine_hooks`].
+
+use std::fmt;
+use std::sync::{Arc, RwLock};
+
+use rover_base::ids::FileId;
+use rover_base::openapiext::Testmark;
+use rover_base::text::{TextRange, TextSize};
+use rover_base::vfs::VfsPath;
+use rover_db::RoverDb;
+use rover_ide::framework::{
+    Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
+};
+use rover_syntax::ptr::NodeKey;
+use smol_str::SmolStr;
+
+use crate::fixture::TestFixture;
+use crate::markers::HintMarker;
+
+/// Why a hook could not do its job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HookError {
+    /// The engine part behind the hook is not wired into the harness yet.
+    Unwired(&'static str),
+    /// The hook ran and failed, e.g. an unknown intention id.
+    Failed(String),
+}
+
+impl fmt::Display for HookError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            HookError::Unwired(hook) => write!(f, "engine hook `{hook}` is not wired"),
+            HookError::Failed(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for HookError {}
+
+pub type HookResult<T> = Result<T, HookError>;
+
+/// Unwraps a hook result. An unwired hook panics with the [`HookError`] itself as payload, so
+/// that the JSON corpus runner can tell missing engine parts from test failures.
+#[track_caller]
+pub fn expect_hook<T>(result: HookResult<T>) -> T {
+    match result {
+        Ok(value) => value,
+        Err(error @ HookError::Unwired(_)) => std::panic::panic_any(error),
+        Err(HookError::Failed(message)) => panic!("{message}"),
+    }
+}
+
+/// Which macro calls are expanded, `MacroExpansionScope`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum MacroExpansionScope {
+    #[default]
+    All,
+    Workspace,
+    None,
+}
+
+/// The element a reference resolves to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedElement {
+    /// The element itself; `None` for directories (`mod foo;` resolving to `foo/`).
+    pub key: Option<NodeKey>,
+    /// The file the element is in, or its macro call is in for expanded elements
+    /// (`contextualFile`), or the directory itself.
+    pub file: VfsPath,
+    /// The package the element belongs to, as `name version`, for `TestProject` checks.
+    pub package: Option<String>,
+    pub text: String,
+}
+
+/// The outcome of resolving the reference at an offset, `PsiReference.resolve` plus
+/// `RsReference.multiResolve`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolveOutcome {
+    /// There is no reference at the offset.
+    NoReference,
+    Unresolved,
+    Resolved(ResolvedElement),
+    /// Several candidates and no single result.
+    Ambiguous(Vec<ResolvedElement>),
+}
+
+/// The annotators and inspections taking part in highlighting.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HighlightRequest {
+    /// Annotator class names, e.g. `RsErrorAnnotator`; empty means all.
+    pub annotators: Vec<SmolStr>,
+    /// Inspection short names or class names, e.g. `RsUnresolvedReferenceInspection`.
+    pub inspections: Vec<SmolStr>,
+    /// `@BatchMode`: highlighting as in batch inspection runs.
+    pub batch_mode: bool,
+}
+
+/// What `completeBasic` produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CompletionOutcome {
+    /// The only variant was inserted into the editor.
+    Inserted,
+    /// The lookup shows these variants, by lookup string, in presentation order.
+    Lookup(Vec<CompletionVariant>),
+}
+
+/// A completion variant as shown in the lookup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionVariant {
+    pub lookup_string: String,
+    pub presentable_text: String,
+    pub tail_text: Option<String>,
+    pub type_text: Option<String>,
+}
+
+/// A refactoring invocation: the kind and its options, e.g. `inline` with
+/// `{"mode": "all"}` or `move_top_level_items` with `{"target": "crate::mod2"}`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RefactoringRequest {
+    pub kind: SmolStr,
+    pub options: serde_json::Value,
+}
+
+/// The parts of the engine the harness drives. All hooks default to
+/// [`HookError::Unwired`].
+pub trait TestEngineHooks: Send + Sync {
+    /// Registers the engine services in a fresh fixture, after its Cargo project is set up.
+    fn on_project_created(&self, _fixture: &TestFixture) {}
+
+    /// `MacroExpansionManager.setMacroExpansionEnabled`.
+    fn set_macro_expansion_enabled(&self, _db: &RoverDb, _enabled: bool) -> HookResult<()> {
+        Err(HookError::Unwired("set_macro_expansion_enabled"))
+    }
+
+    /// `MacroExpansionManager.setUnitTestExpansionModeAndDirectory`.
+    fn set_macro_expansion_scope(
+        &self,
+        _db: &RoverDb,
+        _scope: MacroExpansionScope,
+        _cache_key: &str,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("set_macro_expansion_scope"))
+    }
+
+    /// `MacroExpansionManager.updateInUnitTestMode`: expands macros and flushes the expansions
+    /// into the database after files changed.
+    fn update_macro_expansions(&self, _db: &RoverDb) -> HookResult<()> {
+        Err(HookError::Unwired("update_macro_expansions"))
+    }
+
+    /// The expansion of the macro call at `offset`, `RsMacroExpansionTestBase`.
+    fn expand_macro_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<String> {
+        Err(HookError::Unwired("expand_macro_at"))
+    }
+
+    /// Resolves the reference element containing `offset`.
+    fn resolve_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<ResolveOutcome> {
+        Err(HookError::Unwired("resolve_at"))
+    }
+
+    /// The innermost `RsNamedElement` containing `offset`, the `//X` target of resolve tests.
+    fn named_element_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<NodeKey>> {
+        Err(HookError::Unwired("named_element_at"))
+    }
+
+    /// The type of the innermost expression containing `offset`, rendered with
+    /// `skipUnchangedDefaultGenericArguments = false` and `useAliasNames = false`; `None` if
+    /// there is no expression.
+    fn expr_type_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("expr_type_at"))
+    }
+
+    /// The error-severity type inference diagnostics of a file, one line each.
+    fn inference_errors(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("inference_errors"))
+    }
+
+    /// Expressions of a file (including macro expansions) left without an inferred type.
+    fn untypified_expressions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("untypified_expressions"))
+    }
+
+    /// Runs annotators and inspections on a file.
+    fn highlight(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _request: &HighlightRequest,
+    ) -> HookResult<Vec<Annotation>> {
+        Err(HookError::Unwired("highlight"))
+    }
+
+    /// The names of the quick fixes and intentions available at the caret.
+    fn available_intentions(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _request: &HighlightRequest,
+    ) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("available_intentions"))
+    }
+
+    /// Applies the quick fix or intention named `name` at the caret, editing `editor`. Returns
+    /// the preview text when the action supports previews.
+    fn apply_intention(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _request: &HighlightRequest,
+        _name: &str,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("apply_intention"))
+    }
+
+    /// Whether the intention `intention` (class name) is available at the caret.
+    fn is_intention_available(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _intention: &str,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("is_intention_available"))
+    }
+
+    /// Invokes the intention `intention` (class name) at the caret, editing `editor`. Returns
+    /// the preview text when the intention supports previews.
+    fn invoke_intention(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _intention: &str,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("invoke_intention"))
+    }
+
+    /// Basic completion at the caret, `invocation_count` times. With `auto_insert_single`
+    /// (`AUTOCOMPLETE_ON_CODE_COMPLETION`) a single variant is inserted right away.
+    fn complete(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _invocation_count: u32,
+        _auto_insert_single: bool,
+    ) -> HookResult<CompletionOutcome> {
+        Err(HookError::Unwired("complete"))
+    }
+
+    /// Selects the lookup item `lookup_string` of the last completion, finishing with
+    /// `completion_char`.
+    fn select_completion(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _lookup_string: &str,
+        _completion_char: char,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("select_completion"))
+    }
+
+    /// Reformats the file of `editor`, or `range` of it.
+    fn reformat(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _range: Option<TextRange>,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("reformat"))
+    }
+
+    /// Types `text` at the caret through the typed and enter handlers.
+    fn type_text(&self, _db: &RoverDb, _editor: &mut Editor, _text: &str) -> HookResult<()> {
+        Err(HookError::Unwired("type_text"))
+    }
+
+    /// Performs an editor action by its IntelliJ id, e.g. `EditorJoinLines`,
+    /// `MoveStatementUp`, `CommentByLineComment`.
+    fn perform_editor_action(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _action_id: &str,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("perform_editor_action"))
+    }
+
+    /// The surround templates applicable to the selection, by description.
+    fn surrounders(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("surrounders"))
+    }
+
+    /// Surrounds the selection with the surrounder described as `surrounder`.
+    fn surround_with(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _surrounder: &str,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("surround_with"))
+    }
+
+    /// Runs a refactoring at the caret.
+    fn refactor(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _request: &RefactoringRequest,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("refactor"))
+    }
+
+    fn line_markers(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<LineMarkerInfo>> {
+        Err(HookError::Unwired("line_markers"))
+    }
+
+    /// The inlay hints of a file rendered like IntelliJ's `LinearOrderInlayRenderer.toString()`,
+    /// e.g. `[:  i32]`.
+    fn inlay_hints(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _kind: InlayHintKind,
+    ) -> HookResult<Vec<HintMarker>> {
+        Err(HookError::Unwired("inlay_hints"))
+    }
+
+    fn folding_regions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
+        Err(HookError::Unwired("folding_regions"))
+    }
+
+    /// The children of the structure view root of a file.
+    fn structure_view(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+    ) -> HookResult<Vec<StructureViewElement>> {
+        Err(HookError::Unwired("structure_view"))
+    }
+
+    /// The quick documentation of the element at the caret, as HTML.
+    fn documentation(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("documentation"))
+    }
+
+    /// The quick navigation info (ctrl+hover) of the element at the caret.
+    fn quick_navigation_info(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("quick_navigation_info"))
+    }
+
+    /// The MIR of function `fn_name` printed like `MirPrettyPrinter`.
+    fn mir_dump(&self, _db: &RoverDb, _file: FileId, _fn_name: &str) -> HookResult<String> {
+        Err(HookError::Unwired("mir_dump"))
+    }
+
+    /// The run configurations produced for the context at the caret (or for the selected
+    /// files), serialized like `RunConfigurationProducerTestBase.checkOnFiles`.
+    fn run_configurations(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<String> {
+        Err(HookError::Unwired("run_configurations"))
+    }
+
+    /// The testmark named like the Kotlin testmark object, e.g. `MethodPickDerefOrder` of
+    /// `TypeInferenceMarks.MethodPickDerefOrder`.
+    fn testmark(&self, _name: &str) -> Option<&'static Testmark> {
+        None
+    }
+}
+
+/// The hooks used before the engine is wired: every engine operation is unavailable.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UnwiredEngine;
+
+impl TestEngineHooks for UnwiredEngine {}
+
+static ENGINE_HOOKS: RwLock<Option<Arc<dyn TestEngineHooks>>> = RwLock::new(None);
+
+/// Installs the hooks used by fixtures created afterwards.
+pub fn set_engine_hooks(hooks: Arc<dyn TestEngineHooks>) {
+    *ENGINE_HOOKS.write().unwrap_or_else(|it| it.into_inner()) = Some(hooks);
+}
+
+/// The installed hooks, [`UnwiredEngine`] by default.
+pub fn engine_hooks() -> Arc<dyn TestEngineHooks> {
+    ENGINE_HOOKS
+        .read()
+        .unwrap_or_else(|it| it.into_inner())
+        .clone()
+        .unwrap_or_else(|| Arc::new(UnwiredEngine))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::panic_message;
+
+    #[test]
+    fn unwired_hooks_panic_with_hook_error() {
+        let db = RoverDb::new();
+        let result = UnwiredEngine.resolve_at(&db, FileId(0), TextSize::from(0));
+        assert_eq!(result, Err(HookError::Unwired("resolve_at")));
+        let payload = std::panic::catch_unwind(|| expect_hook(result)).unwrap_err();
+        assert_eq!(
+            payload.downcast_ref::<HookError>(),
+            Some(&HookError::Unwired("resolve_at"))
+        );
+        let payload =
+            std::panic::catch_unwind(|| expect_hook::<()>(Err(HookError::Failed("x".into()))))
+                .unwrap_err();
+        assert_eq!(panic_message(payload.as_ref()), "x");
+    }
+}

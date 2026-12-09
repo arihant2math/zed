@@ -1,9 +1,16 @@
-pub mod fixture;
-pub mod file_tree;
-pub mod markers;
+//! The intellij-rust test harness: `RsTestBase` fixtures with inline markers and multi-file
+//! trees, project descriptors with a prebuilt standard library, golden fixture serializers, the
+//! data-driven runner of the extracted test corpus and typed test bases, all reaching the
+//! semantic engine through [`hooks::TestEngineHooks`].
+
 pub mod descriptors;
-pub mod harness;
+pub mod file_tree;
+pub mod fixture;
 pub mod golden;
+pub mod harness;
+pub mod hooks;
 pub mod json_runner;
+pub mod markers;
 pub mod stdlib_cache;
+pub mod test_wrapping;
 pub mod util;

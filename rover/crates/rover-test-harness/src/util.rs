@@ -1,0 +1,360 @@
+//! Ported from intellij-rust: src/test/kotlin/org/rust/TestCase.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/RsTestCase.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/utils.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/common.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/test/util/RsTestJsonPrettyPrinter.kt
+//!
+//! Small helpers shared by the whole harness: Kotlin string functions the fixtures rely on,
+//! test data locations, assertions and Cargo project accessors.
+
+use std::panic::{self, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use rover_cargo::project::model::{CargoProject, CargoProjectsService};
+use rover_cargo::project::workspace::{CargoWorkspace, FeatureName, FeatureState, Package};
+use serde_json::Value;
+
+/// `TestCase.testResourcesPath`, relative to the intellij-rust checkout.
+pub const TEST_RESOURCES_PATH: &str = "src/test/resources";
+
+/// The file extension of Rust test data files, `RsTestCase.testFileExtension`.
+pub const RS_TEST_FILE_EXTENSION: &str = "rs";
+
+/// The intellij-rust checkout the external fixtures are read from: `$INTELLIJ_RUST_ROOT`, or
+/// `~/src/intellij-rust`.
+pub fn intellij_rust_root() -> PathBuf {
+    if let Some(root) = std::env::var_os("INTELLIJ_RUST_ROOT") {
+        return PathBuf::from(root);
+    }
+    let home = std::env::var_os("HOME").unwrap_or_default();
+    Path::new(&home).join("src/intellij-rust")
+}
+
+/// `src/test/resources` of the intellij-rust checkout.
+pub fn test_resources_dir() -> PathBuf {
+    intellij_rust_root().join(TEST_RESOURCES_PATH)
+}
+
+/// The `rover/` workspace directory.
+pub fn rover_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("invariant: the harness crate lives in rover/crates/")
+        .to_path_buf()
+}
+
+/// `rover/testdata/intellij`, the extracted test corpus.
+pub fn intellij_testdata_dir() -> PathBuf {
+    rover_root().join("testdata/intellij")
+}
+
+/// `TestCase.camelOrWordsToSnake`: `test foo bar` becomes `test_foo_bar`, `testFooBar` becomes
+/// `test_foo_bar`.
+pub fn camel_or_words_to_snake(name: &str) -> String {
+    if name.contains(' ') {
+        return name.trim().replace(' ', "_");
+    }
+    let mut result = String::with_capacity(name.len() + 4);
+    for (index, c) in name.char_indices() {
+        if c.is_uppercase() && index > 0 {
+            result.push('_');
+        }
+        result.extend(c.to_lowercase());
+    }
+    result
+}
+
+/// Kotlin's `String.lines()`: splits on `\r\n`, `\n` and `\r`.
+pub fn kotlin_lines(text: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\n' => {
+                lines.push(&text[start..index]);
+                start = index + 1;
+            }
+            b'\r' => {
+                lines.push(&text[start..index]);
+                if bytes.get(index + 1) == Some(&b'\n') {
+                    index += 1;
+                }
+                start = index + 1;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    lines.push(&text[start..]);
+    lines
+}
+
+fn is_blank(line: &str) -> bool {
+    line.chars().all(char::is_whitespace)
+}
+
+fn indent_width(line: &str) -> usize {
+    line.char_indices()
+        .find(|(_, c)| !c.is_whitespace())
+        .map_or(line.len(), |(index, _)| index)
+}
+
+/// Kotlin's `String.trimIndent()`: removes the common minimal indent of all non-blank lines and
+/// a blank first and last line.
+pub fn trim_indent(text: &str) -> String {
+    let lines = kotlin_lines(text);
+    let min_indent = lines
+        .iter()
+        .filter(|line| !is_blank(line))
+        .map(|line| line.chars().take_while(|c| c.is_whitespace()).count())
+        .min()
+        .unwrap_or(0);
+    let last = lines.len() - 1;
+    let kept: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .filter(|&(index, line)| !((index == 0 || index == last) && is_blank(line)))
+        .map(|(_, line)| line.chars().skip(min_indent).collect())
+        .collect();
+    kept.join("\n")
+}
+
+/// Kotlin's `String.trimMargin()` with the `|` margin prefix.
+pub fn trim_margin(text: &str) -> String {
+    let lines = kotlin_lines(text);
+    let last = lines.len() - 1;
+    lines
+        .iter()
+        .enumerate()
+        .filter(|&(index, line)| !((index == 0 || index == last) && is_blank(line)))
+        .map(|(_, line)| {
+            let start = indent_width(line);
+            match line[start..].strip_prefix('|') {
+                Some(rest) => rest.to_owned(),
+                None => (*line).to_owned(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `StringUtil.convertLineSeparators`: turns `\r\n` and `\r` into `\n`.
+pub fn convert_line_separators(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// `UsefulTestCase.assertSameLines`: compares texts ignoring the kind of line separators.
+#[track_caller]
+pub fn assert_same_lines(expected: &str, actual: &str) {
+    let expected = convert_line_separators(expected);
+    let actual = convert_line_separators(actual);
+    assert!(
+        expected == actual,
+        "texts differ\n--- expected\n{expected}\n--- actual\n{actual}\n---"
+    );
+}
+
+/// `UsefulTestCase.assertSameLinesWithFile`: compares `actual` with the contents of
+/// `expected_file`. With `ROVER_OVERWRITE_TEST_DATA` set, a missing file is written instead.
+#[track_caller]
+pub fn assert_same_lines_with_file(expected_file: &Path, actual: &str) {
+    match std::fs::read_to_string(expected_file) {
+        Ok(expected) => assert_same_lines(expected.trim_end(), actual.trim_end()),
+        Err(error) => {
+            if std::env::var_os("ROVER_OVERWRITE_TEST_DATA").is_some() {
+                std::fs::write(expected_file, actual).unwrap_or_else(|error| {
+                    panic!("cannot write {}: {error}", expected_file.display())
+                });
+            } else {
+                panic!(
+                    "cannot read the expected file {}: {error}\nactual:\n{actual}",
+                    expected_file.display()
+                );
+            }
+        }
+    }
+}
+
+/// `expect<X>`: runs `f` and fails unless it panics. Returns the panic message.
+#[track_caller]
+pub fn expect_panic(f: impl FnOnce()) -> String {
+    match panic::catch_unwind(AssertUnwindSafe(f)) {
+        Ok(()) => panic!("No panic was raised during the test"),
+        Err(payload) => panic_message(payload.as_ref()),
+    }
+}
+
+/// The message of a panic payload.
+pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else if let Some(message) = payload.downcast_ref::<&str>() {
+        (*message).to_owned()
+    } else {
+        "<non-string panic>".to_owned()
+    }
+}
+
+/// Formats JSON like `RsTestJsonPrettyPrinter`: Jackson's default pretty printer with `": "`
+/// separators and two-space object indentation, arrays on a single line.
+pub fn to_test_pretty_json(value: &Value) -> String {
+    let mut out = String::new();
+    write_pretty_json(value, 0, &mut out);
+    out
+}
+
+fn write_pretty_json(value: &Value, depth: usize, out: &mut String) {
+    match value {
+        Value::Object(map) if map.is_empty() => out.push_str("{ }"),
+        Value::Object(map) => {
+            out.push('{');
+            for (index, (key, value)) in map.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                out.push('\n');
+                out.push_str(&"  ".repeat(depth + 1));
+                out.push_str(&Value::String(key.clone()).to_string());
+                out.push_str(": ");
+                write_pretty_json(value, depth + 1, out);
+            }
+            out.push('\n');
+            out.push_str(&"  ".repeat(depth));
+            out.push('}');
+        }
+        Value::Array(items) if items.is_empty() => out.push_str("[ ]"),
+        Value::Array(items) => {
+            out.push_str("[ ");
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(", ");
+                }
+                write_pretty_json(item, depth, out);
+            }
+            out.push_str(" ]");
+        }
+        scalar => out.push_str(&scalar.to_string()),
+    }
+}
+
+/// `CargoProjectsService.singleProject()`.
+pub fn single_project(service: &dyn CargoProjectsService) -> Arc<CargoProject> {
+    let mut projects = service.all_projects();
+    match projects.len() {
+        0 => panic!("No cargo projects found"),
+        1 => projects.pop().expect("invariant: one project"),
+        _ => panic!(
+            "Expected single cargo project, found multiple: {:?}",
+            projects.iter().map(|it| it.manifest()).collect::<Vec<_>>()
+        ),
+    }
+}
+
+/// `CargoProject.workspaceOrFail()`.
+pub fn workspace_or_fail(project: &CargoProject) -> CargoWorkspace {
+    project.workspace().cloned().unwrap_or_else(|| {
+        panic!(
+            "Failed to get cargo workspace. Status: {:?}",
+            project.workspace_status()
+        )
+    })
+}
+
+/// `CargoProjectsService.singleWorkspace()`.
+pub fn single_workspace(service: &dyn CargoProjectsService) -> CargoWorkspace {
+    workspace_or_fail(&single_project(service))
+}
+
+/// `CargoProjectsService.singlePackage(name)`.
+pub fn single_package(service: &dyn CargoProjectsService, name: &str) -> Package {
+    let workspace = single_workspace(service);
+    let mut packages = workspace.packages().filter(|it| it.name() == name);
+    match (packages.next(), packages.next()) {
+        (Some(pkg), None) => pkg,
+        _ => panic!("Package with name `{name}` does not exists"),
+    }
+}
+
+/// `CargoWorkspace.Package.checkFeatureState`.
+#[track_caller]
+pub fn check_feature_state(pkg: &Package, feature_name: &FeatureName, expected: FeatureState) {
+    let Some(&state) = pkg.feature_state().get(feature_name) else {
+        panic!(
+            "Feature `{feature_name}` does not exists in package `{}:{}`",
+            pkg.name(),
+            pkg.version()
+        );
+    };
+    assert!(
+        state == expected,
+        "Feature `{feature_name}` in package `{}:{}` is expected to be {expected:?}, but it is {state:?}",
+        pkg.name(),
+        pkg.version()
+    );
+}
+
+#[track_caller]
+pub fn check_feature_enabled(pkg: &Package, feature_name: &FeatureName) {
+    check_feature_state(pkg, feature_name, FeatureState::Enabled);
+}
+
+#[track_caller]
+pub fn check_feature_disabled(pkg: &Package, feature_name: &FeatureName) {
+    check_feature_state(pkg, feature_name, FeatureState::Disabled);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trim_indent_matches_kotlin() {
+        assert_eq!(trim_indent("\n    fn main() {}\n"), "fn main() {}");
+        assert_eq!(
+            trim_indent("\n        fn a() {\n            1\n        }\n    "),
+            "fn a() {\n    1\n}"
+        );
+        assert_eq!(trim_indent("  a\n\n  b"), "a\n\nb");
+        assert_eq!(trim_indent("    a\n  \n    b\n"), "a\n\nb");
+        assert_eq!(trim_indent(""), "");
+        assert_eq!(trim_indent("x"), "x");
+        assert_eq!(trim_indent("\r\n  a\r\n    b\r\n"), "a\n  b");
+    }
+
+    #[test]
+    fn trim_margin_matches_kotlin() {
+        assert_eq!(trim_margin("\n    |a\n    |  b\n"), "a\n  b");
+    }
+
+    #[test]
+    fn camel_to_snake() {
+        assert_eq!(camel_or_words_to_snake("test foo bar"), "test_foo_bar");
+        assert_eq!(camel_or_words_to_snake("testFooBar"), "test_foo_bar");
+        assert_eq!(camel_or_words_to_snake("fn"), "fn");
+    }
+
+    #[test]
+    fn pretty_json() {
+        let value: Value =
+            serde_json::from_str(r#"{"a": 1, "b": [1, "x"], "c": {}, "d": {"e": []}}"#).unwrap();
+        assert_eq!(
+            to_test_pretty_json(&value),
+            "{\n  \"a\": 1,\n  \"b\": [ 1, \"x\" ],\n  \"c\": { },\n  \"d\": {\n    \"e\": [ ]\n  }\n}"
+        );
+    }
+
+    #[test]
+    fn expect_panic_reports_message() {
+        assert_eq!(expect_panic(|| panic!("boom")), "boom");
+        let message = panic_message(
+            panic::catch_unwind(|| expect_panic(|| {}))
+                .unwrap_err()
+                .as_ref(),
+        );
+        assert_eq!(message, "No panic was raised during the test");
+    }
+}

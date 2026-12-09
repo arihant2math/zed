@@ -1,0 +1,2276 @@
+//! Typed test bases mirroring the high-volume intellij-rust `*TestBase` classes. Each base
+//! carries an [`RsTestBase`] configuration (with the same builder methods) and provides the
+//! check methods of its Kotlin counterpart, implemented on top of [`TestFixture`] and the
+//! engine hooks.
+
+use std::fmt::Write as _;
+
+use rover_base::colors::RsColor;
+use rover_base::openapiext::Testmark;
+use rover_base::text::TextSize;
+use rover_base::vfs::VfsPath;
+use rover_cargo::project::workspace::Edition;
+use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
+use smol_str::SmolStr;
+
+use crate::descriptors::ProjectDescriptor;
+use crate::file_tree::{FileTree, file_tree, file_tree_from_text};
+use crate::fixture::{RsTestBase, TestConfig, TestFixture};
+use crate::golden::{
+    GoldenCase, GoldenDir, check_lexer_golden, check_parsing_golden, dirs, parse_test_file,
+    print_rust_tokens, psi_to_string,
+};
+use crate::hooks::{
+    CompletionOutcome, HighlightRequest, MacroExpansionScope, RefactoringRequest, ResolveOutcome,
+    ResolvedElement, expect_hook,
+};
+use crate::markers::{
+    FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
+    extract_hints, has_caret_marker, parse_highlighting, render_folds, render_hints,
+    replace_caret_marker, replace_highlighting_comments_with_xml_tags,
+    replace_highlighting_xml_tags_with_rust_comments,
+};
+use crate::test_wrapping::TestWrapping;
+use crate::util::{assert_same_lines, trim_indent};
+
+/// Generates a test base struct holding an [`RsTestBase`] and forwarding its builder methods.
+macro_rules! test_base {
+    ($(#[$meta:meta])* $name:ident { $($field:ident : $ty:ty),* $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone)]
+        pub struct $name {
+            pub base: RsTestBase,
+            $(pub $field: $ty,)*
+        }
+
+        impl $name {
+            pub fn named(mut self, name: &str) -> Self { self.base = self.base.named(name); self }
+            pub fn with_config(mut self, config: TestConfig) -> Self { self.base = self.base.with_config(config); self }
+            pub fn descriptor(mut self, descriptor: ProjectDescriptor) -> Self { self.base = self.base.descriptor(descriptor); self }
+            pub fn edition(mut self, edition: Edition) -> Self { self.base = self.base.edition(edition); self }
+            pub fn both_editions(mut self) -> Self { self.base = self.base.both_editions(); self }
+            pub fn cfg_options(mut self, options: &[&str]) -> Self { self.base = self.base.cfg_options(options); self }
+            pub fn cargo_features(mut self, features: &[&str]) -> Self { self.base = self.base.cargo_features(features); self }
+            pub fn experimental_feature(mut self, feature: &str, enabled: bool) -> Self { self.base = self.base.experimental_feature(feature, enabled); self }
+            pub fn without_experimental_feature(mut self, feature: &str) -> Self { self.base = self.base.without_experimental_feature(feature); self }
+            pub fn mock_rustc_version(mut self, version: &str) -> Self { self.base = self.base.mock_rustc_version(version); self }
+            pub fn min_rustc_version(mut self, version: &str) -> Self { self.base = self.base.min_rustc_version(version); self }
+            pub fn max_rustc_version(mut self, version: &str) -> Self { self.base = self.base.max_rustc_version(version); self }
+            pub fn skip_test_wrapping(mut self) -> Self { self.base = self.base.skip_test_wrapping(); self }
+            pub fn skip_test_wrappings(mut self, wrappings: &[TestWrapping]) -> Self { self.base = self.base.skip_test_wrappings(wrappings); self }
+            pub fn test_wrapping(mut self, wrapping: TestWrapping) -> Self { self.base = self.base.test_wrapping(wrapping); self }
+            pub fn with_dumb_mode(mut self) -> Self { self.base = self.base.with_dumb_mode(); self }
+            pub fn dumb_mode(mut self, dumb: bool) -> Self { self.base = self.base.dumb_mode(dumb); self }
+            pub fn with_excluded_path(mut self, path: &str) -> Self { self.base = self.base.with_excluded_path(path); self }
+            pub fn with_excluded_path_only_methods(mut self, path: &str, only_methods: bool) -> Self { self.base = self.base.with_excluded_path_only_methods(path, only_methods); self }
+            pub fn expand_macros(mut self, scope: MacroExpansionScope, cache: &str) -> Self { self.base = self.base.expand_macros(scope, cache); self }
+            pub fn disabled_macro_expansion(mut self) -> Self { self.base = self.base.disabled_macro_expansion(); self }
+            pub fn check_ast_not_loaded(mut self, forbidden: impl Fn(&VfsPath) -> bool + Send + Sync + 'static) -> Self { self.base = self.base.check_ast_not_loaded(forbidden); self }
+            pub fn check_testmark_hit(mut self, testmark: &'static Testmark) -> Self { self.base = self.base.check_testmark_hit(testmark); self }
+            pub fn check_testmark_not_hit(mut self, testmark: &'static Testmark) -> Self { self.base = self.base.check_testmark_not_hit(testmark); self }
+            pub fn enabled_inspections(mut self, inspections: &[&str]) -> Self { self.base = self.base.enabled_inspections(inspections); self }
+            pub fn batch_mode(mut self) -> Self { self.base = self.base.batch_mode(); self }
+            pub fn hooks(mut self, hooks: std::sync::Arc<dyn crate::hooks::TestEngineHooks>) -> Self { self.base = self.base.hooks(hooks); self }
+
+            /// Runs `body` in a fixture of this configuration.
+            #[track_caller]
+            pub fn run(&self, body: impl Fn(&mut TestFixture)) {
+                self.base.run(body);
+            }
+        }
+    };
+}
+
+/// `checkByText(before, after) { action }`: configures `before`, runs `action` and checks the
+/// editor against `after`.
+#[track_caller]
+fn check_by_text(
+    fixture: &mut TestFixture,
+    before: &str,
+    after: &str,
+    file_name: &str,
+    action: impl FnOnce(&mut TestFixture),
+) {
+    fixture.inline_file(before, file_name);
+    action(fixture);
+    fixture.unwrap_test_wrapping();
+    fixture.check_result(&replace_caret_marker(after));
+}
+
+/// `checkEditorAction`: multi-file fixtures with `//-` are checked as directories.
+#[track_caller]
+fn check_editor_action(base: &RsTestBase, before: &str, after: &str, action_id: &str, trim: bool) {
+    let trim_if_needed = |text: &str| {
+        if trim {
+            trim_indent(text)
+        } else {
+            text.to_owned()
+        }
+    };
+    base.run(|fixture| {
+        let perform = |fixture: &mut TestFixture| {
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| {
+                expect_hook(hooks.perform_editor_action(db, editor, action_id))
+            });
+        };
+        if before.contains("//-") {
+            fixture.configure_by_file_tree(before);
+            perform(fixture);
+            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+        } else {
+            check_by_text(
+                fixture,
+                &trim_if_needed(before),
+                &trim_if_needed(after),
+                "main.rs",
+                perform,
+            );
+        }
+    });
+}
+
+test_base!(
+    /// `RsLexingTestCaseBase`: token dumps compared with `.txt` golden files.
+    RsLexerTestBase { data_path: String }
+);
+
+impl Default for RsLexerTestBase {
+    fn default() -> Self {
+        RsLexerTestBase::new(dirs::LEXER)
+    }
+}
+
+impl RsLexerTestBase {
+    pub fn new(data_path: &str) -> RsLexerTestBase {
+        RsLexerTestBase {
+            base: RsTestBase::new(),
+            data_path: data_path.to_owned(),
+        }
+    }
+
+    /// `doTest()` of the test `test_name`.
+    #[track_caller]
+    pub fn do_test(&self, test_name: &str) {
+        check_lexer_golden(&GoldenDir::new(&self.data_path).case(test_name));
+    }
+
+    /// Compares the token dump of `text` with `expected`.
+    #[track_caller]
+    pub fn check_tokens(&self, text: &str, expected: &str) {
+        assert_same_lines(expected.trim_end(), print_rust_tokens(text).trim_end());
+    }
+}
+
+test_base!(
+    /// `RsParsingTestCaseBase`: syntax tree dumps compared with `.txt` golden files.
+    RsParsingTestBase { data_path: String }
+);
+
+impl RsParsingTestBase {
+    /// `data_path` is `complete` or `partial`, below the parser fixtures.
+    pub fn new(data_path: &str) -> RsParsingTestBase {
+        RsParsingTestBase {
+            base: RsTestBase::new(),
+            data_path: format!("org/rust/lang/core/parser/fixtures/{data_path}"),
+        }
+    }
+
+    pub fn case(&self, test_name: &str) -> GoldenCase {
+        GoldenDir::new(&self.data_path).case(test_name)
+    }
+
+    /// `doTest(checkResult = true)`: returns whether the file has parse errors.
+    #[track_caller]
+    pub fn do_test(&self, test_name: &str) -> bool {
+        check_parsing_golden(&self.case(test_name))
+    }
+
+    /// `RsCompleteParsingTestCase.doTest`: the tree matches and has no errors.
+    #[track_caller]
+    pub fn do_complete_test(&self, test_name: &str) {
+        assert!(
+            !self.do_test(test_name),
+            "unexpected parse errors in {test_name}"
+        );
+    }
+
+    /// `RsPartialParsingTestCase.doTest`: the tree matches and has errors.
+    #[track_caller]
+    pub fn do_partial_test(&self, test_name: &str) {
+        assert!(
+            self.do_test(test_name),
+            "expected parse errors in {test_name}"
+        );
+    }
+
+    /// `checkFileParsed`: parsing terminates.
+    pub fn check_file_parsed(&self, test_name: &str) {
+        let text = self.case(test_name).load("rs");
+        parse_test_file(&text);
+    }
+
+    /// Compares the tree of `code` with `expected`.
+    #[track_caller]
+    pub fn check_tree(&self, code: &str, expected: &str) {
+        let root = parse_test_file(code).syntax_node();
+        assert_same_lines(expected.trim_end(), psi_to_string(&root).trim_end());
+    }
+}
+
+test_base!(
+    /// `RsResolveTestBase`.
+    RsResolveTestBase {}
+);
+
+impl Default for RsResolveTestBase {
+    fn default() -> Self {
+        RsResolveTestBase::new()
+    }
+}
+
+#[track_caller]
+fn resolve_at(fixture: &TestFixture, offset: TextSize) -> ResolveOutcome {
+    expect_hook(
+        fixture
+            .hooks()
+            .resolve_at(fixture.db(), fixture.file_id(), offset),
+    )
+}
+
+/// `PsiElement.checkedResolve`: the single resolve result.
+#[track_caller]
+fn checked_resolve(fixture: &TestFixture, offset: TextSize, prefix: &str) -> ResolvedElement {
+    match resolve_at(fixture, offset) {
+        ResolveOutcome::Resolved(element) => element,
+        ResolveOutcome::NoReference => panic!("{prefix}element doesn't have reference"),
+        ResolveOutcome::Unresolved => panic!("{prefix}Failed to resolve the reference"),
+        ResolveOutcome::Ambiguous(variants) => panic!(
+            "{prefix}Failed to resolve the reference, multiple variants:\n{}",
+            variants
+                .iter()
+                .map(|it| it.text.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+/// `checkResolvedFile`: `...suffix` matches the end of the path, anything else is a path in
+/// the project.
+pub fn check_resolved_file(
+    fixture: &TestFixture,
+    actual: &VfsPath,
+    expected: &str,
+) -> Result<(), String> {
+    if let Some(suffix) = expected.strip_prefix("...") {
+        if !actual.as_str().ends_with(suffix) {
+            return Err(format!(
+                "Should resolve to {expected}, was {actual} instead"
+            ));
+        }
+        return Ok(());
+    }
+    let expected_path = fixture.path(expected);
+    if fixture.vfs().find_file(&expected_path).is_none() {
+        return Err(format!("Can't find `{expected}` file"));
+    }
+    if *actual != expected_path {
+        return Err(format!(
+            "Should resolve to {expected_path}, was {actual} instead"
+        ));
+    }
+    Ok(())
+}
+
+impl RsResolveTestBase {
+    pub fn new() -> RsResolveTestBase {
+        RsResolveTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `checkByCode(code)`: the reference at `//^` resolves to the named element at `//X`, or
+    /// does not resolve with `//^ unresolved`.
+    #[track_caller]
+    pub fn check_by_code(&self, code: &str) {
+        self.check_by_code_in(code, "main.rs");
+    }
+
+    #[track_caller]
+    pub fn check_by_code_in(&self, code: &str, file_name: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_file(code, file_name);
+            let marker = fixture.find_marker("^");
+            if marker.data == "unresolved" {
+                let outcome = resolve_at(fixture, marker.offset);
+                assert!(
+                    matches!(
+                        outcome,
+                        ResolveOutcome::Unresolved | ResolveOutcome::NoReference
+                    ),
+                    "reference should be unresolved, was resolved to {outcome:?}"
+                );
+                return;
+            }
+            let resolved = checked_resolve(fixture, marker.offset, "");
+            let target_marker = fixture.find_marker("X");
+            assert!(target_marker.data.is_empty(), "Did not expect marker data");
+            let target = expect_hook(fixture.hooks().named_element_at(
+                fixture.db(),
+                fixture.file_id(),
+                target_marker.offset,
+            ))
+            .expect("No named element at the `//X` marker");
+            assert!(
+                resolved.key == Some(target),
+                "reference should resolve to {target:?}, was {resolved:?} instead"
+            );
+        });
+    }
+
+    /// `stubOnlyResolve`: like [`RsResolveTestBase::resolve_by_file_tree`], failing if the
+    /// syntax tree of any file but the one with the caret is loaded.
+    #[track_caller]
+    pub fn stub_only_resolve(&self, code: &str) {
+        self.resolve_by_file_tree_with(code, true);
+    }
+
+    /// `resolveByFileTree`: the reference at `//^ path` resolves into the file `path` (or one of
+    /// `a.rs|b.rs`, or a path ending with `...suffix`).
+    #[track_caller]
+    pub fn resolve_by_file_tree(&self, code: &str) {
+        self.resolve_by_file_tree_with(code, false);
+    }
+
+    #[track_caller]
+    fn resolve_by_file_tree_with(&self, code: &str, stub_only: bool) {
+        let tree = file_tree_from_text(code);
+        self.base.run(|fixture| {
+            let project = fixture.create_and_open_file_with_caret_marker(&tree);
+            if stub_only {
+                let caret_file = project.file_with_caret().to_owned();
+                fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&caret_file));
+            }
+            let marker = fixture.find_marker("^");
+            if marker.data == "unresolved" {
+                let outcome = resolve_at(fixture, marker.offset);
+                if let ResolveOutcome::Resolved(element) = outcome {
+                    fixture.allow_ast_loading();
+                    panic!("Should not resolve to {}", element.text);
+                }
+                return;
+            }
+            let element = checked_resolve(fixture, marker.offset, "");
+            let expected: Vec<&str> = marker.data.split('|').collect();
+            let results: Vec<Result<(), String>> = expected
+                .iter()
+                .map(|it| check_resolved_file(fixture, &element.file, it))
+                .collect();
+            if let [Err(message)] = results.as_slice() {
+                panic!("{message}");
+            }
+            assert!(
+                results.iter().any(Result::is_ok),
+                "Should resolve to any of {expected:?}, was {} instead",
+                element.file
+            );
+        });
+    }
+}
+
+test_base!(
+    /// `RsTypificationTestBase`.
+    RsTypificationTestBase {}
+);
+
+impl Default for RsTypificationTestBase {
+    fn default() -> Self {
+        RsTypificationTestBase::new()
+    }
+}
+
+impl RsTypificationTestBase {
+    pub fn new() -> RsTypificationTestBase {
+        RsTypificationTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testExpr(code)`: the expression at `//^ type1 | type2` has one of the types, there
+    /// are no inference errors and all expressions are typified.
+    #[track_caller]
+    pub fn test_expr(&self, code: &str) {
+        self.test_expr_with(code, "", false);
+    }
+
+    #[track_caller]
+    pub fn test_expr_with(&self, code: &str, description: &str, allow_errors: bool) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            check_typification(fixture, description, allow_errors);
+        });
+    }
+
+    /// `stubOnlyTypeInfer`.
+    #[track_caller]
+    pub fn stub_only_type_infer(&self, code: &str) {
+        self.stub_only_type_infer_with(code, "", false);
+    }
+
+    #[track_caller]
+    pub fn stub_only_type_infer_with(&self, code: &str, description: &str, allow_errors: bool) {
+        let tree = file_tree_from_text(code);
+        self.base.run(|fixture| {
+            let project = fixture.create_and_open_file_with_caret_marker(&tree);
+            let caret_file = project.file_with_caret().to_owned();
+            fixture.check_ast_not_loaded(move |path| !path.as_str().ends_with(&caret_file));
+            check_typification(fixture, description, allow_errors);
+        });
+    }
+}
+
+#[track_caller]
+fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bool) {
+    let marker = fixture.find_marker("^");
+    let expected: Vec<&str> = marker.data.split('|').map(str::trim).collect();
+    let hooks = fixture.hooks();
+    let (db, file) = (fixture.db(), fixture.file_id());
+    let ty = expect_hook(hooks.expr_type_at(db, file, marker.offset))
+        .expect("No expression at the `//^` marker");
+    assert!(
+        expected.contains(&ty.as_str()),
+        "Type mismatch. Expected one of {expected:?}, found: {ty}. {description}"
+    );
+    if !allow_errors {
+        let errors = expect_hook(hooks.inference_errors(db, file));
+        assert!(
+            errors.is_empty(),
+            "Detected errors during type inference: \n{}",
+            errors
+                .iter()
+                .map(|it| format!("\t{it}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+    let untypified = expect_hook(hooks.untypified_expressions(db, file));
+    assert!(
+        untypified.is_empty(),
+        "Some expressions are not typified during type inference: \n{}\nNote: All `RsExpr`s must be typified during type inference",
+        untypified
+            .iter()
+            .map(|it| format!("\tAt `{it}`"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+test_base!(
+    /// `RsCompletionTestBase` with `RsCompletionTestFixture`.
+    RsCompletionTestBase { file_name: String }
+);
+
+impl Default for RsCompletionTestBase {
+    fn default() -> Self {
+        RsCompletionTestBase::new()
+    }
+}
+
+impl RsCompletionTestBase {
+    pub fn new() -> RsCompletionTestBase {
+        RsCompletionTestBase::with_file_name("main.rs")
+    }
+
+    pub fn with_file_name(file_name: &str) -> RsCompletionTestBase {
+        RsCompletionTestBase {
+            base: RsTestBase::new(),
+            file_name: file_name.to_owned(),
+        }
+    }
+
+    #[track_caller]
+    fn prepare(&self, fixture: &mut TestFixture, code: &str) {
+        if code.contains("//-") {
+            fixture.configure_by_file_tree(code);
+        } else {
+            assert!(
+                has_caret_marker(code),
+                "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
+            );
+            fixture.inline_file(&trim_indent(code), &self.file_name);
+        }
+    }
+
+    #[track_caller]
+    fn complete(fixture: &mut TestFixture, auto_insert: bool) -> CompletionOutcome {
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| expect_hook(hooks.complete(db, editor, 1, auto_insert)))
+    }
+
+    #[track_caller]
+    fn select(fixture: &mut TestFixture, lookup_string: &str, completion_char: char) {
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| {
+            expect_hook(hooks.select_completion(db, editor, lookup_string, completion_char))
+        });
+    }
+
+    /// `executeSoloCompletion`.
+    #[track_caller]
+    pub fn execute_solo_completion(fixture: &mut TestFixture) {
+        match Self::complete(fixture, true) {
+            CompletionOutcome::Inserted => {}
+            CompletionOutcome::Lookup(variants) if variants.len() == 1 => {
+                Self::select(fixture, &variants[0].lookup_string, '\n');
+            }
+            CompletionOutcome::Lookup(variants) => panic!(
+                "Expected a single completion, but got {}\n{}",
+                variants.len(),
+                variants
+                    .iter()
+                    .map(|it| it.lookup_string.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        }
+    }
+
+    /// `doSingleCompletion(before, after)`.
+    #[track_caller]
+    pub fn do_single_completion(&self, before: &str, after: &str) {
+        assert!(has_caret_marker(after), "`after` must have a caret marker");
+        self.base.run(|fixture| {
+            self.prepare(fixture, before);
+            Self::execute_solo_completion(fixture);
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `doFirstCompletion(before, after)`.
+    #[track_caller]
+    pub fn do_first_completion(&self, before: &str, after: &str) {
+        assert!(has_caret_marker(after), "`after` must have a caret marker");
+        self.base.run(|fixture| {
+            self.prepare(fixture, before);
+            if let CompletionOutcome::Lookup(variants) = Self::complete(fixture, true)
+                && let Some(first) = variants.first()
+            {
+                Self::select(fixture, &first.lookup_string, '\n');
+            }
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `checkCompletion(lookupString, before, after, completionChar)`.
+    #[track_caller]
+    pub fn check_completion(
+        &self,
+        lookup_string: &str,
+        before: &str,
+        after: &str,
+        completion_char: char,
+    ) {
+        self.base.run(|fixture| {
+            self.prepare(fixture, before);
+            if let CompletionOutcome::Lookup(variants) = Self::complete(fixture, true) {
+                assert!(
+                    variants.iter().any(|it| it.lookup_string == lookup_string),
+                    "Lookup string {lookup_string} not found"
+                );
+                Self::select(fixture, lookup_string, completion_char);
+            }
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `checkNoCompletion(code)`.
+    #[track_caller]
+    pub fn check_no_completion(&self, code: &str) {
+        self.base.run(|fixture| {
+            self.prepare(fixture, code);
+            match Self::complete(fixture, true) {
+                CompletionOutcome::Inserted => {
+                    panic!("Expected zero completions, but one completion was auto inserted")
+                }
+                CompletionOutcome::Lookup(variants) => assert!(
+                    variants.is_empty(),
+                    "Expected zero completions, got {}.",
+                    variants.len()
+                ),
+            }
+        });
+    }
+
+    #[track_caller]
+    fn lookup_strings(fixture: &mut TestFixture, what: &str) -> Vec<String> {
+        match Self::complete(fixture, false) {
+            CompletionOutcome::Lookup(variants) => {
+                variants.into_iter().map(|it| it.lookup_string).collect()
+            }
+            CompletionOutcome::Inserted => {
+                panic!("Expected completions that {what}, but got single variant")
+            }
+        }
+    }
+
+    /// `checkContainsCompletion(variants, code)`.
+    #[track_caller]
+    pub fn check_contains_completion(&self, variants: &[&str], code: &str) {
+        self.base.run(|fixture| {
+            self.prepare(fixture, code);
+            let lookups = Self::lookup_strings(fixture, &format!("contain {variants:?}"));
+            for variant in variants {
+                assert!(
+                    lookups.iter().any(|it| it == variant),
+                    "Expected completions that contain {variant}, but got {lookups:?}"
+                );
+            }
+        });
+    }
+
+    /// `checkNotContainsCompletion(variants, code)`.
+    #[track_caller]
+    pub fn check_not_contains_completion(&self, variants: &[&str], code: &str) {
+        self.base.run(|fixture| {
+            self.prepare(fixture, code);
+            let lookups = Self::lookup_strings(fixture, &format!("don't contain {variants:?}"));
+            assert!(
+                !lookups.iter().any(|it| variants.contains(&it.as_str())),
+                "Expected completions that don't contain {variants:?}, but got {lookups:?}"
+            );
+        });
+    }
+
+    /// `checkContainsCompletionPrefixes(prefixes, code)`.
+    #[track_caller]
+    pub fn check_contains_completion_prefixes(&self, prefixes: &[&str], code: &str) {
+        self.base.run(|fixture| {
+            self.prepare(fixture, code);
+            let lookups = Self::lookup_strings(fixture, &format!("start with {prefixes:?}"));
+            for prefix in prefixes {
+                assert!(
+                    lookups.iter().any(|it| it.starts_with(prefix)),
+                    "Expected completions that start with {prefix}, but got {lookups:?}"
+                );
+            }
+        });
+    }
+}
+
+/// The highlight tag of an annotation: the color name for semantic highlighting, else the
+/// severity marker.
+pub fn annotation_to_marker(annotation: &Annotation) -> HighlightMarker {
+    let tag = match (annotation.severity, annotation.text_attributes) {
+        (HighlightSeverity::Information | HighlightSeverity::TextAttributes, Some(color)) => {
+            color.name()
+        }
+        (HighlightSeverity::Error, _) => crate::markers::ERROR_MARKER,
+        (HighlightSeverity::Warning, _) => crate::markers::WARNING_MARKER,
+        (HighlightSeverity::WeakWarning, _) => crate::markers::WEAK_WARNING_MARKER,
+        (HighlightSeverity::Information | HighlightSeverity::TextAttributes, None) => {
+            crate::markers::INFO_MARKER
+        }
+    };
+    HighlightMarker::new(tag, annotation.range, annotation.message.clone())
+}
+
+test_base!(
+    /// `RsAnnotationTestBase` with `RsAnnotationTestFixture`: the base of
+    /// [`RsAnnotatorTestBase`] and [`RsInspectionsTestBase`].
+    RsAnnotationTestBase { request: HighlightRequest, extra_tags: Vec<SmolStr> }
+);
+
+/// `RsAnnotatorTestBase(annotatorClass)`.
+pub type RsAnnotatorTestBase = RsAnnotationTestBase;
+
+/// `RsInspectionsTestBase(inspectionClass)`.
+pub type RsInspectionsTestBase = RsAnnotationTestBase;
+
+/// The flags of `checkByText`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HighlightFlags {
+    pub check_warn: bool,
+    pub check_info: bool,
+    pub check_weak_warn: bool,
+    pub ignore_extra_highlighting: bool,
+}
+
+impl Default for HighlightFlags {
+    fn default() -> HighlightFlags {
+        HighlightFlags {
+            check_warn: true,
+            check_info: false,
+            check_weak_warn: false,
+            ignore_extra_highlighting: false,
+        }
+    }
+}
+
+impl HighlightFlags {
+    pub const ERRORS: HighlightFlags = HighlightFlags {
+        check_warn: false,
+        check_info: false,
+        check_weak_warn: false,
+        ignore_extra_highlighting: false,
+    };
+    pub const WARNINGS: HighlightFlags = HighlightFlags {
+        check_warn: true,
+        check_info: false,
+        check_weak_warn: true,
+        ignore_extra_highlighting: false,
+    };
+    pub const INFO: HighlightFlags = HighlightFlags {
+        check_warn: false,
+        check_info: true,
+        check_weak_warn: false,
+        ignore_extra_highlighting: false,
+    };
+}
+
+impl RsAnnotationTestBase {
+    pub fn with_annotators(annotators: &[&str]) -> RsAnnotationTestBase {
+        RsAnnotationTestBase {
+            base: RsTestBase::new().test_wrapping(TestWrapping::None),
+            request: HighlightRequest {
+                annotators: annotators.iter().map(SmolStr::new).collect(),
+                ..HighlightRequest::default()
+            },
+            extra_tags: Vec::new(),
+        }
+    }
+
+    pub fn with_inspection(inspection: &str) -> RsAnnotationTestBase {
+        RsAnnotationTestBase {
+            base: RsTestBase::new(),
+            request: HighlightRequest {
+                inspections: vec![SmolStr::new(inspection)],
+                ..HighlightRequest::default()
+            },
+            extra_tags: Vec::new(),
+        }
+    }
+
+    /// `registerSeverities(RsColor.values().map { it.testSeverity })`.
+    pub fn register_color_severities(mut self) -> RsAnnotationTestBase {
+        self.extra_tags = RsColor::ALL
+            .iter()
+            .map(|it| SmolStr::new(it.name()))
+            .collect();
+        self
+    }
+
+    fn tags(&self) -> Vec<&str> {
+        crate::markers::STANDARD_HIGHLIGHT_TAGS
+            .iter()
+            .copied()
+            .chain(self.extra_tags.iter().map(SmolStr::as_str))
+            .collect()
+    }
+
+    fn request(&self, fixture: &TestFixture) -> HighlightRequest {
+        let mut request = self.request.clone();
+        let config = fixture.highlight_request();
+        request.inspections.extend(config.inspections);
+        request.batch_mode |= config.batch_mode;
+        request
+    }
+
+    #[track_caller]
+    fn check_warning_flags(content: &str, flags: HighlightFlags) {
+        if content.contains("</warning>") || content.contains("/*warning**/") {
+            assert!(flags.check_warn, "Use `checkWarn = true`");
+        }
+        if content.contains("</weak_warning>") || content.contains("/*weak_warning**/") {
+            assert!(flags.check_weak_warn, "Use `checkWeakWarn = true`");
+        }
+    }
+
+    /// Configures `text` (markup with highlighting tags) and returns the expected markup.
+    #[track_caller]
+    fn configure(&self, fixture: &mut TestFixture, text: &str) -> HighlightMarkup {
+        let tags = self.tags();
+        let source = replace_highlighting_xml_tags_with_rust_comments(&trim_indent(text), &tags);
+        let mut expected = None;
+        fixture.inline_file_with(&source, "main.rs", |wrapped| {
+            let xml = replace_highlighting_comments_with_xml_tags(wrapped, &tags);
+            expected = Some(parse_highlighting(&extract_carets(&xml).text, &tags));
+            parse_highlighting(&xml, &tags).text
+        });
+        expected.expect("invariant: the transform ran")
+    }
+
+    #[track_caller]
+    fn check_highlighting(
+        &self,
+        fixture: &TestFixture,
+        expected: &HighlightMarkup,
+        flags: HighlightFlags,
+    ) {
+        let annotations = expect_hook(fixture.hooks().highlight(
+            fixture.db(),
+            fixture.file_id(),
+            &self.request(fixture),
+        ));
+        let actual: Vec<HighlightMarker> = annotations.iter().map(annotation_to_marker).collect();
+        let check = HighlightCheck {
+            check_warnings: flags.check_warn,
+            check_infos: flags.check_info,
+            check_weak_warnings: flags.check_weak_warn,
+            ignore_extra_highlighting: flags.ignore_extra_highlighting,
+            extra_tags: self.extra_tags.clone(),
+        };
+        check.assert_matches(expected, &actual);
+    }
+
+    /// `checkByText(text, checkWarn, checkInfo, checkWeakWarn, ignoreExtraHighlighting)`.
+    #[track_caller]
+    pub fn check_by_text_with(&self, text: &str, flags: HighlightFlags) {
+        Self::check_warning_flags(text, flags);
+        self.base.run(|fixture| {
+            let expected = self.configure(fixture, text);
+            self.check_highlighting(fixture, &expected, flags);
+        });
+    }
+
+    #[track_caller]
+    pub fn check_by_text(&self, text: &str) {
+        self.check_by_text_with(text, HighlightFlags::default());
+    }
+
+    #[track_caller]
+    pub fn check_errors(&self, text: &str) {
+        self.check_by_text_with(text, HighlightFlags::ERRORS);
+    }
+
+    #[track_caller]
+    pub fn check_warnings(&self, text: &str) {
+        self.check_by_text_with(text, HighlightFlags::WARNINGS);
+    }
+
+    #[track_caller]
+    pub fn check_info(&self, text: &str) {
+        self.check_by_text_with(text, HighlightFlags::INFO);
+    }
+
+    /// `checkByFileTree(text)`: highlighting of the file with the caret in a multi-file
+    /// project, by default loading no other syntax tree (`stubOnly`).
+    #[track_caller]
+    pub fn check_by_file_tree(&self, text: &str, flags: HighlightFlags, stub_only: bool) {
+        Self::check_warning_flags(text, flags);
+        let tags = self.tags();
+        let xml = replace_highlighting_comments_with_xml_tags(text, &tags);
+        self.base.run(|fixture| {
+            let project = fixture.configure_by_file_tree(&xml);
+            if stub_only {
+                let caret_file = project.file_with_caret().to_owned();
+                fixture.check_ast_not_loaded(move |path| {
+                    !path.as_str().ends_with(&caret_file) && !path.is_macro()
+                });
+            }
+            let markup = parse_highlighting(&fixture.file_text(), &tags);
+            let file_id = fixture.file_id();
+            fixture.allow_ast_loading();
+            let relative = fixture
+                .file_path()
+                .relative_to(fixture.project_dir())
+                .expect("invariant: the open file is in the project");
+            fixture.write_file(&relative, &markup.text);
+            fixture.configure_from_temp_project_file(&relative);
+            debug_assert_eq!(file_id, fixture.file_id());
+            self.check_highlighting(fixture, &markup, flags);
+        });
+    }
+
+    #[track_caller]
+    fn apply_fix(fixture: &mut TestFixture, request: &HighlightRequest, fix_name: &str) {
+        let hooks = fixture.hooks().clone();
+        let available = fixture
+            .with_editor(|db, editor| expect_hook(hooks.available_intentions(db, editor, request)));
+        let matching = available.iter().filter(|it| *it == fix_name).count();
+        assert!(
+            matching == 1,
+            "Expected a single `{fix_name}` intention, available: {available:?}"
+        );
+        fixture.with_editor(|db, editor| {
+            expect_hook(hooks.apply_intention(db, editor, request, fix_name))
+        });
+    }
+
+    /// `checkFixByText(fixName, before, after, checkWarn, checkInfo, checkWeakWarn)`.
+    #[track_caller]
+    pub fn check_fix_by_text_with(
+        &self,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+        flags: HighlightFlags,
+    ) {
+        Self::check_warning_flags(before, flags);
+        self.base.run(|fixture| {
+            let expected = self.configure(fixture, before);
+            self.check_highlighting(fixture, &expected, flags);
+            Self::apply_fix(fixture, &self.request(fixture), fix_name);
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    #[track_caller]
+    pub fn check_fix_by_text(&self, fix_name: &str, before: &str, after: &str) {
+        self.check_fix_by_text_with(fix_name, before, after, HighlightFlags::default());
+    }
+
+    /// `checkFixByTextWithoutHighlighting(fixName, before, after)`.
+    #[track_caller]
+    pub fn check_fix_by_text_without_highlighting(
+        &self,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+    ) {
+        self.base.run(|fixture| {
+            self.configure(fixture, before);
+            Self::apply_fix(fixture, &self.request(fixture), fix_name);
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+        });
+    }
+
+    /// `checkFixIsUnavailable(fixName, text, ...)`.
+    #[track_caller]
+    pub fn check_fix_is_unavailable_with(&self, fix_name: &str, text: &str, flags: HighlightFlags) {
+        Self::check_warning_flags(text, flags);
+        self.base.run(|fixture| {
+            let expected = self.configure(fixture, text);
+            self.check_highlighting(fixture, &expected, flags);
+            let request = self.request(fixture);
+            let hooks = fixture.hooks().clone();
+            let available = fixture.with_editor(|db, editor| {
+                expect_hook(hooks.available_intentions(db, editor, &request))
+            });
+            assert!(
+                !available.iter().any(|it| it == fix_name),
+                "Fix {fix_name} should not be possible to apply."
+            );
+        });
+    }
+
+    #[track_caller]
+    pub fn check_fix_is_unavailable(&self, fix_name: &str, text: &str) {
+        self.check_fix_is_unavailable_with(fix_name, text, HighlightFlags::default());
+    }
+}
+
+test_base!(
+    /// `RsIntentionTestBase(intentionClass)`.
+    RsIntentionTestBase { intention: SmolStr }
+);
+
+impl RsIntentionTestBase {
+    pub fn new(intention: &str) -> RsIntentionTestBase {
+        RsIntentionTestBase {
+            base: RsTestBase::new(),
+            intention: SmolStr::new(intention),
+        }
+    }
+
+    #[track_caller]
+    fn launch(&self, fixture: &mut TestFixture) -> Option<String> {
+        let hooks = fixture.hooks().clone();
+        let intention = self.intention.clone();
+        let available = fixture.with_editor(|db, editor| {
+            expect_hook(hooks.is_intention_available(db, editor, &intention))
+        });
+        assert!(available, "Failed to find `{intention}` intention");
+        fixture
+            .with_editor(|db, editor| expect_hook(hooks.invoke_intention(db, editor, &intention)))
+    }
+
+    /// `doAvailableTest(before, after)`.
+    #[track_caller]
+    pub fn do_available_test(&self, before: &str, after: &str) {
+        self.do_available_test_with_preview(before, after, None);
+    }
+
+    /// `doAvailableTest(before, after, preview)`: the preview of the intention is `preview`, or
+    /// the result when `None`.
+    #[track_caller]
+    pub fn do_available_test_with_preview(&self, before: &str, after: &str, preview: Option<&str>) {
+        self.base.run(|fixture| {
+            let before = trim_indent(before);
+            assert!(
+                has_caret_marker(&before),
+                "Please, add `/*caret*/` or `<caret>` marker to\n{before}"
+            );
+            fixture.inline_main(&before);
+            let actual_preview = self.launch(fixture);
+            fixture.unwrap_test_wrapping();
+            fixture.check_result(&replace_caret_marker(&trim_indent(after)));
+            if let (Some(expected), Some(actual)) = (preview, actual_preview) {
+                assert_same_lines(&trim_indent(expected), &actual);
+            }
+        });
+    }
+
+    /// `doUnavailableTest(before)`.
+    #[track_caller]
+    pub fn do_unavailable_test(&self, before: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(before);
+            let hooks = fixture.hooks().clone();
+            let intention = self.intention.clone();
+            let available = fixture.with_editor(|db, editor| {
+                expect_hook(hooks.is_intention_available(db, editor, &intention))
+            });
+            assert!(!available, "\"{intention}\" should not be available");
+        });
+    }
+
+    /// `doAvailableTestWithFileTreeComplete(before, after)`.
+    #[track_caller]
+    pub fn do_available_test_with_file_tree(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_file_tree(before);
+            self.launch(fixture);
+            fixture.unwrap_test_wrapping();
+            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+        });
+    }
+}
+
+test_base!(
+    /// `RsFormatterTestBase`.
+    RsFormatterTestBase {}
+);
+
+impl Default for RsFormatterTestBase {
+    fn default() -> Self {
+        RsFormatterTestBase::new()
+    }
+}
+
+impl RsFormatterTestBase {
+    pub fn new() -> RsFormatterTestBase {
+        RsFormatterTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTextTest(before, after)`: reformats the whole file.
+    #[track_caller]
+    pub fn do_text_test(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(&trim_indent(before));
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.reformat(db, editor, None)));
+            fixture.check_result(&trim_indent(after));
+        });
+    }
+
+    /// `checkNotChanged(text)`.
+    #[track_caller]
+    pub fn check_not_changed(&self, text: &str) {
+        self.do_text_test(text, text);
+    }
+
+    /// `doTest()` with the golden files `<name>.rs` and `<name>_after.rs`.
+    #[track_caller]
+    pub fn do_test(&self, test_name: &str) {
+        let case = GoldenDir::new(dirs::FORMATTER).case(test_name);
+        let before = case.load("rs");
+        let after_case = GoldenDir::at(case.path("rs").parent().expect("a fixture directory"))
+            .case(&format!("{}_after", case.name()));
+        let after = after_case.load("rs");
+        self.do_text_test(&before, &after);
+    }
+}
+
+test_base!(
+    /// `RsRefactoringTestBase`: a refactoring invoked at the caret.
+    RsRefactoringTestBase {
+        kind: SmolStr,
+        options: serde_json::Value
+    }
+);
+
+impl RsRefactoringTestBase {
+    pub fn new(kind: &str, options: serde_json::Value) -> RsRefactoringTestBase {
+        RsRefactoringTestBase {
+            base: RsTestBase::new(),
+            kind: SmolStr::new(kind),
+            options,
+        }
+    }
+
+    #[track_caller]
+    fn perform(&self, fixture: &mut TestFixture, options: serde_json::Value) {
+        let hooks = fixture.hooks().clone();
+        let request = RefactoringRequest {
+            kind: self.kind.clone(),
+            options,
+        };
+        fixture.with_editor(|db, editor| expect_hook(hooks.refactor(db, editor, &request)));
+    }
+
+    /// `checkByText(before, after) { refactor }`, or a directory check for `//-` fixtures.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            if before.contains("//-") {
+                fixture.configure_by_file_tree(before);
+                self.perform(fixture, self.options.clone());
+                fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+            } else {
+                check_by_text(
+                    fixture,
+                    &trim_indent(before),
+                    &trim_indent(after),
+                    "main.rs",
+                    |it| self.perform(it, self.options.clone()),
+                );
+            }
+        });
+    }
+
+    /// The refactoring fails with a panic (an error hint in IntelliJ).
+    #[track_caller]
+    pub fn do_error_test(&self, code: &str) -> String {
+        let message = std::cell::RefCell::new(String::new());
+        self.base.run(|fixture| {
+            fixture.inline_main(&trim_indent(code));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.perform(fixture, self.options.clone())
+            }));
+            match result {
+                Ok(()) => panic!("No error was raised by the `{}` refactoring", self.kind),
+                Err(payload) if payload.is::<crate::hooks::HookError>() => {
+                    std::panic::resume_unwind(payload)
+                }
+                Err(payload) => {
+                    *message.borrow_mut() = crate::util::panic_message(payload.as_ref());
+                }
+            }
+        });
+        message.into_inner()
+    }
+}
+
+test_base!(
+    /// `RsInlineTestBase`: the `Inline` refactoring.
+    RsInlineTestBase {}
+);
+
+impl Default for RsInlineTestBase {
+    fn default() -> Self {
+        RsInlineTestBase::new()
+    }
+}
+
+impl RsInlineTestBase {
+    pub fn new() -> RsInlineTestBase {
+        RsInlineTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    fn refactoring(&self) -> RsRefactoringTestBase {
+        RsRefactoringTestBase {
+            base: self.base.clone(),
+            kind: SmolStr::new("inline"),
+            options: serde_json::Value::Null,
+        }
+    }
+
+    /// `doTest(before, after)`.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        assert!(
+            has_caret_marker(before),
+            "`before` must have a caret marker"
+        );
+        self.refactoring().do_test(before, after);
+    }
+
+    /// `doUnavailableTest(code)`.
+    #[track_caller]
+    pub fn do_unavailable_test(&self, code: &str) {
+        self.refactoring().do_error_test(code);
+    }
+}
+
+test_base!(
+    /// `RsMoveTopLevelItemsTestBase`: moves the items at the caret or selection into the module
+    /// marked with `/*target*/`.
+    RsMoveTopLevelItemsTestBase {}
+);
+
+impl Default for RsMoveTopLevelItemsTestBase {
+    fn default() -> Self {
+        RsMoveTopLevelItemsTestBase::new()
+    }
+}
+
+impl RsMoveTopLevelItemsTestBase {
+    pub fn new() -> RsMoveTopLevelItemsTestBase {
+        RsMoveTopLevelItemsTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    fn target(fixture: &TestFixture, tree: &FileTree) -> serde_json::Value {
+        let (path, text) = tree
+            .files()
+            .into_iter()
+            .find_map(|(path, text)| {
+                Some((path, text?.to_owned())).filter(|(_, it)| it.contains("/*target*/"))
+            })
+            .expect("No `/*target*/` marker");
+        let offset = text
+            .find("/*target*/")
+            .expect("invariant: the marker is in the file");
+        serde_json::json!({
+            "target_file": fixture.path(&path).url(),
+            "target_offset": offset,
+        })
+    }
+
+    /// `doTest(before, after)`.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        let tree = file_tree_from_text(before);
+        self.base.run(|fixture| {
+            let options = Self::target(fixture, &tree);
+            fixture.create_and_open_file_with_caret_marker(&tree);
+            let hooks = fixture.hooks().clone();
+            let request = RefactoringRequest {
+                kind: SmolStr::new("move_top_level_items"),
+                options,
+            };
+            fixture.with_editor(|db, editor| expect_hook(hooks.refactor(db, editor, &request)));
+            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+        });
+    }
+}
+
+test_base!(
+    /// `RsTypingTestBase`.
+    RsTypingTestBase {}
+);
+
+impl Default for RsTypingTestBase {
+    fn default() -> Self {
+        RsTypingTestBase::new()
+    }
+}
+
+impl RsTypingTestBase {
+    pub fn new() -> RsTypingTestBase {
+        RsTypingTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTestByText(before, after, c)`.
+    #[track_caller]
+    pub fn do_test_by_text(&self, before: &str, after: &str, c: char) {
+        self.do_test_by_text_in(before, after, c, "main.rs");
+    }
+
+    #[track_caller]
+    pub fn do_test_by_text_in(&self, before: &str, after: &str, c: char, file_name: &str) {
+        self.base.run(|fixture| {
+            check_by_text(
+                fixture,
+                &trim_indent(before),
+                &trim_indent(after),
+                file_name,
+                |fixture| {
+                    let hooks = fixture.hooks().clone();
+                    fixture.with_editor(|db, editor| {
+                        expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                    });
+                },
+            );
+        });
+    }
+}
+
+test_base!(
+    /// `RsSurrounderTestBase(surrounder)`.
+    RsSurrounderTestBase { surrounder: String }
+);
+
+impl RsSurrounderTestBase {
+    pub fn new(surrounder: &str) -> RsSurrounderTestBase {
+        RsSurrounderTestBase {
+            base: RsTestBase::new(),
+            surrounder: surrounder.to_owned(),
+        }
+    }
+
+    #[track_caller]
+    fn check_applicability(&self, fixture: &mut TestFixture, applicable: bool) {
+        if !fixture.editor().has_selection() {
+            let editor = fixture.editor_mut();
+            let caret = usize::from(editor.caret_offset());
+            let text = editor.text();
+            let start = text[..caret].rfind('\n').map_or(0, |it| it + 1);
+            let end = text[caret..]
+                .find('\n')
+                .map_or(text.len(), |it| caret + it + 1);
+            editor.set_selection(TextSize::from(start as u32), TextSize::from(end as u32));
+        }
+        let hooks = fixture.hooks().clone();
+        let surrounders =
+            fixture.with_editor(|db, editor| expect_hook(hooks.surrounders(db, editor)));
+        assert!(
+            surrounders.contains(&self.surrounder) == applicable,
+            "surrounder {} be applicable to given selection",
+            if applicable { "should" } else { "shouldn't" }
+        );
+    }
+
+    /// `doTest(before, after)`.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", before);
+            self.check_applicability(fixture, true);
+            let hooks = fixture.hooks().clone();
+            let surrounder = self.surrounder.clone();
+            fixture.with_editor(|db, editor| {
+                expect_hook(hooks.surround_with(db, editor, &surrounder))
+            });
+            fixture.check_result(after);
+        });
+    }
+
+    /// `doTestNotApplicable(before)`.
+    #[track_caller]
+    pub fn do_test_not_applicable(&self, before: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", before);
+            self.check_applicability(fixture, false);
+        });
+    }
+}
+
+test_base!(
+    /// `RsJoinLinesHandlerTestBase`: the `EditorJoinLines` action.
+    RsJoinLinesHandlerTestBase {}
+);
+
+impl Default for RsJoinLinesHandlerTestBase {
+    fn default() -> Self {
+        RsJoinLinesHandlerTestBase::new()
+    }
+}
+
+impl RsJoinLinesHandlerTestBase {
+    pub const ACTION_ID: &'static str = "EditorJoinLines";
+
+    pub fn new() -> RsJoinLinesHandlerTestBase {
+        RsJoinLinesHandlerTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    pub fn do_test_raw(&self, before: &str, after: &str) {
+        check_editor_action(&self.base, before, after, Self::ACTION_ID, false);
+    }
+
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str) {
+        self.do_test_raw(&trim_indent(before), &trim_indent(after));
+    }
+}
+
+test_base!(
+    /// `RsStatementUpDownMoverTestBase`.
+    RsStatementUpDownMoverTestBase {}
+);
+
+impl Default for RsStatementUpDownMoverTestBase {
+    fn default() -> Self {
+        RsStatementUpDownMoverTestBase::new()
+    }
+}
+
+impl RsStatementUpDownMoverTestBase {
+    pub const MOVE_DOWN: &'static str = "MoveStatementDown";
+    pub const MOVE_UP: &'static str = "MoveStatementUp";
+
+    pub fn new() -> RsStatementUpDownMoverTestBase {
+        RsStatementUpDownMoverTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    fn do_test(&self, before: &str, after: &str, action_id: &str) {
+        check_editor_action(
+            &self.base,
+            &(trim_indent(before) + "\n"),
+            &(trim_indent(after) + "\n"),
+            action_id,
+            false,
+        );
+    }
+
+    #[track_caller]
+    pub fn move_down(&self, before: &str, after: &str) {
+        self.do_test(before, after, Self::MOVE_DOWN);
+    }
+
+    #[track_caller]
+    pub fn move_up(&self, before: &str, after: &str) {
+        self.do_test(before, after, Self::MOVE_UP);
+    }
+
+    #[track_caller]
+    pub fn move_down_and_back_up(&self, down: &str, up: &str) {
+        self.move_down(down, up);
+        self.move_up(up, down);
+    }
+}
+
+test_base!(
+    /// `RsLineMarkerProviderTestBase` with `LineMarkerTestHelper`: lines end with
+    /// `// - tooltip1,tooltip2` for the expected gutter markers.
+    RsLineMarkerProviderTestBase {}
+);
+
+impl Default for RsLineMarkerProviderTestBase {
+    fn default() -> Self {
+        RsLineMarkerProviderTestBase::new()
+    }
+}
+
+/// The `(line, tooltip)` pairs of `// - a,b` comments, sorted.
+pub fn expected_line_markers(text: &str, comment_prefix: &str) -> Vec<(usize, String)> {
+    let marker = format!("{comment_prefix} - ");
+    let mut result: Vec<(usize, String)> = text
+        .split('\n')
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let at = line.find(&marker)?;
+            Some(
+                line[at + marker.len()..]
+                    .trim()
+                    .split(',')
+                    .map(|it| (index, it.to_owned()))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .flatten()
+        .collect();
+    result.sort();
+    result
+}
+
+fn join_markers(markers: &[(usize, String)]) -> String {
+    markers
+        .iter()
+        .map(|(line, tooltip)| format!("({line}, {tooltip})"))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+impl RsLineMarkerProviderTestBase {
+    pub fn new() -> RsLineMarkerProviderTestBase {
+        RsLineMarkerProviderTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    #[track_caller]
+    fn check(fixture: &mut TestFixture) {
+        fixture.update_macro_expansions();
+        let text = fixture.file_text();
+        let expected = expected_line_markers(&text, fixture.comment_prefix());
+        let line_index = rover_base::text::LineIndex::new(&text);
+        let markers = expect_hook(
+            fixture
+                .hooks()
+                .line_markers(fixture.db(), fixture.file_id()),
+        );
+        let mut actual: Vec<(usize, String)> = markers
+            .iter()
+            .map(|it| {
+                let line = line_index
+                    .line_col(it.range.start())
+                    .map_or(0, |it| it.line as usize);
+                (
+                    line,
+                    it.tooltip.clone().unwrap_or_else(|| "null".to_owned()),
+                )
+            })
+            .collect();
+        actual.sort();
+        assert_eq!(join_markers(&expected), join_markers(&actual));
+    }
+
+    /// `doTestByText(source)`, configured as `lib.rs`.
+    #[track_caller]
+    pub fn do_test_by_text(&self, source: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("lib.rs", source);
+            Self::check(fixture);
+        });
+    }
+
+    /// `doTestByFileTree(filePath, builder)`.
+    #[track_caller]
+    pub fn do_test_by_file_tree(
+        &self,
+        file_path: &str,
+        build: impl Fn(&mut crate::file_tree::FileTreeBuilder),
+    ) {
+        let tree = file_tree(build);
+        self.base.run(|fixture| {
+            fixture.create_file_tree(&tree);
+            fixture.configure_from_temp_project_file(file_path);
+            Self::check(fixture);
+        });
+    }
+}
+
+test_base!(
+    /// `RsInlayTypeHintsTestBase` and the other inlay hint test bases: `<hint text="..."/>`
+    /// (or `/*hint text="..."*/`) markers.
+    RsInlayHintsTestBase {
+        kind: InlayHintKind
+    }
+);
+
+impl RsInlayHintsTestBase {
+    pub fn new(kind: InlayHintKind) -> RsInlayHintsTestBase {
+        RsInlayHintsTestBase {
+            base: RsTestBase::new(),
+            kind,
+        }
+    }
+
+    /// `checkByText(code)`.
+    #[track_caller]
+    pub fn check_by_text(&self, code: &str) {
+        let hint_comment = regex::Regex::new(r"/\*(hint.*?)\*/").expect("invariant: a valid regex");
+        let markup = hint_comment
+            .replace_all(&trim_indent(code), "<$1/>")
+            .into_owned();
+        let (text, _) = extract_hints(&markup);
+        self.base.run(|fixture| {
+            fixture.inline_main(&text);
+            let hints = expect_hook(fixture.hooks().inlay_hints(
+                fixture.db(),
+                fixture.file_id(),
+                self.kind,
+            ));
+            let actual = render_hints(&fixture.file_text(), &hints);
+            let (expected_text, expected_hints) = extract_hints(&markup);
+            let expected = render_hints(&extract_carets(&expected_text).text, &expected_hints);
+            assert_same_lines(&expected, &actual);
+        });
+    }
+}
+
+test_base!(
+    /// `RsFoldingBuilderTest`: `<fold text='...'>` markup.
+    RsFoldingTestBase {}
+);
+
+impl Default for RsFoldingTestBase {
+    fn default() -> Self {
+        RsFoldingTestBase::new()
+    }
+}
+
+impl RsFoldingTestBase {
+    pub fn new() -> RsFoldingTestBase {
+        RsFoldingTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// Checks the folding of `markup`.
+    #[track_caller]
+    pub fn check_by_text(&self, markup: &str) {
+        let (text, _) = extract_folds(markup);
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", &text);
+            let regions = expect_hook(
+                fixture
+                    .hooks()
+                    .folding_regions(fixture.db(), fixture.file_id()),
+            );
+            let folds: Vec<FoldMarker> = regions
+                .into_iter()
+                .map(|it| FoldMarker {
+                    range: it.range,
+                    placeholder: it.placeholder_text,
+                    collapsed_by_default: it.collapsed_by_default,
+                })
+                .collect();
+            let (expected_text, expected) = extract_folds(markup);
+            assert_same_lines(
+                &render_folds(&expected_text, &expected),
+                &render_folds(&fixture.file_text(), &folds),
+            );
+        });
+    }
+
+    /// `doTest()` with the golden file `<name>.rs`.
+    #[track_caller]
+    pub fn do_test(&self, test_name: &str) {
+        let case = GoldenDir::new(dirs::FOLDING).case(test_name);
+        self.check_by_text(&case.load("rs"));
+    }
+}
+
+test_base!(
+    /// `RsStructureViewTestBase`.
+    RsStructureViewTestBase {}
+);
+
+impl Default for RsStructureViewTestBase {
+    fn default() -> Self {
+        RsStructureViewTestBase::new()
+    }
+}
+
+/// `PlatformTestUtil.print(tree)`: one `-name` line per node, indented by depth.
+pub fn print_structure(root_name: &str, children: &[StructureViewElement]) -> String {
+    fn go(element: &StructureViewElement, depth: usize, out: &mut String) {
+        let _ = write!(out, "{}-{}", " ".repeat(depth), element.presentable_text);
+        if let Some(location) = &element.location_string {
+            let _ = write!(out, " {location}");
+        }
+        out.push('\n');
+        for child in &element.children {
+            go(child, depth + 1, out);
+        }
+    }
+    let mut out = format!("-{root_name}\n");
+    for child in children {
+        go(child, 1, &mut out);
+    }
+    out
+}
+
+impl RsStructureViewTestBase {
+    pub fn new() -> RsStructureViewTestBase {
+        RsStructureViewTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expected)`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text_named("main.rs", &trim_indent(code));
+            let children = expect_hook(
+                fixture
+                    .hooks()
+                    .structure_view(fixture.db(), fixture.file_id()),
+            );
+            assert_same_lines(
+                trim_indent(expected).trim_end(),
+                print_structure("main.rs", &children).trim_end(),
+            );
+        });
+    }
+}
+
+test_base!(
+    /// `RsDocumentationProviderTest`: quick documentation and navigation info at the caret.
+    RsDocumentationTestBase {}
+);
+
+impl Default for RsDocumentationTestBase {
+    fn default() -> Self {
+        RsDocumentationTestBase::new()
+    }
+}
+
+impl RsDocumentationTestBase {
+    pub fn new() -> RsDocumentationTestBase {
+        RsDocumentationTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expected)` of quick documentation: `None` expects no documentation.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected: Option<&str>) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text(code);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .documentation(fixture.db(), fixture.editor()),
+            );
+            assert_eq!(
+                actual.map(|it| it.trim().to_owned()),
+                expected.map(|it| trim_indent(it).trim().to_owned())
+            );
+        });
+    }
+
+    /// `RsQuickNavigationInfoTest.doTest(code, expected)`.
+    #[track_caller]
+    pub fn do_quick_navigation_test(&self, code: &str, expected: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_text(code);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .quick_navigation_info(fixture.db(), fixture.editor()),
+            );
+            assert_eq!(
+                actual.as_deref().map(str::trim),
+                Some(trim_indent(expected).trim())
+            );
+        });
+    }
+}
+
+test_base!(
+    /// `MirBuildTest`: the MIR of `main` compared with `.mir` golden files.
+    MirBuildTestBase {}
+);
+
+impl Default for MirBuildTestBase {
+    fn default() -> Self {
+        MirBuildTestBase::new()
+    }
+}
+
+impl MirBuildTestBase {
+    pub fn new() -> MirBuildTestBase {
+        MirBuildTestBase {
+            base: RsTestBase::new().descriptor(ProjectDescriptor::WithStdlib),
+        }
+    }
+
+    /// `doTest()` of the test `test_name`.
+    #[track_caller]
+    pub fn do_test(&self, test_name: &str) {
+        let case = GoldenDir::new(dirs::MIR).case(test_name);
+        let code = case.load("rs");
+        self.base.run(|fixture| {
+            fixture.inline_main(code.trim());
+            let mir = expect_hook(fixture.hooks().mir_dump(
+                fixture.db(),
+                fixture.file_id(),
+                "main",
+            ));
+            case.assert_matches("mir", &mir);
+        });
+    }
+
+    /// `test(code, mir)`.
+    #[track_caller]
+    pub fn check(&self, code: &str, expected: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let mir = expect_hook(fixture.hooks().mir_dump(
+                fixture.db(),
+                fixture.file_id(),
+                "main",
+            ));
+            assert_same_lines(expected, &mir);
+        });
+    }
+}
+
+test_base!(
+    /// `RunConfigurationProducerTestBase`: the configurations produced at the caret compared
+    /// with `.xml` golden files.
+    RunConfigurationProducerTestBase {}
+);
+
+impl Default for RunConfigurationProducerTestBase {
+    fn default() -> Self {
+        RunConfigurationProducerTestBase::new()
+    }
+}
+
+impl RunConfigurationProducerTestBase {
+    pub fn new() -> RunConfigurationProducerTestBase {
+        RunConfigurationProducerTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// Creates `tree`, opens the file with the caret and compares the produced configurations
+    /// with `<test name>.xml`.
+    #[track_caller]
+    pub fn check_on_element(&self, test_name: &str, tree: &FileTree) {
+        let case = GoldenDir::new(dirs::RUN_CONFIGURATION_PRODUCERS).case(test_name);
+        self.base.run(|fixture| {
+            fixture.create_and_open_file_with_caret_marker(tree);
+            let xml = expect_hook(
+                fixture
+                    .hooks()
+                    .run_configurations(fixture.db(), fixture.editor()),
+            );
+            case.assert_matches("xml", &xml);
+        });
+    }
+}
+
+test_base!(
+    /// `CargoTomlTestBase` and its subclasses: `Cargo.toml` completion and highlighting.
+    CargoTomlTestBase {
+        request: HighlightRequest
+    }
+);
+
+impl Default for CargoTomlTestBase {
+    fn default() -> Self {
+        CargoTomlTestBase::new()
+    }
+}
+
+impl CargoTomlTestBase {
+    pub fn new() -> CargoTomlTestBase {
+        CargoTomlTestBase {
+            base: RsTestBase::new(),
+            request: HighlightRequest::default(),
+        }
+    }
+
+    pub fn with_inspection(inspection: &str) -> CargoTomlTestBase {
+        CargoTomlTestBase {
+            base: RsTestBase::new(),
+            request: HighlightRequest {
+                inspections: vec![SmolStr::new(inspection)],
+                ..HighlightRequest::default()
+            },
+        }
+    }
+
+    fn completion(&self) -> RsCompletionTestBase {
+        RsCompletionTestBase {
+            base: self.base.clone(),
+            file_name: "Cargo.toml".to_owned(),
+        }
+    }
+
+    /// `doSingleCompletion(before, after)` in `Cargo.toml`.
+    #[track_caller]
+    pub fn do_single_completion(&self, before: &str, after: &str) {
+        self.completion().do_single_completion(before, after);
+    }
+
+    /// `checkContainsCompletion(variants, code)` in `Cargo.toml`.
+    #[track_caller]
+    pub fn check_contains_completion(&self, variants: &[&str], code: &str) {
+        self.completion().check_contains_completion(variants, code);
+    }
+
+    #[track_caller]
+    pub fn check_no_completion(&self, code: &str) {
+        self.completion().check_no_completion(code);
+    }
+
+    /// `checkByText(text)` of a `Cargo.toml` inspection.
+    #[track_caller]
+    pub fn check_by_text(&self, text: &str, flags: HighlightFlags) {
+        let annotation = RsAnnotationTestBase {
+            base: self.base.clone(),
+            request: self.request.clone(),
+            extra_tags: Vec::new(),
+        };
+        RsAnnotationTestBase::check_warning_flags(text, flags);
+        let tags = annotation.tags();
+        self.base.run(|fixture| {
+            let markup = parse_highlighting(&trim_indent(text), &tags);
+            fixture.configure_by_text_named("Cargo.toml", &markup.text);
+            let expected = parse_highlighting(&extract_carets(&trim_indent(text)).text, &tags);
+            annotation.check_highlighting(fixture, &expected, flags);
+        });
+    }
+
+    /// The reference at `#^` resolves to an element in `expected_file`.
+    #[track_caller]
+    pub fn check_resolve(&self, code: &str, expected_file: &str) {
+        let tree = file_tree_from_text(code);
+        self.base.run(|fixture| {
+            fixture.create_and_open_file_with_caret_marker(&tree);
+            let marker = fixture.find_marker("^");
+            let element = checked_resolve(fixture, marker.offset, "");
+            if let Err(message) = check_resolved_file(fixture, &element.file, expected_file) {
+                panic!("{message}");
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rover_base::text::TextRange;
+
+    use super::*;
+    use crate::hooks::UnwiredEngine;
+    use crate::util::expect_panic;
+
+    #[test]
+    fn parsing_and_lexing_bases() {
+        RsParsingTestBase::new("complete").check_tree(
+            "struct S;",
+            "FILE\n  RsStructItemImpl(STRUCT_ITEM)\n    PsiElement(struct)('struct')\n    PsiWhiteSpace(' ')\n    PsiElement(identifier)('S')\n    PsiElement(;)(';')",
+        );
+        RsLexerTestBase::default().check_tokens("a", "identifier ('a')");
+        if GoldenDir::new(dirs::PARSER_COMPLETE).exists() {
+            RsParsingTestBase::new("complete").do_complete_test("test fn");
+            RsParsingTestBase::new("partial").do_partial_test("test fn");
+            RsLexerTestBase::default().do_test("test comments");
+        }
+    }
+
+    #[test]
+    fn unwired_engine_bases_fail_with_hook_errors() {
+        let payload = std::panic::catch_unwind(|| {
+            RsResolveTestBase::new()
+                .base
+                .run_with_hooks(std::sync::Arc::new(UnwiredEngine), |_| {});
+            RsResolveTestBase::new()
+                .check_by_code("fn foo() {}\n //X\nfn main() { foo(); }\n            //^\n")
+        })
+        .unwrap_err();
+        assert_eq!(
+            payload.downcast_ref::<crate::hooks::HookError>(),
+            Some(&crate::hooks::HookError::Unwired("resolve_at"))
+        );
+    }
+
+    /// A toy engine: names resolve to the function, struct or binding declaring them,
+    /// integer literals have type `i32`, identifiers named `bad` are errors fixed by renaming.
+    struct FakeEngine;
+
+    use rover_base::ids::FileId;
+    use rover_db::RoverDb;
+    use rover_ide::framework::Editor;
+    use rover_syntax::generated::SyntaxKind;
+    use rover_syntax::ptr::NodeKey;
+    use rover_syntax::red::{SyntaxNode, SyntaxToken};
+
+    const DECLARATIONS: [SyntaxKind; 3] = [
+        SyntaxKind::FUNCTION,
+        SyntaxKind::STRUCT_ITEM,
+        SyntaxKind::PAT_BINDING,
+    ];
+
+    fn token(db: &RoverDb, file: FileId, offset: TextSize) -> Option<SyntaxToken> {
+        db.rust_syntax(file)?.token_at_offset(offset).right_biased()
+    }
+
+    fn declaration_name(node: &SyntaxNode) -> Option<String> {
+        node.children_with_tokens()
+            .filter_map(|it| it.into_token())
+            .find(|it| it.kind() == SyntaxKind::IDENTIFIER.raw())
+            .map(|it| it.text().to_owned())
+    }
+
+    fn is_declaration(node: &SyntaxNode) -> bool {
+        DECLARATIONS.iter().any(|it| it.raw() == node.kind())
+    }
+
+    impl crate::hooks::TestEngineHooks for FakeEngine {
+        fn resolve_at(
+            &self,
+            db: &RoverDb,
+            file: FileId,
+            offset: TextSize,
+        ) -> crate::hooks::HookResult<ResolveOutcome> {
+            let Some(token) =
+                token(db, file, offset).filter(|it| it.kind() == SyntaxKind::IDENTIFIER.raw())
+            else {
+                return Ok(ResolveOutcome::NoReference);
+            };
+            let root = db.rust_syntax(file).unwrap();
+            let target = root
+                .descendants()
+                .filter(is_declaration)
+                .find(|it| declaration_name(it).as_deref() == Some(token.text()));
+            Ok(match target {
+                Some(node) => ResolveOutcome::Resolved(ResolvedElement {
+                    key: Some(node.node_key()),
+                    file: db.file_path(file).unwrap(),
+                    package: None,
+                    text: node.text(),
+                }),
+                None => ResolveOutcome::Unresolved,
+            })
+        }
+
+        fn named_element_at(
+            &self,
+            db: &RoverDb,
+            file: FileId,
+            offset: TextSize,
+        ) -> crate::hooks::HookResult<Option<NodeKey>> {
+            Ok(token(db, file, offset)
+                .and_then(|it| it.parent_ancestors().find(is_declaration))
+                .map(|it| it.node_key()))
+        }
+
+        fn expr_type_at(
+            &self,
+            db: &RoverDb,
+            file: FileId,
+            offset: TextSize,
+        ) -> crate::hooks::HookResult<Option<String>> {
+            Ok(token(db, file, offset)
+                .filter(|it| it.kind() == SyntaxKind::INTEGER_LITERAL.raw())
+                .map(|_| "i32".to_owned()))
+        }
+
+        fn inference_errors(
+            &self,
+            _db: &RoverDb,
+            _file: FileId,
+        ) -> crate::hooks::HookResult<Vec<String>> {
+            Ok(Vec::new())
+        }
+
+        fn untypified_expressions(
+            &self,
+            _db: &RoverDb,
+            _file: FileId,
+        ) -> crate::hooks::HookResult<Vec<String>> {
+            Ok(Vec::new())
+        }
+
+        fn highlight(
+            &self,
+            db: &RoverDb,
+            file: FileId,
+            _request: &HighlightRequest,
+        ) -> crate::hooks::HookResult<Vec<Annotation>> {
+            let root = db.rust_syntax(file).unwrap();
+            Ok(root
+                .descendants_with_tokens()
+                .filter_map(|it| it.into_token())
+                .filter(|it| it.text() == "bad")
+                .map(|it| {
+                    Annotation::new(
+                        it.text_range(),
+                        HighlightSeverity::Error,
+                        Some("Bad name".to_owned()),
+                    )
+                })
+                .collect())
+        }
+
+        fn available_intentions(
+            &self,
+            _db: &RoverDb,
+            editor: &Editor,
+            _request: &HighlightRequest,
+        ) -> crate::hooks::HookResult<Vec<String>> {
+            let caret = usize::from(editor.caret_offset());
+            let around =
+                &editor.text()[caret.saturating_sub(3)..(caret + 3).min(editor.text().len())];
+            Ok(if around.contains("bad") {
+                vec!["Rename to good".to_owned()]
+            } else {
+                Vec::new()
+            })
+        }
+
+        fn apply_intention(
+            &self,
+            _db: &RoverDb,
+            editor: &mut Editor,
+            _request: &HighlightRequest,
+            _name: &str,
+        ) -> crate::hooks::HookResult<Option<String>> {
+            let start = editor.text().find("bad").unwrap();
+            let range = TextRange::at(TextSize::from(start as u32), TextSize::from(3));
+            editor.replace_string(range, "good").unwrap();
+            Ok(None)
+        }
+    }
+
+    fn fake() -> std::sync::Arc<dyn crate::hooks::TestEngineHooks> {
+        std::sync::Arc::new(FakeEngine)
+    }
+
+    #[test]
+    fn resolve_base_with_engine() {
+        let base = RsResolveTestBase::new().hooks(fake());
+        base.check_by_code(
+            r#"
+            fn foo() {}
+             //X
+            fn main() {
+                foo();
+              //^
+            }
+        "#,
+        );
+        base.check_by_code(
+            "fn main() {
+    nope();
+  //^ unresolved
+}
+",
+        );
+        let message = expect_panic(|| {
+            base.check_by_code(
+                "fn foo() {}
+fn bar() {}
+ //X
+fn main() {
+    foo();
+  //^
+}
+",
+            )
+        });
+        assert!(
+            message.starts_with("reference should resolve to"),
+            "{message}"
+        );
+        base.stub_only_resolve(
+            r#"
+        //- main.rs
+            mod foo;
+            fn main() {
+                bar();
+              //^ main.rs
+            }
+            fn bar() {}
+        //- foo.rs
+            pub fn baz() {}
+        "#,
+        );
+        let message = expect_panic(|| {
+            base.stub_only_resolve(
+                "//- main.rs
+fn main() {
+    bar();
+  //^ foo.rs
+}
+fn bar() {}
+//- foo.rs
+",
+            )
+        });
+        assert!(message.starts_with("Should resolve to"), "{message}");
+    }
+
+    #[test]
+    fn typification_base_with_engine() {
+        let base = RsTypificationTestBase::new().hooks(fake());
+        base.test_expr(
+            "fn main() {
+    let x = 92;
+          //^ i32
+}
+",
+        );
+        base.test_expr(
+            "fn main() {
+    let x = 92;
+          //^ u8 | i32
+}
+",
+        );
+        let message = expect_panic(|| {
+            base.test_expr(
+                "fn main() {
+    let x = 92;
+          //^ u8
+}
+",
+            )
+        });
+        assert!(
+            message.starts_with("Type mismatch. Expected one of [\"u8\"], found: i32"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn annotation_base_with_engine() {
+        let base = RsAnnotationTestBase::with_inspection("RsBadNameInspection").hooks(fake());
+        base.check_errors(r#"fn <error descr="Bad name">bad</error>() {}"#);
+        base.check_errors(r#"fn /*error descr="Bad name"*/bad/*error**/() {}"#);
+        base.check_errors("fn <error>bad</error>() {}");
+        let message = expect_panic(|| base.check_errors("fn bad() {}"));
+        assert!(message.starts_with("highlighting differs"), "{message}");
+        base.check_fix_by_text(
+            "Rename to good",
+            r#"fn <error descr="Bad name">b/*caret*/ad</error>() {}"#,
+            "fn good() {}",
+        );
+        base.check_fix_is_unavailable("Rename to good", "fn /*caret*/ok() {}");
+    }
+
+    #[test]
+    fn annotation_markers() {
+        let annotation = Annotation::new(
+            TextRange::new(TextSize::from(1), TextSize::from(2)),
+            HighlightSeverity::Error,
+            Some("E".to_owned()),
+        );
+        assert_eq!(annotation_to_marker(&annotation).tag, "error");
+        let mut colored = Annotation::new(
+            TextRange::new(TextSize::from(1), TextSize::from(2)),
+            HighlightSeverity::Information,
+            None,
+        );
+        colored.text_attributes = Some(RsColor::Function);
+        assert_eq!(annotation_to_marker(&colored).tag, "FUNCTION");
+    }
+
+    #[test]
+    fn line_marker_expectations() {
+        let text = "fn a() {} // - Run,Debug\nfn b() {}\nfn c() {} // - Impl\n";
+        assert_eq!(
+            expected_line_markers(text, "//"),
+            vec![
+                (0, "Debug".to_owned()),
+                (0, "Run".to_owned()),
+                (2, "Impl".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn structure_print() {
+        let leaf = |name: &str, children| StructureViewElement {
+            presentable_text: name.to_owned(),
+            location_string: None,
+            icon: None,
+            range: TextRange::empty(TextSize::from(0)),
+            navigation_offset: TextSize::from(0),
+            is_public: false,
+            children,
+        };
+        let tree = vec![
+            leaf("S", vec![leaf("f: i32", Vec::new())]),
+            leaf("main()", Vec::new()),
+        ];
+        assert_eq!(
+            print_structure("main.rs", &tree),
+            "-main.rs\n -S\n  -f: i32\n -main()\n"
+        );
+    }
+
+    #[test]
+    fn warning_flags_are_checked() {
+        let message = expect_panic(|| {
+            RsAnnotationTestBase::with_inspection("RsX").check_errors("<warning>a</warning>")
+        });
+        assert_eq!(message, "Use `checkWarn = true`");
+    }
+}

@@ -1,0 +1,1206 @@
+//! The data-driven runner of the extracted intellij-rust test corpus in
+//! `rover/testdata/intellij/`: literal test methods run directly from JSON through drivers keyed
+//! by test base class and callee, with their annotations turned into a [`TestConfig`].
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use rover_base::experiments::RsExperiments;
+use rover_cargo::project::workspace::Edition;
+use rustc_hash::FxHashMap;
+use serde::Deserialize;
+use smol_str::SmolStr;
+
+use crate::descriptors::ProjectDescriptor;
+use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
+use crate::golden::GoldenDir;
+use crate::harness::{
+    HighlightFlags, MirBuildTestBase, RsAnnotationTestBase, RsCompletionTestBase,
+    RsFormatterTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+};
+use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, engine_hooks};
+use crate::test_wrapping::TestWrapping;
+use crate::util::{intellij_testdata_dir, panic_message};
+
+/// An argument of a call or annotation, as extracted from Kotlin.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Arg {
+    String { value: String },
+    Literal { value: serde_json::Value },
+    Char { value: String },
+    Symbol { name: String },
+    Call { callee: String, args: Vec<Arg> },
+    Pair { first: Box<Arg>, second: Box<Arg> },
+    Named { name: String, value: Box<Arg> },
+    Code { text: String },
+}
+
+impl Arg {
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Arg::String { value } | Arg::Char { value } => Some(value),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Arg::Literal { value } => value.as_bool(),
+            _ => None,
+        }
+    }
+
+    pub fn as_char(&self) -> Option<char> {
+        match self {
+            Arg::Char { value } => value.chars().next(),
+            _ => None,
+        }
+    }
+
+    /// The simple name of a symbol: `Foo` for `Foo::class`, `BAR` for `Enum.BAR`.
+    pub fn symbol_name(&self) -> Option<&str> {
+        match self {
+            Arg::Symbol { name } => {
+                let name = name.strip_suffix("::class").unwrap_or(name);
+                Some(name.rsplit('.').next().unwrap_or(name))
+            }
+            _ => None,
+        }
+    }
+
+    /// The strings of a string or a `listOf(...)`/`setOf(...)` of strings.
+    pub fn as_strings(&self) -> Option<Vec<&str>> {
+        match self {
+            Arg::String { value } => Some(vec![value]),
+            Arg::Call { callee, args } if callee.ends_with("Of") => {
+                args.iter().map(Arg::as_str).collect()
+            }
+            _ => None,
+        }
+    }
+}
+
+/// An annotation of a test class or method.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Annotation {
+    pub name: String,
+    #[serde(default)]
+    pub args: Vec<Arg>,
+}
+
+/// A call made directly by a test method.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Call {
+    pub callee: String,
+    pub args: Vec<Arg>,
+    #[serde(default)]
+    pub defined_in: Option<String>,
+    #[serde(default)]
+    pub type_args: Vec<String>,
+}
+
+impl Call {
+    /// The positional (unnamed) arguments.
+    pub fn positional(&self) -> Vec<&Arg> {
+        self.args
+            .iter()
+            .filter(|it| !matches!(it, Arg::Named { .. }))
+            .collect()
+    }
+
+    pub fn named(&self, name: &str) -> Option<&Arg> {
+        self.args.iter().find_map(|it| match it {
+            Arg::Named {
+                name: arg_name,
+                value,
+            } if arg_name == name => Some(&**value),
+            _ => None,
+        })
+    }
+
+    pub fn named_bool(&self, name: &str) -> Option<bool> {
+        self.named(name).and_then(Arg::as_bool)
+    }
+
+    /// The `index`-th positional string argument.
+    pub fn string(&self, index: usize) -> Result<&str, Unsupported> {
+        self.positional()
+            .get(index)
+            .and_then(|it| it.as_str())
+            .ok_or_else(|| {
+                Unsupported::new(format!(
+                    "`{}` needs a string argument #{index}",
+                    self.callee
+                ))
+            })
+    }
+
+    pub fn optional_string(&self, index: usize) -> Option<&str> {
+        self.positional().get(index).and_then(|it| it.as_str())
+    }
+}
+
+/// A test method.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct TestMethod {
+    pub name: String,
+    #[serde(default)]
+    pub annotations: Vec<Annotation>,
+    pub calls: Vec<Call>,
+    pub fully_literal: bool,
+    #[serde(default)]
+    pub body: Option<String>,
+}
+
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// One Kotlin test file of the corpus.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CorpusFile {
+    pub file: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub package: String,
+    /// Empty for files without a test class.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub class: String,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub base_classes: Vec<String>,
+    #[serde(default)]
+    pub base_class_args: Vec<Arg>,
+    #[serde(default)]
+    pub class_annotations: Vec<Annotation>,
+    pub methods: Vec<TestMethod>,
+    #[serde(default)]
+    pub helpers: Vec<String>,
+}
+
+impl CorpusFile {
+    #[track_caller]
+    pub fn load(path: &Path) -> CorpusFile {
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+        serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("cannot parse {}: {error}", path.display()))
+    }
+
+    /// The corpus file of the Kotlin file `kotlin_path` (relative to intellij-rust), e.g.
+    /// `src/test/kotlin/org/rust/lang/core/resolve/RsResolveTest.kt`.
+    #[track_caller]
+    pub fn load_kotlin(kotlin_path: &str) -> CorpusFile {
+        let relative = kotlin_path.strip_suffix(".kt").unwrap_or(kotlin_path);
+        CorpusFile::load(&intellij_testdata_dir().join(format!("{relative}.json")))
+    }
+
+    /// The class and its base classes, nearest first.
+    pub fn class_chain(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.class.as_str()).chain(self.base_classes.iter().map(String::as_str))
+    }
+
+    /// The simple names of the class symbols passed to the base class constructor, e.g. the
+    /// inspection of an `RsInspectionsTestBase(RsFooInspection::class)` subclass.
+    pub fn base_class_symbols(&self) -> Vec<&str> {
+        self.base_class_args
+            .iter()
+            .filter_map(Arg::symbol_name)
+            .collect()
+    }
+
+    pub fn base_class_strings(&self) -> Vec<&str> {
+        self.base_class_args
+            .iter()
+            .filter_map(Arg::as_str)
+            .collect()
+    }
+}
+
+/// All corpus files below `rover/testdata/intellij`, sorted.
+pub fn corpus_files() -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = walkdir::WalkDir::new(intellij_testdata_dir())
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path)
+        .filter(|it| it.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Why a test method cannot run from the corpus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unsupported(pub String);
+
+impl Unsupported {
+    pub fn new(reason: impl Into<String>) -> Unsupported {
+        Unsupported(reason.into())
+    }
+}
+
+impl fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// The experimental feature id of an `RsExperiments` constant name.
+pub fn experiment_id(name: &str) -> Option<&'static str> {
+    let name = name.rsplit('.').next().unwrap_or(name);
+    Some(match name {
+        "BUILD_TOOL_WINDOW" => RsExperiments::BUILD_TOOL_WINDOW,
+        "EVALUATE_BUILD_SCRIPTS" => RsExperiments::EVALUATE_BUILD_SCRIPTS,
+        "CARGO_FEATURES_SETTINGS_GUTTER" => RsExperiments::CARGO_FEATURES_SETTINGS_GUTTER,
+        "PROC_MACROS" => RsExperiments::PROC_MACROS,
+        "FN_LIKE_PROC_MACROS" => RsExperiments::FN_LIKE_PROC_MACROS,
+        "DERIVE_PROC_MACROS" => RsExperiments::DERIVE_PROC_MACROS,
+        "ATTR_PROC_MACROS" => RsExperiments::ATTR_PROC_MACROS,
+        "FETCH_ACTUAL_STDLIB_METADATA" => RsExperiments::FETCH_ACTUAL_STDLIB_METADATA,
+        "CRATES_LOCAL_INDEX" => RsExperiments::CRATES_LOCAL_INDEX,
+        "WSL_TOOLCHAIN" => RsExperiments::WSL_TOOLCHAIN,
+        "EMULATE_TERMINAL" => RsExperiments::EMULATE_TERMINAL,
+        "INTENTIONS_IN_FN_LIKE_MACROS" => RsExperiments::INTENTIONS_IN_FN_LIKE_MACROS,
+        "SSR" => RsExperiments::SSR,
+        "SOURCE_BASED_COVERAGE" => RsExperiments::SOURCE_BASED_COVERAGE,
+        "MIR_MOVE_ANALYSIS" => RsExperiments::MIR_MOVE_ANALYSIS,
+        "MIR_BORROW_CHECK" => RsExperiments::MIR_BORROW_CHECK,
+        _ => return None,
+    })
+}
+
+fn edition_from_symbol(name: &str) -> Option<Edition> {
+    match name.rsplit('.').next()? {
+        "EDITION_2015" => Some(Edition::Edition2015),
+        "EDITION_2018" => Some(Edition::Edition2018),
+        "EDITION_2021" => Some(Edition::Edition2021),
+        _ => None,
+    }
+}
+
+fn experiment_ids(args: &[Arg]) -> Result<Vec<&'static str>, Unsupported> {
+    args.iter()
+        .map(|arg| {
+            let name = match arg {
+                Arg::Symbol { name } => name.as_str(),
+                Arg::String { value } => value.as_str(),
+                _ => {
+                    return Err(Unsupported::new(format!(
+                        "unknown feature argument {arg:?}"
+                    )));
+                }
+            };
+            experiment_id(name)
+                .or_else(|| RsExperiments::feature(name).map(|it| it.id))
+                .ok_or_else(|| Unsupported::new(format!("unknown experimental feature `{name}`")))
+        })
+        .collect()
+}
+
+/// What a test method expects of its body, from `@Test(expected = ...)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Expectation {
+    #[default]
+    Success,
+    Failure,
+}
+
+/// Turns the class and method annotations into a configuration. Method annotations take
+/// precedence over class annotations of the same kind, like `findAnnotationInstance`.
+pub fn test_config(
+    file: &CorpusFile,
+    method: &TestMethod,
+    hooks: &dyn TestEngineHooks,
+) -> Result<(TestConfig, Expectation), Unsupported> {
+    let mut by_name: BTreeMap<&str, &Annotation> = BTreeMap::new();
+    for annotation in file.class_annotations.iter().chain(&method.annotations) {
+        by_name.insert(annotation.name.as_str(), annotation);
+    }
+    let mut config = TestConfig::default();
+    let mut expectation = Expectation::Success;
+    for (name, annotation) in by_name {
+        let args = &annotation.args;
+        let strings = || {
+            args.iter()
+                .filter_map(Arg::as_str)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        let first_symbol = || args.first().and_then(Arg::symbol_name);
+        match name {
+            "ProjectDescriptor" => {
+                let descriptor = first_symbol()
+                    .and_then(ProjectDescriptor::from_kotlin_name)
+                    .ok_or_else(|| Unsupported::new(format!("unknown descriptor {args:?}")))?;
+                config.descriptor = descriptor;
+            }
+            "MockEdition" => {
+                let edition = match args.first() {
+                    Some(Arg::Symbol { name }) => edition_from_symbol(name),
+                    _ => None,
+                };
+                config.edition = Some(
+                    edition.ok_or_else(|| Unsupported::new(format!("unknown edition {args:?}")))?,
+                );
+            }
+            "BothEditions" => config.both_editions = true,
+            "MockAdditionalCfgOptions" => config.cfg_options = strings(),
+            "MockCargoFeatures" => config.cargo_features = strings(),
+            "WithExperimentalFeatures" => config.experimental_features.extend(
+                experiment_ids(args)?
+                    .into_iter()
+                    .map(|it| (SmolStr::new(it), true)),
+            ),
+            "WithoutExperimentalFeatures" => config.experimental_features.extend(
+                experiment_ids(args)?
+                    .into_iter()
+                    .map(|it| (SmolStr::new(it), false)),
+            ),
+            "MockRustcVersion" => config.mock_rustc_version = strings().into_iter().next(),
+            "MinRustcVersion" => {
+                config.min_rustc_version = strings().first().map(|it| parse_sem_ver(it))
+            }
+            "MaxRustcVersion" => {
+                config.max_rustc_version = strings().first().map(|it| parse_sem_ver(it))
+            }
+            "SkipTestWrapping" => {
+                config.skip_test_wrapping = Some(
+                    args.iter()
+                        .filter_map(Arg::symbol_name)
+                        .filter_map(TestWrapping::from_name)
+                        .collect(),
+                )
+            }
+            "WithDumbMode" => config.dumb_mode = Some(first_symbol() != Some("SMART")),
+            "WithExcludedPath" => {
+                let path = args
+                    .first()
+                    .and_then(Arg::as_str)
+                    .ok_or_else(|| Unsupported::new("`WithExcludedPath` without a path"))?;
+                let only_methods = args.iter().any(|it| {
+                    matches!(it, Arg::Named { name, value } if name == "onlyMethods" && value.as_bool() == Some(true))
+                });
+                let base = RsTestBase::new().with_excluded_path_only_methods(path, only_methods);
+                config
+                    .excluded_paths
+                    .extend(base.config().excluded_paths.iter().cloned());
+            }
+            "ExpandMacros" => {
+                let scope = match first_symbol() {
+                    Some("ALL") => MacroExpansionScope::All,
+                    Some("NONE") => MacroExpansionScope::None,
+                    _ => MacroExpansionScope::Workspace,
+                };
+                let cache = args.iter().find_map(Arg::as_str).unwrap_or_default();
+                config.expand_macros = Some((scope, cache.to_owned()));
+            }
+            "WithDisabledMacroExpansion" => config.disabled_macro_expansion = true,
+            "CheckTestmarkHit" | "CheckTestmarkNotHit" => {
+                for arg in args {
+                    let symbol = arg
+                        .symbol_name()
+                        .ok_or_else(|| Unsupported::new(format!("bad testmark {arg:?}")))?;
+                    let testmark = hooks.testmark(symbol).ok_or_else(|| {
+                        Unsupported::new(format!("testmark `{symbol}` is not registered"))
+                    })?;
+                    config
+                        .testmarks
+                        .push((testmark, name == "CheckTestmarkHit"));
+                }
+            }
+            "WithEnabledInspections" => config
+                .enabled_inspections
+                .extend(args.iter().filter_map(Arg::symbol_name).map(SmolStr::new)),
+            "BatchMode" => config.batch_mode = true,
+            "Test" => {
+                if args
+                    .iter()
+                    .any(|it| matches!(it, Arg::Named { name, .. } if name == "expected"))
+                {
+                    expectation = Expectation::Failure;
+                }
+            }
+            "Ignore" => return Err(Unsupported::new("ignored upstream")),
+            _ => {}
+        }
+    }
+    Ok((config, expectation))
+}
+
+/// What a driver gets to run one call.
+pub struct DriverContext<'a> {
+    pub file: &'a CorpusFile,
+    pub method: &'a TestMethod,
+    pub call: &'a Call,
+    pub config: TestConfig,
+}
+
+impl DriverContext<'_> {
+    pub fn base(&self) -> RsTestBase {
+        RsTestBase::new()
+            .named(&self.method.name)
+            .with_config(self.config.clone())
+    }
+}
+
+/// Runs one call of a test method; fails by panicking.
+pub type Driver = fn(&DriverContext<'_>) -> Result<(), Unsupported>;
+
+fn highlight_flags(call: &Call, defaults: HighlightFlags) -> HighlightFlags {
+    HighlightFlags {
+        check_warn: call.named_bool("checkWarn").unwrap_or(defaults.check_warn),
+        check_info: call.named_bool("checkInfo").unwrap_or(defaults.check_info),
+        check_weak_warn: call
+            .named_bool("checkWeakWarn")
+            .unwrap_or(defaults.check_weak_warn),
+        ignore_extra_highlighting: call
+            .named_bool("ignoreExtraHighlighting")
+            .unwrap_or(defaults.ignore_extra_highlighting),
+    }
+}
+
+fn annotation_base(ctx: &DriverContext<'_>) -> RsAnnotationTestBase {
+    let symbols = ctx.file.base_class_symbols();
+    let is_inspection = ctx
+        .file
+        .base_classes
+        .iter()
+        .any(|it| it == "RsInspectionsTestBase");
+    let mut base = if is_inspection {
+        RsAnnotationTestBase::with_inspection(symbols.first().copied().unwrap_or_default())
+    } else {
+        RsAnnotationTestBase::with_annotators(&symbols)
+    };
+    if ctx
+        .file
+        .helpers
+        .iter()
+        .any(|it| it.contains("registerSeverities"))
+    {
+        base = base.register_color_severities();
+    }
+    base.with_config(ctx.config.clone()).named(&ctx.method.name)
+}
+
+fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = annotation_base(ctx);
+    match call.callee.as_str() {
+        "checkByText" => base.check_by_text_with(
+            call.string(0)?,
+            highlight_flags(call, HighlightFlags::default()),
+        ),
+        "checkErrors" => base.check_errors(call.string(0)?),
+        "checkWarnings" => base.check_warnings(call.string(0)?),
+        "checkInfo" => base.check_info(call.string(0)?),
+        "checkHighlighting" => base.check_by_text_with(
+            call.string(0)?,
+            HighlightFlags {
+                ignore_extra_highlighting: call
+                    .positional()
+                    .get(1)
+                    .and_then(|it| it.as_bool())
+                    .unwrap_or(false),
+                ..HighlightFlags::ERRORS
+            },
+        ),
+        "checkByFileTree" => base.check_by_file_tree(
+            call.string(0)?,
+            highlight_flags(call, HighlightFlags::default()),
+            call.named_bool("stubOnly").unwrap_or(true),
+        ),
+        "checkFixByText" => base.check_fix_by_text_with(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+            highlight_flags(call, HighlightFlags::default()),
+        ),
+        "checkFixByTextWithoutHighlighting" => base.check_fix_by_text_without_highlighting(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+        ),
+        "checkFixIsUnavailable" => base.check_fix_is_unavailable_with(
+            call.string(0)?,
+            call.string(1)?,
+            highlight_flags(call, HighlightFlags::default()),
+        ),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no annotation driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn resolve_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsResolveTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "checkByCode" => match call.optional_string(1) {
+            Some(file_name) => base.check_by_code_in(call.string(0)?, file_name),
+            None => base.check_by_code(call.string(0)?),
+        },
+        "stubOnlyResolve" => base.stub_only_resolve(call.string(0)?),
+        other => return Err(Unsupported::new(format!("no resolve driver for `{other}`"))),
+    }
+    Ok(())
+}
+
+fn typification_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsTypificationTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    let description = call.optional_string(1).unwrap_or_default();
+    let allow_errors = call.named_bool("allowErrors").unwrap_or(false);
+    match call.callee.as_str() {
+        "testExpr" => base.test_expr_with(call.string(0)?, description, allow_errors),
+        "stubOnlyTypeInfer" => {
+            base.stub_only_type_infer_with(call.string(0)?, description, allow_errors)
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no typification driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let intention = ctx
+        .file
+        .base_class_symbols()
+        .first()
+        .copied()
+        .ok_or_else(|| Unsupported::new("intention class is not a constructor argument"))?;
+    let base = RsIntentionTestBase::new(intention)
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "doAvailableTest" => base.do_available_test_with_preview(
+            call.string(0)?,
+            call.string(1)?,
+            call.named("preview").and_then(Arg::as_str),
+        ),
+        "doUnavailableTest" => base.do_unavailable_test(call.string(0)?),
+        "doAvailableTestWithFileTreeComplete" => {
+            base.do_available_test_with_file_tree(call.string(0)?, call.string(1)?)
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no intention driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsCompletionTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    let variants = |index: usize| -> Result<Vec<&str>, Unsupported> {
+        call.positional()
+            .get(index)
+            .and_then(|it| it.as_strings())
+            .ok_or_else(|| Unsupported::new("completion variants are not literal"))
+    };
+    match call.callee.as_str() {
+        "doSingleCompletion" | "doSingleCompletionByFileTree" => {
+            base.do_single_completion(call.string(0)?, call.string(1)?)
+        }
+        "doFirstCompletion" => base.do_first_completion(call.string(0)?, call.string(1)?),
+        "checkNoCompletion" | "checkNoCompletionByFileTree" => {
+            base.check_no_completion(call.string(0)?)
+        }
+        "checkContainsCompletion" | "checkContainsCompletionByFileTree" => {
+            base.check_contains_completion(&variants(0)?, call.string(1)?)
+        }
+        "checkNotContainsCompletion" => {
+            base.check_not_contains_completion(&variants(0)?, call.string(1)?)
+        }
+        "checkCompletion" => {
+            let completion_char = call
+                .positional()
+                .get(3)
+                .and_then(|it| it.as_char())
+                .unwrap_or('\n');
+            base.check_completion(
+                call.string(0)?,
+                call.string(1)?,
+                call.string(2)?,
+                completion_char,
+            )
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let config = ctx.config.clone();
+    let name = ctx.method.name.as_str();
+    let class_is = |class: &str| ctx.file.class_chain().any(|it| it == class);
+    match call.callee.as_str() {
+        "doTest" if class_is("RsInlineTestBase") => RsInlineTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsMoveTopLevelItemsTestBase") => RsMoveTopLevelItemsTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsJoinLinesHandlerTestBase") => RsJoinLinesHandlerTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?),
+        "doTestRaw" => RsJoinLinesHandlerTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test_raw(call.string(0)?, call.string(1)?),
+        "doTest" if class_is("RsSurrounderTestBase") => {
+            let surrounder = ctx
+                .file
+                .base_class_args
+                .first()
+                .and_then(|it| match it {
+                    Arg::Call { callee, .. } => Some(callee.as_str()),
+                    other => other.symbol_name(),
+                })
+                .ok_or_else(|| Unsupported::new("surrounder is not a constructor argument"))?;
+            RsSurrounderTestBase::new(surrounder)
+                .with_config(config)
+                .named(name)
+                .do_test(call.string(0)?, call.string(1)?)
+        }
+        "doTestByText" if class_is("RsTypingTestBase") => {
+            let c = call
+                .positional()
+                .get(2)
+                .and_then(|it| it.as_char())
+                .unwrap_or('\n');
+            RsTypingTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_by_text(call.string(0)?, call.string(1)?, c)
+        }
+        "doTestByText" if class_is("RsLineMarkerProviderTestBase") => {
+            RsLineMarkerProviderTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_by_text(call.string(0)?)
+        }
+        "moveDown" | "moveUp" | "moveDownAndBackUp" => {
+            let base = RsStatementUpDownMoverTestBase::new()
+                .with_config(config)
+                .named(name);
+            let before = call.string(0)?;
+            let after = call.optional_string(1).unwrap_or(before);
+            match call.callee.as_str() {
+                "moveDown" => base.move_down(before, after),
+                "moveUp" => base.move_up(before, after),
+                _ => base.move_down_and_back_up(before, after),
+            }
+        }
+        "doTextTest" => RsFormatterTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_text_test(call.string(0)?, call.string(1)?),
+        "checkByText" if class_is("RsInlayTypeHintsTestBase") => {
+            RsInlayHintsTestBase::new(rover_ide::framework::InlayHintKind::Type)
+                .with_config(config)
+                .named(name)
+                .check_by_text(call.string(0)?)
+        }
+        other => return Err(Unsupported::new(format!("no editing driver for `{other}`"))),
+    }
+    Ok(())
+}
+
+fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let name = ctx.method.name.as_str();
+    let class_is = |class: &str| ctx.file.class_chain().any(|it| it == class);
+    if class_is("RsParsingTestCaseBase") {
+        let data_path = ctx
+            .file
+            .base_class_strings()
+            .first()
+            .copied()
+            .ok_or_else(|| {
+                Unsupported::new("parser fixture directory is not a constructor argument")
+            })?;
+        let base = RsParsingTestBase::new(data_path);
+        let check_result = ctx
+            .call
+            .positional()
+            .first()
+            .and_then(|it| it.as_bool())
+            .unwrap_or(true);
+        if check_result {
+            let has_errors = base.do_test(name);
+            match data_path {
+                "complete" if ctx.file.class == "RsCompleteParsingTestCase" => {
+                    assert!(!has_errors, "unexpected parse errors in {name}")
+                }
+                "partial" => assert!(has_errors, "expected parse errors in {name}"),
+                _ => {}
+            }
+        } else {
+            base.check_file_parsed(name);
+        }
+        return Ok(());
+    }
+    if ctx.file.class == "RsLexingTestCase" {
+        RsLexerTestBase::default().do_test(name);
+        return Ok(());
+    }
+    if ctx.file.class == "MirBuildTest" {
+        MirBuildTestBase::new()
+            .with_config(ctx.config.clone())
+            .named(name)
+            .do_test(name);
+        return Ok(());
+    }
+    Err(Unsupported::new(format!(
+        "no golden driver for `{}.{}`",
+        ctx.file.class, ctx.call.callee
+    )))
+}
+
+/// The outcome of one test method.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    Passed,
+    /// The descriptor or configuration cannot run here (no toolchain, wrapping skipped...).
+    Skipped(String),
+    /// The method is not fully literal and must be ported by hand.
+    NonLiteral,
+    /// No driver, an unknown annotation argument, or an engine hook that is not wired.
+    Unsupported(String),
+    Failed(String),
+}
+
+/// The outcome of one test method with its identity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MethodResult {
+    pub file: String,
+    pub method: String,
+    pub outcome: Outcome,
+}
+
+/// The outcomes of a corpus run.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CorpusReport {
+    pub results: Vec<MethodResult>,
+}
+
+impl CorpusReport {
+    pub fn count(&self, predicate: impl Fn(&Outcome) -> bool) -> usize {
+        self.results
+            .iter()
+            .filter(|it| predicate(&it.outcome))
+            .count()
+    }
+
+    pub fn failures(&self) -> impl Iterator<Item = &MethodResult> {
+        self.results
+            .iter()
+            .filter(|it| matches!(it.outcome, Outcome::Failed(_)))
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "{} passed, {} failed, {} skipped, {} unsupported, {} non-literal",
+            self.count(|it| *it == Outcome::Passed),
+            self.count(|it| matches!(it, Outcome::Failed(_))),
+            self.count(|it| matches!(it, Outcome::Skipped(_))),
+            self.count(|it| matches!(it, Outcome::Unsupported(_))),
+            self.count(|it| *it == Outcome::NonLiteral),
+        )
+    }
+}
+
+/// Runs corpus test methods through drivers keyed by `(class, callee)`, where the class is
+/// the test class or one of its base classes.
+pub struct CorpusRunner {
+    drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
+    hooks: Arc<dyn TestEngineHooks>,
+}
+
+impl Default for CorpusRunner {
+    fn default() -> CorpusRunner {
+        CorpusRunner::new(engine_hooks())
+    }
+}
+
+impl CorpusRunner {
+    /// A runner with the drivers of the typed test bases.
+    pub fn new(hooks: Arc<dyn TestEngineHooks>) -> CorpusRunner {
+        let mut runner = CorpusRunner {
+            drivers: FxHashMap::default(),
+            hooks,
+        };
+        for callee in [
+            "checkByText",
+            "checkErrors",
+            "checkWarnings",
+            "checkInfo",
+            "checkHighlighting",
+            "checkByFileTree",
+            "checkFixByText",
+            "checkFixByTextWithoutHighlighting",
+            "checkFixIsUnavailable",
+        ] {
+            runner.register("RsAnnotationTestBase", callee, annotation_driver);
+        }
+        runner.register("RsResolveTestBase", "checkByCode", resolve_driver);
+        runner.register("RsResolveTestBase", "stubOnlyResolve", resolve_driver);
+        runner.register("RsTypificationTestBase", "testExpr", typification_driver);
+        runner.register(
+            "RsTypificationTestBase",
+            "stubOnlyTypeInfer",
+            typification_driver,
+        );
+        for callee in [
+            "doAvailableTest",
+            "doUnavailableTest",
+            "doAvailableTestWithFileTreeComplete",
+        ] {
+            runner.register("RsIntentionTestBase", callee, intention_driver);
+        }
+        for callee in [
+            "doSingleCompletion",
+            "doSingleCompletionByFileTree",
+            "doFirstCompletion",
+            "checkNoCompletion",
+            "checkNoCompletionByFileTree",
+            "checkContainsCompletion",
+            "checkContainsCompletionByFileTree",
+            "checkNotContainsCompletion",
+            "checkCompletion",
+        ] {
+            runner.register("RsCompletionTestBase", callee, completion_driver);
+        }
+        runner.register("RsInlineTestBase", "doTest", editing_driver);
+        runner.register("RsMoveTopLevelItemsTestBase", "doTest", editing_driver);
+        runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
+        runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
+        runner.register("RsSurrounderTestBase", "doTest", editing_driver);
+        runner.register("RsTypingTestBase", "doTestByText", editing_driver);
+        runner.register(
+            "RsLineMarkerProviderTestBase",
+            "doTestByText",
+            editing_driver,
+        );
+        for callee in ["moveDown", "moveUp", "moveDownAndBackUp"] {
+            runner.register("RsStatementUpDownMoverTestBase", callee, editing_driver);
+        }
+        runner.register("RsFormatterTestBase", "doTextTest", editing_driver);
+        runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
+        runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
+        runner.register("RsLexingTestCase", "doTest", golden_driver);
+        runner.register("MirBuildTest", "doTest", golden_driver);
+        runner
+    }
+
+    /// Registers `driver` for calls of `callee` in tests extending (or being) `class`.
+    pub fn register(&mut self, class: &str, callee: &str, driver: Driver) {
+        self.drivers
+            .insert((SmolStr::new(class), SmolStr::new(callee)), driver);
+    }
+
+    fn driver(&self, file: &CorpusFile, call: &Call) -> Option<Driver> {
+        file.class_chain()
+            .chain(call.defined_in.as_deref())
+            .find_map(|class| {
+                self.drivers
+                    .get(&(SmolStr::new(class), SmolStr::new(&call.callee)))
+                    .copied()
+            })
+    }
+
+    /// Runs one test method.
+    pub fn run_method(&self, file: &CorpusFile, method: &TestMethod) -> Outcome {
+        if !method.fully_literal {
+            return Outcome::NonLiteral;
+        }
+        let (mut config, expectation) = match test_config(file, method, &*self.hooks) {
+            Ok(it) => it,
+            Err(reason) => return Outcome::Unsupported(reason.0),
+        };
+        config.hooks = Some(self.hooks.clone());
+        let probe = RsTestBase::new().with_config(config.clone());
+        if let Some(reason) = probe.skip_test_reason() {
+            return Outcome::Skipped(reason);
+        }
+        let mut drivers = Vec::with_capacity(method.calls.len());
+        for call in &method.calls {
+            match self.driver(file, call) {
+                Some(driver) => drivers.push((call, driver)),
+                None => {
+                    return Outcome::Unsupported(format!(
+                        "no driver for `{}.{}`",
+                        file.class, call.callee
+                    ));
+                }
+            }
+        }
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            for (call, driver) in &drivers {
+                let ctx = DriverContext {
+                    file,
+                    method,
+                    call,
+                    config: config.clone(),
+                };
+                driver(&ctx)?;
+            }
+            Ok::<(), Unsupported>(())
+        }));
+        match (result, expectation) {
+            (Ok(Err(reason)), _) => Outcome::Unsupported(reason.0),
+            (Ok(Ok(())), Expectation::Success) => Outcome::Passed,
+            (Ok(Ok(())), Expectation::Failure) => {
+                Outcome::Failed("expected the test to fail".to_owned())
+            }
+            (Err(payload), expectation) => match payload.downcast::<HookError>() {
+                Ok(error) => Outcome::Unsupported(error.to_string()),
+                Err(_) if expectation == Expectation::Failure => Outcome::Passed,
+                Err(payload) => Outcome::Failed(panic_message(payload.as_ref())),
+            },
+        }
+    }
+
+    /// Runs all methods of a corpus file.
+    pub fn run_file(&self, file: &CorpusFile) -> CorpusReport {
+        CorpusReport {
+            results: file
+                .methods
+                .iter()
+                .map(|method| MethodResult {
+                    file: file.file.clone(),
+                    method: method.name.clone(),
+                    outcome: self.run_method(file, method),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The golden directory of a parser test class, for tooling that lists fixtures.
+pub fn parser_fixtures(file: &CorpusFile) -> Option<GoldenDir> {
+    let data_path = file.base_class_strings().first().copied()?;
+    Some(GoldenDir::new(&format!(
+        "org/rust/lang/core/parser/fixtures/{data_path}"
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hooks::UnwiredEngine;
+
+    fn runner() -> CorpusRunner {
+        CorpusRunner::new(Arc::new(UnwiredEngine))
+    }
+
+    #[test]
+    fn parse_resolve_corpus_file() {
+        let file =
+            CorpusFile::load_kotlin("src/test/kotlin/org/rust/lang/core/resolve/RsResolveTest.kt");
+        assert_eq!(file.class, "RsResolveTest");
+        assert_eq!(file.base_classes[0], "RsResolveTestBase");
+        assert!(file.methods.len() > 100, "{}", file.methods.len());
+        let method = file
+            .methods
+            .iter()
+            .find(|it| it.name == "test function argument")
+            .unwrap();
+        assert!(method.fully_literal);
+        let call = &method.calls[0];
+        assert_eq!(call.callee, "checkByCode");
+        assert!(call.string(0).unwrap().contains("//X"));
+        // Without the engine the resolve hook is missing, which is reported as unsupported.
+        assert_eq!(
+            runner().run_method(&file, method),
+            Outcome::Unsupported("engine hook `resolve_at` is not wired".to_owned())
+        );
+    }
+
+    #[test]
+    fn annotations_become_config() {
+        let file =
+            CorpusFile::load_kotlin("src/test/kotlin/org/rust/lang/core/resolve/RsResolveTest.kt");
+        let with_edition = file
+            .methods
+            .iter()
+            .find(|method| method.annotations.iter().any(|it| it.name == "MockEdition"));
+        if let Some(method) = with_edition {
+            let (config, _) = test_config(&file, method, &UnwiredEngine).unwrap();
+            assert!(config.edition.is_some());
+        }
+        let method = TestMethod {
+            name: "test x".to_owned(),
+            annotations: serde_json::from_str(
+                r#"[
+                    {"name": "ProjectDescriptor", "args": [{"kind": "symbol", "name": "WithStdlibRustProjectDescriptor::class"}]},
+                    {"name": "MockEdition", "args": [{"kind": "symbol", "name": "Edition.EDITION_2015"}]},
+                    {"name": "MockAdditionalCfgOptions", "args": [{"kind": "string", "value": "intellij_rust"}]},
+                    {"name": "WithExperimentalFeatures", "args": [{"kind": "symbol", "name": "RsExperiments.EVALUATE_BUILD_SCRIPTS"}]},
+                    {"name": "WithoutExperimentalFeatures", "args": [{"kind": "symbol", "name": "PROC_MACROS"}]},
+                    {"name": "MinRustcVersion", "args": [{"kind": "string", "value": "1.53.0"}]},
+                    {"name": "WithDumbMode"},
+                    {"name": "WithExcludedPath", "args": [{"kind": "string", "value": "crate::Foo"}, {"kind": "named", "name": "onlyMethods", "value": {"kind": "literal", "value": true}}]},
+                    {"name": "SkipTestWrapping"},
+                    {"name": "BothEditions"},
+                    {"name": "WithDisabledMacroExpansion"},
+                    {"name": "ExpandMacros", "args": [{"kind": "symbol", "name": "MacroExpansionScope.ALL"}, {"kind": "string", "value": "std"}]}
+                ]"#,
+            )
+            .unwrap(),
+            calls: Vec::new(),
+            fully_literal: true,
+            body: None,
+        };
+        let file = CorpusFile {
+            class_annotations: vec![Annotation {
+                name: "MockEdition".to_owned(),
+                args: vec![Arg::Symbol {
+                    name: "Edition.EDITION_2018".to_owned(),
+                }],
+            }],
+            ..file
+        };
+        let (config, expectation) = test_config(&file, &method, &UnwiredEngine).unwrap();
+        assert_eq!(expectation, Expectation::Success);
+        assert_eq!(config.descriptor, ProjectDescriptor::WithStdlib);
+        assert_eq!(config.edition, Some(Edition::Edition2015));
+        assert_eq!(config.cfg_options, ["intellij_rust"]);
+        assert_eq!(
+            config.experimental_features,
+            [
+                (SmolStr::new(RsExperiments::EVALUATE_BUILD_SCRIPTS), true),
+                (SmolStr::new(RsExperiments::PROC_MACROS), false)
+            ]
+        );
+        assert!(config.min_rustc_version.is_some());
+        assert_eq!(config.dumb_mode, Some(true));
+        assert_eq!(config.excluded_paths.len(), 1);
+        assert_eq!(config.skip_test_wrapping, Some(Vec::new()));
+        assert!(config.both_editions);
+        assert!(config.disabled_macro_expansion);
+        assert_eq!(
+            config.expand_macros,
+            Some((MacroExpansionScope::All, "std".to_owned()))
+        );
+
+        let unknown_testmark = TestMethod {
+            annotations: serde_json::from_str(
+                r#"[{"name": "CheckTestmarkHit", "args": [{"kind": "symbol", "name": "Marks.Foo::class"}]}]"#,
+            )
+            .unwrap(),
+            ..method
+        };
+        assert_eq!(
+            test_config(&file, &unknown_testmark, &UnwiredEngine).unwrap_err(),
+            Unsupported::new("testmark `Foo` is not registered")
+        );
+    }
+
+    #[test]
+    fn parser_corpus_runs_from_golden_files() {
+        let path = intellij_testdata_dir()
+            .join("src/test/kotlin/org/rust/lang/core/parser/RsCompleteParsingTestCase.json");
+        if !path.exists() || !GoldenDir::new(crate::golden::dirs::PARSER_COMPLETE).exists() {
+            eprintln!("parser corpus or fixtures not found, skipping");
+            return;
+        }
+        let file = CorpusFile::load(&path);
+        let report = runner().run_file(&file);
+        let passed = report.count(|it| *it == Outcome::Passed);
+        assert!(passed > 50, "{}", report.summary());
+        // `trait_aliases` is known to be out of date upstream.
+        let failures: Vec<_> = report
+            .failures()
+            .filter(|it| it.method != "test trait aliases")
+            .collect();
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    #[test]
+    fn whole_corpus_parses() {
+        let files = corpus_files();
+        assert!(files.len() > 700, "{}", files.len());
+        let mut methods = 0;
+        let mut literal = 0;
+        for path in &files {
+            let file = CorpusFile::load(path);
+            methods += file.methods.len();
+            literal += file.methods.iter().filter(|it| it.fully_literal).count();
+        }
+        assert!(methods > 11_000, "{methods}");
+        assert!(literal > 10_000, "{literal}");
+    }
+
+    #[test]
+    fn non_literal_and_unknown_drivers() {
+        let file = CorpusFile {
+            file: "X.kt".to_owned(),
+            package: "x".to_owned(),
+            class: "XTest".to_owned(),
+            kind: None,
+            base_classes: vec!["RsTestBase".to_owned()],
+            base_class_args: Vec::new(),
+            class_annotations: Vec::new(),
+            methods: Vec::new(),
+            helpers: Vec::new(),
+        };
+        let method = TestMethod {
+            name: "test a".to_owned(),
+            annotations: Vec::new(),
+            calls: vec![Call {
+                callee: "doMagic".to_owned(),
+                args: Vec::new(),
+                defined_in: None,
+                type_args: Vec::new(),
+            }],
+            fully_literal: true,
+            body: None,
+        };
+        assert_eq!(
+            runner().run_method(&file, &method),
+            Outcome::Unsupported("no driver for `XTest.doMagic`".to_owned())
+        );
+        let non_literal = TestMethod {
+            fully_literal: false,
+            ..method
+        };
+        assert_eq!(
+            runner().run_method(&file, &non_literal),
+            Outcome::NonLiteral
+        );
+    }
+}
