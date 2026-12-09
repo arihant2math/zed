@@ -1,3 +1,9 @@
+//! Code completion for Rust files: the completion contributors and their providers.
+
+use std::sync::{Arc, LazyLock};
+
+use crate::framework::completion::CompletionContributor;
+
 pub mod lint;
 pub mod lookup_elements;
 pub use self::lookup_elements::*;
@@ -68,3 +74,26 @@ pub use self::rs_vis_restriction_completion_provider::*;
 pub mod rs_visibility_completion_provider;
 pub use self::rs_visibility_completion_provider::*;
 pub mod sort;
+
+pub use rover_core::psi::completion_utils::*;
+
+/// Helpers shared with the completion of other languages.
+pub mod utils {
+    pub use super::rs_cfg_panic_completion_provider::RustStringLiteralInsertionHandler;
+}
+
+/// Turning name resolution results into completion items.
+pub mod variants_collector {
+    pub use super::rs_common_completion_provider::{
+        CompletionVariantsCollector, collect_completion_variants,
+    };
+}
+
+/// The completion contributors for Rust files, in the order they run.
+pub static ALL_COMPLETION_PROVIDERS: LazyLock<Vec<Arc<dyn CompletionContributor>>> =
+    LazyLock::new(|| {
+        vec![
+            Arc::new(RsKeywordCompletionContributor::new()),
+            Arc::new(RsCompletionContributor::new()),
+        ]
+    });
