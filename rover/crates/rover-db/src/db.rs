@@ -760,7 +760,13 @@ impl RoverDb {
 
     /// A `CargoEventListener` keeping the database in sync with the Cargo project model, to
     /// be subscribed to the `CargoProjectsService`.
+    ///
+    /// Also registers the `Weak<RoverDb>` service that background tasks and event listeners
+    /// use to reach the database without keeping it alive.
     pub fn cargo_event_listener(self: &Arc<RoverDb>) -> Arc<dyn CargoEventListener> {
+        if self.try_service::<Weak<RoverDb>>().is_none() {
+            self.register_service(Arc::new(Arc::downgrade(self)));
+        }
         Arc::new(DbCargoEventListener {
             db: Arc::downgrade(self),
         })
