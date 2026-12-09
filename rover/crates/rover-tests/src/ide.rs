@@ -7,6 +7,7 @@ mod formatter;
 mod inspections;
 mod intentions;
 mod line_markers;
+mod navigation;
 mod new_project;
 mod refactoring;
 mod runconfig;
@@ -23,6 +24,7 @@ pub fn register(runner: &mut CorpusRunner) {
     inspections::register(runner);
     intentions::register(runner);
     line_markers::register(runner);
+    navigation::register(runner);
     new_project::register(runner);
     refactoring::register(runner);
     runconfig::register(runner);

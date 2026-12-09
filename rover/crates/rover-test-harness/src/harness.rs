@@ -104,6 +104,34 @@ fn check_by_text(
     fixture.check_result(&replace_caret_marker(after));
 }
 
+/// `checkCaretMove(code) { action }`: configures `code` with the caret at `/*caret_before*/`,
+/// runs `action` and checks that the text is unchanged and the caret is at `/*caret_after*/`.
+#[track_caller]
+pub fn check_caret_move(base: &RsTestBase, code: &str, action: impl Fn(&mut TestFixture)) {
+    base.run(|fixture| {
+        fixture.inline_main(
+            &code
+                .replace("/*caret_before*/", "<caret>")
+                .replace("/*caret_after*/", ""),
+        );
+        action(fixture);
+        fixture.check_result(
+            &code
+                .replace("/*caret_after*/", "<caret>")
+                .replace("/*caret_before*/", ""),
+        );
+    });
+}
+
+/// `myFixture.performEditorAction(actionId)`.
+#[track_caller]
+pub fn perform_editor_action(fixture: &mut TestFixture, action_id: &str) {
+    let hooks = fixture.hooks().clone();
+    fixture.with_editor(|db, editor| {
+        expect_hook(hooks.perform_editor_action(db, editor, action_id))
+    });
+}
+
 /// `checkEditorAction`: multi-file fixtures with `//-` are checked as directories.
 #[track_caller]
 pub fn check_editor_action(
@@ -121,12 +149,7 @@ pub fn check_editor_action(
         }
     };
     base.run(|fixture| {
-        let perform = |fixture: &mut TestFixture| {
-            let hooks = fixture.hooks().clone();
-            fixture.with_editor(|db, editor| {
-                expect_hook(hooks.perform_editor_action(db, editor, action_id))
-            });
-        };
+        let perform = |fixture: &mut TestFixture| perform_editor_action(fixture, action_id);
         if before.contains("//-") {
             fixture.configure_by_file_tree(before);
             perform(fixture);

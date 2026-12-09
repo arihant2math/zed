@@ -9,6 +9,7 @@ mod highlight;
 mod highlight_usages;
 mod join_lines;
 mod mir_pretty_printer;
+mod navigation;
 mod paste;
 mod presentation;
 mod project;

@@ -76,6 +76,7 @@ pub fn perform_editor_action(db: &RoverDb, editor: &mut Editor, action_id: &str)
         "EditorJoinLines" => super::join_lines::join_lines(db, editor),
         "OptimizeImports" => optimize_imports(db, editor),
         "EditorCompleteStatement" => complete_statement(db, editor),
+        "GotoTypeDeclaration" => super::navigation::goto_type_declaration(db, editor),
         other => match refactoring_action(other) {
             Some(handler) => perform_refactoring_action(db, editor, handler),
             None => Err(HookError::Unsupported(format!(

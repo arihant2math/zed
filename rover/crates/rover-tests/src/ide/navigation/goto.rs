@@ -1,0 +1,7 @@
+mod rs_goto_type_declaration_test;
+
+use rover_test_harness::json_runner::CorpusRunner;
+
+pub fn register(runner: &mut CorpusRunner) {
+    rs_goto_type_declaration_test::register(runner);
+}
