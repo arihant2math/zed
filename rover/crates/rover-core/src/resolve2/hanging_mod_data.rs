@@ -2,15 +2,29 @@
 
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use rover_base::user_data::Key;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsModItem;
+use rover_syntax::generated::nodes::{RsFunction, RsModItem};
+use rover_syntax::ptr::NodeKey;
+use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
-use crate::psi::element::{AnyRsElement, AnyRsMod, PsiNode};
-use crate::psi::ext::AnyRsItemsOwner;
+use crate::macros::decl::{MACRO_DOLLAR_CRATE_IDENTIFIER, MACRO_DOLLAR_CRATE_IDENTIFIER_REGEX};
+use crate::macros::rs_expanded_element::RsExpandedElementPsiElementExt;
+use crate::psi::element::{AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode};
+use crate::psi::ext::{
+    AnyRsItemElement, AnyRsItemsOwner, CfgUtilsExt, PsiElementExt, RsItemsOwnerExt,
+    RsModRsItemsOwnerExt, RsModificationTrackerOwner, RsNamedElement,
+};
+use crate::psi::ext::{AnyRsPossibleMacroCall, RsPossibleMacroCallExt};
 use crate::resolve2::crate_def_map::{ModData, ModPath};
-use crate::resolve2::facade_resolve::{DataPsiHelper, RsModInfo};
+use crate::resolve2::def_collector::DefCollector;
+use crate::resolve2::facade_build_def_map::CollectorContext;
+use crate::resolve2::facade_resolve::{
+    DataPsiHelper, FacadeResolveRsMacroCallExt, RsModInfo, get_mod_info,
+};
+use crate::resolve2::mod_collector::{ModCollectorContext, collect_scope};
 use crate::resolve2::util::DollarCrateHelper;
 
 /// Consider code:
@@ -32,11 +46,33 @@ use crate::resolve2::util::DollarCrateHelper;
 ///
 /// `scope` is an `RsBlock` or an `RsCodeFragment`.
 pub fn get_hanging_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<RsModInfo> {
-    todo!()
+    debug_assert!(
+        matches!(scope, AnyRsItemsOwner::Block(_))
+            || scope
+                .containing_file(db)
+                .is_some_and(|file| file.as_code_fragment().is_some()),
+        "a hanging scope is a block or a code fragment"
+    );
+    if !should_create_hanging_mod_info(db, scope) {
+        return None;
+    }
+
+    let context_info = get_context_mod_info(db, &scope_to_element(scope)?)?;
+    Some(get_hanging_mod_info_with_context_info(
+        db,
+        scope,
+        &context_info,
+    ))
 }
 
 pub fn get_tmp_mod_info(db: &RoverDb, scope: &PsiNode<RsModItem>) -> Option<RsModInfo> {
-    todo!()
+    let context = AnyRsMod::from_psi_node(scope.context(db)?)?;
+    let context_info = get_mod_info(db, &context.into())?;
+    Some(get_hanging_mod_info_with_context_info(
+        db,
+        &AnyRsItemsOwner::ModItem(scope.clone()),
+        &context_info,
+    ))
 }
 
 pub fn get_hanging_mod_info_with_context_info(
@@ -44,15 +80,68 @@ pub fn get_hanging_mod_info_with_context_info(
     scope: &AnyRsItemsOwner,
     context_info: &RsModInfo,
 ) -> RsModInfo {
-    todo!()
+    let def_map = &context_info.def_map;
+    let context_data = &context_info.mod_data;
+    let modification_stamp = match scope.stub_ancestor_strict::<PsiNode<RsFunction>>(db) {
+        Some(function) => function.modification_tracker(db).get() as i64,
+        None => file_modification_stamp(db, scope),
+    };
+    let dependencies = vec![
+        def_map.timestamp,
+        context_data.timestamp,
+        modification_stamp,
+    ];
+
+    let hanging_mod_data = get_cached_hanging_mod_data(db, scope, dependencies, || {
+        create_hanging_mod_data(db, scope, context_info)
+    });
+    let data_psi_helper = Arc::new(LocalScopeDataPsiHelper {
+        scope: scope.clone(),
+        mod_data: hanging_mod_data.clone(),
+        delegate: context_info.data_psi_helper.clone(),
+    });
+    RsModInfo::new(
+        def_map.clone(),
+        hanging_mod_data,
+        context_info.crate_.clone(),
+        Some(data_psi_helper),
+    )
 }
 
 pub fn get_local_mod_info(db: &RoverDb, scope: &AnyRsMod) -> Option<RsModInfo> {
-    todo!()
+    let context = scope.context(db)?;
+    // local nested mods are not supported
+    let AnyRsItemsOwner::Block(block) = AnyRsItemsOwner::from_psi_node(context)? else {
+        return None;
+    };
+    let context_info = get_hanging_mod_info(db, &AnyRsItemsOwner::Block(block))?;
+
+    let name = scope.name(db)?;
+    let mod_data = context_info
+        .mod_data
+        .child_modules
+        .read()
+        .get(&name)?
+        .clone();
+    let data_psi_helper = Arc::new(LocalScopeDataPsiHelper {
+        scope: scope.clone().into(),
+        mod_data: mod_data.clone(),
+        delegate: context_info.data_psi_helper.clone(),
+    });
+    Some(RsModInfo::new(
+        context_info.def_map.clone(),
+        mod_data,
+        context_info.crate_.clone(),
+        Some(data_psi_helper),
+    ))
 }
 
 pub fn get_nearest_ancestor_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<RsModInfo> {
-    todo!()
+    if !matches!(scope, AnyRsItemsOwner::Block(_)) {
+        return get_mod_info(db, scope);
+    }
+
+    get_hanging_mod_info(db, scope).or_else(|| get_context_mod_info(db, &scope_to_element(scope)?))
 }
 
 fn create_hanging_mod_data(
@@ -60,22 +149,143 @@ fn create_hanging_mod_data(
     scope: &AnyRsItemsOwner,
     context_info: &RsModInfo,
 ) -> Arc<ModData> {
-    todo!()
+    let def_map = &context_info.def_map;
+    let context_data = &context_info.mod_data;
+    let crate_ = &context_info.crate_;
+
+    let path_segment = match scope {
+        AnyRsItemsOwner::ModItem(mod_item) => {
+            let name = mod_item.name(db);
+            format!("local#{}", name.as_deref().unwrap_or("null"))
+        }
+        _ => "#block".to_owned(),
+    };
+    let hanging_mod_data = ModData::new(
+        context_data.parent().as_ref(),
+        context_data.crate_,
+        context_data.path.append(path_segment.as_str().into()),
+        // Affects `resolve_macro_call_to_legacy_macro_def_info`
+        context_data.macro_index.append(i32::MAX),
+        context_data.is_deeply_enabled_by_cfg_outer,
+        scope.is_enabled_by_cfg_with_crate(db, crate_),
+        None,
+        String::new(),
+        None,
+        false,
+        false,
+        false,
+        false,
+        Some(context_data.clone()),
+        matches!(scope, AnyRsItemsOwner::Block(_)),
+        format!("{path_segment} in {}", context_data.crate_description),
+    );
+
+    let mut collector_context =
+        CollectorContext::new(crate_.clone(), Some(hanging_mod_data.clone()));
+    {
+        let mut mod_collector_context = ModCollectorContext::new(def_map, &mut collector_context);
+        let dollar_crate_helper = create_dollar_crate_helper(db, scope);
+        collect_scope(
+            db,
+            scope,
+            &hanging_mod_data,
+            &mut mod_collector_context,
+            hanging_mod_data.macro_index.clone(),
+            dollar_crate_helper.as_ref(),
+            None,
+            false,
+        );
+    }
+
+    DefCollector::new(db, def_map, collector_context, None).collect();
+    hanging_mod_data
 }
 
-/// The hanging [`ModData`] of a scope, together with the stamps it was computed for.
-static HANGING_MOD_DATA_KEY: Key<(Arc<ModData>, Vec<i64>)> = Key::new("HANGING_MOD_DATA_KEY");
+type HangingModDataCache = Mutex<FxHashMap<NodeKey, (Arc<ModData>, Vec<i64>)>>;
+
+/// The hanging [`ModData`] of the scopes of a tree, together with the stamps they were computed
+/// for.
+static HANGING_MOD_DATA_KEY: Key<HangingModDataCache> = Key::new("HANGING_MOD_DATA_KEY");
+
+fn get_cached_hanging_mod_data(
+    db: &RoverDb,
+    scope: &AnyRsItemsOwner,
+    dependencies: Vec<i64>,
+    compute: impl FnOnce() -> Arc<ModData>,
+) -> Arc<ModData> {
+    let syntax = scope.syntax(db);
+    let cache = syntax
+        .tree_root()
+        .user_data()
+        .get_or_insert_with(&HANGING_MOD_DATA_KEY, Default::default);
+    let key = scope.node_key();
+    if let Some((mod_data, cached_dependencies)) = cache.lock().get(&key)
+        && *cached_dependencies == dependencies
+    {
+        return mod_data.clone();
+    }
+    // The computation resolves paths, which may need the cache.
+    let mod_data = compute();
+    cache.lock().insert(key, (mod_data.clone(), dependencies));
+    mod_data
+}
+
+fn file_modification_stamp(db: &RoverDb, scope: &AnyRsItemsOwner) -> i64 {
+    scope
+        .containing_file(db)
+        .and_then(|file| file.as_file()?.file_id())
+        .map_or(0, |file_id| {
+            db.revisions().file_content_rev(file_id).0 as i64
+        })
+}
+
+fn scope_to_element(scope: &AnyRsItemsOwner) -> Option<AnyRsElement> {
+    AnyRsElement::from_psi_node(scope.psi())
+}
 
 fn get_context_mod_info(db: &RoverDb, element: &AnyRsElement) -> Option<RsModInfo> {
-    todo!()
+    let context = element.context_strict::<AnyRsItemsOwner>(db)?;
+    match &context {
+        AnyRsItemsOwner::File(_) | AnyRsItemsOwner::ModItem(_) => get_mod_info(db, &context),
+        AnyRsItemsOwner::Block(_) if should_create_hanging_mod_info(db, &context) => {
+            get_hanging_mod_info(db, &context)
+        }
+        AnyRsItemsOwner::Block(_) => get_context_mod_info(db, &scope_to_element(&context)?),
+    }
 }
 
 fn should_create_hanging_mod_info(db: &RoverDb, scope: &AnyRsItemsOwner) -> bool {
-    todo!()
+    scope.items_and_macros(db).iter().any(|element| {
+        matches!(element, AnyRsElement::Macro(_) | AnyRsElement::MacroCall(_))
+            || AnyRsItemElement::can_cast(element.raw_kind())
+    })
 }
 
 fn create_dollar_crate_helper(db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<DollarCrateHelper> {
-    todo!()
+    let AnyRsPossibleMacroCall::MacroCall(call) =
+        scope.find_macro_call_expanded_from_non_recursive(db)?
+    else {
+        return None;
+    };
+    let expansion = call.expansion(db)?;
+    let expansion_text = expansion.file.text(db);
+    if !expansion_text.contains(MACRO_DOLLAR_CRATE_IDENTIFIER) {
+        return None;
+    }
+
+    let def_crate = call.resolve_to_macro_and_get_containing_crate(db)?.id()?;
+    let ranges_in_expansion = MACRO_DOLLAR_CRATE_IDENTIFIER_REGEX
+        .find_iter(&expansion_text)
+        .map(|it| (it.start() as i32, def_crate))
+        .collect();
+    // TODO: Proper implementation with support of `def_has_local_inner_macros`, macro expanded
+    // to macro, etc
+    Some(DollarCrateHelper::new(
+        expansion.ranges(db).as_ref().clone(),
+        ranges_in_expansion,
+        false,
+        def_crate,
+    ))
 }
 
 struct LocalScopeDataPsiHelper {
@@ -86,11 +296,24 @@ struct LocalScopeDataPsiHelper {
 
 impl DataPsiHelper for LocalScopeDataPsiHelper {
     fn psi_to_data(&self, db: &RoverDb, scope: &AnyRsItemsOwner) -> Option<Arc<ModData>> {
-        todo!()
+        if scope.node_key() == self.scope.node_key() {
+            return Some(self.mod_data.clone());
+        }
+        self.delegate.as_ref()?.psi_to_data(db, scope)
     }
 
     fn data_to_psi(&self, db: &RoverDb, data: &ModData) -> Option<AnyRsItemsOwner> {
-        todo!()
+        if std::ptr::eq(data, Arc::as_ptr(&self.mod_data)) {
+            return Some(self.scope.clone());
+        }
+        if let Some(relative_path) = data.path.get_relative_path_to(&self.mod_data.path) {
+            return relative_path
+                .iter()
+                .try_fold(self.scope.clone(), |scope, segment| {
+                    scope.get_child_module(db, segment).map(Into::into)
+                });
+        }
+        self.delegate.as_ref()?.data_to_psi(db, data)
     }
 
     fn find_mod_data(&self, path: &ModPath) -> Option<Arc<ModData>> {
