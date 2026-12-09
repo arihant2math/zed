@@ -4,8 +4,9 @@ use std::hash::{Hash, Hasher};
 
 use rover_base::bundle::RsBundle;
 use rover_base::icons::IconKind;
+use rover_core::presentation::PresentationInfoExt;
 use rover_core::psi::ext::{
-    AnyRsAbstractable, RsAbstractable, RsTraitItemExt, TraitImplementationInfo,
+    AnyRsAbstractable, RsAbstractable, RsNamedElement, RsTraitItemExt, TraitImplementationInfo,
 };
 use rover_db::RoverDb;
 
@@ -20,7 +21,20 @@ pub struct RsTraitMemberChooserMember {
 
 impl RsTraitMemberChooserMember {
     pub fn new(db: &RoverDb, member: AnyRsAbstractable) -> RsTraitMemberChooserMember {
-        todo!()
+        let text = match &member {
+            AnyRsAbstractable::Function(_) | AnyRsAbstractable::TypeAlias(_) => member
+                .presentation_info(db)
+                .map(|info| info.project_structure_item_text())
+                .unwrap_or_default(),
+            AnyRsAbstractable::Constant(constant) => {
+                let name = member.name(db).unwrap_or_default();
+                match constant.type_reference(db) {
+                    Some(type_reference) => format!("{name}: {}", type_reference.text(db)),
+                    None => format!("{name}: null"),
+                }
+            }
+        };
+        RsTraitMemberChooserMember { member, text }
     }
 
     pub fn icon_kind(&self, db: &RoverDb) -> IconKind {
@@ -28,7 +42,7 @@ impl RsTraitMemberChooserMember {
     }
 
     pub fn text(&self, db: &RoverDb) -> String {
-        todo!()
+        self.member.name(db).map(|name| name.to_string()).unwrap_or_default()
     }
 
     pub fn formatted_text(&self) -> &str {
