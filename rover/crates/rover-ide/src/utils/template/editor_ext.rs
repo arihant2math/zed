@@ -1,0 +1,64 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/ide/utils/template/EditorExt.kt
+
+use rover_core::psi::element::PsiElement;
+use rover_db::RoverDb;
+
+use super::rs_template_builder::RsTemplateBuilder;
+use crate::framework::editor::Editor;
+
+pub trait EditorExtExt {
+    /// Runs an inline template over `elements_to_replace` inside `owner`. `on_finish` is called
+    /// when the user finishes the template.
+    fn build_and_run_template(
+        &mut self,
+        db: &RoverDb,
+        owner: &impl PsiElement,
+        elements_to_replace: impl IntoIterator<Item = impl PsiElement>,
+        on_finish: Option<Box<dyn FnOnce() + Send>>,
+    );
+
+    /// `None` if `context` doesn't belong to a file.
+    fn new_template_builder(
+        &mut self,
+        db: &RoverDb,
+        context: &impl PsiElement,
+    ) -> Option<RsTemplateBuilder<'_>>;
+
+    fn can_run_template_for(&self, db: &RoverDb, element: &impl PsiElement) -> bool;
+}
+
+impl EditorExtExt for Editor {
+    fn build_and_run_template(
+        &mut self,
+        db: &RoverDb,
+        owner: &impl PsiElement,
+        elements_to_replace: impl IntoIterator<Item = impl PsiElement>,
+        on_finish: Option<Box<dyn FnOnce() + Send>>,
+    ) {
+        todo!()
+    }
+
+    fn new_template_builder(
+        &mut self,
+        db: &RoverDb,
+        context: &impl PsiElement,
+    ) -> Option<RsTemplateBuilder<'_>> {
+        todo!()
+    }
+
+    fn can_run_template_for(&self, db: &RoverDb, element: &impl PsiElement) -> bool {
+        let Some(file_id) = element
+            .containing_file(db)
+            .and_then(|file| file.as_file()?.file_id())
+        else {
+            return false;
+        };
+        match self.macro_expansion_context() {
+            Some(context) => {
+                file_id == self.file_id()
+                    || Some(file_id) == context.original_file.as_file().and_then(|file| file.file_id())
+            }
+            None => file_id == self.file_id(),
+        }
+    }
+}
