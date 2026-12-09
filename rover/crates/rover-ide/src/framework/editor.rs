@@ -421,6 +421,10 @@ impl Editor {
             for marker in self.markers.iter_mut().flatten() {
                 marker.apply_change(offset, old_len, new_len);
             }
+            let caret = &mut self.markers[self.caret.0 as usize];
+            if caret.as_ref().is_none_or(|marker| marker.range.is_none()) {
+                *caret = Some(RangeMarker::new(TextRange::empty(offset)));
+            }
         }
         Ok(())
     }
