@@ -22,6 +22,7 @@ use rover_ide::runconfig::buildtool::{
 };
 use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_ide::runconfig::test::ServiceMessageBuilder;
+use rover_ide::typing::paste::Transferable;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::SyntaxNode;
 use smol_str::SmolStr;
@@ -641,6 +642,17 @@ pub trait TestEngineHooks: Send + Sync {
         _action_id: &str,
     ) -> HookResult<()> {
         Err(HookError::Unwired("perform_editor_action"))
+    }
+
+    /// Performs `EditorPaste` with `contents` in the clipboard, running the copy-paste
+    /// post-processors on the pasted text.
+    fn paste(
+        &self,
+        _db: &RoverDb,
+        _editor: &mut Editor,
+        _contents: &Transferable,
+    ) -> HookResult<()> {
+        Err(HookError::Unwired("paste"))
     }
 
     /// The surround templates applicable to the selection, by description.

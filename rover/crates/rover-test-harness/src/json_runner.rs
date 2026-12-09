@@ -21,11 +21,11 @@ use crate::golden::GoldenDir;
 use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
-    RsCompletionTestBase, RsControlFlowGraphTestBase, RsDocumentationTestBase,
-    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase,
-    RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
-    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
-    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsCompletionTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
+    RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
+    RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
     TestProcMacroAttribute,
 };
@@ -791,6 +791,39 @@ fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsConvertJsonToStructCopyPasteTest.doCopyPasteTest(before, after, toPaste, hasSerde)` and
+/// `doCopyPasteTestWithLiveTemplate(before, after, toPaste, toType, hasSerde)`.
+fn copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsConvertJsonToStructCopyPasteTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    let with_live_template = call.callee == "doCopyPasteTestWithLiveTemplate";
+    let positional = call.positional();
+    let has_serde_index = if with_live_template { 4 } else { 3 };
+    let has_serde = match call
+        .named("hasSerde")
+        .or_else(|| positional.get(has_serde_index).copied())
+    {
+        Some(arg) => arg.as_bool().ok_or_else(|| {
+            Unsupported::new(format!("`{}` has a non-literal `hasSerde`", call.callee))
+        })?,
+        None => false,
+    };
+    let (before, after, to_paste) = (call.string(0)?, call.string(1)?, call.string(2)?);
+    if with_live_template {
+        let to_type = call.named("toType").and_then(Arg::as_str);
+        let to_type = match to_type {
+            Some(to_type) => to_type,
+            None => call.string(3)?,
+        };
+        base.do_copy_paste_test_with_live_template(before, after, to_paste, to_type, has_serde);
+    } else {
+        base.do_copy_paste_test(before, after, to_paste, has_serde);
+    }
+    Ok(())
+}
+
 /// `AutoImportFixTestBase.checkAutoImportFixByText`.
 fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
@@ -1516,6 +1549,13 @@ impl CorpusRunner {
             typification_driver,
         );
         runner.register("RsTypeResolvingTest", "testType", type_resolving_driver);
+        for callee in ["doCopyPasteTest", "doCopyPasteTestWithLiveTemplate"] {
+            runner.register(
+                "RsConvertJsonToStructCopyPasteTest",
+                callee,
+                copy_paste_driver,
+            );
+        }
         runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
         runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
         runner.register(

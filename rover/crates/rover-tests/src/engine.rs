@@ -8,6 +8,7 @@ mod editing;
 mod highlight;
 mod join_lines;
 mod mir_pretty_printer;
+mod paste;
 mod presentation;
 mod project;
 pub(crate) mod resolve;
@@ -28,6 +29,7 @@ use rover_ide::framework::{
 };
 use rover_ide::runconfig::buildtool::{BuildProgress, CargoBuildResult};
 use rover_ide::runconfig::command::CargoCommandConfiguration;
+use rover_ide::typing::paste::Transferable;
 use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
@@ -265,6 +267,10 @@ impl TestEngineHooks for RoverEngine {
         action_id: &str,
     ) -> HookResult<()> {
         editing::perform_editor_action(db, editor, action_id)
+    }
+
+    fn paste(&self, db: &RoverDb, editor: &mut Editor, contents: &Transferable) -> HookResult<()> {
+        paste::paste(db, editor, contents)
     }
 
     fn surrounders(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {

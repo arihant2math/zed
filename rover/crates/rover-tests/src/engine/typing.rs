@@ -144,7 +144,7 @@ fn insert_string_at_caret(editor: &mut Editor, text: &str) -> HookResult<()> {
 }
 
 /// `CodeInsightTestFixture.type`: types every char of `text` at the caret, Enter for a line
-/// break and Backspace for `\u{8}`.
+/// break, Backspace for `\u{8}` and the next template variable for a tab in a live template.
 pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
     if RsFile::from_file_id(db, editor.file_id()).is_none() {
         return Err(HookError::Unsupported(
@@ -154,6 +154,10 @@ pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()
     for c in text.chars() {
         commit(db, editor)?;
         match c {
+            '\t' if editor.template_state().is_some() => {
+                editor.template_next_tab();
+                continue;
+            }
             '\n' => enter(db, editor)?,
             '\u{8}' => backspace(db, editor)?,
             '\t' => {
@@ -163,8 +167,18 @@ pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()
             }
             _ => type_char(db, editor, c)?,
         }
+        update_template_mirrors(editor)?;
     }
     commit(db, editor)
+}
+
+/// `TemplateState` follows the document: an empty typing at the caret makes the editor copy
+/// the edited template variable into its mirrors.
+fn update_template_mirrors(editor: &mut Editor) -> HookResult<()> {
+    if editor.template_state().is_none() || editor.selection_range().is_some() {
+        return Ok(());
+    }
+    editor.type_text("").map_err(edit_failed)
 }
 
 /// `TypedHandler.execute` for one char with the Rust typed handler delegates

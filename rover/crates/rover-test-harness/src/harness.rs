@@ -12,6 +12,7 @@ use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
 use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
+use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
@@ -2595,6 +2596,81 @@ impl CargoTomlTestBase {
             if let Err(message) = check_resolved_file(fixture, &element.file, expected_file) {
                 panic!("{message}");
             }
+        });
+    }
+}
+
+test_base!(
+    /// `RsConvertJsonToStructCopyPasteTest`: pastes JSON and checks the converted structs.
+    RsConvertJsonToStructCopyPasteTestBase {}
+);
+
+impl Default for RsConvertJsonToStructCopyPasteTestBase {
+    fn default() -> Self {
+        RsConvertJsonToStructCopyPasteTestBase::new()
+    }
+}
+
+impl RsConvertJsonToStructCopyPasteTestBase {
+    pub fn new() -> RsConvertJsonToStructCopyPasteTestBase {
+        RsConvertJsonToStructCopyPasteTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doCopyPasteTest(before, after, toPaste, hasSerde)`.
+    #[track_caller]
+    pub fn do_copy_paste_test(&self, before: &str, after: &str, to_paste: &str, has_serde: bool) {
+        self.do_test(before, after, to_paste, has_serde, |_| {});
+    }
+
+    /// `doCopyPasteTestWithLiveTemplate(before, after, toPaste, toType, hasSerde)`: types
+    /// `to_type` into the template started by the paste, which must finish it.
+    #[track_caller]
+    pub fn do_copy_paste_test_with_live_template(
+        &self,
+        before: &str,
+        after: &str,
+        to_paste: &str,
+        to_type: &str,
+        has_serde: bool,
+    ) {
+        self.do_test(before, after, to_paste, has_serde, |fixture| {
+            assert!(
+                fixture.editor().template_state().is_some(),
+                "no template is running after the paste"
+            );
+            let hooks = fixture.hooks().clone();
+            fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, to_type)));
+            assert!(
+                fixture.editor().template_state().is_none(),
+                "the template is still running after typing {to_type:?}"
+            );
+        });
+    }
+
+    #[track_caller]
+    fn do_test(
+        &self,
+        before: &str,
+        after: &str,
+        to_paste: &str,
+        has_serde: bool,
+        action: impl Fn(&mut TestFixture),
+    ) {
+        let before = file_tree_from_text(before);
+        let after = file_tree_from_text(after);
+        self.base.run(|fixture| {
+            let project = fixture.create_file_tree(&before);
+            let contents = Transferable::new(Some(to_paste.to_owned()));
+            fixture.configure_from_temp_project_file(project.file_with_caret());
+            convert_json_with_serde_present(has_serde, || {
+                let hooks = fixture.hooks().clone();
+                fixture.with_editor(|db, editor| expect_hook(hooks.paste(db, editor, &contents)));
+                action(fixture);
+            });
+            fixture.commit_editor();
+            after.assert_equals(fixture.db(), fixture.project_dir());
         });
     }
 }
