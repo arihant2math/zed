@@ -3,10 +3,13 @@
 //! Primitive ("atomic") types. Unlike the reference, tuples and arrays are not primitive.
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsPath;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsPath, RsPathType};
 use rover_syntax::red::SyntaxToken;
 
-use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::element::{AnyRsElement, AnyRsMod, PsiElement, PsiNode};
+use crate::psi::ext::{RsPathExt, RsReferenceElement, RsReferenceElementBase};
+use crate::resolve::ref_::RsPathReference;
 use crate::resolve::rs_path_resolve_result::RsPathResolveResult;
 use crate::types::ty::ty::{Ty, TyFloat, TyInteger, TyKind};
 
@@ -16,7 +19,7 @@ pub enum TyPrimitive {
     Bool,
     Char,
     Unit,
-    /// The `!` type, e.g. of `unimplemented!()`.
+    /// The `!` type, e.g. of a diverging call.
     Never,
     Str,
     Integer(TyInteger),
@@ -65,7 +68,36 @@ impl TyPrimitive {
         check_resolve: bool,
         given_resolve_result: Option<&[RsPathResolveResult<AnyRsElement>]>,
     ) -> Option<TyPrimitive> {
-        todo!()
+        let name = RsReferenceElementBase::reference_name(path, db)?;
+        let result = TyPrimitive::from_name(&name)?;
+
+        if RsPathExt::has_colon_colon(path, db) || path.type_qual(db).is_some() {
+            return None;
+        }
+        let parent = path.parent(db)?;
+        let is_type = RsPathType::can_cast(parent.raw_kind());
+        if !is_type && !RsPath::can_cast(parent.raw_kind()) {
+            return None;
+        }
+
+        if check_resolve {
+            let resolved_to = match given_resolve_result {
+                Some(it) => it.to_vec(),
+                None => path.reference(db)?.raw_multi_resolve(db),
+            };
+            if is_type
+                && resolved_to
+                    .iter()
+                    .any(|it| !AnyRsMod::can_cast(it.element.raw_kind()))
+            {
+                return None;
+            }
+            if !is_type && !resolved_to.is_empty() {
+                return None;
+            }
+        }
+
+        Some(result)
     }
 
     fn from_name(name: &str) -> Option<TyPrimitive> {
