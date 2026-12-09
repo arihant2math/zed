@@ -208,7 +208,7 @@ impl RsProcMacroPsiUtil {
 
 /// `RsPsiPattern.derivedTraitMetaItem`, following stub parents like IntelliJ's PSI patterns do,
 /// so that the syntax tree of a stub-based meta item is not loaded.
-fn is_derived_trait_meta_item(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
+pub(crate) fn is_derived_trait_meta_item(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
     let Some(derive) = meta_item
         .parent(db)
         .and_then(|parent| parent.parent(db))

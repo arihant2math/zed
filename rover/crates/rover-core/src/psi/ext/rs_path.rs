@@ -9,18 +9,18 @@ use rover_syntax::generated::nodes::{
     RsTraitRef, RsTypeArgumentList, RsTypeReference, RsUseSpeck,
 };
 use rover_syntax::literal::unescape_identifier;
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::SyntaxToken;
 use rover_syntax::token_set::TokenSet;
 use smol_str::SmolStr;
 
 use crate::doc::psi::RsDocPathLinkParent;
-use crate::lang_core::rs_psi_pattern::RsPsiPattern;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
     PsiElementExt, PsiElementPsiNodeExt, RsPathReferenceElement, RsReferenceElement,
     RsReferenceElementBase, RsUseSpeckExt,
 };
 use crate::psi::rs_code_fragment::RsCodeFragment;
+use crate::psi::rs_proc_macro_psi_util::{RsProcMacroPsiUtil, is_derived_trait_meta_item};
 use crate::resolve::ref_::{
     RsAttributeProcMacroReferenceImpl, RsDeriveTraitReferenceImpl, RsMacroPathReferenceImpl,
     RsPathReference, RsPathReferenceImpl, RsReference,
@@ -69,10 +69,10 @@ impl RsReferenceElement for PsiNode<RsPath> {
         match parent.kind() {
             SyntaxKind::MACRO_CALL => Some(Box::new(RsMacroPathReferenceImpl::new(self.clone()))),
             SyntaxKind::META_ITEM => {
-                let element = SyntaxElement::from(parent.syntax(db));
-                if RsPsiPattern::derived_trait_meta_item().accepts(&element) {
+                let meta = parent.cast::<RsMetaItem>()?;
+                if is_derived_trait_meta_item(db, &meta) {
                     Some(Box::new(RsDeriveTraitReferenceImpl::new(self.clone())))
-                } else if RsPsiPattern::non_std_outer_attribute_meta_item().accepts(&element) {
+                } else if RsProcMacroPsiUtil::can_be_proc_macro_call(db, &meta) {
                     Some(Box::new(RsAttributeProcMacroReferenceImpl::new(
                         self.clone(),
                     )))
@@ -84,8 +84,9 @@ impl RsReferenceElement for PsiNode<RsPath> {
                 let root_path_parent = parent.cast::<RsPath>()?.root_path(db).parent(db);
                 let accepted = match root_path_parent {
                     Some(root_path_parent) if root_path_parent.kind() == SyntaxKind::META_ITEM => {
-                        let element = SyntaxElement::from(root_path_parent.syntax(db));
-                        RsPsiPattern::non_std_outer_attribute_meta_item().accepts(&element)
+                        root_path_parent.cast::<RsMetaItem>().is_some_and(|meta| {
+                            RsProcMacroPsiUtil::can_be_proc_macro_call(db, &meta)
+                        })
                     }
                     _ => true,
                 };

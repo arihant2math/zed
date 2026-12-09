@@ -2519,7 +2519,7 @@ fn polybound_0(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// (ForLifetimes | '?' | TildeConst)? Bound
+// (ForLifetimes TildeConst? | '?' | TildeConst)? Bound
 pub fn polybound_inner(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PolyboundInner") {
         return false;
@@ -2531,7 +2531,7 @@ pub fn polybound_inner(builder: &mut PsiBuilder, level: i32) -> bool {
     result
 }
 
-// (ForLifetimes | '?' | TildeConst)?
+// (ForLifetimes TildeConst? | '?' | TildeConst)?
 fn polybound_inner_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PolyboundInner_0") {
         return false;
@@ -2540,14 +2540,28 @@ fn polybound_inner_0(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// ForLifetimes | '?' | TildeConst
+// ForLifetimes TildeConst? | '?' | TildeConst
 fn polybound_inner_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "PolyboundInner_0_0") {
         return false;
     }
-    let mut result = for_lifetimes(builder, level + 1);
+    let mut result = polybound_inner_0_0_0(builder, level + 1);
     result = result || builder.consume_token(Q.raw());
     result = result || tilde_const(builder, level + 1);
+    result
+}
+
+// ForLifetimes TildeConst?
+fn polybound_inner_0_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "PolyboundInner_0_0_0") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let result = for_lifetimes(builder, level + 1);
+    if result && builder.next_token_is_any_fast(&[CONST.raw(), LBRACK.raw(), T.raw()]) {
+        tilde_const(builder, level + 1);
+    }
+    builder.exit_section_simple(marker, None, result);
     result
 }
 
@@ -2654,16 +2668,18 @@ pub fn for_lifetimes(builder: &mut PsiBuilder, level: i32) -> bool {
     result || pinned
 }
 
-// '~' const
+// '~' const | '[' const ']' | const
 pub fn tilde_const(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "TildeConst") {
         return false;
     }
-    if !builder.next_token_is(T.raw()) {
+    if !builder.next_token_is_fast(CONST.raw()) && !builder.next_token_is_any(None, &[LBRACK.raw(), T.raw()]) {
         return false;
     }
     let marker = builder.enter_section(level, Modifiers::empty(), Some(TILDE_CONST.raw()), None);
-    let result = builder.consume_tokens(1, &[T.raw(), CONST.raw()]);
+    let mut result = builder.consume_tokens(1, &[T.raw(), CONST.raw()]);
+    result = result || builder.consume_tokens(1, &[LBRACK.raw(), CONST.raw(), RBRACK.raw()]);
+    result = result || builder.consume_token(CONST.raw());
     let pinned = result; // pin = 1
     builder.exit_section(level, Some(marker), None, result, pinned, None);
     result || pinned
@@ -4820,7 +4836,7 @@ fn tuple_field_decl_2(builder: &mut PsiBuilder, level: i32) -> bool {
     true
 }
 
-// const? unsafe? auto? trait identifier TypeParameterList? TypeParamBounds? WhereClause? Members
+// (impl VisRestriction)? const? unsafe? auto? trait identifier TypeParameterList? TypeParamBounds? WhereClause? Members
 pub fn trait_item(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "TraitItem") {
         return false;
@@ -4829,19 +4845,41 @@ pub fn trait_item(builder: &mut PsiBuilder, level: i32) -> bool {
     let mut result = trait_item_0(builder, level + 1);
     result = result && trait_item_1(builder, level + 1);
     result = result && trait_item_2(builder, level + 1);
+    result = result && trait_item_3(builder, level + 1);
     result = result && builder.consume_tokens(1, &[TRAIT.raw(), IDENTIFIER.raw()]);
     let pinned = result; // pin = "trait"
-    result = result && { let parsed = trait_item_5(builder, level + 1); builder.report_error(parsed) };
-    result = pinned && { let parsed = trait_item_6(builder, level + 1); builder.report_error(parsed) } && result;
+    result = result && { let parsed = trait_item_6(builder, level + 1); builder.report_error(parsed) };
     result = pinned && { let parsed = trait_item_7(builder, level + 1); builder.report_error(parsed) } && result;
+    result = pinned && { let parsed = trait_item_8(builder, level + 1); builder.report_error(parsed) } && result;
     result = pinned && members(builder, level + 1) && result;
     builder.exit_section(level, Some(marker), None, result, pinned, None);
     result || pinned
 }
 
-// const?
+// (impl VisRestriction)?
 fn trait_item_0(builder: &mut PsiBuilder, level: i32) -> bool {
     if !builder.recursion_guard(level, "TraitItem_0") {
+        return false;
+    }
+    trait_item_0_0(builder, level + 1);
+    true
+}
+
+// impl VisRestriction
+fn trait_item_0_0(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_0_0") {
+        return false;
+    }
+    let marker = builder.enter_section_simple();
+    let mut result = builder.consume_token(IMPL.raw());
+    result = result && vis_restriction(builder, level + 1);
+    builder.exit_section_simple(marker, None, result);
+    result
+}
+
+// const?
+fn trait_item_1(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_1") {
         return false;
     }
     builder.consume_token(CONST.raw());
@@ -4849,8 +4887,8 @@ fn trait_item_0(builder: &mut PsiBuilder, level: i32) -> bool {
 }
 
 // unsafe?
-fn trait_item_1(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "TraitItem_1") {
+fn trait_item_2(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_2") {
         return false;
     }
     builder.consume_token(UNSAFE.raw());
@@ -4858,8 +4896,8 @@ fn trait_item_1(builder: &mut PsiBuilder, level: i32) -> bool {
 }
 
 // auto?
-fn trait_item_2(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "TraitItem_2") {
+fn trait_item_3(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_3") {
         return false;
     }
     auto(builder, level + 1);
@@ -4867,8 +4905,8 @@ fn trait_item_2(builder: &mut PsiBuilder, level: i32) -> bool {
 }
 
 // TypeParameterList?
-fn trait_item_5(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "TraitItem_5") {
+fn trait_item_6(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_6") {
         return false;
     }
     type_parameter_list(builder, level + 1);
@@ -4876,8 +4914,8 @@ fn trait_item_5(builder: &mut PsiBuilder, level: i32) -> bool {
 }
 
 // TypeParamBounds?
-fn trait_item_6(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "TraitItem_6") {
+fn trait_item_7(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_7") {
         return false;
     }
     type_param_bounds(builder, level + 1);
@@ -4885,8 +4923,8 @@ fn trait_item_6(builder: &mut PsiBuilder, level: i32) -> bool {
 }
 
 // WhereClause?
-fn trait_item_7(builder: &mut PsiBuilder, level: i32) -> bool {
-    if !builder.recursion_guard(level, "TraitItem_7") {
+fn trait_item_8(builder: &mut PsiBuilder, level: i32) -> bool {
+    if !builder.recursion_guard(level, "TraitItem_8") {
         return false;
     }
     where_clause(builder, level + 1);
