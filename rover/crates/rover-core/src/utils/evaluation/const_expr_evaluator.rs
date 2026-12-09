@@ -3,12 +3,19 @@
 use std::ops::RangeInclusive;
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsExpr;
+use rover_syntax::generated::nodes::{RsExpr, RsPathType};
 
-use crate::psi::element::{PsiNode, RsElement};
-use crate::types::consts::const_::{Const, ConstExpr};
-use crate::types::ty::{Ty, TyInteger, TypeFoldable, TypeFolder};
-use crate::utils::evaluation::PathExprResolver;
+use crate::psi::element::{AnyRsElement, PsiElement, PsiNode, RsElement};
+use crate::psi::ext::{RsConstantExt, RsReferenceElement};
+use crate::resolve::ref_::RsReference;
+use crate::types::consts::const_::{
+    ArithmeticOp, BinaryOperator, BoolOp, Const, ConstExpr, ConstExprValue, ConstKind,
+    CtConstParameter, LogicOp, UnaryOperator,
+};
+use crate::types::extensions::ExtensionsRsTypeReferenceExt;
+use crate::types::infer::FoldExt;
+use crate::types::ty::{Ty, TyInteger, TyKind, TypeFoldable, TypeFolder};
+use crate::utils::evaluation::{ConstExprBuilderExt, PathExprResolver};
 
 pub trait ConstExprEvaluatorRsExprExt {
     /// Builds a constant expression of type `expected_ty` from the expression and evaluates it.
@@ -28,7 +35,9 @@ impl ConstExprEvaluatorRsExprExt for PsiNode<RsExpr> {
         expected_ty: &Ty,
         resolver: Option<&PathExprResolver<'_>>,
     ) -> Const {
-        todo!()
+        self.to_const_expr(db, expected_ty, resolver)
+            .map(|expr| evaluate_expr(expr).to_const())
+            .unwrap_or_else(Const::unknown)
     }
 }
 
@@ -50,7 +59,31 @@ impl<E: RsElement> ConstExprEvaluatorRsElementExt for E {
         expected_ty: &Ty,
         resolver: Option<&PathExprResolver<'_>>,
     ) -> Const {
-        todo!()
+        let psi = self.psi();
+        if let Some(expr) = psi.cast::<RsExpr>() {
+            return expr.evaluate(db, expected_ty, resolver);
+        }
+        let Some(path_type) = psi.cast::<RsPathType>() else {
+            return Const::unknown();
+        };
+        let resolved = path_type
+            .path(db)
+            .and_then(|path| path.reference(db))
+            .and_then(|reference| reference.resolve(db));
+        match resolved {
+            Some(AnyRsElement::ConstParameter(parameter)) => {
+                Const::from(CtConstParameter::new(db, &parameter))
+            }
+            Some(AnyRsElement::Constant(constant)) if constant.is_const(db) => {
+                let ty = constant
+                    .type_reference(db)
+                    .map_or_else(Ty::unknown, |it| it.norm_type(db));
+                constant
+                    .expr(db)
+                    .map_or_else(Const::unknown, |expr| expr.evaluate(db, &ty, resolver))
+            }
+            _ => Const::unknown(),
+        }
     }
 }
 
@@ -90,25 +123,217 @@ struct TryEvaluateFolder;
 
 impl TypeFolder for TryEvaluateFolder {
     fn fold_ty(&mut self, ty: Ty) -> Ty {
-        todo!()
+        if ty.needs_eval() {
+            ty.super_fold_with(self)
+        } else {
+            ty
+        }
     }
 
     fn fold_const(&mut self, const_: Const) -> Const {
-        todo!()
+        match const_.kind() {
+            ConstKind::Unevaluated(unevaluated) if const_.needs_eval() => {
+                evaluate_expr(unevaluated.expr.clone()).to_const()
+            }
+            _ => const_,
+        }
     }
 }
 
 /// Simplifies `expr` according to its expected type.
 fn evaluate_expr(expr: ConstExpr) -> ConstExpr {
-    todo!()
+    match expr.expected_ty().as_ref().map(Ty::kind) {
+        Some(TyKind::Bool(_)) => simplify_to_bool(expr),
+        Some(TyKind::Integer(..)) => simplify_to_integer(expr),
+        _ => expr,
+    }
+}
+
+fn is_bool(expr: &ConstExpr, expected: bool) -> bool {
+    matches!(expr, ConstExpr::Value(ConstExprValue::Bool(value)) if *value == expected)
+}
+
+fn as_bool(expr: &ConstExpr) -> Option<bool> {
+    match expr {
+        ConstExpr::Value(ConstExprValue::Bool(value)) => Some(*value),
+        _ => None,
+    }
 }
 
 fn simplify_to_bool(expr: ConstExpr) -> ConstExpr {
-    todo!()
+    let value = match expr {
+        ConstExpr::Constant { ref const_, .. } => match const_.as_bool() {
+            Some(value) => value,
+            None => return expr,
+        },
+        ConstExpr::Unary {
+            operator,
+            expr: inner,
+            expected_ty,
+        } => {
+            if operator != UnaryOperator::Not {
+                return ConstExpr::Error;
+            }
+            match simplify_to_bool(*inner) {
+                ConstExpr::Value(ConstExprValue::Bool(value)) => !value,
+                ConstExpr::Error => return ConstExpr::Error,
+                result => {
+                    return ConstExpr::Unary {
+                        operator,
+                        expr: Box::new(result),
+                        expected_ty,
+                    };
+                }
+            }
+        }
+        ConstExpr::Binary {
+            left,
+            operator,
+            right,
+            expected_ty,
+        } => {
+            let left = simplify_to_bool(*left);
+            let right = simplify_to_bool(*right);
+            let simplified = |left, right| ConstExpr::Binary {
+                left: Box::new(left),
+                operator,
+                right: Box::new(right),
+                expected_ty: expected_ty.clone(),
+            };
+            let has_error = matches!(left, ConstExpr::Error) || matches!(right, ConstExpr::Error);
+            match operator {
+                BinaryOperator::Bool(BoolOp::Logic(LogicOp::And)) => {
+                    if is_bool(&left, false) || is_bool(&right, false) {
+                        false
+                    } else if let (Some(left), Some(right)) = (as_bool(&left), as_bool(&right)) {
+                        left && right
+                    } else if has_error {
+                        return ConstExpr::Error;
+                    } else {
+                        return simplified(left, right);
+                    }
+                }
+                BinaryOperator::Bool(BoolOp::Logic(LogicOp::Or)) => {
+                    if is_bool(&left, true) || is_bool(&right, true) {
+                        true
+                    } else if let (Some(left), Some(right)) = (as_bool(&left), as_bool(&right)) {
+                        left || right
+                    } else if has_error {
+                        return ConstExpr::Error;
+                    } else {
+                        return simplified(left, right);
+                    }
+                }
+                BinaryOperator::Arithmetic(ArithmeticOp::BitXor) => {
+                    if let (Some(left), Some(right)) = (as_bool(&left), as_bool(&right)) {
+                        left ^ right
+                    } else if has_error {
+                        return ConstExpr::Error;
+                    } else {
+                        return simplified(left, right);
+                    }
+                }
+                _ => return ConstExpr::Error,
+            }
+        }
+        _ => return expr,
+    };
+    ConstExpr::Value(ConstExprValue::Bool(value))
+}
+
+fn as_integer(expr: &ConstExpr) -> Option<i64> {
+    match expr {
+        ConstExpr::Value(ConstExprValue::Integer { value, .. }) => Some(*value),
+        _ => None,
+    }
 }
 
 fn simplify_to_integer(expr: ConstExpr) -> ConstExpr {
-    todo!()
+    let Some(expected_ty) = expr.expected_ty() else {
+        return ConstExpr::Error;
+    };
+    let TyKind::Integer(integer_ty, _) = expected_ty.kind() else {
+        return ConstExpr::Error;
+    };
+    let integer_ty = *integer_ty;
+
+    let value = match expr {
+        ConstExpr::Constant { ref const_, .. } => match const_.as_long() {
+            Some(value) => Some(value),
+            None => return expr,
+        },
+        ConstExpr::Unary {
+            operator,
+            expr: inner,
+            expected_ty,
+        } => {
+            if operator != UnaryOperator::Minus {
+                return ConstExpr::Error;
+            }
+            match simplify_to_integer(*inner) {
+                ConstExpr::Value(ConstExprValue::Integer { value, .. }) => {
+                    Some(value.wrapping_neg())
+                }
+                ConstExpr::Error => return ConstExpr::Error,
+                result => {
+                    return ConstExpr::Unary {
+                        operator,
+                        expr: Box::new(result),
+                        expected_ty,
+                    };
+                }
+            }
+        }
+        ConstExpr::Binary {
+            left,
+            operator,
+            right,
+            expected_ty,
+        } => {
+            let left = simplify_to_integer(*left);
+            let right = simplify_to_integer(*right);
+            if let (Some(left), Some(right)) = (as_integer(&left), as_integer(&right)) {
+                let BinaryOperator::Arithmetic(operator) = operator else {
+                    return ConstExpr::Error;
+                };
+                match operator {
+                    ArithmeticOp::Add => Some(left.wrapping_add(right)),
+                    ArithmeticOp::Sub => Some(left.wrapping_sub(right)),
+                    ArithmeticOp::Mul => Some(left.wrapping_mul(right)),
+                    ArithmeticOp::Div => (right != 0).then(|| left.wrapping_div(right)),
+                    ArithmeticOp::Rem => (right != 0).then(|| left.wrapping_rem(right)),
+                    ArithmeticOp::BitAnd => Some(left & right),
+                    ArithmeticOp::BitOr => Some(left | right),
+                    ArithmeticOp::BitXor => Some(left ^ right),
+                    ArithmeticOp::Shl => {
+                        (right < i64::BITS as i64 / 8).then(|| left.wrapping_shl(right as u32))
+                    }
+                    ArithmeticOp::Shr => Some(if right >= i64::BITS as i64 / 8 {
+                        0
+                    } else {
+                        left.wrapping_shr(right as u32)
+                    }),
+                }
+            } else if matches!(left, ConstExpr::Error) || matches!(right, ConstExpr::Error) {
+                return ConstExpr::Error;
+            } else {
+                return ConstExpr::Binary {
+                    left: Box::new(left),
+                    operator,
+                    right: Box::new(right),
+                    expected_ty,
+                };
+            }
+        }
+        _ => return expr,
+    };
+    match value.and_then(|value| valid_value_or_none(value, integer_ty)) {
+        Some(value) => ConstExpr::Value(ConstExprValue::Integer {
+            value,
+            expected_ty,
+        }),
+        None => ConstExpr::Error,
+    }
 }
 
 fn valid_value_or_none(value: i64, ty: TyInteger) -> Option<i64> {
