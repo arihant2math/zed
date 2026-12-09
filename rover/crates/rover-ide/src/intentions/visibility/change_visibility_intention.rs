@@ -3,12 +3,21 @@
 use std::hash::{Hash, Hasher};
 
 use rover_base::bundle::RsBundle;
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_core::psi::element::{FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
-use rover_core::psi::ext::{RsVisibilityOwner, RsVisible, RsVisibility};
+use rover_core::psi::ext::{
+    AnyRsAbstractable, PsiElementSyntaxElementExt, RsAbstractableExt, RsAbstractableOwner,
+    RsElementExt, RsNameIdentifierOwner, RsNamedElement, RsVisibility, RsVisibilityOwner,
+    RsVisible,
+};
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::{SyntaxKind, nodes};
 use rover_syntax::ptr::NodeKey;
-use rover_syntax::red::{SyntaxElement, SyntaxToken};
+use rover_syntax::red::{Direction, SyntaxElement, SyntaxToken};
+use rover_syntax::syntax_editor::SyntaxEditor;
+use smol_str::SmolStr;
 
 use crate::framework::action::{ActionContext, InvokeInside, RsElementBaseIntentionAction};
 use crate::framework::editor::Editor;
@@ -152,10 +161,29 @@ impl<T: ChangeVisibilityIntention> RsElementBaseIntentionAction for T {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<Context> {
-        todo!()
+        let parent = PsiNode::new(RsNode::from(element.parent()?));
+        let visible_element = parent.ancestor_or_self::<AnyRsVisibilityOwner>(db)?;
+        if !is_valid_visibility_owner(db, &visible_element) {
+            return None;
+        }
+        if !is_valid_place(db, &visible_element, element) {
+            return None;
+        }
+        if !self.is_applicable(db, &visible_element) {
+            return None;
+        }
+
+        let name = name_of(db, &visible_element)
+            .map(|name| format!(" `{name}`"))
+            .unwrap_or_default();
+        let text = RsBundle::message("intention.name.make", &[&name, &self.visibility()]);
+        Some(Context {
+            element: visible_element,
+            text,
+        })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: Context) {
@@ -168,11 +196,40 @@ impl<T: ChangeVisibilityIntention> RsElementBaseIntentionAction for T {
 }
 
 pub fn is_valid_visibility_owner(db: &RoverDb, visible: &impl RsVisibilityOwner) -> bool {
-    todo!()
+    let psi = visible.psi();
+    if psi.kind() == SyntaxKind::ENUM_VARIANT {
+        return false;
+    }
+    if psi.containing_crate(db).origin() != PackageOrigin::Workspace {
+        return false;
+    }
+
+    if let Some(abstractable) = AnyRsAbstractable::from_psi_node(psi) {
+        let owner = abstractable.owner(db);
+        if matches!(owner, RsAbstractableOwner::Trait(_)) || owner.is_trait_impl() {
+            return false;
+        }
+    }
+    true
 }
 
 pub fn make_private(ctx: &mut ActionContext<'_>, element: &impl RsVisibilityOwner) {
-    todo!()
+    let db = ctx.db;
+    let Some(vis) = element.vis(db) else {
+        return;
+    };
+    let vis = SyntaxElement::from(vis.syntax(db));
+    let mut editor = SyntaxEditor::new(vis.parent().expect("a visibility has a parent"));
+    if let Some(whitespace) = vis
+        .next_sibling_or_token()
+        .filter(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
+    {
+        editor.delete(whitespace);
+    }
+    editor.delete(vis);
+    if let Err(error) = ctx.add_syntax_edit(editor) {
+        tracing::error!("cannot make an item private: {error}");
+    }
 }
 
 /// The element `pub` is inserted before: the name of the item or the first of the keywords
@@ -181,7 +238,17 @@ pub fn find_insertion_anchor(
     db: &RoverDb,
     element: &impl RsVisibilityOwner,
 ) -> Option<SyntaxElement> {
-    todo!()
+    let mut anchor = get_anchor(db, element)?;
+    // Elements between `pub` and the item keyword, like `extern "C"`, `unsafe`, `const` or
+    // `async`, are skipped over so that `pub` is inserted before them. If the previous sibling is
+    // an attribute or there is none, `pub` goes right before the anchor.
+    while let Some(prev) = anchor.get_prev_non_comment_sibling() {
+        if prev.kind() == SyntaxKind::OUTER_ATTR.raw() {
+            break;
+        }
+        anchor = prev;
+    }
+    Some(anchor)
 }
 
 pub fn make_public(
@@ -189,11 +256,81 @@ pub fn make_public(
     element: &impl RsVisibilityOwner,
     crate_restricted: bool,
 ) {
-    todo!()
+    let db = ctx.db;
+    let anchor = find_insertion_anchor(db, element);
+
+    let factory = RsPsiFactory::new();
+    let new_vis = if crate_restricted {
+        factory.create_pub_crate_restricted()
+    } else {
+        factory.create_pub()
+    };
+    let new_vis = new_vis.syntax().clone();
+
+    let owner = element.syntax(db);
+    let mut editor = SyntaxEditor::new(owner.clone());
+    match element.vis(db) {
+        Some(current_vis) => editor.replace(current_vis.syntax(db), new_vis),
+        None => match anchor {
+            Some(anchor) => {
+                let space = factory.create_whitespace(" ");
+                editor.insert_all_before(anchor, vec![new_vis.into(), space.into()]);
+            }
+            None => editor.append_child(&owner, new_vis),
+        },
+    }
+    if let Err(error) = ctx.add_syntax_edit(editor) {
+        tracing::error!("cannot make an item public: {error}");
+    }
 }
 
 fn get_anchor(db: &RoverDb, element: &impl PsiElement) -> Option<SyntaxElement> {
-    todo!()
+    match AnyRsVisibilityOwner::from_psi_node(element.psi())? {
+        AnyRsVisibilityOwner::Constant(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::EnumItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::ExternCrateItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::Function(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::Macro2(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::ModDeclItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::ModItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::StructItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::TraitAlias(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::TraitItem(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::TypeAlias(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::EnumVariant(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::NamedFieldDecl(it) => it.name_identifier(db),
+        AnyRsVisibilityOwner::TupleFieldDecl(it) => {
+            return it
+                .syntax_node(db)
+                .type_reference()
+                .map(|it| it.syntax().clone().into());
+        }
+        AnyRsVisibilityOwner::UseItem(it) => it.syntax_node(db).use_(),
+        AnyRsVisibilityOwner::ForeignModItem(_) | AnyRsVisibilityOwner::ImplItem(_) => None,
+    }
+    .map(SyntaxElement::from)
+}
+
+fn name_of(db: &RoverDb, element: &AnyRsVisibilityOwner) -> Option<SmolStr> {
+    match element {
+        AnyRsVisibilityOwner::Constant(it) => it.name(db),
+        AnyRsVisibilityOwner::EnumItem(it) => it.name(db),
+        AnyRsVisibilityOwner::ExternCrateItem(it) => it.name(db),
+        AnyRsVisibilityOwner::Function(it) => it.name(db),
+        AnyRsVisibilityOwner::Macro2(it) => it.name(db),
+        AnyRsVisibilityOwner::ModDeclItem(it) => it.name(db),
+        AnyRsVisibilityOwner::ModItem(it) => it.name(db),
+        AnyRsVisibilityOwner::StructItem(it) => it.name(db),
+        AnyRsVisibilityOwner::TraitAlias(it) => it.name(db),
+        AnyRsVisibilityOwner::TraitItem(it) => it.name(db),
+        AnyRsVisibilityOwner::TypeAlias(it) => it.name(db),
+        AnyRsVisibilityOwner::EnumVariant(it) => it.name(db),
+        AnyRsVisibilityOwner::NamedFieldDecl(it) => it.name(db),
+        AnyRsVisibilityOwner::ForeignModItem(_)
+        | AnyRsVisibilityOwner::ImplItem(_)
+        | AnyRsVisibilityOwner::TupleFieldDecl(_)
+        | AnyRsVisibilityOwner::UseItem(_) => None,
+    }
 }
 
 /// Whether `element` is in a valid place in `visible_element` for running the intention.
@@ -202,5 +339,36 @@ fn is_valid_place(
     visible_element: &AnyRsVisibilityOwner,
     element: &SyntaxToken,
 ) -> bool {
-    todo!()
+    let anchor = match visible_element {
+        AnyRsVisibilityOwner::Constant(it) => it.syntax_node(db).const_(),
+        AnyRsVisibilityOwner::EnumItem(it) => it.syntax_node(db).enum_(),
+        AnyRsVisibilityOwner::NamedFieldDecl(_) | AnyRsVisibilityOwner::TupleFieldDecl(_) => {
+            return true;
+        }
+        AnyRsVisibilityOwner::Function(it) => it.syntax_node(db).fn_(),
+        AnyRsVisibilityOwner::Macro2(it) => it.syntax_node(db).macro_kw(),
+        AnyRsVisibilityOwner::ModDeclItem(it) => it.syntax_node(db).mod_(),
+        AnyRsVisibilityOwner::ModItem(it) => it.syntax_node(db).mod_(),
+        AnyRsVisibilityOwner::StructItem(it) => it.syntax_node(db).struct_(),
+        AnyRsVisibilityOwner::TraitAlias(it) => it.syntax_node(db).trait_(),
+        AnyRsVisibilityOwner::TraitItem(it) => it.syntax_node(db).trait_(),
+        AnyRsVisibilityOwner::TypeAlias(it) => it.syntax_node(db).type_kw(),
+        AnyRsVisibilityOwner::UseItem(_) => return true,
+        AnyRsVisibilityOwner::EnumVariant(_)
+        | AnyRsVisibilityOwner::ExternCrateItem(_)
+        | AnyRsVisibilityOwner::ForeignModItem(_)
+        | AnyRsVisibilityOwner::ImplItem(_) => None,
+    };
+    let Some(anchor) = anchor else {
+        return false;
+    };
+
+    element == &anchor
+        || SyntaxElement::from(anchor)
+            .siblings_with_tokens(Direction::Prev)
+            .skip(1)
+            .any(|sibling| match sibling {
+                SyntaxElement::Token(token) => &token == element,
+                SyntaxElement::Node(node) => element.parent_ancestors().any(|it| it == node),
+            })
 }
