@@ -37,6 +37,15 @@ impl ImplicitSelfKind {
     }
 
     pub fn from(db: &RoverDb, self_: &PsiNode<RsSelfParameter>) -> ImplicitSelfKind {
-        todo!()
+        let node = self_.syntax_node(db);
+        if node.colon().is_some() {
+            return ImplicitSelfKind::None;
+        }
+        match (node.and().is_some(), node.mut_().is_some()) {
+            (true, true) => ImplicitSelfKind::MutableReference,
+            (true, false) => ImplicitSelfKind::ImmutableReference,
+            (false, true) => ImplicitSelfKind::Mutable,
+            (false, false) => ImplicitSelfKind::Immutable,
+        }
     }
 }
