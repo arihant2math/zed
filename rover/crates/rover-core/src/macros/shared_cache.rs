@@ -1,0 +1,680 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionSharedCache.kt
+
+use std::io::{self, Read, Write};
+use std::sync::Arc;
+
+use dashmap::DashMap;
+use rover_base::ids::CratePersistentId;
+use rover_base::stdext::HashCode;
+use rover_base::stdext::io::{IoDataInputExt, IoDataOutputExt};
+use rover_db::stubs::StubTree;
+use rover_db::{AppliedChange, ChangeError, RoverDb};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+
+use crate::macros::macro_expansion_file_system::{
+    MacroExpansionFileSystem, MacroExpansionVfsBatch, macro_expansion_content_root,
+};
+use crate::macros::proc::ProcMacroExpansionError;
+use crate::macros::range_map::RangeMap;
+
+/// `$crate` in macro expansions is replaced with this identifier.
+const MACRO_DOLLAR_CRATE_IDENTIFIER: &str = "IntellijRustDollarCrate";
+
+/// A successful macro expansion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpansionResultOk {
+    pub text: String,
+    pub ranges: RangeMap,
+    /// Optimization: offsets of `MACRO_DOLLAR_CRATE_IDENTIFIER` occurrences in [`Self::text`].
+    pub dollar_crate_occurrences: Vec<u32>,
+}
+
+impl ExpansionResultOk {
+    pub fn new(text: String, ranges: RangeMap) -> ExpansionResultOk {
+        let dollar_crate_occurrences = text
+            .match_indices(MACRO_DOLLAR_CRATE_IDENTIFIER)
+            .map(|(offset, _)| offset as u32)
+            .collect();
+        ExpansionResultOk {
+            text,
+            ranges,
+            dollar_crate_occurrences,
+        }
+    }
+
+    pub fn shift_dst_ranges_right(&self, offset: u32) -> ExpansionResultOk {
+        ExpansionResultOk {
+            text: self.text.clone(),
+            ranges: RangeMap::new(
+                self.ranges
+                    .ranges()
+                    .iter()
+                    .map(|it| it.dst_shift_right(offset))
+                    .collect(),
+            ),
+            dollar_crate_occurrences: self
+                .dollar_crate_occurrences
+                .iter()
+                .map(|it| it + offset)
+                .collect(),
+        }
+    }
+
+    pub fn write_to(&self, out: &mut (impl Write + ?Sized)) -> io::Result<()> {
+        out.write_all(&(self.text.len() as u32).to_be_bytes())?;
+        out.write_all(self.text.as_bytes())?;
+        self.ranges.write_to(out)?;
+        out.write_var_int(self.dollar_crate_occurrences.len() as i32)?;
+        for &offset in &self.dollar_crate_occurrences {
+            out.write_var_int(offset as i32)?;
+        }
+        Ok(())
+    }
+
+    pub fn read_from(input: &mut (impl Read + ?Sized)) -> io::Result<ExpansionResultOk> {
+        let mut len = [0; 4];
+        input.read_exact(&mut len)?;
+        let mut text = vec![0; u32::from_be_bytes(len) as usize];
+        input.read_exact(&mut text)?;
+        let text =
+            String::from_utf8(text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let ranges = RangeMap::read_from(input)?;
+        let count = read_non_negative(input)?;
+        let dollar_crate_occurrences = (0..count)
+            .map(|_| read_non_negative(input))
+            .collect::<io::Result<Vec<u32>>>()?;
+        Ok(ExpansionResultOk {
+            text,
+            ranges,
+            dollar_crate_occurrences,
+        })
+    }
+}
+
+fn read_non_negative(input: &mut (impl Read + ?Sized)) -> io::Result<u32> {
+    u32::try_from(input.read_var_int()?)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative value"))
+}
+
+/// Whether a cached expansion error may be reused instead of expanding the macro again.
+pub trait ExpansionErrorCachePolicy {
+    fn can_cache_error(&self) -> bool;
+}
+
+/// Proc macros are pretty unstable: a subsequent invocation may succeed.
+impl ExpansionErrorCachePolicy for ProcMacroExpansionError {
+    fn can_cache_error(&self) -> bool {
+        false
+    }
+}
+
+pub type CachedExpansion<E> = Result<Arc<ExpansionResultOk>, E>;
+
+/// The read-phase cache of macro expansions and their stubs, keyed by the mixed hash of the
+/// macro definition and the macro call (see `RsMacroDataWithHash::mix_hash`).
+///
+/// It is filled while `DefMap`s are built under a `DbSnapshot`, possibly from many threads at
+/// once, and never touches the VFS or the stub index: expansion files are materialized later,
+/// in a write phase, by [`MacroExpansionFlushPlan::flush_to_db`].
+pub struct MacroExpansionSharedCache<E> {
+    expansions: DashMap<HashCode, CachedExpansion<E>, FxBuildHasher>,
+    stubs: DashMap<HashCode, Option<Arc<StubTree>>, FxBuildHasher>,
+}
+
+impl<E> Default for MacroExpansionSharedCache<E> {
+    fn default() -> MacroExpansionSharedCache<E> {
+        MacroExpansionSharedCache {
+            expansions: DashMap::default(),
+            stubs: DashMap::default(),
+        }
+    }
+}
+
+impl<E> std::fmt::Debug for MacroExpansionSharedCache<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MacroExpansionSharedCache")
+            .field("expansions", &self.expansions.len())
+            .field("stubs", &self.stubs.len())
+            .finish()
+    }
+}
+
+impl<E> MacroExpansionSharedCache<E>
+where
+    E: ExpansionErrorCachePolicy + Clone + Send + Sync + 'static,
+{
+    pub fn new() -> MacroExpansionSharedCache<E> {
+        MacroExpansionSharedCache::default()
+    }
+
+    pub fn get_instance(db: &RoverDb) -> Arc<MacroExpansionSharedCache<E>> {
+        db.service_or_register(|| Arc::new(MacroExpansionSharedCache::new()))
+    }
+
+    /// The expansion with `mix_hash`, computing it with `expand` unless it is cached.
+    ///
+    /// All results are cached (and available via [`Self::get_expansion_if_cached`]), but errors
+    /// that can't be cached (see [`ExpansionErrorCachePolicy`]) are recomputed by every call.
+    /// `expand` runs without holding any lock, so it may expand other macros recursively.
+    pub fn cached_expand(
+        &self,
+        mix_hash: HashCode,
+        expand: impl FnOnce() -> Result<(String, RangeMap), E>,
+    ) -> CachedExpansion<E> {
+        if let Some(existing) = self.expansions.get(&mix_hash) {
+            let reusable = match &*existing {
+                Ok(_) => true,
+                Err(error) => error.can_cache_error(),
+            };
+            if reusable {
+                return existing.clone();
+            }
+        }
+        let value = expand().map(|(text, ranges)| Arc::new(ExpansionResultOk::new(text, ranges)));
+        self.expansions.insert(mix_hash, value.clone());
+        value
+    }
+
+    pub fn get_expansion_if_cached(&self, hash: HashCode) -> Option<CachedExpansion<E>> {
+        self.expansions.get(&hash).map(|it| it.clone())
+    }
+
+    /// The stub of the expansion with `hash`, built from the expansion text by `build_stub`
+    /// unless cached. `None` if the expansion can't have stubs (e.g. it's too large).
+    pub fn cached_build_stub(
+        &self,
+        hash: HashCode,
+        build_stub: impl FnOnce() -> Option<Arc<StubTree>>,
+    ) -> Option<Arc<StubTree>> {
+        if let Some(existing) = self.stubs.get(&hash) {
+            return existing.clone();
+        }
+        let stub = build_stub();
+        self.stubs.insert(hash, stub.clone());
+        stub
+    }
+
+    /// Expands the macro (see [`Self::cached_expand`]) and builds the stub of the expansion
+    /// text with `build_stub`.
+    pub fn create_expansion_stub(
+        &self,
+        mix_hash: HashCode,
+        expand: impl FnOnce() -> Result<(String, RangeMap), E>,
+        build_stub: impl FnOnce(&str) -> Option<Arc<StubTree>>,
+    ) -> Result<(Option<Arc<StubTree>>, Arc<ExpansionResultOk>), E> {
+        let result = self.cached_expand(mix_hash, expand)?;
+        let stub = self.cached_build_stub(mix_hash, || build_stub(&result.text));
+        Ok((stub, result))
+    }
+
+    pub fn len(&self) -> usize {
+        self.expansions.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.expansions.is_empty()
+    }
+
+    /// Drops all cached expansions and stubs, e.g. on "Invalidate Caches".
+    pub fn clear(&self) {
+        self.expansions.clear();
+        self.stubs.clear();
+    }
+}
+
+/// `"<mix_hash>_<order>_<version>.rs"` → `<mix_hash>`
+pub fn extract_mix_hash_from_expansion_name(name: &str) -> Option<HashCode> {
+    debug_assert!(name.ends_with(".rs") && name.contains('_'), "{name}");
+    let index = name.find('_')?;
+    HashCode::from_hex_string(&name[..index])
+}
+
+/// The expansion files a crate needs, as recorded during its read-phase `DefMap` build
+/// (`CrateDefMap::expansion_name_to_macro_call`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrateExpansionFiles {
+    pub crate_id: CratePersistentId,
+    /// The `DefMap` timestamp: the expansion files are only updated when it changes.
+    pub timestamp: i64,
+    pub expansion_names: FxHashSet<String>,
+}
+
+#[derive(Debug, Clone)]
+struct FileCreation {
+    crate_id: CratePersistentId,
+    expansion_name: String,
+    expansion: Arc<ExpansionResultOk>,
+}
+
+/// The write phase of macro expansion: creates the expansion files required by freshly built
+/// `DefMap`s and deletes the stale ones, taking expansion texts from the
+/// [`MacroExpansionSharedCache`].
+///
+/// Built from read-phase results without touching the database, then applied with
+/// [`Self::flush_to_db`] outside of any `DbSnapshot`, which writes the files to the
+/// [`rover_db::macro_overlay::MacroExpansionOverlay`] and indexes them in a single write
+/// transaction.
+#[derive(Debug, Clone)]
+pub struct MacroExpansionFlushPlan {
+    content_root: String,
+    live_crates: FxHashSet<CratePersistentId>,
+    stale_crate_dirs: Vec<String>,
+    creations: Vec<FileCreation>,
+    deletions: Vec<String>,
+    crate_timestamps: Vec<(CratePersistentId, i64)>,
+}
+
+impl MacroExpansionFlushPlan {
+    /// Plans the update of the expansion files of the project in `project_directory_name`.
+    /// `last_updated_macros_at` holds the `DefMap` timestamps of the last flushed update of
+    /// each crate; crates whose timestamp did not change are skipped.
+    pub fn new<E>(
+        fs: &MacroExpansionFileSystem,
+        cache: &MacroExpansionSharedCache<E>,
+        project_directory_name: &str,
+        all_def_maps: &[CrateExpansionFiles],
+        last_updated_macros_at: &FxHashMap<CratePersistentId, i64>,
+    ) -> MacroExpansionFlushPlan
+    where
+        E: ExpansionErrorCachePolicy + Clone + Send + Sync + 'static,
+    {
+        let content_root = macro_expansion_content_root(project_directory_name);
+        let live_crates: FxHashSet<CratePersistentId> =
+            all_def_maps.iter().map(|it| it.crate_id).collect();
+        let crate_names: FxHashSet<String> =
+            live_crates.iter().map(|it| it.0.to_string()).collect();
+
+        let stale_crate_dirs = fs
+            .get_directory(&content_root)
+            .map(|root| {
+                root.children()
+                    .filter_map(|it| it.as_dir())
+                    .filter(|it| !crate_names.contains(it.name.as_str()))
+                    .map(|it| format!("{content_root}/{}", it.name))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let def_maps: Vec<&CrateExpansionFiles> = all_def_maps
+            .iter()
+            .filter(|it| last_updated_macros_at.get(&it.crate_id) != Some(&it.timestamp))
+            .collect();
+
+        let mut creations = Vec::new();
+        let mut deletions = Vec::new();
+        for def_map in &def_maps {
+            let existing_files = fs.collect_existing_files(&content_root, def_map.crate_id);
+            let mut files_to_create: Vec<&String> = def_map
+                .expansion_names
+                .iter()
+                .filter(|name| !existing_files.contains_key(name.as_str()))
+                .collect();
+            files_to_create.sort();
+            for expansion_name in files_to_create {
+                let Some(mix_hash) = extract_mix_hash_from_expansion_name(expansion_name) else {
+                    continue;
+                };
+                let Some(Ok(expansion)) = cache.get_expansion_if_cached(mix_hash) else {
+                    continue;
+                };
+                creations.push(FileCreation {
+                    crate_id: def_map.crate_id,
+                    expansion_name: expansion_name.clone(),
+                    expansion,
+                });
+            }
+            deletions.extend(
+                existing_files
+                    .iter()
+                    .filter(|(name, _)| !def_map.expansion_names.contains(name.as_str()))
+                    .map(|(_, path)| path.clone()),
+            );
+        }
+
+        MacroExpansionFlushPlan {
+            content_root,
+            live_crates,
+            stale_crate_dirs,
+            creations,
+            deletions,
+            crate_timestamps: def_maps
+                .iter()
+                .map(|it| (it.crate_id, it.timestamp))
+                .collect(),
+        }
+    }
+
+    /// Whether flushing would change no file.
+    pub fn is_empty(&self) -> bool {
+        self.stale_crate_dirs.is_empty() && self.creations.is_empty() && self.deletions.is_empty()
+    }
+
+    pub fn content_root(&self) -> &str {
+        &self.content_root
+    }
+
+    /// Writes the planned changes to `db` in one write transaction and records the flushed
+    /// `DefMap` timestamps in `last_updated_macros_at`. Must not be called while holding a
+    /// `DbSnapshot`.
+    pub fn flush_to_db(
+        self,
+        db: &RoverDb,
+        last_updated_macros_at: &mut FxHashMap<CratePersistentId, i64>,
+    ) -> Result<AppliedChange, ChangeError> {
+        let fs = MacroExpansionFileSystem::get_instance(db);
+        let mut batch = MacroExpansionVfsBatch::new(&fs, self.content_root);
+        for dir in &self.stale_crate_dirs {
+            batch.delete_file(dir);
+        }
+        for creation in &self.creations {
+            batch.create_file_for_crate(
+                creation.crate_id,
+                &creation.expansion_name,
+                &creation.expansion.text,
+                Some(creation.expansion.ranges.clone()),
+            );
+        }
+        for path in &self.deletions {
+            batch.delete_file(path);
+        }
+        let applied = batch.apply_to_db(db)?;
+
+        last_updated_macros_at.retain(|crate_id, _| self.live_crates.contains(crate_id));
+        last_updated_macros_at.extend(self.crate_timestamps);
+        Ok(applied)
+    }
+}
+
+/// Synchronously materializes the expansions of `all_def_maps` in tests, where the macro
+/// expansion task runs on the calling thread.
+pub fn update_in_unit_test_mode<E>(
+    db: &RoverDb,
+    cache: &MacroExpansionSharedCache<E>,
+    project_directory_name: &str,
+    all_def_maps: &[CrateExpansionFiles],
+    last_updated_macros_at: &mut FxHashMap<CratePersistentId, i64>,
+) -> Result<AppliedChange, ChangeError>
+where
+    E: ExpansionErrorCachePolicy + Clone + Send + Sync + 'static,
+{
+    let fs = MacroExpansionFileSystem::get_instance(db);
+    MacroExpansionFlushPlan::new(
+        &fs,
+        cache,
+        project_directory_name,
+        all_def_maps,
+        last_updated_macros_at,
+    )
+    .flush_to_db(db, last_updated_macros_at)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use rayon::prelude::*;
+
+    use super::*;
+    use crate::macros::macro_expansion_file_system::expansion_name_to_path;
+    use crate::macros::range_map::MappedTextRange;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct TestError {
+        cacheable: bool,
+    }
+
+    impl ExpansionErrorCachePolicy for TestError {
+        fn can_cache_error(&self) -> bool {
+            self.cacheable
+        }
+    }
+
+    fn ranges(len: usize) -> RangeMap {
+        RangeMap::from_range(MappedTextRange::new(0, 0, len as u32))
+    }
+
+    fn expansion(text: &str) -> Result<(String, RangeMap), TestError> {
+        Ok((text.to_owned(), ranges(text.len())))
+    }
+
+    fn name(hash: HashCode, order: u32) -> String {
+        format!("{hash}_{order}_1.rs")
+    }
+
+    #[test]
+    fn expansion_result_ok() {
+        let text = "IntellijRustDollarCrate::foo(); IntellijRustDollarCrate::bar()";
+        let result = ExpansionResultOk::new(text.to_owned(), ranges(text.len()));
+        assert_eq!(result.dollar_crate_occurrences, [0, 32]);
+        let shifted = result.shift_dst_ranges_right(10);
+        assert_eq!(shifted.dollar_crate_occurrences, [10, 42]);
+        assert_eq!(
+            shifted.ranges.ranges(),
+            [MappedTextRange::new(0, 10, text.len() as u32)]
+        );
+
+        let mut bytes = Vec::new();
+        result.write_to(&mut bytes).unwrap();
+        assert_eq!(
+            ExpansionResultOk::read_from(&mut bytes.as_slice()).unwrap(),
+            result
+        );
+    }
+
+    #[test]
+    fn mix_hash_of_expansion_name() {
+        let hash = HashCode::compute("foo");
+        assert_eq!(
+            extract_mix_hash_from_expansion_name(&name(hash, 2)),
+            Some(hash)
+        );
+    }
+
+    #[test]
+    fn caches_expansions_and_cacheable_errors_only() {
+        let cache = MacroExpansionSharedCache::<TestError>::new();
+        let calls = AtomicUsize::new(0);
+        let expand = |result: Result<(String, RangeMap), TestError>| {
+            calls.fetch_add(1, Ordering::Relaxed);
+            result
+        };
+
+        let ok = HashCode::compute("ok");
+        let first = cache
+            .cached_expand(ok, || expand(expansion("struct S;")))
+            .unwrap();
+        let second = cache
+            .cached_expand(ok, || expand(expansion("other")))
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+
+        let cacheable = HashCode::compute("cacheable");
+        let error = TestError { cacheable: true };
+        assert_eq!(
+            cache.cached_expand(cacheable, || expand(Err(error.clone()))),
+            Err(error.clone())
+        );
+        assert_eq!(
+            cache.cached_expand(cacheable, || expand(expansion("x"))),
+            Err(error)
+        );
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+
+        // Unstable errors are cached but recomputed on the next expansion
+        let unstable = HashCode::compute("unstable");
+        let error = TestError { cacheable: false };
+        assert_eq!(
+            cache.cached_expand(unstable, || expand(Err(error.clone()))),
+            Err(error.clone())
+        );
+        assert_eq!(cache.get_expansion_if_cached(unstable), Some(Err(error)));
+        assert_eq!(
+            cache
+                .cached_expand(unstable, || expand(expansion("y")))
+                .unwrap()
+                .text,
+            "y"
+        );
+        assert_eq!(calls.load(Ordering::Relaxed), 4);
+
+        assert!(
+            cache
+                .get_expansion_if_cached(HashCode::compute("missing"))
+                .is_none()
+        );
+        assert!(!ProcMacroExpansionError::Timeout(1).can_cache_error());
+    }
+
+    #[test]
+    fn caches_stubs() {
+        let cache = MacroExpansionSharedCache::<TestError>::new();
+        let hash = HashCode::compute("stub");
+        let built = AtomicUsize::new(0);
+        let build = |text: &str| {
+            built.fetch_add(1, Ordering::Relaxed);
+            assert_eq!(text, "struct S;");
+            None
+        };
+        let (stub, result) = cache
+            .create_expansion_stub(hash, || expansion("struct S;"), build)
+            .unwrap();
+        assert!(stub.is_none());
+        assert_eq!(result.text, "struct S;");
+        cache
+            .create_expansion_stub(hash, || expansion("x"), build)
+            .unwrap();
+        assert_eq!(built.load(Ordering::Relaxed), 1);
+        cache.clear();
+        assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn read_phase_is_parallel_and_does_not_touch_the_db() {
+        let db = RoverDb::new();
+        let revision = db.revisions().global_rev();
+        let cache = MacroExpansionSharedCache::<TestError>::get_instance(&db);
+        let calls = AtomicUsize::new(0);
+        let snapshot = db.snapshot();
+        (0..256).into_par_iter().for_each(|i| {
+            let hash = HashCode::compute(&(i % 16).to_string());
+            let result = cache.cached_expand(hash, || {
+                calls.fetch_add(1, Ordering::Relaxed);
+                expansion(&format!("struct S{};", i % 16))
+            });
+            assert_eq!(result.unwrap().text, format!("struct S{};", i % 16));
+        });
+        drop(snapshot);
+        assert_eq!(cache.len(), 16);
+        assert!(calls.load(Ordering::Relaxed) >= 16);
+        assert!(db.macro_overlay().is_empty());
+        assert_eq!(db.revisions().global_rev(), revision);
+    }
+
+    #[test]
+    fn two_phase_flush() {
+        let db = RoverDb::new();
+        let cache = MacroExpansionSharedCache::<TestError>::get_instance(&db);
+        let fs = MacroExpansionFileSystem::get_instance(&db);
+        let mut last_updated = FxHashMap::default();
+
+        // Read phase
+        let foo = HashCode::compute("foo");
+        let bar = HashCode::compute("bar");
+        let failed = HashCode::compute("failed");
+        cache
+            .cached_expand(foo, || expansion("struct Foo;"))
+            .unwrap();
+        cache
+            .cached_expand(bar, || expansion("struct Bar;"))
+            .unwrap();
+        let _ = cache.cached_expand(failed, || Err(TestError { cacheable: true }));
+        let crate_1 = CrateExpansionFiles {
+            crate_id: CratePersistentId(1),
+            timestamp: 1,
+            expansion_names: [name(foo, 1), name(bar, 1), name(failed, 1)]
+                .into_iter()
+                .collect(),
+        };
+        let crate_2 = CrateExpansionFiles {
+            crate_id: CratePersistentId(2),
+            timestamp: 1,
+            expansion_names: [name(foo, 1)].into_iter().collect(),
+        };
+        assert!(db.macro_overlay().is_empty());
+
+        // Write phase
+        let applied = update_in_unit_test_mode(
+            &db,
+            &cache,
+            "proj",
+            &[crate_1.clone(), crate_2.clone()],
+            &mut last_updated,
+        )
+        .unwrap();
+        assert_eq!(applied.changed_files.len(), 3);
+        assert_eq!(db.macro_overlay().len(), 3);
+        let foo_path = format!(
+            "/rust_expanded_macros/proj/1/{}",
+            expansion_name_to_path(&name(foo, 1))
+        );
+        let foo_file = db.macro_overlay().file_id(db.vfs(), &foo_path).unwrap();
+        assert_eq!(&*db.file_text(foo_file).unwrap(), "struct Foo;");
+        assert_eq!(fs.range_map(&foo_path).as_deref(), Some(&ranges(11)));
+        assert_eq!(
+            last_updated,
+            FxHashMap::from_iter([(CratePersistentId(1), 1), (CratePersistentId(2), 1)])
+        );
+
+        // Unchanged DefMaps: nothing to do
+        let plan = MacroExpansionFlushPlan::new(
+            &fs,
+            &cache,
+            "proj",
+            &[crate_1.clone(), crate_2.clone()],
+            &last_updated,
+        );
+        assert!(plan.is_empty());
+
+        // `bar` is not needed anymore, crate 2 is gone
+        let baz = HashCode::compute("baz");
+        cache
+            .cached_expand(baz, || expansion("struct Baz;"))
+            .unwrap();
+        let crate_1 = CrateExpansionFiles {
+            crate_id: CratePersistentId(1),
+            timestamp: 2,
+            expansion_names: [name(foo, 1), name(baz, 1)].into_iter().collect(),
+        };
+        let plan = MacroExpansionFlushPlan::new(
+            &fs,
+            &cache,
+            "proj",
+            std::slice::from_ref(&crate_1),
+            &last_updated,
+        );
+        assert!(!plan.is_empty());
+        let applied = plan.flush_to_db(&db, &mut last_updated).unwrap();
+        assert_eq!(applied.deleted_files.len(), 2);
+        assert_eq!(db.macro_overlay().len(), 2);
+        // The unchanged file is kept as is
+        assert_eq!(
+            db.macro_overlay().file_id(db.vfs(), &foo_path),
+            Some(foo_file)
+        );
+        assert!(fs.exists(&foo_path));
+        assert!(!fs.exists("/rust_expanded_macros/proj/2"));
+        assert_eq!(
+            last_updated,
+            FxHashMap::from_iter([(CratePersistentId(1), 2)])
+        );
+        let mut names: Vec<_> = fs
+            .collect_existing_files("/rust_expanded_macros/proj", CratePersistentId(1))
+            .into_keys()
+            .collect();
+        names.sort();
+        let mut expected = vec![name(foo, 1), name(baz, 1)];
+        expected.sort();
+        assert_eq!(names, expected);
+    }
+}
