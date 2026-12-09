@@ -681,6 +681,7 @@ fn render_ty(db: &RoverDb, ty: &Ty) -> String {
 }
 
 /// The icon of the element, IntelliJ's `PsiElement.getIcon(0)`.
+/// Elements without an icon of their own get the icon of their file type.
 fn element_icon(db: &RoverDb, psi: &PsiNode<RsNode>) -> Option<RsIcon> {
     let icon = match psi.kind() {
         SyntaxKind::CONSTANT => RsAbstractable::icon(&psi.cast::<RsConstant>()?, db, 0, true),
@@ -703,7 +704,7 @@ fn element_icon(db: &RoverDb, psi: &PsiNode<RsNode>) -> Option<RsIcon> {
         SyntaxKind::TRAIT_ALIAS => psi.cast::<RsTraitAlias>()?.icon(db, 0),
         SyntaxKind::TRAIT_ITEM => psi.cast::<RsTraitItem>()?.icon(db, 0),
         SyntaxKind::TUPLE_FIELD_DECL => psi.cast::<RsTupleFieldDecl>()?.icon(db, 0),
-        _ => return None,
+        _ => RsIcons::RUST_FILE,
     };
     Some(icon)
 }
