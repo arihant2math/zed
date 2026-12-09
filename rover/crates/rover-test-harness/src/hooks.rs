@@ -150,6 +150,39 @@ pub struct CompletionVariant {
     pub type_text: Option<String>,
 }
 
+/// The element whose adjustments are asked for, `RsExpr` or a shorthand `RsStructLiteralField`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdjustedElement {
+    Expr,
+    StructLiteralField,
+}
+
+/// The kind of an `Adjustment`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdjustmentKind {
+    NeverToAny,
+    /// A builtin dereference.
+    Deref,
+    /// A dereference through `Deref`.
+    OverloadedDeref,
+    /// A dereference through `DerefMut`.
+    OverloadedDerefMut,
+    BorrowReference,
+    BorrowPointer,
+    MutToConstPointer,
+    Unsize,
+    ClosureFnPointer,
+    ReifyFnPointer,
+    UnsafeFnPointer,
+}
+
+/// An `Adjustment` with its target type rendered like `Ty.toString()`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdjustmentInfo {
+    pub kind: AdjustmentKind,
+    pub target: String,
+}
+
 /// A refactoring invocation: the kind and its options, e.g. `inline` with
 /// `{"mode": "all"}`, `move_top_level_items` with `{"target": "crate::mod2"}` or
 /// `implement_members` with `{"chooser": [{"member": "f()", "by_default": true,
@@ -262,6 +295,18 @@ pub trait TestEngineHooks: Send + Sync {
         _mode: TypeRenderMode,
     ) -> HookResult<Option<TypeReferenceTypes>> {
         Err(HookError::Unwired("type_reference_types_at"))
+    }
+
+    /// The adjustments of the innermost `element` containing `offset`; `None` if there is no
+    /// such element.
+    fn adjustments_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+        _element: AdjustedElement,
+    ) -> HookResult<Option<Vec<AdjustmentInfo>>> {
+        Err(HookError::Unwired("adjustments_at"))
     }
 
     /// The error-severity type inference diagnostics of a file, one line each.

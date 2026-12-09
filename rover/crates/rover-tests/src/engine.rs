@@ -21,8 +21,9 @@ use rover_ide::framework::{
 use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
-    CompletionOutcome, HighlightRequest, HookResult, MacroExpansionScope, RefactoringRequest,
-    ResolveOutcome, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    AdjustedElement, AdjustmentInfo, CompletionOutcome, HighlightRequest, HookResult,
+    MacroExpansionScope, RefactoringRequest, ResolveOutcome, TestEngineHooks, TypeReferenceTypes,
+    TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -117,6 +118,16 @@ impl TestEngineHooks for RoverEngine {
         mode: TypeRenderMode,
     ) -> HookResult<Option<TypeReferenceTypes>> {
         types::type_reference_types_at(db, file, offset, normalize, mode)
+    }
+
+    fn adjustments_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+        element: AdjustedElement,
+    ) -> HookResult<Option<Vec<AdjustmentInfo>>> {
+        types::adjustments_at(db, file, offset, element)
     }
 
     fn inference_errors(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<String>> {

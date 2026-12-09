@@ -18,17 +18,23 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::resolve::ref_::path_psi_subst;
 use rover_core::types::extensions::{
     ExtensionsPsiElementExt, ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt,
-    ExtensionsRsTypeReferenceExt,
+    ExtensionsRsStructLiteralFieldExt, ExtensionsRsTypeReferenceExt,
 };
 use rover_core::types::infer::fold::FoldExt;
-use rover_core::types::ty::{Ty, TyKind};
+use rover_core::types::infer::type_inference::{self, Adjustment};
+use rover_core::types::ty::{Mutability, Ty, TyKind};
 use rover_core::utils::rs_diagnostic::Severity;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsExpr, RsMacroCall, RsPathType, RsTypeReference};
+use rover_syntax::generated::nodes::{
+    RsExpr, RsMacroCall, RsPathType, RsStructLiteralField, RsTypeReference,
+};
 use rustc_hash::FxHashSet;
 
 use super::resolve::innermost_at;
-use rover_test_harness::hooks::{HookError, HookResult, TypeReferenceTypes, TypeRenderMode};
+use rover_test_harness::hooks::{
+    AdjustedElement, AdjustmentInfo, AdjustmentKind, HookError, HookResult, TypeReferenceTypes,
+    TypeRenderMode,
+};
 
 const BUILTIN_MACRO_NAMES: &[&str] = &[
     "env",
@@ -52,18 +58,9 @@ fn line_number(db: &RoverDb, file: FileId, offset: TextSize) -> u32 {
         .map_or(0, |index| index.line_col(offset).map_or(0, |it| it.line))
 }
 
-/// `expr.type.render(skipUnchangedDefaultGenericArguments = false, useAliasNames = false)` of
-/// the innermost expression at `offset`.
-pub fn expr_type_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<Option<String>> {
-    let Some(expr) = innermost_at(db, file, offset, |it| {
-        PsiNode::<RsExpr>::from_psi_node(it.clone()).is_some()
-    })?
-    else {
-        return Ok(None);
-    };
-    let expr = PsiNode::<RsExpr>::from_psi_node(expr).expect("invariant: checked above");
-    let ty = expr.type_(db);
-    Ok(Some(ty.render(
+/// `ty.toString()`: the rendering without alias names and with all default generic arguments.
+fn render(db: &RoverDb, ty: &Ty) -> String {
+    ty.render(
         db,
         None,
         usize::MAX,
@@ -78,7 +75,73 @@ pub fn expr_type_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<
         false,
         false,
         false,
-    )))
+    )
+}
+
+/// The type of the innermost expression at `offset`.
+pub fn expr_type_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResult<Option<String>> {
+    let Some(expr) = innermost_at(db, file, offset, |it| {
+        PsiNode::<RsExpr>::from_psi_node(it.clone()).is_some()
+    })?
+    else {
+        return Ok(None);
+    };
+    let expr = PsiNode::<RsExpr>::from_psi_node(expr).expect("invariant: checked above");
+    Ok(Some(render(db, &expr.type_(db))))
+}
+
+/// The adjustments of the innermost expression or struct literal field at `offset`.
+pub fn adjustments_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+    element: AdjustedElement,
+) -> HookResult<Option<Vec<AdjustmentInfo>>> {
+    let accept = |node: &PsiNode<RsNode>| match element {
+        AdjustedElement::Expr => PsiNode::<RsExpr>::from_psi_node(node.clone()).is_some(),
+        AdjustedElement::StructLiteralField => {
+            PsiNode::<RsStructLiteralField>::from_psi_node(node.clone()).is_some()
+        }
+    };
+    let Some(node) = innermost_at(db, file, offset, accept)? else {
+        return Ok(None);
+    };
+    let adjustments = match element {
+        AdjustedElement::Expr => PsiNode::<RsExpr>::from_psi_node(node)
+            .expect("invariant: checked above")
+            .adjustments(db),
+        AdjustedElement::StructLiteralField => PsiNode::<RsStructLiteralField>::from_psi_node(node)
+            .expect("invariant: checked above")
+            .adjustments(db),
+    };
+    Ok(Some(
+        adjustments
+            .iter()
+            .map(|it| adjustment_info(db, it))
+            .collect(),
+    ))
+}
+
+fn adjustment_info(db: &RoverDb, adjustment: &Adjustment) -> AdjustmentInfo {
+    let kind = match adjustment.kind {
+        type_inference::AdjustmentKind::NeverToAny => AdjustmentKind::NeverToAny,
+        type_inference::AdjustmentKind::Deref { overloaded } => match overloaded {
+            None => AdjustmentKind::Deref,
+            Some(Mutability::Immutable) => AdjustmentKind::OverloadedDeref,
+            Some(Mutability::Mutable) => AdjustmentKind::OverloadedDerefMut,
+        },
+        type_inference::AdjustmentKind::BorrowReference { .. } => AdjustmentKind::BorrowReference,
+        type_inference::AdjustmentKind::BorrowPointer { .. } => AdjustmentKind::BorrowPointer,
+        type_inference::AdjustmentKind::ClosureFnPointer => AdjustmentKind::ClosureFnPointer,
+        type_inference::AdjustmentKind::ReifyFnPointer => AdjustmentKind::ReifyFnPointer,
+        type_inference::AdjustmentKind::UnsafeFnPointer => AdjustmentKind::UnsafeFnPointer,
+        type_inference::AdjustmentKind::MutToConstPointer => AdjustmentKind::MutToConstPointer,
+        type_inference::AdjustmentKind::Unsize => AdjustmentKind::Unsize,
+    };
+    AdjustmentInfo {
+        kind,
+        target: render(db, &adjustment.target),
+    }
 }
 
 /// The error diagnostics of the inference results of all inference context owners of a file.

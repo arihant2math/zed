@@ -21,8 +21,9 @@ use crate::golden::{
     print_rust_tokens, psi_to_string,
 };
 use crate::hooks::{
-    CompletionOutcome, HighlightRequest, MacroExpansionScope, RefactoringRequest, ResolveOutcome,
-    ResolvedElement, TypeRenderMode, expect_hook,
+    AdjustedElement, AdjustmentInfo, AdjustmentKind, CompletionOutcome, HighlightRequest,
+    MacroExpansionScope, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
+    expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -555,6 +556,75 @@ fn equals_ignore_whitespaces(a: &str, b: &str) -> bool {
     a.chars()
         .filter(|it| !it.is_whitespace())
         .eq(b.chars().filter(|it| !it.is_whitespace()))
+}
+
+test_base!(
+    /// The checks of `RsAdjustmentTest`.
+    RsAdjustmentTestBase {}
+);
+
+impl Default for RsAdjustmentTestBase {
+    fn default() -> Self {
+        RsAdjustmentTestBase::new()
+    }
+}
+
+impl RsAdjustmentTestBase {
+    pub fn new() -> RsAdjustmentTestBase {
+        RsAdjustmentTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testExpr(code)`: the expression at `//^ adj1, adj2` has exactly these adjustments.
+    #[track_caller]
+    pub fn test_expr(&self, code: &str) {
+        self.check(code, AdjustedElement::Expr);
+    }
+
+    /// `testFieldShorthand(code)`: like [`RsAdjustmentTestBase::test_expr`] for the struct
+    /// literal field at the marker.
+    #[track_caller]
+    pub fn test_field_shorthand(&self, code: &str) {
+        self.check(code, AdjustedElement::StructLiteralField);
+    }
+
+    #[track_caller]
+    fn check(&self, code: &str, element: AdjustedElement) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let marker = fixture.find_marker("^");
+            let adjustments = expect_hook(fixture.hooks().adjustments_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+                element,
+            ))
+            .unwrap_or_else(|| panic!("No {element:?} at the `//^` marker"));
+            let actual = adjustments
+                .iter()
+                .map(render_adjustment)
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert_eq!(marker.data.replace("), ", ")\n"), actual);
+        });
+    }
+}
+
+fn render_adjustment(adjustment: &AdjustmentInfo) -> String {
+    let name = match adjustment.kind {
+        AdjustmentKind::NeverToAny => "neverToAny",
+        AdjustmentKind::Deref => "deref",
+        AdjustmentKind::OverloadedDeref => "overloaded_deref",
+        AdjustmentKind::OverloadedDerefMut => "overloaded_deref_mut",
+        AdjustmentKind::BorrowReference | AdjustmentKind::BorrowPointer => "borrow",
+        AdjustmentKind::MutToConstPointer => "mutToConstPtr",
+        AdjustmentKind::Unsize => "unsize",
+        AdjustmentKind::ClosureFnPointer => "closureFnPointer",
+        AdjustmentKind::ReifyFnPointer => "reifyFnPointer",
+        AdjustmentKind::UnsafeFnPointer => "unsafeFnPointer",
+    };
+    format!("{name}({})", adjustment.target)
 }
 
 test_base!(

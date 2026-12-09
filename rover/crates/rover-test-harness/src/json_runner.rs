@@ -20,11 +20,11 @@ use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
     ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection, MirBuildTestBase,
-    RsAnnotationTestBase, RsCompletionTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
-    RsInlineTestBase, RsIntentionTestBase,
-    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase, RsDocumentationTestBase,
+    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase,
+    RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
@@ -674,6 +674,23 @@ fn type_resolving_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn adjustment_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsAdjustmentTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "testExpr" => base.test_expr(call.string(0)?),
+        "testFieldShorthand" => base.test_field_shorthand(call.string(0)?),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no adjustment driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let intention = ctx
@@ -1181,6 +1198,8 @@ impl CorpusRunner {
             typification_driver,
         );
         runner.register("RsTypeResolvingTest", "testType", type_resolving_driver);
+        runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
+        runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
         for callee in [
             "doAvailableTest",
             "doUnavailableTest",
