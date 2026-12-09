@@ -1,0 +1,234 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/cargo/toolchain/RsLocalToolchain.kt
+
+use std::process::Command;
+
+use camino::{Utf8Path, Utf8PathBuf};
+
+use crate::util::{ToolchainUtilPathExt, expand_user_home, is_executable};
+
+use super::RsToolchainBase;
+
+/// A toolchain on the machine running Rover.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RsLocalToolchain {
+    location: Utf8PathBuf,
+}
+
+impl RsLocalToolchain {
+    pub fn new(location: impl Into<Utf8PathBuf>) -> RsLocalToolchain {
+        RsLocalToolchain {
+            location: location.into(),
+        }
+    }
+}
+
+impl RsToolchainBase for RsLocalToolchain {
+    fn location(&self) -> &Utf8Path {
+        &self.location
+    }
+
+    fn file_separator(&self) -> &str {
+        std::path::MAIN_SEPARATOR_STR
+    }
+
+    fn execution_timeout_in_milliseconds(&self) -> u64 {
+        1000
+    }
+
+    fn patch_command_line(&self, command_line: Command, _with_sudo: bool) -> Command {
+        command_line
+    }
+
+    fn to_local_path(&self, remote_path: &str) -> String {
+        remote_path.to_owned()
+    }
+
+    fn to_remote_path(&self, local_path: &str) -> String {
+        local_path.to_owned()
+    }
+
+    fn expand_user_home(&self, remote_path: &str) -> String {
+        expand_user_home(remote_path)
+    }
+
+    fn get_executable_name(&self, tool_name: &str) -> String {
+        if cfg!(windows) {
+            format!("{tool_name}.exe")
+        } else {
+            tool_name.to_owned()
+        }
+    }
+
+    fn path_to_executable(&self, tool_name: &str) -> Utf8PathBuf {
+        self.location.path_to_executable(tool_name)
+    }
+
+    fn has_executable(&self, exec: &str) -> bool {
+        self.location.has_executable(exec)
+    }
+
+    fn has_cargo_executable(&self, exec: &str) -> bool {
+        is_executable(&self.path_to_cargo_executable(exec))
+    }
+}
+
+#[cfg(all(test, unix))]
+pub(crate) mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::Arc;
+
+    use parking_lot::{Mutex, MutexGuard};
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::toolchain::{BacktraceMode, EnvironmentVariablesData, get_toolchain};
+
+    /// Serializes the creation and the execution of fake tools: executing a script while
+    /// another thread has a file open for writing may fail with `ETXTBSY`.
+    static PROCESS_LOCK: Mutex<()> = Mutex::new(());
+
+    const RUSTC: &str = r#"#!/bin/sh
+case "$*" in
+"--version --verbose")
+    printf 'rustc 1.70.0 (90c541806 2023-05-31)\nbinary: rustc\ncommit-hash: 90c541806f23a127002de5b4038be731ba1458ca\ncommit-date: 2023-05-31\nhost: x86_64-unknown-linux-gnu\nrelease: 1.70.0\n' ;;
+"--print sysroot")
+    echo "$(dirname "$0")/sysroot" ;;
+"--print cfg")
+    printf 'unix\ntarget_os="linux"\n'
+    if [ "$RUSTC_BOOTSTRAP" = 1 ]; then echo bootstrap; fi ;;
+"--print target-list")
+    printf 'x86_64-unknown-linux-gnu\nwasm32-unknown-unknown\n' ;;
+*)
+    exit 1 ;;
+esac
+"#;
+
+    const RUSTUP: &str = r#"#!/bin/sh
+case "$*" in
+"component list")
+    printf 'clippy-x86_64-unknown-linux-gnu\nrust-src (installed)\nrustfmt-x86_64-unknown-linux-gnu (installed)\n' ;;
+"target list")
+    printf 'wasm32-unknown-unknown\nx86_64-unknown-linux-gnu (installed)\n' ;;
+"show active-toolchain")
+    echo 'stable-x86_64-unknown-linux-gnu (default)' ;;
+"component add "*)
+    echo "error: component $3 is unavailable" >&2
+    exit 1 ;;
+"target add "*)
+    exit 0 ;;
+*)
+    exit 1 ;;
+esac
+"#;
+
+    const CARGO: &str = r#"#!/bin/sh
+case "$*" in
+"install --list")
+    printf 'cargo-generate v0.8.0:\n    cargo-generate\ncargo-expand v1.0.16:\n    cargo-expand\n' ;;
+"help check")
+    echo '      --all-targets         Check all targets' ;;
+"metadata "*)
+    echo 'warning: some noise'
+    printf '{"packages":[],"resolve":{"nodes":[]},"version":1,"workspace_members":[],"workspace_root":"%s","extra":1}\n' "$PWD" ;;
+"rustc -Z unstable-options --print cfg")
+    printf 'unix\nfeature="foo"\n' ;;
+"-Z unstable-options config get")
+    printf 'build.target = "wasm32-unknown-unknown"\nenv.FOO = "bar"\n' ;;
+*)
+    echo "$*"
+    exit 101 ;;
+esac
+"#;
+
+    /// A toolchain of shell scripts imitating `rustc`, `cargo` and `rustup`.
+    pub(crate) struct FakeToolchain {
+        pub(crate) dir: TempDir,
+        pub(crate) toolchain: Arc<dyn RsToolchainBase>,
+        _guard: MutexGuard<'static, ()>,
+    }
+
+    impl FakeToolchain {
+        pub(crate) fn new() -> FakeToolchain {
+            let guard = PROCESS_LOCK.lock();
+            let dir = tempfile::tempdir().unwrap();
+            let bin = Utf8Path::from_path(dir.path()).unwrap().join("bin");
+            fs::create_dir_all(&bin).unwrap();
+            for (name, script) in [("rustc", RUSTC), ("rustup", RUSTUP), ("cargo", CARGO)] {
+                let path = bin.join(name);
+                fs::write(&path, script).unwrap();
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            fs::create_dir_all(bin.join("sysroot/lib/rustlib/src/rust/library")).unwrap();
+            FakeToolchain {
+                dir,
+                toolchain: get_toolchain(&bin).unwrap(),
+                _guard: guard,
+            }
+        }
+
+        pub(crate) fn path(&self) -> &Utf8Path {
+            Utf8Path::from_path(self.dir.path()).unwrap()
+        }
+
+        pub(crate) fn bin(&self) -> Utf8PathBuf {
+            self.path().join("bin")
+        }
+    }
+
+    #[test]
+    fn toolchain_paths() {
+        let fake = FakeToolchain::new();
+        let toolchain = &fake.toolchain;
+        let bin = fake.bin();
+        assert!(toolchain.looks_like_valid_toolchain());
+        assert_eq!(toolchain.presentable_location(), bin.join("cargo"));
+        assert_eq!(toolchain.path_to_executable("rustc"), bin.join("rustc"));
+        assert!(toolchain.has_executable("rustup"));
+        assert!(!toolchain.has_executable("xargo"));
+        assert!(toolchain.has_cargo_executable("cargo"));
+        assert_eq!(
+            toolchain.path_to_cargo_executable("cargo"),
+            bin.join("cargo")
+        );
+        assert_eq!(
+            toolchain.path_to_cargo_executable("rover-missing-tool"),
+            Utf8PathBuf::from(expand_user_home("~/.cargo/bin")).join("rover-missing-tool")
+        );
+        assert!(!RsLocalToolchain::new(fake.path()).looks_like_valid_toolchain());
+    }
+
+    #[test]
+    fn general_command_line() {
+        let fake = FakeToolchain::new();
+        let input = fake.path().join("input.txt");
+        fs::write(&input, "").unwrap();
+        let envs = EnvironmentVariablesData::create(
+            [("RUST_BACKTRACE".to_owned(), "0".to_owned())]
+                .into_iter()
+                .collect(),
+            false,
+        );
+        let command = fake.toolchain.create_general_command_line(
+            &fake.bin().join("cargo"),
+            fake.path(),
+            Some(&input),
+            BacktraceMode::Full,
+            &envs,
+            &["build".to_owned()],
+            false,
+            true,
+        );
+        let envs: Vec<_> = command
+            .get_envs()
+            .map(|(key, value)| (key.to_str().unwrap(), value.unwrap().to_str().unwrap()))
+            .collect();
+        assert!(envs.contains(&("TERM", "ansi")));
+        assert!(envs.contains(&("RUST_BACKTRACE", "0")));
+        assert!(!envs.contains(&("RUST_BACKTRACE", "full")));
+        assert_eq!(
+            command.get_args().collect::<Vec<_>>(),
+            [std::ffi::OsStr::new("build")]
+        );
+    }
+}
