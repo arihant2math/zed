@@ -5,6 +5,7 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsSelfParameter};
 
 use crate::psi::element::{PsiElement, PsiNode};
+use crate::psi::ext::PsiElementPsiNodeExt;
 use crate::types::ty::Mutability;
 
 pub trait RsSelfParameterExt {
@@ -23,15 +24,24 @@ pub trait RsSelfParameterExt {
 
 impl RsSelfParameterExt for PsiNode<RsSelfParameter> {
     fn mutability(&self, db: &RoverDb) -> Mutability {
-        todo!()
+        Mutability::value_of(match self.green_stub(db) {
+            Some(stub) => stub.is_mut(),
+            None => self.syntax_node(db).mut_().is_some(),
+        })
     }
 
     fn is_ref(&self, db: &RoverDb) -> bool {
-        todo!()
+        match self.green_stub(db) {
+            Some(stub) => stub.is_ref(),
+            None => self.syntax_node(db).and().is_some(),
+        }
     }
 
     fn is_explicit_type(&self, db: &RoverDb) -> bool {
-        todo!()
+        match self.green_stub(db) {
+            Some(stub) => stub.is_explicit_type(),
+            None => self.syntax_node(db).colon().is_some(),
+        }
     }
 
     fn parent_function(&self, db: &RoverDb) -> PsiNode<RsFunction> {
