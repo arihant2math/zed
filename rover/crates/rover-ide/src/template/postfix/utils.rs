@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/template/postfix/utils.kt
 
 use rover_base::openapiext::is_unit_test_mode;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::extensions::ExtensionsRsExprExt;
@@ -9,7 +9,12 @@ use rover_core::types::ty::TyKind;
 use rover_core::utils::RsBooleanExpUtilsPsiElementExt;
 use rover_db::RoverDb;
 use rover_db::edit::Document;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsBlock, RsExpr, RsTypeReference};
+use rover_syntax::red::SyntaxNode;
+use rover_syntax::syntax_editor::SyntaxEditor;
+
+use crate::framework::ActionContext;
 
 /// Creates the expressions a postfix template is applied to, IntelliJ's `PostfixTemplatePsiInfo`.
 pub trait PostfixTemplatePsiInfo: Send + Sync {
@@ -88,7 +93,10 @@ pub trait PostfixTemplateExpressionSelectorBase: Send + Sync {
 
     /// Whether `element` contains no syntax errors.
     fn get_psi_error_filter(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
-        todo!()
+        !element
+            .syntax(db)
+            .descendants_with_tokens()
+            .any(|it| it.kind() == SyntaxKind::ERROR.raw())
     }
 
     fn filtered_expressions(
@@ -247,4 +255,29 @@ impl UtilsExt for PsiNode<RsExpr> {
     fn is_bool(&self, db: &RoverDb) -> bool {
         matches!(self.type_(db).kind(), TyKind::Bool(_))
     }
+}
+
+/// Replaces `old` with `new` in the file of the editor, commits the change and returns the
+/// inserted node.
+pub(crate) fn replace_and_find_inserted(
+    ctx: &mut ActionContext<'_>,
+    old: SyntaxNode,
+    new: SyntaxNode,
+) -> Option<SyntaxNode> {
+    let db = ctx.db;
+    let file_id = ctx.editor()?.file_id();
+    let inserted_range = TextRange::at(old.text_range().start(), new.text_range().len());
+    let inserted_kind = new.kind();
+    let mut editor = SyntaxEditor::new(old.clone());
+    editor.replace(old, new);
+    if let Err(error) = ctx.add_syntax_edit(editor).and_then(|()| ctx.commit()) {
+        tracing::error!("cannot replace the postfix template expression: {error}");
+        return None;
+    }
+    let root = db.rust_syntax(file_id)?;
+    let covering = root.covering_element(inserted_range);
+    let start = covering.as_node().cloned().or_else(|| covering.parent())?;
+    start
+        .ancestors()
+        .find(|node| node.text_range() == inserted_range && node.kind() == inserted_kind)
 }
