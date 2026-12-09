@@ -22,3 +22,17 @@ pub mod toml_local_inspection_tool_base;
 pub use self::toml_local_inspection_tool_base::*;
 pub mod update_crate_version_fix;
 pub use self::update_crate_version_fix::*;
+
+use rover_ide::framework::annotator::LocalInspection;
+
+/// All local inspections of `Cargo.toml` support, in the order of their registration in
+/// `META-INF/rust-toml.xml`.
+pub static ALL_INSPECTIONS: &[&dyn LocalInspection] = &[
+    &MissingFeaturesInspection,
+    &CargoTomlCyclicFeatureInspection,
+    &CrateNotFoundInspection,
+    &CrateVersionInvalidInspection,
+    &NewCrateVersionAvailableInspection,
+    &TomlInvalidKeywordSegmentInspection,
+    &TomlDuplicatedKeyInspection,
+];
