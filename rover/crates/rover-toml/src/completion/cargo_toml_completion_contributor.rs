@@ -6,7 +6,7 @@ use rover_core::lang_core::DbPsiPattern;
 use rover_db::RoverDb;
 use rover_ide::framework::completion::{
     CompletionContributor, CompletionParameters, CompletionProvider, CompletionProviders, CompletionResultSet,
-    CompletionType,
+    CompletionType, LookupElement,
 };
 use rover_syntax::pattern::ProcessingContext;
 
@@ -21,6 +21,7 @@ use crate::completion::local_cargo_toml_dependency_completion_providers::{
     CargoTomlDependencyKeysCompletionProvider, LocalCargoTomlInlineTableVersionCompletionProvider,
 };
 use crate::completion::rs_toml_keys_completion_provider::CargoTomlKeysCompletionProvider;
+use crate::resolve::cargo_toml_reference_contributor::{CargoTomlReference, CargoTomlReferenceContributor};
 use crate::toml::cargo_toml_psi_pattern::CargoTomlPsiPattern;
 use crate::toml::util::toml_plugin_is_abi_compatible;
 
@@ -118,6 +119,40 @@ impl CompletionContributor for CargoTomlCompletionContributor {
         result: &mut CompletionResultSet,
     ) {
         self.providers.fill_completion_variants(db, parameters, result);
+        if parameters.completion_type == CompletionType::Basic {
+            add_reference_variants(db, parameters, result);
+        }
+    }
+}
+
+/// Adds the variants of the references containing the caret, each matched against the text of
+/// its reference before the caret, like IntelliJ's `LegacyCompletionContributor` does.
+fn add_reference_variants(db: &RoverDb, parameters: &CompletionParameters, result: &mut CompletionResultSet) {
+    let Some(element) = parameters.position.parent() else {
+        return;
+    };
+    let Some(offset_in_element) = parameters.offset.checked_sub(element.text_range().start()) else {
+        return;
+    };
+    let element_text = element.text();
+    for reference in CargoTomlReferenceContributor::get_references(db, &element) {
+        let CargoTomlReference::File(reference) = reference else {
+            continue;
+        };
+        let range = reference.range_in_element;
+        if !range.contains_inclusive(offset_in_element) {
+            continue;
+        }
+        let Some(prefix) = element_text.get(usize::from(range.start())..usize::from(offset_in_element)) else {
+            continue;
+        };
+        let mut result = result.with_prefix_matcher(prefix);
+        result.add_all_elements(
+            reference
+                .variants(db)
+                .into_iter()
+                .map(|item| LookupElement::create(item.name())),
+        );
     }
 }
 
