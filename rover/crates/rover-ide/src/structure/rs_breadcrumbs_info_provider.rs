@@ -2,10 +2,14 @@
 
 use rover_base::constants::RsLanguage;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::AnyRsMacroDefinitionBase;
+use rover_core::psi::ext::{
+    AnyRsMacroDefinitionBase, AnyRsNamedElement, RsExprExt, RsLabeledExpression, RsNamedElement,
+    RsReferenceElementBase, RsTypeReferenceExt,
+};
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::{RsExpr, RsLabelDecl, RsMatchArm};
+use rover_syntax::generated::nodes::{RsCondition, RsExpr, RsLabelDecl, RsMatchArm, RsPathType};
 use rover_syntax::token_set::TokenSet;
 
 /// The breadcrumbs of Rust code: named items, impls, functions, macros and the control flow
@@ -63,7 +67,11 @@ impl RsElementHandler for RsNamedHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let name = e
+            .cast::<AnyRsNamedElement>()
+            .and_then(|e| e.name(db))
+            .map_or_else(|| "null".to_owned(), |name| name.to_string());
+        name
     }
 }
 
@@ -75,7 +83,29 @@ impl RsElementHandler for RsImplHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::ImplItem(e) = e else {
+            return String::new();
+        };
+        let type_reference = e.type_reference(db);
+        let type_name = type_reference
+            .as_ref()
+            .and_then(|type_reference| type_reference.skip_parens(db).cast::<RsPathType>())
+            .and_then(|path_type| path_type.path(db))
+            .and_then(|path| path.reference_name(db))
+            .map(|name| name.to_string())
+            .or_else(|| type_reference.map(|type_reference| type_reference.text(db)));
+        let Some(type_name) = type_name else {
+            return String::new();
+        };
+
+        let trait_name = e
+            .trait_ref(db)
+            .and_then(|trait_ref| trait_ref.path(db))
+            .and_then(|path| path.reference_name(db));
+        match trait_name {
+            Some(trait_name) => format!("{trait_name} for {type_name}"),
+            None => format!("impl {type_name}"),
+        }
     }
 }
 
@@ -83,11 +113,26 @@ struct RsBlockExprHandler;
 
 impl RsElementHandler for RsBlockExprHandler {
     fn accepts(&self, db: &RoverDb, e: &AnyRsElement) -> bool {
-        todo!()
+        let AnyRsElement::BlockExpr(block_expr) = e else {
+            return false;
+        };
+        block_expr
+            .parent(db)
+            .is_some_and(|parent| parent.kind() == SyntaxKind::LET_DECL)
+            || (!db.is_dumb_mode()
+                && block_expr
+                    .cast::<RsExpr>()
+                    .is_some_and(|expr| expr.is_tail_expr(db)))
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::BlockExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = String::new();
+        append_label_info(db, &mut buf, e.label_decl(db).as_ref());
+        buf.push_str("{...}");
+        buf
     }
 }
 
@@ -99,7 +144,10 @@ impl RsElementHandler for RsMacroHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let name = e
+            .cast::<AnyRsMacroDefinitionBase>()
+            .and_then(|e| e.name(db));
+        format!("{}!", name.as_deref().unwrap_or("null"))
     }
 }
 
@@ -111,7 +159,10 @@ impl RsElementHandler for RsFunctionHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::Function(e) = e else {
+            return String::new();
+        };
+        format!("{}()", e.name(db).as_deref().unwrap_or("null"))
     }
 }
 
@@ -123,7 +174,12 @@ impl RsElementHandler for RsIfHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::IfExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = "if".to_owned();
+        append_condition_info(&mut buf, e.syntax_node(db).condition().as_ref());
+        buf
     }
 }
 
@@ -147,7 +203,13 @@ impl RsElementHandler for RsLoopHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::LoopExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = String::new();
+        append_label_info(db, &mut buf, e.label_decl(db).as_ref());
+        buf.push_str("loop");
+        buf
     }
 }
 
@@ -159,7 +221,28 @@ impl RsElementHandler for RsForHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::ForExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = String::new();
+        append_label_info(db, &mut buf, e.label_decl(db).as_ref());
+        buf.push_str("for");
+
+        let for_expr = e.syntax_node(db);
+        if for_expr.block().is_some() {
+            if let Some(pat) = for_expr.pat() {
+                buf.push(' ');
+                buf.push_str(&pat.syntax().text());
+            }
+            buf.push_str(" in ");
+            match for_expr.expr() {
+                Some(expr) => buf.push_str(&truncate(&expr.syntax().text(), TextKind::Info)),
+                None => buf.push_str("null"),
+            }
+        } else {
+            buf.push_str(" {...}");
+        }
+        buf
     }
 }
 
@@ -171,7 +254,14 @@ impl RsElementHandler for RsWhileHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::WhileExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = String::new();
+        append_label_info(db, &mut buf, e.label_decl(db).as_ref());
+        buf.push_str("while");
+        append_condition_info(&mut buf, e.syntax_node(db).condition().as_ref());
+        buf
     }
 }
 
@@ -189,7 +279,19 @@ impl RsElementHandler for RsMatchHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::MatchExpr(e) = e else {
+            return String::new();
+        };
+        let mut buf = "match".to_owned();
+        if let Some(expr) = e.expr(db) {
+            if expr.kind() == SyntaxKind::BLOCK_EXPR && e.syntax_node(db).match_body().is_none() {
+                buf.push_str(" {...}");
+            } else {
+                buf.push(' ');
+                buf.push_str(&RsMatchHandler::build_text(db, &expr, TextKind::Info));
+            }
+        }
+        buf
     }
 }
 
@@ -197,7 +299,12 @@ struct RsMatchArmHandler;
 
 impl RsMatchArmHandler {
     fn build_text(db: &RoverDb, arm: &PsiNode<RsMatchArm>, kind: TextKind) -> String {
-        todo!()
+        let pat = arm
+            .syntax_node(db)
+            .pat()
+            .map(|pat| pat.syntax().text())
+            .unwrap_or_default();
+        format!("{} =>", truncate(&pat, kind))
     }
 }
 
@@ -207,7 +314,10 @@ impl RsElementHandler for RsMatchArmHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::MatchArm(e) = e else {
+            return String::new();
+        };
+        RsMatchArmHandler::build_text(db, e, TextKind::Info)
     }
 }
 
@@ -219,7 +329,14 @@ impl RsElementHandler for RsLambdaHandler {
     }
 
     fn element_info(&self, db: &RoverDb, e: &AnyRsElement) -> String {
-        todo!()
+        let AnyRsElement::LambdaExpr(e) = e else {
+            return String::new();
+        };
+        let parameters = e
+            .value_parameter_list(db)
+            .map(|list| list.text(db))
+            .unwrap_or_default();
+        format!("{parameters} {{...}}")
     }
 }
 
@@ -290,5 +407,17 @@ fn append_label_info(db: &RoverDb, buf: &mut String, label_decl: Option<&PsiNode
     if let Some(label_decl) = label_decl {
         buf.push_str(&label_decl.text(db));
         buf.push(' ');
+    }
+}
+
+fn append_condition_info(buf: &mut String, condition: Option<&RsCondition>) {
+    let Some(condition) = condition else {
+        return;
+    };
+    if matches!(condition.expr(), Some(RsExpr::BlockExpr(_))) {
+        buf.push_str(" {...}");
+    } else {
+        buf.push(' ');
+        buf.push_str(&truncate(&condition.syntax().text(), TextKind::Info));
     }
 }
