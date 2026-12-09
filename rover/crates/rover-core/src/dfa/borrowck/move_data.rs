@@ -2,14 +2,18 @@
 
 use rover_db::RoverDb;
 use rustc_hash::{FxHashMap, FxHashSet};
+use smol_str::SmolStr;
 
 use crate::dfa::borrowck::{
-    BorrowCheckContext, InteriorKind, LoanPath, LoanPathElement, LoanPathKind,
+    BorrowCheckContext, Interior, InteriorKind, LoanPath, LoanPathElement, LoanPathKind,
 };
 use crate::dfa::{
-    BitwiseOperator, ControlFlowGraph, DataFlowContext, DataFlowOperator, KillFrom, MutateMode,
+    BitwiseOperator, ControlFlowGraph, DataFlowContext, DataFlowOperator, FlowDirection, KillFrom,
+    MutateMode,
 };
 use crate::psi::element::{AnyRsElement, AnyRsNamedElement};
+use crate::psi::ext::{RsFieldsOwnerExt, RsNamedElement, RsStructItemExt, RsStructKind};
+use crate::types::ty::{AnyRsStructOrEnumItemElement, Ty, TyKind};
 
 /// Index of a [`MovePath`] in [`MoveData::paths`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -60,7 +64,17 @@ impl MoveData {
         move_path: MovePathIndex,
         action: &mut impl FnMut(MovePathIndex) -> bool,
     ) -> bool {
-        todo!()
+        if !action(move_path) {
+            return false;
+        }
+        let mut path = self.path(move_path).first_child;
+        while let Some(child) = path {
+            if !self.each_extending_path(child, action) {
+                return false;
+            }
+            path = self.path(child).next_sibling;
+        }
+        true
     }
 
     fn each_applicable_move(
@@ -68,7 +82,20 @@ impl MoveData {
         move_path: MovePathIndex,
         action: &mut impl FnMut(&Move) -> bool,
     ) -> bool {
-        todo!()
+        let mut result = true;
+        self.each_extending_path(move_path, &mut |path| {
+            let mut move_ = self.path(path).first_move;
+            while let Some(index) = move_ {
+                let current = &self.moves[index];
+                if !action(current) {
+                    result = false;
+                    break;
+                }
+                move_ = current.next_move;
+            }
+            result
+        });
+        result
     }
 
     fn kill_moves(
@@ -78,7 +105,14 @@ impl MoveData {
         kill_kind: KillFrom,
         dfcx_moves: &mut MoveDataFlow,
     ) {
-        todo!()
+        if !self.path(path).loan_path.is_precise() {
+            return;
+        }
+
+        self.each_applicable_move(path, &mut |move_| {
+            dfcx_moves.add_kill(kill_kind, kill_element, move_.index);
+            true
+        });
     }
 
     /// Adds the gen/kills for the various moves and assignments into the provided data flow
@@ -90,13 +124,82 @@ impl MoveData {
         dfcx_moves: &mut MoveDataFlow,
         dfcx_assign: &mut AssignDataFlow,
     ) {
-        todo!()
+        for (i, move_) in self.moves.iter().enumerate() {
+            dfcx_moves.add_gen(&move_.element, i);
+        }
+
+        for (i, assignment) in self.var_assignments.iter().enumerate() {
+            dfcx_assign.add_gen(&assignment.element, i);
+            self.kill_moves(
+                assignment.path,
+                &assignment.element,
+                KillFrom::Execution,
+                dfcx_moves,
+            );
+        }
+
+        for assignment in &self.path_assignments {
+            self.kill_moves(
+                assignment.path,
+                &assignment.element,
+                KillFrom::Execution,
+                dfcx_moves,
+            );
+        }
+
+        // Kill all moves related to a variable `x` when it goes out of scope
+        for path in &self.paths {
+            if matches!(
+                path.loan_path.kind,
+                LoanPathKind::Var { .. } | LoanPathKind::Downcast { .. }
+            ) {
+                let kill_scope = path.loan_path.kill_scope(bccx);
+                let Some(&move_path) = self.path_map.get(&path.loan_path) else {
+                    return;
+                };
+                self.kill_moves(
+                    move_path,
+                    &kill_scope.element(),
+                    KillFrom::ScopeEnd,
+                    dfcx_moves,
+                );
+            }
+        }
+
+        // Kill all assignments when the variable goes out of scope
+        for (i, assignment) in self.var_assignments.iter().enumerate() {
+            let loan_path = &self.path(assignment.path).loan_path;
+            if matches!(
+                loan_path.kind,
+                LoanPathKind::Var { .. } | LoanPathKind::Downcast { .. }
+            ) {
+                let kill_scope = loan_path.kill_scope(bccx);
+                dfcx_assign.add_kill(KillFrom::ScopeEnd, &kill_scope.element(), i);
+            }
+        }
     }
 
     /// Returns the existing move path for `loan_path`, if any, and otherwise adds a new move path
     /// for `loan_path` and any of its base paths that do not yet have an index.
     fn move_path_of(&mut self, loan_path: &LoanPath) -> MovePathIndex {
-        todo!()
+        if let Some(&index) = self.path_map.get(loan_path) {
+            return index;
+        }
+
+        let parent = loan_path
+            .kind
+            .base_loan_path()
+            .map(|base| self.move_path_of(base));
+        let index = MovePathIndex(self.paths.len());
+        let mut new_path = MovePath::new(loan_path.clone());
+        if let Some(parent) = parent {
+            new_path.parent = Some(parent);
+            new_path.next_sibling = self.paths[parent.0].first_child;
+            self.paths[parent.0].first_child = Some(index);
+        }
+        self.paths.push(new_path);
+        self.path_map.insert(loan_path.clone(), index);
+        index
     }
 
     /// Calls `action` with the loan paths of all the sibling fields of the union field that
@@ -105,9 +208,92 @@ impl MoveData {
         &self,
         db: &RoverDb,
         lp_kind: &LoanPathKind,
-        action: impl FnMut(LoanPath),
+        mut action: impl FnMut(LoanPath),
     ) {
-        todo!()
+        let LoanPathKind::Extend {
+            loan_path: base,
+            mut_category,
+            lp_element,
+        } = lp_kind
+        else {
+            return;
+        };
+        let TyKind::Adt(adt) = base.ty.kind() else {
+            return;
+        };
+        let LoanPathElement::Interior(interior) = lp_element else {
+            return;
+        };
+        let AnyRsStructOrEnumItemElement::StructItem(union) = &adt.item else {
+            return;
+        };
+        if union.struct_kind(db) != RsStructKind::Union {
+            return;
+        }
+
+        let interior_field_name: Option<&SmolStr> = match &interior.kind {
+            InteriorKind::Field { name } => name.as_ref(),
+            InteriorKind::Index | InteriorKind::Pattern => None,
+        };
+
+        // Moving/assigning one union field automatically moves/assigns all its fields
+        for field in union.named_fields(db) {
+            let name = field.name(db);
+            if name.as_ref() == interior_field_name {
+                continue;
+            }
+            let sibling_kind = LoanPathKind::Extend {
+                loan_path: base.clone(),
+                mut_category: *mut_category,
+                lp_element: LoanPathElement::Interior(Interior {
+                    element: interior.element.clone(),
+                    kind: InteriorKind::Field { name },
+                }),
+            };
+            action(LoanPath::new(
+                sibling_kind,
+                Ty::unknown(),
+                base.element.clone(),
+            ));
+        }
+    }
+
+    fn add_move_helper(&mut self, loan_path: &LoanPath, element: &AnyRsElement, kind: MoveKind) {
+        let path = self.move_path_of(loan_path);
+        let index = self.moves.len();
+        let next_move = self.paths[path.0].first_move;
+        self.paths[path.0].first_move = Some(index);
+        self.moves.push(Move {
+            path,
+            element: element.clone(),
+            kind,
+            index,
+            next_move,
+        });
+    }
+
+    fn add_assignment_helper(
+        &mut self,
+        loan_path: &LoanPath,
+        assign: &AnyRsElement,
+        assignee: &AnyRsElement,
+        mode: MutateMode,
+    ) {
+        if matches!(mode, MutateMode::Init | MutateMode::JustWrite) {
+            self.assignee_elements.insert(assignee.clone());
+        }
+
+        let path = self.move_path_of(loan_path);
+        let assignment = Assignment {
+            path,
+            element: assign.clone(),
+        };
+
+        if self.path(path).is_variable_path() {
+            self.var_assignments.push(assignment);
+        } else {
+            self.path_assignments.push(assignment);
+        }
     }
 
     /// Adds a new move entry for a move of `loan_path` that occurs at location `element` with
@@ -119,7 +305,22 @@ impl MoveData {
         element: &AnyRsElement,
         kind: MoveKind,
     ) {
-        todo!()
+        let mut lp = loan_path;
+        while let LoanPathKind::Extend {
+            loan_path: base, ..
+        } = &lp.kind
+        {
+            if is_union(db, base) {
+                let mut siblings = Vec::new();
+                self.process_union_fields(db, &lp.kind, |sibling| siblings.push(sibling));
+                for sibling in &siblings {
+                    self.add_move_helper(sibling, element, kind);
+                }
+            }
+            lp = base;
+        }
+
+        self.add_move_helper(loan_path, element, kind);
     }
 
     pub fn add_assignment(
@@ -130,7 +331,19 @@ impl MoveData {
         assignee: &AnyRsElement,
         mode: MutateMode,
     ) {
-        todo!()
+        if let LoanPathKind::Extend {
+            loan_path: base, ..
+        } = &loan_path.kind
+            && is_union(db, base)
+        {
+            let mut siblings = Vec::new();
+            self.process_union_fields(db, &loan_path.kind, |sibling| siblings.push(sibling));
+            for sibling in &siblings {
+                self.add_assignment_helper(sibling, assign, assignee, mode);
+            }
+        } else {
+            self.add_assignment_helper(loan_path, assign, assignee, mode);
+        }
     }
 
     pub fn existing_base_paths(&self, loan_path: &LoanPath) -> Vec<MovePathIndex> {
@@ -142,7 +355,17 @@ impl MoveData {
     /// Adds any existing move path indices for `loan_path` and any base paths to `result`, but
     /// doesn't add new move paths.
     fn add_existing_base_paths(&self, loan_path: &LoanPath, result: &mut Vec<MovePathIndex>) {
-        todo!()
+        if let Some(&move_path) = self.path_map.get(loan_path) {
+            self.each_base_path(move_path, |it| {
+                result.push(it);
+                true
+            });
+            return;
+        }
+        let Some(base) = loan_path.kind.base_loan_path() else {
+            return;
+        };
+        self.add_existing_base_paths(base, result);
     }
 
     pub fn each_base_path(
@@ -175,9 +398,48 @@ impl FlowedMoveData {
         &self,
         element: &AnyRsElement,
         loan_path: &LoanPath,
-        predicate: impl FnMut(&Move, &LoanPath) -> bool,
+        mut predicate: impl FnMut(&Move, &LoanPath) -> bool,
     ) -> bool {
-        todo!()
+        // Bad scenarios:
+        // 1. Move of `a.b.c`, use of `a.b.c`
+        // 2. Move of `a.b.c`, use of `a.b.c.d`
+        // 3. Move of `a.b.c`, use of `a` or `a.b`
+        //
+        // OK scenario:
+        // 4. move of `a.b.c`, use of `a.b.d`
+
+        let base_nodes = self.move_data.existing_base_paths(loan_path);
+        if base_nodes.is_empty() {
+            return true;
+        }
+
+        let move_path = self.move_data.path_map.get(loan_path).copied();
+
+        let mut result = true;
+        self.dfcx_moves.each_bit_on_entry(element, |index| {
+            let move_ = &self.move_data.moves[index];
+            let moved_path = move_.path;
+            let moved_loan_path = &self.move_data.path(moved_path).loan_path;
+            if base_nodes.contains(&moved_path) {
+                // Scenario 1 or 2: `loan_path` or some base path of `loan_path` was moved.
+                if !predicate(move_, moved_loan_path) {
+                    result = false;
+                }
+            } else if let Some(move_path) = move_path {
+                let each_extension = self.move_data.each_base_path(moved_path, |it| {
+                    // Scenario 3: some extension of `loan_path` was moved
+                    if it == move_path {
+                        predicate(move_, moved_loan_path)
+                    } else {
+                        true
+                    }
+                });
+                if !each_extension {
+                    result = false;
+                }
+            }
+            result
+        })
     }
 
     pub fn build_for(
@@ -185,7 +447,33 @@ impl FlowedMoveData {
         bccx: &BorrowCheckContext<'_>,
         cfg: &ControlFlowGraph,
     ) -> FlowedMoveData {
-        todo!()
+        let _ = cfg;
+        let mut dfcx_moves = DataFlowContext::new(
+            bccx.db,
+            bccx.cfg.clone(),
+            MoveDataFlowOperator,
+            move_data.moves.len(),
+            FlowDirection::Forward,
+        );
+        let mut dfcx_assign = DataFlowContext::new(
+            bccx.db,
+            bccx.cfg.clone(),
+            AssignDataFlowOperator,
+            move_data.var_assignments.len(),
+            FlowDirection::Forward,
+        );
+
+        move_data.add_gen_kills(bccx, &mut dfcx_moves, &mut dfcx_assign);
+        dfcx_moves.add_kills_from_flow_exits();
+        dfcx_assign.add_kills_from_flow_exits();
+        dfcx_moves.propagate();
+        dfcx_assign.propagate();
+
+        FlowedMoveData {
+            move_data,
+            dfcx_moves,
+            dfcx_assign,
+        }
     }
 }
 
@@ -312,5 +600,11 @@ impl MoveDataExt for LoanPath {
 }
 
 fn is_union(db: &RoverDb, loan_path: &LoanPath) -> bool {
-    todo!()
+    let TyKind::Adt(adt) = loan_path.ty.kind() else {
+        return false;
+    };
+    let AnyRsStructOrEnumItemElement::StructItem(item) = &adt.item else {
+        return false;
+    };
+    item.struct_kind(db) == RsStructKind::Union
 }
