@@ -7,6 +7,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsVisRestriction;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -44,10 +45,19 @@ impl RsQuickFixBase for FixVisRestriction {
         let mut editor = SyntaxEditor::new(restriction.syntax().clone());
         let in_keyword = SyntaxElement::from(factory.create_in());
         match restriction.path() {
-            Some(path) => editor.insert_all_before(
-                path.syntax().clone(),
-                vec![in_keyword, factory.create_whitespace(" ").into()],
-            ),
+            Some(path) => {
+                let mut inserted = Vec::new();
+                let after_comment = path
+                    .syntax()
+                    .prev_sibling_or_token()
+                    .is_some_and(|prev| RS_COMMENTS.contains(prev.kind()));
+                if after_comment {
+                    inserted.push(factory.create_whitespace(" ").into());
+                }
+                inserted.push(in_keyword);
+                inserted.push(factory.create_whitespace(" ").into());
+                editor.insert_all_before(path.syntax().clone(), inserted)
+            }
             None => editor.append_child(restriction.syntax(), in_keyword),
         }
         if let Err(error) = ctx.add_syntax_edit(editor) {
