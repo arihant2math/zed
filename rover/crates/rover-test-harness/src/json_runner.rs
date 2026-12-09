@@ -1933,6 +1933,14 @@ fn macro_expansion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(&ctx.method.name)
                 .do_test(code, &expected);
         }
+        "checkSingleMacro" => RsMacroExpansionTestBase::new()
+            .with_config(ctx.config.clone())
+            .named(&ctx.method.name)
+            .check_single_macro(call.string(0)?, call.string(1)?),
+        "checkSingleMacroByTree" => RsMacroExpansionTestBase::new()
+            .with_config(ctx.config.clone())
+            .named(&ctx.method.name)
+            .check_single_macro_by_tree(call.string(0)?, call.string(1)?),
         other => {
             return Err(Unsupported::new(format!(
                 "no macro expansion driver for `{other}`"
@@ -2355,7 +2363,9 @@ impl CorpusRunner {
             "checkByText",
             parameter_info_driver,
         );
-        runner.register("RsMacroExpansionTestBase", "doTest", macro_expansion_driver);
+        for callee in ["doTest", "checkSingleMacro", "checkSingleMacroByTree"] {
+            runner.register("RsMacroExpansionTestBase", callee, macro_expansion_driver);
+        }
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);

@@ -14,7 +14,7 @@ use std::sync::{Arc, LazyLock};
 
 use rover_base::colors::RsColor;
 use rover_base::openapiext::{Testmark, TestmarkPred};
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
 use rover_core::import::ImportCandidate;
@@ -888,6 +888,52 @@ impl RsMacroExpansionTestBase {
             check_all_macro_expansions_in_file(fixture, expected_expansions);
         });
     }
+
+    /// `checkSingleMacro(code, expectedExpansion)`: the macro call at the `^` marker of the
+    /// file expands to the expected text (ignoring whitespace).
+    #[track_caller]
+    pub fn check_single_macro(&self, code: &str, expected_expansion: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            check_single_macro_in_editor(fixture, expected_expansion);
+        });
+    }
+
+    /// `checkSingleMacroByTree(code, expectedExpansion)`: like
+    /// [`RsMacroExpansionTestBase::check_single_macro`] for a file tree opened at the file
+    /// with the caret marker.
+    #[track_caller]
+    pub fn check_single_macro_by_tree(&self, code: &str, expected_expansion: &str) {
+        self.base.run(|fixture| {
+            fixture.create_and_open_file_with_caret_marker(&file_tree_from_text(code));
+            check_single_macro_in_editor(fixture, expected_expansion);
+        });
+    }
+}
+
+/// `findElementInEditor<RsMacroCall>("^")` followed by `checkMacroExpansion`.
+#[track_caller]
+fn check_single_macro_in_editor(fixture: &TestFixture, expected_expansion: &str) {
+    let marker = fixture.find_marker("^");
+    assert!(marker.data.is_empty(), "Did not expect marker data");
+    let (db, file) = (fixture.db(), fixture.file_id());
+    let range = db
+        .rust_syntax(file)
+        .and_then(|root| root.token_at_offset(marker.offset).right_biased())
+        .and_then(|token| {
+            token
+                .parent_ancestors()
+                .find(|it| it.kind() == SyntaxKind::MACRO_CALL.raw())
+        })
+        .map(|call| call.text_range())
+        .unwrap_or_else(|| panic!("No RsMacroCall at the `^` marker:\n{}", fixture.file_text()));
+    check_macro_expansion(
+        fixture,
+        range,
+        expected_expansion,
+        None,
+        "Macro comparison failed",
+    );
 }
 
 /// `RsMacroExpansionTestBase.checkAllMacroExpansionsInFile`: the macro calls of the open file
@@ -909,18 +955,38 @@ pub fn check_all_macro_expansions_in_file(
         expected_expansions.len()
     );
     for (i, (&range, &(expected, mark))) in calls.iter().zip(expected_expansions).enumerate() {
-        let expand = || expect_hook(hooks.expand_macro_recursively(db, file, range));
-        let expanded = match mark {
-            Some(mark) => mark.check_hit(expand),
-            None => expand(),
-        };
-        if !equals_ignore_whitespaces(expected, &expanded) {
-            panic!(
-                "{} macro comparison failed\nexpected:\n{}\nactual:\n{expanded}",
-                i + 1,
-                trim_indent(expected)
-            );
-        }
+        check_macro_expansion(
+            fixture,
+            range,
+            expected,
+            mark,
+            &format!("{} macro comparison failed", i + 1),
+        );
+    }
+}
+
+/// `RsMacroExpansionTestBase.checkMacroExpansion`: the macro call at `range` of the open file
+/// expands recursively to `expected` (ignoring whitespace), hitting `mark` if given.
+#[track_caller]
+fn check_macro_expansion(
+    fixture: &TestFixture,
+    range: TextRange,
+    expected: &str,
+    mark: Option<&'static Testmark>,
+    error_message: &str,
+) {
+    let hooks = fixture.hooks();
+    let (db, file) = (fixture.db(), fixture.file_id());
+    let expand = || expect_hook(hooks.expand_macro_recursively(db, file, range));
+    let expanded = match mark {
+        Some(mark) => mark.check_hit(expand),
+        None => expand(),
+    };
+    if !equals_ignore_whitespaces(expected, &expanded) {
+        panic!(
+            "{error_message}\nexpected:\n{}\nactual:\n{expanded}",
+            trim_indent(expected)
+        );
     }
 }
 
