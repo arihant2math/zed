@@ -4,11 +4,16 @@ use rover_base::bundle::RsBundle;
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
 use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::{RsElementExt, RsUseGroupExt};
+use rover_core::psi::ext::{
+    PsiElementExt, PsiElementSyntaxElementExt, RsElementExt, RsUseGroupExt,
+};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsUseGroup, RsUseItem, RsUseSpeck};
+use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
+use rover_syntax::token_type::RS_COMMENTS;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -59,7 +64,7 @@ fn delete_use_speck_or_use_item(ctx: &mut ActionContext<'_>, element: &AnyRsElem
         .map(|group| group.syntax(db).text_range().start());
 
     let mut editor = SyntaxEditor::new(element.syntax(db));
-    element.delete_with_surrounding_comma_and_whitespace(db, &mut editor);
+    delete_with_surrounding_trivia(db, element, &mut editor);
     if let Err(error) = ctx.add_syntax_edit(editor) {
         tracing::error!("cannot remove import: {error}");
         return;
@@ -86,6 +91,66 @@ fn delete_use_speck_or_use_item(ctx: &mut ActionContext<'_>, element: &AnyRsElem
         };
         RemoveCurlyBracesIntention::remove_curly_braces_from_use_speck(ctx, &applicable);
     }
+}
+
+/// Deletes `element` with the comments and whitespace around it and a surrounding comma. The
+/// whitespace that separates the neighbours of the element is left in place, as the formatter
+/// would restore it, and the whitespace after the comma of the first speck of a group is dropped.
+fn delete_with_surrounding_trivia(db: &RoverDb, element: &AnyRsElement, editor: &mut SyntaxEditor) {
+    let right: Vec<SyntaxElement> = element
+        .right_siblings(db)
+        .take_while(is_whitespace_or_comment)
+        .collect();
+    let mut left: Vec<SyntaxElement> = element
+        .left_siblings(db)
+        .take_while(is_whitespace_or_comment)
+        .collect();
+    left.reverse();
+
+    let node = SyntaxElement::from(element.syntax(db));
+    let in_group = node
+        .parent()
+        .is_some_and(|parent| parent.kind() == SyntaxKind::USE_GROUP.raw());
+    let is_first = left
+        .first()
+        .map_or(node.prev_sibling_or_token(), |first| {
+            first.prev_sibling_or_token()
+        })
+        .is_none_or(|prev| prev.kind() == SyntaxKind::LBRACE.raw());
+
+    let mut kept_whitespace = None;
+    if !in_group {
+        let has_next = right
+            .last()
+            .map_or(node.next_sibling_or_token(), |last| {
+                last.next_sibling_or_token()
+            })
+            .is_some();
+        let mut kept = if has_next { left.iter() } else { right.iter() };
+        kept_whitespace = kept
+            .find(|it| it.kind() == SyntaxKind::WHITE_SPACE.raw())
+            .cloned();
+    }
+    for trivia in right.into_iter().chain(left) {
+        if Some(&trivia) != kept_whitespace.as_ref() {
+            editor.delete(trivia);
+        }
+    }
+
+    if in_group
+        && is_first
+        && let Some(comma) = node.get_next_non_comment_sibling()
+        && comma.kind() == SyntaxKind::COMMA.raw()
+        && let Some(whitespace) = comma.next_sibling_or_token()
+        && whitespace.kind() == SyntaxKind::WHITE_SPACE.raw()
+    {
+        editor.delete(whitespace);
+    }
+    element.delete_with_surrounding_comma(db, editor);
+}
+
+fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
+    element.kind() == SyntaxKind::WHITE_SPACE.raw() || RS_COMMENTS.contains(element.kind())
 }
 
 /// The use group starting at `offset` of the current text of `file_id`.
