@@ -834,12 +834,39 @@ pub trait RsElement: PsiElement {
                 let fragment = RsCodeFragment::from_root(&psi.try_syntax(db)?)?;
                 fragment.context().containing_mod(db)
             }
+            SyntaxKind::PATH => {
+                if let Some(owner) = vis_restriction_mod_owner(db, &psi) {
+                    return owner.containing_mod(db);
+                }
+                let module = self.context_strict::<AnyRsMod>(db)?;
+                Some(original_or_self(db, &module))
+            }
             _ => {
                 let module = self.context_strict::<AnyRsMod>(db)?;
                 Some(original_or_self(db, &module))
             }
         }
     }
+}
+
+/// For a path inside the visibility restriction of a module item, the module item: the containing
+/// module of such a path is the parent module.
+/// ```ignore
+/// mod foo {
+///     pub(in self) mod bar {}
+///              //^ containing module is `foo`
+/// }
+/// ```
+fn vis_restriction_mod_owner(db: &RoverDb, path: &PsiNode<RsNode>) -> Option<AnyRsMod> {
+    let mut root = path.clone();
+    while let Some(parent) = root.parent(db).filter(|parent| parent.kind() == SyntaxKind::PATH) {
+        root = parent;
+    }
+    let restriction = root.parent(db)?;
+    if restriction.kind() != SyntaxKind::VIS_RESTRICTION {
+        return None;
+    }
+    AnyRsMod::from_psi_node(restriction.parent(db)?.parent(db)?)
 }
 
 impl<N: AstNode> RsElement for PsiNode<N> {}
