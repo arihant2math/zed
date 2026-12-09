@@ -4,6 +4,8 @@
 
 mod cargo;
 mod core;
+#[cfg(test)]
+mod edition_2024_tests;
 pub mod engine;
 mod ide;
 mod performance_tests;

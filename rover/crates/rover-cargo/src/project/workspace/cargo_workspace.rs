@@ -234,21 +234,40 @@ pub enum Edition {
     #[default]
     Edition2018,
     Edition2021,
+    Edition2024,
 }
 
 impl Edition {
-    pub const ALL: [Edition; 3] = [
+    pub const ALL: [Edition; 4] = [
         Edition::Edition2015,
         Edition::Edition2018,
         Edition::Edition2021,
+        Edition::Edition2024,
     ];
+
+    pub const LATEST: Edition = Edition::Edition2024;
 
     pub fn presentation(self) -> &'static str {
         match self {
             Edition::Edition2015 => "2015",
             Edition::Edition2018 => "2018",
             Edition::Edition2021 => "2021",
+            Edition::Edition2024 => "2024",
         }
+    }
+
+    /// The edition named `presentation`, e.g. `"2021"`. A year after the latest known edition
+    /// counts as the latest edition, so that a newer toolchain keeps the most recent semantics.
+    pub fn from_presentation(presentation: &str) -> Option<Edition> {
+        if let Some(edition) = Edition::ALL
+            .into_iter()
+            .find(|it| it.presentation() == presentation)
+        {
+            return Some(edition);
+        }
+        let year = presentation.parse::<u32>().ok()?;
+        let latest_year = Edition::LATEST.presentation().parse::<u32>().ok()?;
+        (year > latest_year).then_some(Edition::LATEST)
     }
 }
 

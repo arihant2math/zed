@@ -58,6 +58,14 @@ const COMPILER_FEATURES_PATH: &str = "compiler-info/compiler-features.json";
 static KNOWN_FEATURES: LazyLock<FxHashMap<SmolStr, CompilerFeature>> =
     LazyLock::new(read_features_from_resources);
 
+static LET_CHAINS_EDITION_2024: LazyLock<CompilerFeature> = LazyLock::new(|| {
+    CompilerFeature::new(
+        SmolStr::new_static("let_chains"),
+        FeatureState::Accepted,
+        Some(Version::new(1, 88, 0)),
+    )
+});
+
 fn read_features_from_resources() -> FxHashMap<SmolStr, CompilerFeature> {
     let features: Vec<CompilerFeature> = match serde_json::from_str(COMPILER_FEATURES_JSON) {
         Ok(features) => features,
@@ -306,6 +314,12 @@ impl CompilerFeature {
             FeatureAvailability::Available | FeatureAvailability::Unknown => return None,
         };
         Some(RsDiagnostic::with_end_element(start, end, kind))
+    }
+
+    /// `let_chains` as rustc applies it in edition 2024 and later, where it is stable since
+    /// Rust 1.88. Older editions keep the experimental [`CompilerFeature::let_chains`].
+    pub fn let_chains_edition_2024() -> &'static CompilerFeature {
+        &LET_CHAINS_EDITION_2024
     }
 
     pub fn find(feature_name: &str) -> Option<&'static CompilerFeature> {

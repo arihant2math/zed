@@ -818,6 +818,10 @@ pub trait RsElementPsiElementExt: PsiElement {
         self.is_at_least_edition(db, Edition::Edition2021)
     }
 
+    fn is_at_least_edition_2024(&self, db: &RoverDb) -> bool {
+        self.is_at_least_edition(db, Edition::Edition2024)
+    }
+
     fn is_at_least_edition(&self, db: &RoverDb, ed: Edition) -> bool {
         self.edition(db).unwrap_or(Edition::default()) >= ed
     }

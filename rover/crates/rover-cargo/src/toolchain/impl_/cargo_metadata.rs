@@ -622,10 +622,10 @@ fn to_lib_kinds(crate_types: &[CargoMetadataCrateType]) -> LibKinds {
         .collect()
 }
 
+/// The edition of a package or target; Cargo defaults to 2015 when the manifest declares none.
 fn clean_edition(edition: Option<&str>) -> Edition {
-    Edition::ALL
-        .into_iter()
-        .find(|it| Some(it.presentation()) == edition)
+    edition
+        .and_then(Edition::from_presentation)
         .unwrap_or(Edition::Edition2015)
 }
 
@@ -1005,5 +1005,17 @@ mod tests {
             to_lib_kinds(&target(&["lib"]).clean_crate_types()),
             LibKinds::of(&[LibKind::Rlib, LibKind::Unknown])
         );
+    }
+
+    #[test]
+    fn clean_edition_of_every_edition() {
+        assert_eq!(clean_edition(None), Edition::Edition2015);
+        assert_eq!(clean_edition(Some("2015")), Edition::Edition2015);
+        assert_eq!(clean_edition(Some("2018")), Edition::Edition2018);
+        assert_eq!(clean_edition(Some("2021")), Edition::Edition2021);
+        assert_eq!(clean_edition(Some("2024")), Edition::Edition2024);
+        assert_eq!(clean_edition(Some("2027")), Edition::LATEST);
+        assert_eq!(clean_edition(Some("2016")), Edition::Edition2015);
+        assert_eq!(clean_edition(Some("next")), Edition::Edition2015);
     }
 }

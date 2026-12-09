@@ -232,10 +232,12 @@ impl DeclMacroExpander {
                         .unwrap_or_default();
                     match subst.get_var(&name, nesting) {
                         VarLookupResult::Ok(value) => {
-                            let parens_needed = value.kind == Some(FragmentKind::Expr)
-                                && !value
-                                    .element_type
-                                    .is_some_and(|ty| USELESS_PARENS_EXPRS.contains(ty.raw()));
+                            let parens_needed = matches!(
+                                value.kind,
+                                Some(FragmentKind::Expr | FragmentKind::Expr2021)
+                            ) && !value
+                                .element_type
+                                .is_some_and(|ty| USELESS_PARENS_EXPRS.contains(ty.raw()));
                             if parens_needed {
                                 sb.append("(");
                                 sb.append(&value.value);

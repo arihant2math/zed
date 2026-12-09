@@ -17,6 +17,8 @@ pub enum FragmentKind {
     Ident,
     Path,
     Expr,
+    /// `expr_2021`: `expr` as matched before edition 2024, i.e. without `const { .. }` and `_`.
+    Expr2021,
     Ty,
     Pat,
     PatParam,
@@ -31,10 +33,11 @@ pub enum FragmentKind {
 }
 
 impl FragmentKind {
-    pub const ALL: [FragmentKind; 14] = [
+    pub const ALL: [FragmentKind; 15] = [
         FragmentKind::Ident,
         FragmentKind::Path,
         FragmentKind::Expr,
+        FragmentKind::Expr2021,
         FragmentKind::Ty,
         FragmentKind::Pat,
         FragmentKind::PatParam,
@@ -53,6 +56,7 @@ impl FragmentKind {
             FragmentKind::Ident => "ident",
             FragmentKind::Path => "path",
             FragmentKind::Expr => "expr",
+            FragmentKind::Expr2021 => "expr_2021",
             FragmentKind::Ty => "ty",
             FragmentKind::Pat => "pat",
             FragmentKind::PatParam => "pat_param",
@@ -73,7 +77,7 @@ impl FragmentKind {
         match self {
             FragmentKind::Ident => parse_identifier(builder),
             FragmentKind::Path => generated_parser::type_path_generic_args_no_type_qual(builder, 0),
-            FragmentKind::Expr => generated_parser::expr(builder, 0, -1),
+            FragmentKind::Expr | FragmentKind::Expr2021 => generated_parser::expr(builder, 0, -1),
             FragmentKind::Ty => generated_parser::type_reference(builder, 0),
             // TODO `generated_parser::pat(builder, 0)` on 2021 edition
             FragmentKind::Pat => rust_parser_util::parse_simple_pat(builder),

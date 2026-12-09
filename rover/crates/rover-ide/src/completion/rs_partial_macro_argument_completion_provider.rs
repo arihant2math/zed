@@ -95,7 +95,7 @@ impl CompletionProvider for RsPartialMacroArgumentCompletionProvider {
 
             let text = &descriptor.fragment_text;
             let code_fragment = match descriptor.kind {
-                FragmentKind::Expr | FragmentKind::Path => {
+                FragmentKind::Expr | FragmentKind::Expr2021 | FragmentKind::Path => {
                     RsCodeFragment::new_expression(text, context.clone(), None)
                 }
                 FragmentKind::Stmt => RsCodeFragment::new_statement(text, context.clone()),

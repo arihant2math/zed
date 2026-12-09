@@ -357,6 +357,7 @@ fn edition_from_symbol(name: &str) -> Option<Edition> {
         "EDITION_2015" => Some(Edition::Edition2015),
         "EDITION_2018" => Some(Edition::Edition2018),
         "EDITION_2021" => Some(Edition::Edition2021),
+        "EDITION_2024" => Some(Edition::Edition2024),
         _ => None,
     }
 }

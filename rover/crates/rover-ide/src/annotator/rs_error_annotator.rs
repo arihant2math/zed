@@ -329,6 +329,24 @@ fn has_kind(node: &PsiNode<RsNode>, kind: SyntaxKind) -> bool {
     node.kind() == kind
 }
 
+/// Whether `let_expr` is an operand of a `&&` chain forming an `if` or `while` condition.
+fn is_let_chain_operand(let_expr: SyntaxNode) -> bool {
+    let mut node = let_expr;
+    while let Some(parent) = node.parent() {
+        if parent.kind() == SyntaxKind::CONDITION.raw() {
+            return true;
+        }
+        let is_and = RsBinaryExpr::cast(parent.clone())
+            .and_then(|it| it.binary_op())
+            .is_some_and(|op| op.andand().is_some());
+        if !is_and {
+            return false;
+        }
+        node = parent;
+    }
+    false
+}
+
 fn is_kind(element: Option<&PsiNode<RsNode>>, kind: SyntaxKind) -> bool {
     element.is_some_and(|it| it.kind() == kind)
 }
@@ -3290,8 +3308,15 @@ impl Checker<'_, '_> {
         if !is_kind(parent.as_ref(), SyntaxKind::CONDITION)
             && !is_kind(parent.as_ref(), SyntaxKind::MATCH_ARM_GUARD)
         {
+            let let_chains = if is_let_chain_operand(element.syntax(db))
+                && element.is_at_least_edition_2024(db)
+            {
+                CompilerFeature::let_chains_edition_2024()
+            } else {
+                CompilerFeature::let_chains()
+            };
             self.check_feature_range(
-                CompilerFeature::let_chains(),
+                let_chains,
                 node_element(element, db),
                 None,
                 RsBundle::message(

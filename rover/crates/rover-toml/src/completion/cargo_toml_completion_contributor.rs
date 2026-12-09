@@ -46,7 +46,7 @@ impl CargoTomlCompletionContributor {
                 &mut providers,
                 basic,
                 CargoTomlPsiPattern::in_value_with_key("edition"),
-                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(&["2015", "2018", "2021"]))),
+                Arc::new(CargoTomlKnownValuesCompletionProvider::new(known_values(&["2015", "2018", "2021", "2024"]))),
             );
             extend_with_db_pattern(
                 &mut providers,

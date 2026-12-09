@@ -266,17 +266,11 @@ fn find_package_src_dir(src_dir: &Utf8Path, name: &str) -> Option<Utf8PathBuf> {
         .ok()
 }
 
-/// The edition the manifest of the stdlib crate in `package_src_dir` declares. Editions newer
-/// than the latest known one count as the latest one.
+/// The edition the manifest of the stdlib crate in `package_src_dir` declares.
 fn manifest_edition(package_src_dir: &Utf8Path) -> Option<Edition> {
     let manifest = fs::read_to_string(package_src_dir.join(CargoConstants::MANIFEST_FILE)).ok()?;
     let manifest: toml::Table = manifest.parse().ok()?;
-    let edition = manifest.get("package")?.get("edition")?.as_str()?;
-    let latest = *Edition::ALL.last()?;
-    Edition::ALL
-        .into_iter()
-        .find(|it| it.presentation() == edition)
-        .or_else(|| (edition.parse::<u32>().ok()? > 2021).then_some(latest))
+    Edition::from_presentation(manifest.get("package")?.get("edition")?.as_str()?)
 }
 
 fn fetch_hardcoded_stdlib(src_dir: &Utf8Path) -> Option<StandardLibrary> {
@@ -777,12 +771,12 @@ mod tests {
                 .map(|it| (it.name.clone(), it.edition, it.targets[0].edition))
                 .collect::<Vec<_>>()
         };
-        let edition_2021 = Edition::Edition2021;
+        let edition_2024 = Edition::Edition2024;
         let edition_2018 = Edition::Edition2018;
         assert_eq!(
             editions(&stdlib.as_package_data(Some(&rustc_version()))),
             [
-                ("core".to_owned(), edition_2021, edition_2021),
+                ("core".to_owned(), edition_2024, edition_2024),
                 ("std".to_owned(), edition_2018, edition_2018),
                 ("alloc".to_owned(), edition_2018, edition_2018),
             ]

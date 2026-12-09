@@ -323,6 +323,7 @@ fn analyze_file(
                 "2015" => Edition::Edition2015,
                 "2018" => Edition::Edition2018,
                 "2021" => Edition::Edition2021,
+                "2024" => Edition::Edition2024,
                 _ => return,
             };
         }
