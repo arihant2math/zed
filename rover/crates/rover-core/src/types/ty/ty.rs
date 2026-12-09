@@ -1,3 +1,4 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/ty/Ty.kt
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/Kind.kt
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/ty/TyUnknown.kt
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/ty/TyPlaceholder.kt
@@ -34,6 +35,8 @@ use triomphe::Arc;
 
 use crate::psi::completion_utils::original_or_self;
 use crate::psi::element::{AnyRsItemElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
+use crate::resolve::impl_lookup::ImplLookup;
+use crate::resolve::known_items::KnownItems;
 use crate::types::bound_element::BoundElement;
 use crate::types::consts::const_::Const;
 use crate::types::regions::region::Region;
@@ -551,6 +554,47 @@ impl Ty {
             ty = &it.referenced;
         }
         ty.clone()
+    }
+
+    /// Bindings between formal type parameters and actual type arguments.
+    pub fn type_parameter_values(&self, db: &RoverDb) -> Substitution {
+        match self.kind() {
+            TyKind::Adt(it) => it.type_parameter_values(db),
+            TyKind::TraitObject(it) => it.type_parameter_values(),
+            TyKind::Projection(it) => it.type_parameter_values().clone(),
+            _ => Substitution::empty(),
+        }
+    }
+
+    pub fn get_type_parameter(&self, db: &RoverDb, name: &str) -> Option<TyTypeParameter> {
+        todo!()
+    }
+
+    /// The type `self` dereferences to without an overloaded `Deref` impl, with the mutability
+    /// of the place. Raw pointers are only dereferenced when `explicit` is set.
+    pub fn builtin_deref(
+        &self,
+        db: &RoverDb,
+        items: Option<&KnownItems>,
+        explicit: bool,
+    ) -> Option<(Ty, Mutability)> {
+        todo!()
+    }
+
+    /// The type of the last field of a struct, recursively, or `self` if it isn't a struct or
+    /// tuple. Returns `None` on cycles and unknown field types.
+    pub fn struct_tail(&self, db: &RoverDb) -> Option<Ty> {
+        todo!()
+    }
+
+    /// Whether values of this type are moved rather than copied. `Self` is assumed to be
+    /// copyable since its inference is not reliable enough.
+    pub fn is_moves_by_default(&self, lookup: &ImplLookup<'_>) -> bool {
+        todo!()
+    }
+
+    pub fn is_box(&self, db: &RoverDb) -> bool {
+        todo!()
     }
 }
 
