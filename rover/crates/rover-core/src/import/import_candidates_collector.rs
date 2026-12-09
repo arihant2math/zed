@@ -11,6 +11,7 @@ use rover_base::openapiext::Testmark;
 use rover_base::settings::{ExclusionType, RsCodeInsightSettings, RsProjectCodeInsightSettings};
 use rover_base::stdext::MultiMap;
 use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::toolchain::RustChannel;
 use rover_cargo::util::AutoInjectedCrates;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsPath, RsTraitItem};
@@ -22,9 +23,13 @@ use crate::crate_::{Crate, CrateGraphService, CrateGraphServiceExt};
 use crate::import::{
     ExternCrateImportInfo, ImportCandidate, ImportContext, ImportInfo, LocalImportInfo, Type,
 };
-use crate::psi::element::{AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiNode, RsElement};
+use crate::psi::RsStability;
+use crate::psi::element::{
+    AnyRsElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiNode, RsElement,
+};
 use crate::psi::ext::{
-    AnyRsAbstractable, AnyRsQualifiedNamedElement, RsAbstractableExt, RsAbstractableOwner,
+    AnyRsAbstractable, AnyRsOuterAttributeOwner, AnyRsQualifiedNamedElement, RsAbstractableExt,
+    RsDocAndAttributeOwnerExt, RsElementExt, RsAbstractableOwner,
     RsFunctionExt, RsMod, RsNamedElement, RsReferenceElement, filter_in_scope,
 };
 use crate::psi::rs_code_fragment_factory::RsCodeFragmentFactory;
@@ -357,6 +362,7 @@ fn convert_to_candidates(
             .push(path);
     }
 
+    let hides_unstable_items = hides_unstable_stdlib_items(db, &context.root_mod);
     let mut candidates = Vec::new();
     let mut seen: FxHashSet<(AnyRsQualifiedNamedElement, String)> = FxHashSet::default();
     for (item, paths) in grouped {
@@ -377,11 +383,13 @@ fn convert_to_candidates(
                 let is_root_path_resolved = is_root_path_resolved(db, context, use_path);
                 let is_useful = !matches!(item_psi, AnyRsQualifiedNamedElement::TraitItem(_))
                     || is_useful_trait_import(db, context, use_path);
+                let is_unstable = hides_unstable_items && is_unstable_stdlib_item(db, item_psi);
                 let is_excluded = excluded_paths
                     .iter()
                     .any(|excluded_path| matches_excluded_path(use_path, excluded_path));
                 // Items belonging to multiple namespaces (e.g. unit structs) are deduplicated.
                 if !is_useful
+                    || is_unstable
                     || is_excluded
                     || !seen.insert((item_psi.clone(), use_path.to_owned()))
                 {
@@ -399,6 +407,22 @@ fn convert_to_candidates(
     }
     candidates.sort();
     candidates
+}
+
+/// Whether the toolchain of `context_mod` is stable or beta, so unstable stdlib items can't be used.
+fn hides_unstable_stdlib_items(db: &RoverDb, context_mod: &AnyRsMod) -> bool {
+    context_mod
+        .cargo_project(db)
+        .and_then(|project| Some(project.rustc_info()?.version.as_ref()?.channel))
+        .is_some_and(|channel| matches!(channel, RustChannel::Stable | RustChannel::Beta))
+}
+
+fn is_unstable_stdlib_item(db: &RoverDb, item: &AnyRsQualifiedNamedElement) -> bool {
+    let Some(owner) = item.cast::<AnyRsOuterAttributeOwner>() else {
+        return false;
+    };
+    owner.containing_crate(db).origin() == PackageOrigin::Stdlib
+        && owner.query_attributes(db).stability(db) == Some(RsStability::Unstable)
 }
 
 #[derive(Clone)]
