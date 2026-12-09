@@ -1,15 +1,27 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ProcMacroAttribute.kt
 
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsMetaItem;
 
-use crate::crate_::Crate;
+use crate::crate_::{Crate, CrateRef};
+use crate::macros::proc::ProcMacroApplicationService;
 use crate::psi::custom_attributes::CustomAttributes;
-use crate::psi::element::PsiNode;
-use crate::psi::ext::RsAttrProcMacroOwner;
+use crate::psi::element::{PsiElement, PsiNode};
+use crate::psi::ext::{
+    RsAttrProcMacroOwner, RsDocAndAttributeOwner, RsDocAndAttributeOwnerCfgEvaluatorExt,
+    RsDocAndAttributeOwnerExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
+};
 use crate::psi::hardcoded_proc_macro_properties::KnownProcMacroKind;
-use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsMetaItemPsiOrStub};
+use crate::psi::rs_proc_macro_psi_util::RsProcMacroPsiUtil;
+use crate::resolve2::FacadeResolveRsMetaItemExt;
+use crate::stubs::common::{
+    RsAttrProcMacroOwnerPsiOrStub, RsAttributeOwnerPsiOrStub, RsMetaItemPsiOrStub,
+};
+use crate::stubs::stub_implementations::RsStubPayload;
 use crate::stubs::stub_interfaces::RsAttributeOwnerStub;
+use crate::utils::evaluation::CfgEvaluator;
 
 /// Tells whether some item (an `RsAttrProcMacroOwner`) is a procedural macro call or not.
 /// Use `RsAttrProcMacroOwner::proc_macro_attribute` to get its value for some item.
@@ -107,7 +119,15 @@ impl<T: RsMetaItemPsiOrStub> ProcMacroAttribute<T> {
         explicit_custom_attributes: Option<&CustomAttributes>,
         ignore_proc_macros_disabled: bool,
     ) -> Vec<ProcMacroAttribute<T>> {
-        todo!()
+        proc_macro_attributes_without_resolve(
+            db,
+            &PsiOrStubOwner(owner),
+            stub,
+            explicit_crate,
+            with_derives,
+            explicit_custom_attributes,
+            ignore_proc_macros_disabled,
+        )
     }
 
     pub fn get_all_possible_proc_macro_attributes(
@@ -160,7 +180,22 @@ impl ProcMacroAttribute<PsiNode<RsMetaItem>> {
         db: &RoverDb,
         owner: &impl RsAttrProcMacroOwner,
     ) -> Vec<KnownProcMacroKind> {
-        todo!()
+        let mut ignored_attributes = Vec::new();
+        let stub = owner.attribute_stub(db);
+        let stub = stub
+            .as_ref()
+            .and_then(|stub| stub.payload::<RsStubPayload>())
+            .and_then(RsStubPayload::as_attribute_owner);
+        Self::get_proc_macro_attribute_with_hardcoded(
+            db,
+            owner,
+            stub,
+            None,
+            false,
+            false,
+            Some(&mut ignored_attributes),
+        );
+        ignored_attributes
     }
 
     fn get_proc_macro_attribute_with_hardcoded(
@@ -170,8 +205,231 @@ impl ProcMacroAttribute<PsiNode<RsMetaItem>> {
         explicit_crate: Option<&dyn Crate>,
         with_derives: bool,
         ignore_proc_macros_disabled: bool,
-        out_ignored_attributes: Option<&mut Vec<KnownProcMacroKind>>,
+        mut out_ignored_attributes: Option<&mut Vec<KnownProcMacroKind>>,
     ) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
-        todo!()
+        let attrs = proc_macro_attributes_without_resolve(
+            db,
+            &PsiOwner(owner),
+            stub,
+            explicit_crate,
+            with_derives,
+            None,
+            ignore_proc_macros_disabled,
+        );
+        if !RsProcMacroPsiUtil::can_fall_back_attr_macro_to_original_item_rs_attr_proc_macro_owner(
+            owner,
+        ) {
+            return attrs.into_iter().next();
+        }
+        let mut first_seen_attr_macro: Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> = None;
+        for attr in attrs {
+            let ProcMacroAttribute::Attr { attr: meta, .. } = &attr else {
+                return Some(first_seen_attr_macro.unwrap_or(attr));
+            };
+            let kind = meta
+                .resolve_to_proc_macro_without_psi(db, false)
+                .map(|info| info.kind);
+            if first_seen_attr_macro.is_none() {
+                first_seen_attr_macro = Some(attr.clone());
+            }
+            if let (Some(kind), Some(out)) = (kind, out_ignored_attributes.as_mut()) {
+                out.push(kind);
+            }
+            if kind.is_none_or(|kind| !kind.treat_as_builtin_attr()) {
+                return first_seen_attr_macro;
+            }
+        }
+        None
     }
+}
+
+/// What [`proc_macro_attributes_without_resolve`] needs from an attribute owner, PSI or stub.
+trait ProcMacroAttributeOwner<T: RsMetaItemPsiOrStub> {
+    fn can_own_derive_attrs(&self) -> bool;
+
+    fn containing_crate(&self, db: &RoverDb) -> CrateRef;
+
+    fn raw_meta_items(&self, db: &RoverDb, outer_attrs_only: bool) -> Vec<T>;
+}
+
+struct PsiOrStubOwner<'a, O>(&'a O);
+
+impl<T, O> ProcMacroAttributeOwner<T> for PsiOrStubOwner<'_, O>
+where
+    T: RsMetaItemPsiOrStub,
+    O: RsAttrProcMacroOwnerPsiOrStub<T>,
+{
+    fn can_own_derive_attrs(&self) -> bool {
+        RsProcMacroPsiUtil::can_own_derive_attrs(self.0)
+    }
+
+    fn containing_crate(&self, db: &RoverDb) -> CrateRef {
+        RsAttributeOwnerPsiOrStub::containing_crate(self.0, db)
+    }
+
+    fn raw_meta_items(&self, db: &RoverDb, outer_attrs_only: bool) -> Vec<T> {
+        if outer_attrs_only {
+            RsAttributeOwnerPsiOrStub::raw_outer_meta_items(self.0, db).collect()
+        } else {
+            RsAttributeOwnerPsiOrStub::raw_meta_items(self.0, db).collect()
+        }
+    }
+}
+
+struct PsiOwner<'a, O>(&'a O);
+
+impl<O: RsAttrProcMacroOwner> ProcMacroAttributeOwner<PsiNode<RsMetaItem>> for PsiOwner<'_, O> {
+    fn can_own_derive_attrs(&self) -> bool {
+        matches!(
+            PsiElement::kind(self.0),
+            SyntaxKind::STRUCT_ITEM | SyntaxKind::ENUM_ITEM
+        )
+    }
+
+    fn containing_crate(&self, db: &RoverDb) -> CrateRef {
+        RsElementExt::containing_crate(self.0, db)
+    }
+
+    fn raw_meta_items(&self, db: &RoverDb, outer_attrs_only: bool) -> Vec<PsiNode<RsMetaItem>> {
+        if outer_attrs_only {
+            RsDocAndAttributeOwner::raw_outer_meta_items(self.0, db)
+        } else {
+            RsDocAndAttributeOwner::raw_meta_items(self.0, db)
+        }
+    }
+}
+
+fn proc_macro_attributes_without_resolve<T: RsMetaItemPsiOrStub>(
+    db: &RoverDb,
+    owner: &impl ProcMacroAttributeOwner<T>,
+    stub: Option<&dyn RsAttributeOwnerStub>,
+    explicit_crate: Option<&dyn Crate>,
+    with_derives: bool,
+    explicit_custom_attributes: Option<&CustomAttributes>,
+    ignore_proc_macros_disabled: bool,
+) -> Vec<ProcMacroAttribute<T>> {
+    if !ignore_proc_macros_disabled && !ProcMacroApplicationService::is_any_enabled() {
+        return Vec::new();
+    }
+    if let Some(stub) = stub
+        && !stub.may_have_custom_attrs()
+    {
+        if !(stub.may_have_custom_derive() && owner.can_own_derive_attrs()) {
+            return Vec::new();
+        }
+        if !ignore_proc_macros_disabled && !ProcMacroApplicationService::is_derive_enabled() {
+            return Vec::new();
+        }
+        let derives = if with_derives {
+            let query_attributes = query_attributes(db, owner, Some(stub), explicit_crate, true);
+            custom_derive_meta_items(db, &query_attributes)
+        } else {
+            Vec::new()
+        };
+        return vec![ProcMacroAttribute::Derive { derives }];
+    }
+
+    let containing_crate;
+    let crate_: &dyn Crate = match explicit_crate {
+        Some(crate_) => crate_,
+        None => {
+            containing_crate = owner.containing_crate(db);
+            if containing_crate.is_fake() {
+                return Vec::new();
+            }
+            &*containing_crate
+        }
+    };
+
+    // Stdlib uses many unstable built-in attributes that change frequently, and we may not be
+    // able to update the `RS_BUILTIN_ATTRIBUTES` list in time. Let's just assume that stdlib
+    // can't have proc macros.
+    if matches!(
+        crate_.origin(),
+        PackageOrigin::Stdlib | PackageOrigin::StdlibDependency
+    ) {
+        return Vec::new();
+    }
+
+    let crate_custom_attributes;
+    let custom_attributes = match explicit_custom_attributes {
+        Some(custom_attributes) => custom_attributes,
+        None => {
+            crate_custom_attributes = CustomAttributes::from_crate(db, crate_);
+            &*crate_custom_attributes
+        }
+    };
+
+    let mut meta_items = query_attributes(db, owner, stub, Some(crate_), true);
+    let mut result = Vec::new();
+    let mut derive = None;
+    if let Some(position) = meta_items
+        .iter()
+        .position(|meta| meta.name(db).as_deref() == Some("derive"))
+    {
+        if owner.can_own_derive_attrs()
+            && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_derive_enabled())
+        {
+            let derives = if with_derives {
+                custom_derive_meta_items(db, &meta_items)
+            } else {
+                Vec::new()
+            };
+            derive = Some(ProcMacroAttribute::Derive { derives });
+        }
+        meta_items.truncate(position);
+    }
+    for (index, meta) in meta_items.into_iter().enumerate() {
+        if RsProcMacroPsiUtil::can_be_proc_macro_attribute_call_without_context_check(
+            db,
+            &meta,
+            custom_attributes,
+        ) && (ignore_proc_macros_disabled || ProcMacroApplicationService::is_attr_enabled())
+        {
+            result.push(ProcMacroAttribute::Attr { attr: meta, index });
+        }
+    }
+    result.extend(derive);
+    result
+}
+
+/// The meta items of the owner's attributes after `#[cfg_attr()]` expansion.
+fn query_attributes<T: RsMetaItemPsiOrStub>(
+    db: &RoverDb,
+    owner: &impl ProcMacroAttributeOwner<T>,
+    stub: Option<&dyn RsAttributeOwnerStub>,
+    explicit_crate: Option<&dyn Crate>,
+    outer_attrs_only: bool,
+) -> Vec<T> {
+    if let Some(stub) = stub {
+        if !stub.has_attrs() {
+            return Vec::new();
+        }
+        if !stub.has_cfg_attr() {
+            return owner.raw_meta_items(db, outer_attrs_only);
+        }
+    }
+    let raw_meta_items = owner.raw_meta_items(db, outer_attrs_only);
+    let containing_crate;
+    let crate_: &dyn Crate = match explicit_crate {
+        Some(crate_) => crate_,
+        None => {
+            containing_crate = owner.containing_crate(db);
+            if containing_crate.is_fake() {
+                return raw_meta_items;
+            }
+            &*containing_crate
+        }
+    };
+    CfgEvaluator::for_crate(db, crate_).expand_cfg_attrs(db, raw_meta_items)
+}
+
+/// The meta items inside `#[derive(...)]` attributes that can be custom derive macros.
+fn custom_derive_meta_items<T: RsMetaItemPsiOrStub>(db: &RoverDb, meta_items: &[T]) -> Vec<T> {
+    meta_items
+        .iter()
+        .filter(|meta| meta.name(db).as_deref() == Some("derive"))
+        .flat_map(|meta| meta.meta_item_args_list(db))
+        .filter(|derive| RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, derive))
+        .collect()
 }
