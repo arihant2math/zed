@@ -819,6 +819,36 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             call.string(1)?,
             call.string(2)?,
         ),
+        "checkFixByFileTree" => {
+            let flag = |index: usize, name: &str, default: bool| match call
+                .named(name)
+                .or_else(|| call.positional().get(index).copied())
+            {
+                Some(arg) => arg.as_bool().ok_or_else(|| {
+                    Unsupported::new(format!("`checkFixByFileTree` has a non-literal `{name}`"))
+                }),
+                None => Ok(default),
+            };
+            let flags = HighlightFlags {
+                check_warn: flag(3, "checkWarn", true)?,
+                check_info: flag(4, "checkInfo", false)?,
+                check_weak_warn: flag(5, "checkWeakWarn", false)?,
+                ..HighlightFlags::default()
+            };
+            base.check_fix_by_file_tree(
+                call.string(0)?,
+                call.string(1)?,
+                call.string(2)?,
+                flags,
+                flag(6, "stubOnly", true)?,
+            )
+        }
+        "checkFixByFileTreeWithoutHighlighting" => base
+            .check_fix_by_file_tree_without_highlighting(
+                call.string(0)?,
+                call.string(1)?,
+                call.string(2)?,
+            ),
         "checkFixIsUnavailable" => base.check_fix_is_unavailable_with(
             call.string(0)?,
             call.string(1)?,
@@ -1969,6 +1999,8 @@ impl CorpusRunner {
             "checkByFileTree",
             "checkFixByText",
             "checkFixByTextWithoutHighlighting",
+            "checkFixByFileTree",
+            "checkFixByFileTreeWithoutHighlighting",
             "checkFixIsUnavailable",
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
