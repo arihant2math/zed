@@ -1,6 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsDocAndAttributeOwner.kt
 
+use std::sync::Arc;
+
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsArrayExpr, RsBlockExpr, RsBreakExpr, RsConstParameter, RsConstant, RsContExpr, RsEnumItem,
@@ -16,9 +19,16 @@ use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 use smol_str::SmolStr;
 
-use crate::crate_::CrateRef;
-use crate::psi::element::{PsiNode, RsElement, RsFileNode, RsNode, StubRef};
-use crate::psi::ext::{CfgUtilsExt, RsCodeStatus, RsStubbedNode};
+use crate::crate_::{CrateExt, CrateRef};
+use crate::psi::element::{
+    FromPsiNode, PsiElement, PsiNode, RsElement, RsFileNode, RsNode, StubRef,
+};
+use crate::psi::ext::{
+    AnyRsAttr, AnyRsAttrProcMacroOwner, CfgUtilsExt, RsAttr, RsCodeStatus, RsElementExt,
+    RsMetaItemRsMetaItemPsiOrStubExt, RsStubbedNode,
+};
+use crate::psi::proc_macro_attribute::ProcMacroAttribute;
+use crate::psi::rs_psi_factory::RsPsiFactory;
 use crate::psi::rs_stability::RsStability;
 use crate::stubs::common::RsMetaItemPsiOrStub;
 use crate::stubs::stub_implementations::RsStubNode;
@@ -287,23 +297,65 @@ impl RsInnerAttributeOwnerRegistry {
 
     /// The inner attributes of an inner attribute owner.
     pub fn inner_attrs(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<PsiNode<RsInnerAttr>> {
-        todo!()
+        match RsInnerAttributeOwnerRegistry::info(psi.kind()) {
+            Some(AttrInfo::Direct) => psi.stub_children_of_type(db),
+            Some(AttrInfo::Nested(kind)) => stub_child_of_kind(db, psi, kind)
+                .map(|holder| holder.stub_children_of_type(db))
+                .unwrap_or_default(),
+            None => {
+                tracing::error!("Inner attributes for type {psi:?} are not registered");
+                Vec::new()
+            }
+        }
+    }
+
+    fn all_attrs(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<AnyRsAttr> {
+        match RsInnerAttributeOwnerRegistry::info(psi.kind()) {
+            None | Some(AttrInfo::Direct) => psi.stub_children_of_type(db),
+            Some(AttrInfo::Nested(_)) => {
+                let mut attrs: Vec<AnyRsAttr> = Vec::new();
+                if AnyRsOuterAttributeOwner::can_cast(psi.raw_kind()) {
+                    attrs.extend(
+                        psi.stub_children_of_type::<PsiNode<RsOuterAttr>>(db)
+                            .into_iter()
+                            .map(AnyRsAttr::from),
+                    );
+                }
+                if AnyRsInnerAttributeOwner::can_cast(psi.raw_kind()) {
+                    attrs.extend(
+                        RsInnerAttributeOwnerRegistry::inner_attrs(db, psi)
+                            .into_iter()
+                            .map(AnyRsAttr::from),
+                    );
+                }
+                attrs
+            }
+        }
     }
 
     /// The meta items of all attributes of an attribute owner.
     pub fn raw_meta_items(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<PsiNode<RsMetaItem>> {
-        todo!()
+        RsInnerAttributeOwnerRegistry::all_attrs(db, psi)
+            .iter()
+            .filter_map(|attr| attr.meta_item(db))
+            .collect()
     }
 
     /// The meta items of the outer attributes of an attribute owner, empty for elements that
     /// cannot have outer attributes.
     pub fn raw_outer_meta_items(db: &RoverDb, psi: &PsiNode<RsNode>) -> Vec<PsiNode<RsMetaItem>> {
-        todo!()
+        if !AnyRsOuterAttributeOwner::can_cast(psi.raw_kind()) {
+            return Vec::new();
+        }
+        psi.stub_children_of_type::<PsiNode<RsOuterAttr>>(db)
+            .iter()
+            .filter_map(|attr| attr.meta_item(db))
+            .collect()
     }
 
     /// The meta item stubs of all attributes of an attribute owner stub.
     pub fn raw_meta_items_stub<'a>(stub: RsStubNode<'a>) -> Vec<RsStubNode<'a>> {
-        todo!()
+        stub.raw_meta_items()
     }
 
     /// The meta item stubs of the outer attributes of an attribute owner stub.
@@ -425,7 +477,9 @@ pub trait RsDocAndAttributeOwnerExt: RsDocAndAttributeOwner {
 
 impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
     fn find_first_meta_item(&self, db: &RoverDb, name: &str) -> Option<PsiNode<RsMetaItem>> {
-        todo!()
+        self.raw_meta_items(db)
+            .into_iter()
+            .find(|meta| is_named(db, meta, name))
     }
 
     fn attribute_stub(&self, db: &RoverDb) -> Option<StubRef> {
@@ -439,7 +493,30 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
         stub: Option<&StubRef>,
         outer_attrs_only: bool,
     ) -> QueryAttributes<PsiNode<RsMetaItem>> {
-        todo!()
+        let crate_ = || {
+            explicit_crate
+                .cloned()
+                .or_else(|| self.containing_crate(db).as_not_fake())
+        };
+        if let Some(stub) = stub
+            && let Some(node) = attribute_owner_stub(stub)
+        {
+            let meta_items = stub_query_attributes(db, node, outer_attrs_only, crate_);
+            return QueryAttributes::new(
+                meta_items
+                    .into_iter()
+                    .filter_map(|meta| {
+                        PsiNode::from_stub_tree(stub.file_id(), stub.tree(), meta.id())
+                    })
+                    .collect(),
+            );
+        }
+        let raw_meta_items = if outer_attrs_only {
+            self.raw_outer_meta_items(db)
+        } else {
+            self.raw_meta_items(db)
+        };
+        QueryAttributes::new(expand_cfg_attrs_for_crate(db, raw_meta_items, crate_))
     }
 
     fn is_enabled_by_cfg_self_or_in_attr_proc_macro_body_with_crate(
@@ -458,7 +535,26 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
         db: &RoverDb,
         crate_: Option<&CrateRef>,
     ) -> bool {
-        todo!()
+        if self.evaluate_cfg(db, crate_) == ThreeValuedLogic::False {
+            return false;
+        }
+        let Some(owner) = AnyRsAttrProcMacroOwner::from_psi_node(self.psi()) else {
+            return true;
+        };
+        let stub_ref = owner.attribute_stub(db);
+        let stub = stub_ref
+            .as_ref()
+            .and_then(attribute_owner_stub)
+            .and_then(|stub| stub.payload().as_attribute_owner());
+        let attribute = ProcMacroAttribute::get_proc_macro_attribute(
+            db,
+            &owner,
+            stub,
+            crate_.map(|crate_| &**crate_),
+            false,
+            false,
+        );
+        !matches!(attribute, Some(ProcMacroAttribute::Attr { .. }))
     }
 
     fn evaluate_cfg_lazy_cfg_evaluator(
@@ -466,7 +562,36 @@ impl<T: RsDocAndAttributeOwner + ?Sized> RsDocAndAttributeOwnerExt for T {
         db: &RoverDb,
         lazy_evaluator: &LazyCfgEvaluator,
     ) -> ThreeValuedLogic {
-        todo!()
+        if !CFG_ATTRIBUTES_ENABLED {
+            return ThreeValuedLogic::True;
+        }
+        let psi = self.psi();
+        // `RsFile.crate` -> `RsFile.declaration` -> `RsModDeclItem.resolve` ->
+        // `RsFile.isEnabledByCfg` -> `RsFile.crate` would be a cycle.
+        if matches!(lazy_evaluator, LazyCfgEvaluator::Lazy) && psi.kind() == SyntaxKind::FILE {
+            return ThreeValuedLogic::True;
+        }
+        let stub_ref = self.attribute_stub(db);
+        match stub_ref.as_ref().and_then(attribute_owner_stub) {
+            Some(stub) => {
+                let Some(owner) = stub.payload().as_attribute_owner() else {
+                    return ThreeValuedLogic::True;
+                };
+                if !owner.may_have_cfg() {
+                    return ThreeValuedLogic::True;
+                }
+                let Some(evaluator) = lazy_evaluator.create_evaluator(db, &psi) else {
+                    return ThreeValuedLogic::True;
+                };
+                evaluate_cfg_attributes(db, &evaluator, stub.raw_meta_items(), owner.has_cfg_attr())
+            }
+            None => {
+                let Some(evaluator) = lazy_evaluator.create_evaluator(db, &psi) else {
+                    return ThreeValuedLogic::True;
+                };
+                evaluate_cfg_attributes(db, &evaluator, self.raw_meta_items(db), true)
+            }
+        }
     }
 }
 
@@ -486,17 +611,22 @@ pub trait RsDocAndAttributeOwnerRsOuterAttributeOwnerExt: RsOuterAttributeOwner 
 
 impl<T: RsOuterAttributeOwner + ?Sized> RsDocAndAttributeOwnerRsOuterAttributeOwnerExt for T {
     fn find_outer_attr(&self, db: &RoverDb, name: &str) -> Option<PsiNode<RsOuterAttr>> {
-        todo!()
+        self.outer_attr_list(db).into_iter().find(|attr| {
+            attr.meta_item(db)
+                .is_some_and(|meta| is_named(db, &meta, name))
+        })
     }
 
     fn add_outer_attribute(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         editor: &mut SyntaxEditor,
         attribute: &Attribute,
         anchor: &SyntaxElement,
     ) -> PsiNode<RsOuterAttr> {
-        todo!()
+        let attr = RsPsiFactory::new().create_outer_attr(&attribute.text());
+        editor.insert_before(anchor.clone(), attr.syntax().clone());
+        PsiNode::new(attr)
     }
 }
 
@@ -514,12 +644,14 @@ pub trait RsDocAndAttributeOwnerRsInnerAttributeOwnerExt: RsInnerAttributeOwner 
 impl<T: RsInnerAttributeOwner + ?Sized> RsDocAndAttributeOwnerRsInnerAttributeOwnerExt for T {
     fn add_inner_attribute(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         editor: &mut SyntaxEditor,
         attribute: &Attribute,
         anchor: &SyntaxElement,
     ) -> PsiNode<RsInnerAttr> {
-        todo!()
+        let attr = RsPsiFactory::new().create_inner_attr(&attribute.text());
+        editor.insert_before(anchor.clone(), attr.syntax().clone());
+        PsiNode::new(attr)
     }
 }
 
@@ -556,7 +688,9 @@ impl<'a> RsDocAndAttributeOwnerRsStubNodeExt<'a> for RsStubNode<'a> {
         explicit_crate: Option<&CrateRef>,
         outer_attrs_only: bool,
     ) -> QueryAttributes<RsStubNode<'a>> {
-        todo!()
+        QueryAttributes::new(stub_query_attributes(db, *self, outer_attrs_only, || {
+            explicit_crate.cloned()
+        }))
     }
 
     fn raw_attributes(&self) -> QueryAttributes<RsStubNode<'a>> {
@@ -564,7 +698,15 @@ impl<'a> RsDocAndAttributeOwnerRsStubNodeExt<'a> for RsStubNode<'a> {
     }
 
     fn is_enabled_by_cfg_self(&self, db: &RoverDb, crate_: &CrateRef) -> bool {
-        todo!()
+        if self
+            .payload()
+            .as_attribute_owner()
+            .is_some_and(|owner| !owner.may_have_cfg())
+        {
+            return true;
+        }
+        RsDocAndAttributeOwnerRsStubNodeExt::evaluate_cfg(self, db, Some(crate_))
+            != ThreeValuedLogic::False
     }
 
     fn evaluate_cfg(&self, db: &RoverDb, crate_or_null: Option<&CrateRef>) -> ThreeValuedLogic {
@@ -580,7 +722,18 @@ impl<'a> RsDocAndAttributeOwnerRsStubNodeExt<'a> for RsStubNode<'a> {
         db: &RoverDb,
         lazy_evaluator: &LazyCfgEvaluator,
     ) -> ThreeValuedLogic {
-        todo!()
+        if !CFG_ATTRIBUTES_ENABLED {
+            return ThreeValuedLogic::True;
+        }
+        let owner = self.payload().as_attribute_owner();
+        if owner.is_some_and(|owner| !owner.may_have_cfg()) {
+            return ThreeValuedLogic::True;
+        }
+        let Some(evaluator) = lazy_evaluator.create_evaluator_for_stub(db) else {
+            return ThreeValuedLogic::True;
+        };
+        let has_cfg_attr = owner.is_none_or(|owner| owner.has_cfg_attr());
+        evaluate_cfg_attributes(db, &evaluator, self.raw_meta_items(), has_cfg_attr)
     }
 }
 
@@ -600,7 +753,21 @@ impl RsDocAndAttributeOwnerCfgEvaluatorExt for CfgEvaluator {
         db: &RoverDb,
         raw_meta_items: Vec<T>,
     ) -> Vec<T> {
-        todo!()
+        let mut result = Vec::new();
+        for meta in raw_meta_items {
+            if !is_named(db, &meta, "cfg_attr") {
+                result.push(meta);
+                continue;
+            }
+            let mut args = meta.meta_item_args_list(db).into_iter();
+            let Some(condition) = args.next() else {
+                continue;
+            };
+            if self.evaluate_condition(db, &condition) != ThreeValuedLogic::False {
+                result.extend(self.expand_cfg_attrs(db, args.collect()));
+            }
+        }
+        result
     }
 }
 
@@ -611,7 +778,19 @@ pub fn with_flatten_cfg_attrs_attributes<T: RsMetaItemPsiOrStub>(
     meta_items: Vec<T>,
     with_cfg_attr_attribute: bool,
 ) -> Vec<T> {
-    todo!()
+    let mut result = Vec::new();
+    for meta in meta_items {
+        if !is_named(db, &meta, "cfg_attr") {
+            result.push(meta);
+            continue;
+        }
+        let nested = meta.meta_item_args_list(db).into_iter().skip(1);
+        if with_cfg_attr_attribute {
+            result.push(meta);
+        }
+        result.extend(nested);
+    }
+    result
 }
 
 /// A boolean attribute property of stubbed elements that is cheap to compute from stubs: it is
@@ -644,11 +823,40 @@ impl<N: RsStubbedNode> StubbedAttributeProperty<N> {
         stub: RsStubNode<'_>,
         crate_: Option<&CrateRef>,
     ) -> bool {
-        todo!()
+        self.get_by_stub_with_crate(db, stub, || crate_.cloned())
+    }
+
+    fn get_by_stub_with_crate(
+        &self,
+        db: &RoverDb,
+        stub: RsStubNode<'_>,
+        crate_: impl FnOnce() -> Option<CrateRef>,
+    ) -> bool {
+        let Some(owner) = stub.payload().as_attribute_owner() else {
+            return false;
+        };
+        if !owner.has_attrs() {
+            return false;
+        }
+        if !N::stub_of(stub.payload()).is_some_and(self.may_have) {
+            return false;
+        }
+        if !owner.has_cfg_attr() {
+            return true;
+        }
+        let meta_items = expand_cfg_attrs_for_crate(db, stub.raw_meta_items(), crate_);
+        (self.from_stub_query)(db, &QueryAttributes::new(meta_items))
     }
 
     pub fn get_by_psi(&self, db: &RoverDb, psi: &PsiNode<N>) -> bool {
-        todo!()
+        let crate_ = || psi.containing_crate(db).as_not_fake();
+        let stub_ref = psi.stub(db);
+        if let Some(stub) = stub_ref.as_ref().and_then(attribute_owner_stub) {
+            return self.get_by_stub_with_crate(db, stub, crate_);
+        }
+        let raw_meta_items = RsInnerAttributeOwnerRegistry::raw_meta_items(db, &psi.upcast());
+        let meta_items = expand_cfg_attrs_for_crate(db, raw_meta_items, crate_);
+        (self.from_psi_query)(db, &QueryAttributes::new(meta_items))
     }
 
     pub fn get_during_indexing(&self, db: &RoverDb, psi: &PsiNode<N>) -> bool
@@ -693,17 +901,26 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
     }
 
     pub fn has_any_of_attributes(&self, db: &RoverDb, names: &[&str]) -> bool {
-        todo!()
+        self.meta_items.iter().any(|meta| {
+            meta.name(db)
+                .is_some_and(|name| names.contains(&name.as_str()))
+        })
     }
 
     /// `#[attribute_name]`
     pub fn has_atom_attribute(&self, db: &RoverDb, attribute_name: &str) -> bool {
-        todo!()
+        self.attrs_by_name(db, attribute_name)
+            .iter()
+            .any(|attr| !attr.has_eq(db) && attr.meta_item_args(db).is_none())
     }
 
     /// `#[attribute_name(arg)]`
     pub fn has_attribute_with_arg(&self, db: &RoverDb, attribute_name: &str, arg: &str) -> bool {
-        todo!()
+        self.attrs_by_name(db, attribute_name).iter().any(|attr| {
+            attr.meta_item_args_list(db)
+                .iter()
+                .any(|item| is_named(db, item, arg))
+        })
     }
 
     /// `#[attribute_name = "value"]`
@@ -713,7 +930,9 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
         attribute_name: &str,
         value: &str,
     ) -> bool {
-        todo!()
+        self.attrs_by_name(db, attribute_name)
+            .iter()
+            .any(|attr| attr.value(db).as_deref() == Some(value))
     }
 
     /// The `arg` of the only `#[attribute_name(arg)]`.
@@ -722,7 +941,8 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
         db: &RoverDb,
         attribute_name: &str,
     ) -> Option<SmolStr> {
-        todo!()
+        let attr = single(self.attrs_by_name(db, attribute_name))?;
+        attr.meta_item_args_list(db).first()?.name(db)
     }
 
     /// `#[attribute_name(key = "value")]`
@@ -733,12 +953,21 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
         key: &str,
         value: &str,
     ) -> bool {
-        todo!()
+        self.attrs_by_name(db, attribute_name).iter().any(|attr| {
+            attr.meta_item_args_list(db)
+                .iter()
+                .any(|item| is_named(db, item, key) && item.value(db).as_deref() == Some(value))
+        })
     }
 
     /// The value of the only `#[key = "value"]`.
     pub fn lookup_string_value_for_key(&self, db: &RoverDb, key: &str) -> Option<String> {
-        todo!()
+        single(
+            self.meta_items
+                .iter()
+                .filter(|meta| is_named(db, *meta, key))
+                .filter_map(|meta| meta.value(db)),
+        )
     }
 
     /// `#[lang = "copy"]`
@@ -775,19 +1004,32 @@ impl<T: RsMetaItemPsiOrStub + Clone> QueryAttributes<T> {
 
     /// The values of the `#[attribute_name = "Xxx"]` attributes.
     fn get_string_attributes(&self, db: &RoverDb, attribute_name: &str) -> Vec<String> {
-        todo!()
+        self.attrs_by_name(db, attribute_name)
+            .iter()
+            .filter_map(|attr| attr.value(db))
+            .collect()
     }
 
     /// All attributes named `name`.
     pub fn attrs_by_name(&self, db: &RoverDb, name: &str) -> Vec<T> {
-        todo!()
+        self.meta_items
+            .iter()
+            .filter(|meta| is_named(db, *meta, name))
+            .cloned()
+            .collect()
     }
 }
 
 impl QueryAttributes<PsiNode<RsMetaItem>> {
     /// The stability given by the first `#[stable]` or `#[unstable]` attribute.
     pub fn stability(&self, db: &RoverDb) -> Option<RsStability> {
-        todo!()
+        self.meta_items
+            .iter()
+            .find_map(|meta| match meta.name(db)?.as_str() {
+                "stable" => Some(RsStability::Stable),
+                "unstable" => Some(RsStability::Unstable),
+                _ => None,
+            })
     }
 }
 
@@ -807,10 +1049,115 @@ impl LazyCfgEvaluator {
         db: &RoverDb,
         element: &PsiNode<RsNode>,
     ) -> Option<CfgEvaluator> {
-        todo!()
+        match self {
+            LazyCfgEvaluator::Lazy => {
+                let crate_ = element.containing_crate(db).as_not_fake()?;
+                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &*crate_)))
+            }
+            LazyCfgEvaluator::LazyForCrate(crate_) => {
+                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &**crate_)))
+            }
+            LazyCfgEvaluator::NonLazy(evaluator) => Some(evaluator.clone()),
+        }
+    }
+
+    /// The evaluator for an attribute owner stub. The crate of a stub without an element
+    /// cannot be found, so [`LazyCfgEvaluator::Lazy`] gives no evaluator.
+    fn create_evaluator_for_stub(&self, db: &RoverDb) -> Option<CfgEvaluator> {
+        match self {
+            LazyCfgEvaluator::Lazy => None,
+            LazyCfgEvaluator::LazyForCrate(crate_) => {
+                Some(Arc::unwrap_or_clone(CfgEvaluator::for_crate(db, &**crate_)))
+            }
+            LazyCfgEvaluator::NonLazy(evaluator) => Some(evaluator.clone()),
+        }
     }
 }
 
 /// Whether `#[cfg()]` and `#[cfg_attr()]` attributes are evaluated, IntelliJ's
 /// `org.rust.lang.cfg.attributes` registry key.
 const CFG_ATTRIBUTES_ENABLED: bool = true;
+
+fn is_named<T: RsMetaItemPsiOrStub>(db: &RoverDb, meta: &T, name: &str) -> bool {
+    meta.name(db).is_some_and(|it| it == name)
+}
+
+/// The only item of `items`, `None` if there are none or several.
+fn single<T>(items: impl IntoIterator<Item = T>) -> Option<T> {
+    let mut items = items.into_iter();
+    let first = items.next()?;
+    items.next().is_none().then_some(first)
+}
+
+/// The first child of `psi` of kind `kind`, taken from the stub tree when `psi` is stub-backed.
+fn stub_child_of_kind(
+    db: &RoverDb,
+    psi: &PsiNode<RsNode>,
+    kind: SyntaxKind,
+) -> Option<PsiNode<RsNode>> {
+    psi.stub_children_of_type::<PsiNode<RsNode>>(db)
+        .into_iter()
+        .find(|child| child.kind() == kind)
+}
+
+/// The stub of `stub` if it is an attribute owner stub.
+fn attribute_owner_stub(stub: &StubRef) -> Option<RsStubNode<'_>> {
+    RsStubNode::new(stub.tree(), stub.id())
+        .filter(|node| node.payload().as_attribute_owner().is_some())
+}
+
+/// The attributes of an attribute owner stub after `#[cfg_attr()]` expansion, expanded for the
+/// crate given by `crate_` when needed.
+fn stub_query_attributes<'a>(
+    db: &RoverDb,
+    stub: RsStubNode<'a>,
+    outer_attrs_only: bool,
+    crate_: impl FnOnce() -> Option<CrateRef>,
+) -> Vec<RsStubNode<'a>> {
+    let owner = stub.payload().as_attribute_owner();
+    if owner.is_some_and(|owner| !owner.has_attrs()) {
+        return Vec::new();
+    }
+    let raw_meta_items = if outer_attrs_only {
+        RsInnerAttributeOwnerRegistry::raw_outer_meta_items_stub(stub)
+    } else {
+        RsInnerAttributeOwnerRegistry::raw_meta_items_stub(stub)
+    };
+    if owner.is_some_and(|owner| !owner.has_cfg_attr()) {
+        return raw_meta_items;
+    }
+    expand_cfg_attrs_for_crate(db, raw_meta_items, crate_)
+}
+
+/// `raw_meta_items` after `#[cfg_attr()]` expansion for the crate given by `crate_`, unexpanded
+/// if there is no real crate.
+fn expand_cfg_attrs_for_crate<T: RsMetaItemPsiOrStub>(
+    db: &RoverDb,
+    raw_meta_items: Vec<T>,
+    crate_: impl FnOnce() -> Option<CrateRef>,
+) -> Vec<T> {
+    if !CFG_ATTRIBUTES_ENABLED {
+        return raw_meta_items;
+    }
+    let Some(crate_) = crate_() else {
+        return raw_meta_items;
+    };
+    CfgEvaluator::for_crate(db, &*crate_).expand_cfg_attrs(db, raw_meta_items)
+}
+
+/// Evaluates the `#[cfg()]` attributes among `raw_meta_items`, expanding `#[cfg_attr()]`
+/// first if there may be such attributes.
+fn evaluate_cfg_attributes<T: RsMetaItemPsiOrStub + Clone>(
+    db: &RoverDb,
+    evaluator: &CfgEvaluator,
+    raw_meta_items: Vec<T>,
+    may_have_cfg_attr: bool,
+) -> ThreeValuedLogic {
+    let meta_items = if may_have_cfg_attr {
+        evaluator.expand_cfg_attrs(db, raw_meta_items)
+    } else {
+        raw_meta_items
+    };
+    let cfg_attributes = QueryAttributes::new(meta_items).cfg_attributes(db);
+    evaluator.evaluate(db, cfg_attributes.into_iter())
+}
