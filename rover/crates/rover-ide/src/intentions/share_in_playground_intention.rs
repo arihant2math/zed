@@ -1,10 +1,14 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/ShareInPlaygroundIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::notifications::LoggingNotificationSink;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::red::SyntaxToken;
 
-use crate::actions::share_in_playground_action::Context;
+use crate::actions::share_in_playground_action::{
+    Context, ShareInPlaygroundAction, ShareInPlaygroundUi,
+};
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
@@ -38,14 +42,34 @@ impl RsElementBaseIntentionAction for ShareInPlaygroundIntention {
 
     fn find_applicable_context(
         &self,
-        db: &RoverDb,
+        _db: &RoverDb,
         editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<Context> {
-        todo!()
+        let file = RsFile::from_root(&element.parent()?.root())?;
+        let selected_text = editor.selected_text()?;
+        Some(Context {
+            file,
+            text: selected_text.to_owned(),
+            has_selection: true,
+        })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: Context) {
-        todo!()
+        ShareInPlaygroundAction::perform_action(
+            ctx.db,
+            &applicable,
+            &mut ExplicitInvocation,
+            &LoggingNotificationSink,
+        );
+    }
+}
+
+/// The user chose to share the code by invoking the intention, so there is nothing to confirm.
+struct ExplicitInvocation;
+
+impl ShareInPlaygroundUi for ExplicitInvocation {
+    fn confirm_share(&mut self, _title: &str, _message: &str) -> bool {
+        true
     }
 }

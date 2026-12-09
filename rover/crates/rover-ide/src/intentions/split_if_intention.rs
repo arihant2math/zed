@@ -1,15 +1,23 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/SplitIfIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::PsiNode;
-use rover_core::psi::ext::LogicOp;
+use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::ext::{
+    BinaryOperator, BoolOp, LogicOp, RsExprRsBinaryExprExt, RsExprRsBinaryOpExt,
+};
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{RsBinaryExpr, RsBinaryOp, RsCondition, RsExpr, RsIfExpr};
 use rover_syntax::red::SyntaxToken;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
 use crate::intentions::RsElementBaseIntentionAction;
+use crate::utils::PsiModificationUtil;
+use crate::utils::expr_utils::{ExprUtilsRsConditionExt, ExprUtilsRsExprExt};
 
 /// Splits an `if` at a `&&` or `||` of its condition into nested or successive `if`s.
 #[derive(Debug, Clone, Copy, Default)]
@@ -41,31 +49,120 @@ impl RsElementBaseIntentionAction for SplitIfIntention {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<SplitIfIntentionContext> {
-        todo!()
+        let bin_expr = PsiNode::new(element.parent_ancestors().find_map(RsBinaryExpr::cast)?);
+        if !matches!(
+            bin_expr.operator_type(db),
+            BinaryOperator::Bool(BoolOp::Logic(_))
+        ) {
+            return None;
+        }
+        let binary_op = bin_expr.binary_op(db)?;
+        let BinaryOperator::Bool(BoolOp::Logic(operator_type)) = binary_op.operator_type(db) else {
+            return None;
+        };
+        if element.parent()? != binary_op.syntax(db) {
+            return None;
+        }
+        let condition = find_condition(db, &bin_expr)?;
+        let has_let = condition.syntax_node(db).expr().is_some_and(|expr| {
+            expr.syntax()
+                .descendants()
+                .any(|node| node.kind() == SyntaxKind::LET_EXPR.raw())
+        });
+        if has_let {
+            return None;
+        }
+        let condition_expr = condition.skip_paren_expr_down(db)?;
+        let if_expr = condition.ancestor_or_self::<PsiNode<RsIfExpr>>(db)?;
+        if !PsiModificationUtil::can_replace(db, &if_expr.syntax(db).into()) {
+            return None;
+        }
+        Some(SplitIfIntentionContext {
+            binary_op,
+            operator_type,
+            condition_expr,
+            if_expr,
+        })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: SplitIfIntentionContext) {
-        todo!()
+        let db = ctx.db;
+        let SplitIfIntentionContext {
+            binary_op,
+            operator_type,
+            condition_expr,
+            if_expr,
+        } = applicable;
+        let if_syntax = if_expr.syntax_node(db);
+        let then_branch = if_syntax
+            .block()
+            .map_or_else(|| "{ }".to_owned(), |block| block.syntax().text());
+        let else_branch = if_syntax
+            .else_branch()
+            .map_or_else(String::new, |branch| branch.syntax().text());
+
+        let left_condition = left_part(db, &condition_expr, &binary_op);
+        let right_condition = right_part(db, &condition_expr, &binary_op);
+        let generated_code = match operator_type {
+            LogicOp::And => create_and_and(
+                &left_condition,
+                &right_condition,
+                &then_branch,
+                &else_branch,
+            ),
+            LogicOp::Or => create_or_or(
+                &left_condition,
+                &right_condition,
+                &then_branch,
+                &else_branch,
+            ),
+        };
+
+        let Some(RsExpr::IfExpr(new_if_expr)) =
+            RsPsiFactory::new().try_create_expression(&generated_code)
+        else {
+            tracing::error!("cannot split `if`: `{generated_code}` is not an `if` expression");
+            return;
+        };
+        let old = if_expr.syntax(db);
+        let mut editor = SyntaxEditor::new(old.root());
+        editor.replace(old, new_if_expr.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot split `if`: {error}");
+        }
     }
 }
 
 /// The text of `condition` before the operator `op`.
 fn left_part(db: &RoverDb, condition: &PsiNode<RsExpr>, op: &PsiNode<RsBinaryOp>) -> String {
-    todo!()
+    let end = op.text_range().start() - condition.text_range().start();
+    condition.text(db)[..usize::from(end)].to_owned()
 }
 
 /// The text of `condition` after the operator `op`.
 fn right_part(db: &RoverDb, condition: &PsiNode<RsExpr>, op: &PsiNode<RsBinaryOp>) -> String {
-    todo!()
+    let start = op.text_range().end() - condition.text_range().start();
+    condition.text(db)[usize::from(start)..].to_owned()
 }
 
 /// The condition `expr` is a part of, through parentheses and binary expressions with the same
 /// operator.
 fn find_condition(db: &RoverDb, expr: &PsiNode<RsBinaryExpr>) -> Option<PsiNode<RsCondition>> {
-    todo!()
+    let operator_type = expr.operator_type(db);
+    let mut parent = PsiNode::<RsExpr>::new(RsExpr::BinaryExpr(expr.syntax_node(db)))
+        .skip_paren_expr_up(db)
+        .parent(db);
+    while let Some(binary_expr) = parent
+        .as_ref()
+        .and_then(|parent| parent.cast::<RsBinaryExpr>())
+        .filter(|binary_expr| binary_expr.operator_type(db) == operator_type)
+    {
+        parent = binary_expr.parent(db);
+    }
+    parent?.cast::<RsCondition>()
 }
 
 fn create_or_or(
