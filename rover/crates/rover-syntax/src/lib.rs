@@ -1,3 +1,4 @@
+pub mod diff_tree;
 pub mod green;
 pub mod red;
 pub mod ptr;

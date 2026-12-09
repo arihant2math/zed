@@ -48,6 +48,11 @@ pub type StructureChangeClassifier =
 /// Decides whether a file belongs to the workspace or to a library.
 pub type SourceRootClassifier = dyn Fn(FileId, &VfsPath) -> SourceRootKind + Send + Sync;
 
+/// Decides whether a Rust structure modification of a file is a change of the workspace only,
+/// given the file and its source root. Runs inside the write transaction, so it must not read
+/// the files of the database.
+pub type WorkspaceFileClassifier = dyn Fn(FileId, SourceRootKind) -> bool + Send + Sync;
+
 /// Produces the stub index entries of a file from its stub tree, `StubIndexing.kt`.
 pub type StubIndexer = dyn Fn(FileId, &StubTree, &mut IndexSink) + Send + Sync;
 
@@ -181,6 +186,7 @@ pub struct AppliedChange {
 struct Hooks {
     structure_classifier: Option<Arc<StructureChangeClassifier>>,
     source_root_classifier: Option<Arc<SourceRootClassifier>>,
+    workspace_file_classifier: Option<Arc<WorkspaceFileClassifier>>,
     stub_builder: Option<Arc<StubBuilderFn>>,
     shared_stub_cache: Option<Arc<SharedStubCache>>,
     stub_indexer: Option<Arc<StubIndexer>>,
@@ -195,6 +201,13 @@ impl Hooks {
         match &self.source_root_classifier {
             Some(classifier) => classifier(file_id, path),
             None => SourceRootKind::Workspace,
+        }
+    }
+
+    fn is_workspace_file(&self, file_id: FileId, source_root: SourceRootKind) -> bool {
+        match &self.workspace_file_classifier {
+            Some(classifier) => classifier(file_id, source_root),
+            None => source_root == SourceRootKind::Workspace,
         }
     }
 }
@@ -592,6 +605,10 @@ impl RoverDb {
         };
         let mut events = PendingEvents::default();
         let mut content_changed = false;
+        // A change both removing and creating files is how renames and moves are expressed
+        let has_created_files = updates.iter().any(|it| {
+            it.content_changed && it.new.is_some() && self.files.get(it.file_id).is_none()
+        });
         for update in &updates {
             let file_id = update.file_id;
             if !update.content_changed {
@@ -630,8 +647,16 @@ impl RoverDb {
             self.revisions
                 .record_file_change(file_id, revision, update.structural);
             if update.structural {
-                self.revisions
-                    .bump_rust_structure(update.source_root == SourceRootKind::Workspace);
+                // The removal of a file is also a change of its directory, which is not a file
+                // of the workspace (unless it is a directory of macro expansions, which belongs
+                // to no package)
+                let is_package_directory_change = update.new.is_none()
+                    && !has_created_files
+                    && update.source_root != SourceRootKind::MacroExpansion;
+                self.revisions.bump_rust_structure(
+                    !is_package_directory_change
+                        && hooks.is_workspace_file(file_id, update.source_root),
+                );
                 applied.rust_structure_changed = true;
                 events.structure.push(RustStructureChanged {
                     file: Some(file_id),
@@ -911,6 +936,13 @@ impl RoverDb {
     ) {
         self.hooks.write().source_root_classifier = Some(Arc::new(classifier));
         self.reindex_all();
+    }
+
+    pub fn set_workspace_file_classifier(
+        &self,
+        classifier: impl Fn(FileId, SourceRootKind) -> bool + Send + Sync + 'static,
+    ) {
+        self.hooks.write().workspace_file_classifier = Some(Arc::new(classifier));
     }
 
     pub fn set_stub_builder(

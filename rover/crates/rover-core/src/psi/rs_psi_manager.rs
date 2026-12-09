@@ -10,18 +10,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::{Mutex, RwLock};
 use rover_base::ids::FileId;
 use rover_base::mod_tracker::AtomicModificationCounter;
-use rover_base::text::{TextRange, TextSize};
-use rover_db::edit::text_diff;
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::events::{DumbModeChanged, RustPsiChanged, RustStructureChanged, SubscriptionId};
 use rover_db::index::SourceRootKind;
 use rover_db::{Deps, RoverDb};
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::diff_tree::{TreeChange, diff_trees};
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
-use rover_syntax::text_edit::TextEdit;
 use rover_syntax::token_type::RS_ITEMS;
 use rustc_hash::FxHashMap;
 
+use crate::crate_::CrateGraphService;
+use crate::macros::macro_expansion_manager::macro_expansion_manager_if_created;
 use crate::psi::element::PsiElement;
 
 /// Decides whether an element may be inside the body of a procedural macro call, in which case
@@ -31,10 +32,11 @@ pub type ProcMacroCallBodyCheck = dyn Fn(&SyntaxElement) -> bool + Send + Sync;
 /// The service that classifies PSI changes, registered in [`RoverDb`] by
 /// [`RsPsiManager::install`].
 ///
-/// A change is a Rust structure modification unless every changed element lies in a place with
-/// its own modification tracker (IntelliJ-Rust's `RsModificationTrackerOwner`): the body of a
-/// function, as long as the change neither touches nor contains an item or a macro definition,
-/// or a macro call or macro definition, which the macro expansion engine tracks on its own.
+/// The changes are the differences of the old and the new tree (see [`diff_trees`]). A change
+/// is a Rust structure modification unless every changed element lies in a place with its own
+/// modification tracker (IntelliJ-Rust's `RsModificationTrackerOwner`): the body of a function,
+/// as long as the change neither touches nor contains an item or a macro definition, or a macro
+/// call, which the macro expansion engine tracks on its own.
 #[derive(Default)]
 pub struct RsPsiManager {
     is_dumb: AtomicBool,
@@ -62,8 +64,15 @@ impl RsPsiManager {
         });
         db.set_structure_change_classifier({
             let manager = manager.clone();
-            move |file_id, old_tree, new_tree, edits| {
-                manager.is_structure_modification(file_id, old_tree, new_tree, edits)
+            move |file_id, old_tree, new_tree, _edits| {
+                manager.is_structure_modification(file_id, old_tree, new_tree)
+            }
+        });
+        db.set_workspace_file_classifier({
+            let db = Arc::downgrade(db);
+            move |file_id, source_root| match db.upgrade() {
+                Some(db) => is_workspace_file(&db, file_id, source_root),
+                None => source_root == SourceRootKind::Workspace,
             }
         });
         manager
@@ -157,13 +166,13 @@ impl RsPsiManager {
     }
 
     /// The structure change classifier: whether changing `old_tree` (`None` for a new file)
-    /// into `new_tree` by `edits` (applied in order) is a Rust structure modification.
+    /// into `new_tree` is a Rust structure modification. Like the PSI events of a reparse, the
+    /// changes are the differences of the trees.
     pub fn is_structure_modification(
         &self,
         file_id: FileId,
         old_tree: Option<&SyntaxNode>,
         new_tree: &SyntaxNode,
-        edits: &[TextEdit],
     ) -> bool {
         let Some(old_tree) = old_tree else {
             return true;
@@ -171,30 +180,17 @@ impl RsPsiManager {
         if self.is_ignore_psi_events(file_id) {
             return false;
         }
-        changed_ranges(old_tree, new_tree, edits)
+        diff_trees(old_tree, new_tree)
             .into_iter()
-            .any(|(old, new)| {
-                // The replaced or removed element of the old tree, then the replacing or added
-                // element of the new tree (the parent the element was removed from, for removals).
-                let before = !old.is_empty() && {
-                    let (element, is_children_change) = changed_element(old_tree, old);
-                    self.handle_change(&element, is_children_change)
-                };
-                before || {
-                    let (element, is_children_change) = if new.is_empty() {
-                        let element = new_tree.covering_element(new);
-                        let parent = match element {
-                            SyntaxElement::Node(node) => node,
-                            SyntaxElement::Token(token) => {
-                                token.parent().expect("invariant: tokens have parents")
-                            }
-                        };
-                        (SyntaxElement::Node(parent), true)
-                    } else {
-                        changed_element(new_tree, new)
-                    };
-                    self.handle_change(&element, is_children_change)
+            .any(|change| match change {
+                TreeChange::Replaced { old, new } => {
+                    self.handle_change(&old, false) || self.handle_change(&new, false)
                 }
+                TreeChange::Deleted { old_parent, old } => {
+                    self.handle_change(&old, false)
+                        || self.handle_change(&SyntaxElement::Node(old_parent), true)
+                }
+                TreeChange::Inserted { new, .. } => self.handle_change(&new, false),
             })
     }
 
@@ -291,6 +287,23 @@ pub fn rust_structure_or_any_psi_modification_tracker(
     }
 }
 
+/// Whether a Rust structure modification of `file_id` only changes the workspace,
+/// `RsPsiManagerImpl.isWorkspaceFile`: macro expansions belong to the crate they were expanded
+/// in, other files to the workspace if their source root is the workspace.
+fn is_workspace_file(db: &RoverDb, file_id: FileId, source_root: SourceRootKind) -> bool {
+    if source_root != SourceRootKind::MacroExpansion {
+        return source_root == SourceRootKind::Workspace;
+    }
+    let Some(crate_id) = macro_expansion_manager_if_created(db)
+        .and_then(|manager| manager.get_crate_for_expansion_file(db, file_id))
+    else {
+        return false;
+    };
+    db.try_service::<dyn CrateGraphService>()
+        .and_then(|crate_graph| crate_graph.find_crate_by_id(db, crate_id))
+        .is_some_and(|crate_| crate_.origin() == PackageOrigin::Workspace)
+}
+
 fn kind(node: &SyntaxNode) -> SyntaxKind {
     SyntaxKind::from_raw(node.kind()).unwrap_or(SyntaxKind::ERROR)
 }
@@ -302,87 +315,6 @@ fn is_whitespace_or_comment(element: &SyntaxElement) -> bool {
         }
         SyntaxElement::Node(_) => false,
     }
-}
-
-/// The ranges changed by `edits` in the old and in the new tree. Like the tree diff IntelliJ
-/// runs after a reparse, every change is narrowed to the text that actually differs.
-fn changed_ranges(
-    old_tree: &SyntaxNode,
-    new_tree: &SyntaxNode,
-    edits: &[TextEdit],
-) -> Vec<(TextRange, TextRange)> {
-    let old_text = old_tree.text();
-    let diff;
-    let edit = match edits {
-        [edit] => edit,
-        _ => {
-            diff = text_diff(&old_text, &new_tree.text());
-            &diff
-        }
-    };
-    let mut shift = 0i64;
-    let mut ranges = Vec::new();
-    for indel in edit.iter() {
-        let new_start = i64::from(u32::from(indel.delete.start())) + shift;
-        let new_start = TextSize::new(u32::try_from(new_start).unwrap_or_default());
-        let inserted = TextSize::of(indel.insert.as_str());
-        shift += i64::from(u32::from(inserted)) - i64::from(u32::from(indel.delete.len()));
-        let Some(deleted) = old_text.get(std::ops::Range::<usize>::from(indel.delete)) else {
-            continue;
-        };
-        let (prefix, suffix) = common_affixes(deleted, &indel.insert);
-        if deleted.len() == indel.insert.len() && prefix == deleted.len() {
-            continue;
-        }
-        let old = TextRange::new(
-            indel.delete.start() + offset(prefix),
-            indel.delete.end() - offset(suffix),
-        );
-        let new = TextRange::new(
-            new_start + offset(prefix),
-            new_start + inserted - offset(suffix),
-        );
-        ranges.push((old, new));
-    }
-    ranges
-}
-
-/// The lengths of the longest common prefix of `old` and `new`, and of the longest common
-/// suffix of the rest.
-fn common_affixes(old: &str, new: &str) -> (usize, usize) {
-    let prefix = old
-        .char_indices()
-        .zip(new.chars())
-        .find(|((_, a), b)| a != b)
-        .map_or(old.len().min(new.len()), |((index, _), _)| index);
-    let max_suffix = old.len().min(new.len()) - prefix;
-    let suffix = old[prefix..]
-        .chars()
-        .rev()
-        .zip(new[prefix..].chars().rev())
-        .take_while(|(a, b)| a == b)
-        .map(|(a, _)| a.len_utf8())
-        .scan(0, |len, char_len| {
-            *len += char_len;
-            Some(*len)
-        })
-        .take_while(|len| *len <= max_suffix)
-        .last()
-        .unwrap_or(0);
-    (prefix, suffix)
-}
-
-fn offset(len: usize) -> TextSize {
-    TextSize::new(u32::try_from(len).unwrap_or(u32::MAX))
-}
-
-/// The element a change of `range` replaced, and whether the change is a change of its
-/// children rather than of the element itself.
-fn changed_element(tree: &SyntaxNode, range: TextRange) -> (SyntaxElement, bool) {
-    let element = tree.covering_element(range);
-    let is_children_change =
-        matches!(&element, SyntaxElement::Node(node) if node.text_range() != range);
-    (element, is_children_change)
 }
 
 /// The nearest item, macro call or macro definition containing `element` (or `element`
@@ -407,10 +339,17 @@ fn find_modification_tracker_owner(element: &SyntaxElement, strict: bool) -> Opt
 
 /// `RsModificationTrackerOwner.incModificationCount`: whether the change of `element` is local
 /// to `owner`. Functions own changes inside their body that do not involve items or macro
-/// definitions; macro calls and macro definitions own all changes inside them.
+/// definitions; macro calls own all changes inside them unless they are inside `include!`;
+/// changes of macro definitions are always Rust structure modifications.
 fn inc_modification_count(owner: &SyntaxNode, element: &SyntaxElement) -> bool {
-    if kind(owner) != SyntaxKind::FUNCTION {
-        return true;
+    match kind(owner) {
+        SyntaxKind::FUNCTION => {}
+        SyntaxKind::MACRO_CALL => {
+            return !owner.ancestors().any(|it| {
+                kind(&it) == SyntaxKind::MACRO_CALL && macro_name(&it).as_deref() == Some("include")
+            });
+        }
+        _ => return false,
     }
     let Some(block) = owner
         .children()
@@ -431,6 +370,16 @@ fn inc_modification_count(owner: &SyntaxNode, element: &SyntaxElement) -> bool {
     is_in_block && !has_items
 }
 
+/// `RsMacroCall.macroName`: the reference name of the path of the macro call.
+fn macro_name(call: &SyntaxNode) -> Option<String> {
+    call.children()
+        .find(|child| kind(child) == SyntaxKind::PATH)?
+        .children_with_tokens()
+        .filter_map(SyntaxElement::into_token)
+        .find(|token| SyntaxKind::from_raw(token.kind()) == Some(SyntaxKind::IDENTIFIER))
+        .map(|token| token.text().to_owned())
+}
+
 /// `RsMacroCall.isTopLevelExpansion`: whether the macro call is an item of a module.
 fn is_top_level_expansion(call: &SyntaxNode) -> bool {
     call.parent()
@@ -441,8 +390,10 @@ fn is_top_level_expansion(call: &SyntaxNode) -> bool {
 mod tests {
     use std::sync::atomic::AtomicUsize;
 
+    use rover_base::text::{TextRange, TextSize};
     use rover_base::vfs::VfsPath;
     use rover_db::Change;
+    use rover_syntax::text_edit::TextEdit;
 
     use super::*;
     use crate::psi::element::test_utils::*;
@@ -526,7 +477,7 @@ m!();
     #[test]
     fn macro_definitions_and_new_macro_expansion_mode() {
         let (db, manager, file) = setup(TEXT);
-        assert!(!edit(&db, file, "() => {}", "() => { 1 }"));
+        assert!(edit(&db, file, "() => {}", "() => { 1 }"));
         assert!(edit(&db, file, "m!();", "m!(2);"));
         manager.set_macro_expansion_mode_new(true);
         assert!(!edit(&db, file, "m!(2);", "m!(3);"));
