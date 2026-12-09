@@ -103,8 +103,10 @@ fn is_identifier_part(c: char) -> bool {
 
 /// The prefix before `offset` in `position`, IntelliJ's `CompletionData.findPrefixStatic`.
 ///
-/// Number literals have no references, so their prefix is the whole text before the caret, as in
-/// `CompletionData.findPrefixDefault`; other tokens get the identifier prefix.
+/// Number literals and lifetimes have their whole text before the caret as the prefix. In
+/// comments the prefix is the identifier prefix; otherwise it is the text of the leaf up to
+/// `offset` without the leading characters that cannot be part of an identifier, as in
+/// `CompletionData.findPrefixDefault`.
 pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     let range = position.text_range();
     if !range.contains_inclusive(offset) {
@@ -126,13 +128,23 @@ pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     {
         return before.to_owned();
     }
-    let start = before
-        .char_indices()
-        .rev()
-        .take_while(|&(_, c)| is_identifier_part(c))
-        .last()
-        .map_or(before.len(), |(i, _)| i);
-    before[start..].to_owned()
+    if SyntaxKind::from_raw(position.kind()).is_some_and(SyntaxKind::is_trivia) {
+        let start = before
+            .char_indices()
+            .rev()
+            .take_while(|&(_, c)| is_identifier_part(c))
+            .last()
+            .map_or(before.len(), |(i, _)| i);
+        return before[start..].to_owned();
+    }
+    if before.chars().next_back().is_none_or(char::is_whitespace) {
+        return String::new();
+    }
+    before
+        .trim()
+        .trim_start_matches(|c: char| !is_identifier_part(c))
+        .trim()
+        .to_owned()
 }
 
 /// The parameters of one completion invocation, IntelliJ's `CompletionParameters`.
