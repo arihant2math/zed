@@ -49,8 +49,10 @@ impl RsPsiManager {
     }
 
     /// Creates the manager, registers it as a service of `db` and installs it as the
-    /// structure change classifier of `db`.
-    pub fn install(db: &RoverDb) -> Arc<RsPsiManager> {
+    /// structure change classifier of `db`. Also registers the weak handle of `db` through
+    /// which listeners and background tasks (e.g. macro expansion) reach the database.
+    pub fn install(db: &Arc<RoverDb>) -> Arc<RsPsiManager> {
+        db.register_service(Arc::new(Arc::downgrade(db)));
         let manager = Arc::new(RsPsiManager::new());
         manager.is_dumb.store(db.is_dumb_mode(), Ordering::Release);
         db.register_service(manager.clone());
@@ -445,8 +447,8 @@ mod tests {
     use super::*;
     use crate::psi::element::test_utils::*;
 
-    fn setup(text: &str) -> (RoverDb, Arc<RsPsiManager>, FileId) {
-        let db = db_with_stubs();
+    fn setup(text: &str) -> (Arc<RoverDb>, Arc<RsPsiManager>, FileId) {
+        let db = Arc::new(db_with_stubs());
         let manager = RsPsiManager::install(&db);
         let file = add_file(&db, "/main.rs", text);
         (db, manager, file)
