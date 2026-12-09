@@ -633,6 +633,20 @@
     },
   },
   {
+    "context": "Editor && mode == full && extension == rs",
+    "bindings": {
+      "ctrl-alt-shift-=": "rover::ExpandSelection",
+      "ctrl-alt-shift--": "rover::ShrinkSelection",
+      "ctrl-alt-shift-j": "rover::JoinLines",
+      "ctrl-alt-shift-y": "rover::ShowExpressionType",
+      "ctrl-alt-shift-a": "rover::SurroundWith",
+      "ctrl-alt-u": "rover::GoToSuper",
+      "ctrl-alt-shift-m": "rover::ShowRecursiveMacroExpansion",
+      "ctrl-alt-m": "rover::ExtractFunction",
+      "ctrl-alt-shift-v": "rover::IntroduceVariable",
+    },
+  },
+  {
     "context": "Workspace",
     "bindings": {
       "alt-/": "which_key::ShowPendingBindings",

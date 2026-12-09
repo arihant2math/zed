@@ -674,6 +674,21 @@
     },
   },
   {
+    "context": "Editor && mode == full && extension == rs",
+    "use_key_equivalents": true,
+    "bindings": {
+      "ctrl-alt-shift-up": "rover::ExpandSelection",
+      "ctrl-alt-shift-down": "rover::ShrinkSelection",
+      "ctrl-shift-j": "rover::JoinLines",
+      "ctrl-alt-shift-y": "rover::ShowExpressionType",
+      "cmd-alt-shift-t": "rover::SurroundWith",
+      "cmd-ctrl-u": "rover::GoToSuper",
+      "cmd-alt-shift-m": "rover::ShowRecursiveMacroExpansion",
+      "ctrl-alt-m": "rover::ExtractFunction",
+      "cmd-alt-v": "rover::IntroduceVariable",
+    },
+  },
+  {
     "context": "Pane",
     "use_key_equivalents": true,
     "bindings": {

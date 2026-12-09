@@ -23340,6 +23340,7 @@ dependencies = [
  "repl",
  "reqwest_client",
  "rope",
+ "rover_ui",
  "sandbox",
  "sandbox_linux",
  "search",
