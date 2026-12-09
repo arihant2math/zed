@@ -35,7 +35,7 @@ use rover_ide::typing::paste::Transferable;
 use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
-    AdjustedElement, AdjustmentInfo, BuildViewEvent, CompletionOutcome, ExecutionOutcome,
+    AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
     HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, ProducerContext,
     RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
     RunConfigurationProducerKind, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
@@ -161,6 +161,15 @@ impl TestEngineHooks for RoverEngine {
         element: AdjustedElement,
     ) -> HookResult<Option<Vec<AdjustmentInfo>>> {
         types::adjustments_at(db, file, offset, element)
+    }
+
+    fn expr_cmt_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<Option<CmtInfo>>> {
+        dfa::expr_cmt_at(db, file, offset)
     }
 
     fn inference_timestamps(

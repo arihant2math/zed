@@ -23,7 +23,7 @@ use crate::golden::{
     print_rust_tokens, psi_to_string,
 };
 use crate::hooks::{
-    AdjustedElement, AdjustmentInfo, AdjustmentKind, CompletionOutcome, HighlightRequest,
+    AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, HighlightRequest,
     InspectionOption, ItemWithAttrs, MacroExpansionScope, ProcMacroAttributeKind,
     RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
 };
@@ -678,6 +678,59 @@ impl RsAdjustmentTestBase {
             assert_eq!(marker.data.replace("), ", ")\n"), actual);
         });
     }
+}
+
+test_base!(
+    /// The checks of `RsMemoryCategorizationTest`.
+    RsMemoryCategorizationTestBase {}
+);
+
+impl Default for RsMemoryCategorizationTestBase {
+    fn default() -> Self {
+        RsMemoryCategorizationTestBase::new()
+    }
+}
+
+impl RsMemoryCategorizationTestBase {
+    pub fn new() -> RsMemoryCategorizationTestBase {
+        RsMemoryCategorizationTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `testExpr(code, description)`: the expression at `//^ Category, MutabilityCategory`
+    /// has this memory categorization.
+    #[track_caller]
+    pub fn test_expr(&self, code: &str, description: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let marker = fixture.find_marker("^");
+            let cmt = expect_hook(fixture.hooks().expr_cmt_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+            ))
+            .unwrap_or_else(|| panic!("No RsExpr at the `//^` marker"));
+            let actual = render_cmt(cmt);
+            assert!(
+                actual == marker.data,
+                "Category mismatch. Expected: {}, found: {actual}. {description}",
+                marker.data
+            );
+        });
+    }
+}
+
+/// `"${cmt?.category?.javaClass?.simpleName}, ${cmt?.mutabilityCategory}"`.
+fn render_cmt(cmt: Option<CmtInfo>) -> String {
+    let category = cmt
+        .and_then(|it| it.category)
+        .map_or_else(|| "null".to_owned(), |it| format!("{it:?}"));
+    let mutability_category = cmt.map_or_else(
+        || "null".to_owned(),
+        |it| format!("{:?}", it.mutability_category),
+    );
+    format!("{category}, {mutability_category}")
 }
 
 fn render_adjustment(adjustment: &AdjustmentInfo) -> String {

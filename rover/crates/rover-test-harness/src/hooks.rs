@@ -212,6 +212,34 @@ pub struct AdjustmentInfo {
     pub target: String,
 }
 
+/// The kind of a `Categorization`, named like its Kotlin class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CategorizationKind {
+    Rvalue,
+    StaticItem,
+    Local,
+    Deref,
+    Field,
+    Index,
+    Pattern,
+    Downcast,
+}
+
+/// A `MutabilityCategory`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MutabilityCategoryKind {
+    Immutable,
+    Declared,
+    Inherited,
+}
+
+/// The parts of a `Cmt` checked by `RsMemoryCategorizationTest`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CmtInfo {
+    pub category: Option<CategorizationKind>,
+    pub mutability_category: MutabilityCategoryKind,
+}
+
 /// A refactoring invocation: the kind and its options, e.g. `inline` with
 /// `{"mode": "all"}`, `move_top_level_items` with `{"target": "crate::mod2"}` or
 /// `implement_members` with `{"chooser": [{"member": "f()", "by_default": true,
@@ -518,6 +546,18 @@ pub trait TestEngineHooks: Send + Sync {
         _element: AdjustedElement,
     ) -> HookResult<Option<Vec<AdjustmentInfo>>> {
         Err(HookError::Unwired("adjustments_at"))
+    }
+
+    /// The memory categorization (`RsExpr.cmt`) of the innermost expression containing
+    /// `offset`: `None` if there is no expression, `Some(None)` if the expression has no
+    /// categorization.
+    fn expr_cmt_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<Option<CmtInfo>>> {
+        Err(HookError::Unwired("expr_cmt_at"))
     }
 
     /// The functions declared at the top level of a file, each with the timestamp of its

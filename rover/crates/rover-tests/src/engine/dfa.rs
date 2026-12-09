@@ -1,16 +1,23 @@
-//! Data flow analysis, as checked by `RsControlFlowGraphTest`.
+//! Data flow analysis, as checked by `RsControlFlowGraphTest` and
+//! `RsMemoryCategorizationTest`.
 
 use std::sync::Arc;
 
 use rover_base::ids::FileId;
-use rover_core::dfa::ControlFlowGraph;
-use rover_core::psi::element::{AnyRsInferenceContextOwner, PsiElement, PsiNode};
+use rover_base::text::TextSize;
+use rover_core::dfa::{Categorization, Cmt, ControlFlowGraph, InteriorKind, MutabilityCategory};
+use rover_core::psi::element::{AnyRsInferenceContextOwner, FromPsiNode, PsiElement, PsiNode};
 use rover_core::psi::ext::RsFunctionExt;
 use rover_core::psi::rs_file::RsFile;
+use rover_core::types::extensions::ExtensionsRsExprExt;
 use rover_core::types::regions::get_region_scope_tree;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::RsFunction;
-use rover_test_harness::hooks::{HookError, HookResult};
+use rover_syntax::generated::nodes::{RsExpr, RsFunction};
+use rover_test_harness::hooks::{
+    CategorizationKind, CmtInfo, HookError, HookResult, MutabilityCategoryKind,
+};
+
+use super::resolve::innermost_at;
 
 /// The control flow graph of the first function of `file`, built with its region scope tree,
 /// in the DOT language.
@@ -30,4 +37,44 @@ pub fn control_flow_graph_dot(db: &RoverDb, file: FileId) -> HookResult<Option<S
     let region_scope_tree = get_region_scope_tree(db, &AnyRsInferenceContextOwner::from(function));
     let cfg = ControlFlowGraph::build_for(db, &body, Arc::new(region_scope_tree));
     Ok(Some(cfg.graph.create_dot_description()))
+}
+
+/// The memory categorization of the innermost expression containing `offset`.
+pub fn expr_cmt_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+) -> HookResult<Option<Option<CmtInfo>>> {
+    let Some(node) = innermost_at(db, file, offset, |node| {
+        PsiNode::<RsExpr>::from_psi_node(node.clone()).is_some()
+    })?
+    else {
+        return Ok(None);
+    };
+    let expr = PsiNode::<RsExpr>::from_psi_node(node).expect("invariant: checked above");
+    Ok(Some(expr.cmt(db).as_ref().map(cmt_info)))
+}
+
+fn cmt_info(cmt: &Cmt) -> CmtInfo {
+    let category = cmt.category.as_ref().map(|it| match it {
+        Categorization::Rvalue { .. } => CategorizationKind::Rvalue,
+        Categorization::StaticItem => CategorizationKind::StaticItem,
+        Categorization::Local { .. } => CategorizationKind::Local,
+        Categorization::Deref { .. } => CategorizationKind::Deref,
+        Categorization::Interior(interior) => match interior.kind {
+            InteriorKind::Field { .. } => CategorizationKind::Field,
+            InteriorKind::Index => CategorizationKind::Index,
+            InteriorKind::Pattern => CategorizationKind::Pattern,
+        },
+        Categorization::Downcast { .. } => CategorizationKind::Downcast,
+    });
+    let mutability_category = match cmt.mutability_category {
+        MutabilityCategory::Immutable => MutabilityCategoryKind::Immutable,
+        MutabilityCategory::Declared => MutabilityCategoryKind::Declared,
+        MutabilityCategory::Inherited => MutabilityCategoryKind::Inherited,
+    };
+    CmtInfo {
+        category,
+        mutability_category,
+    }
 }

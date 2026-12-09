@@ -26,8 +26,9 @@ use crate::harness::{
     RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
     RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
     RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsParsingTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
     RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
@@ -953,6 +954,19 @@ fn adjustment_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn memory_categorization_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let description = call
+        .optional_string(1)
+        .or_else(|| call.named("description").and_then(Arg::as_str))
+        .unwrap_or_default();
+    RsMemoryCategorizationTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .test_expr(call.string(0)?, description);
+    Ok(())
+}
+
 fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     RsControlFlowGraphTestBase::new()
         .with_config(ctx.config.clone())
@@ -1604,6 +1618,11 @@ impl CorpusRunner {
         }
         runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
         runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
+        runner.register(
+            "RsMemoryCategorizationTest",
+            "testExpr",
+            memory_categorization_driver,
+        );
         runner.register(
             "RsControlFlowGraphTest",
             "testCFG",
