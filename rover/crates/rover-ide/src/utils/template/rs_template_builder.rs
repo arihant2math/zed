@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/utils/template/RsTemplateBuilder.kt
 
-use rover_base::text::TextRange;
+use rover_base::text::{TextRange, TextSize};
 use rover_core::psi::element::PsiElement;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
@@ -10,8 +10,11 @@ use smol_str::SmolStr;
 
 use crate::framework::editor::{
     Editor, InlineTemplate, RangeMarkerId, TemplateExpression, TemplateListener, TemplateResult,
+    TemplateSegment,
 };
-use crate::intentions::util::macros::RsIntentionInsideMacroExpansionContext;
+use crate::intentions::util::macros::{
+    IntentionInMacroUtil, RsIntentionInsideMacroExpansionContext,
+};
 
 /// A wrapper for the inline templates of [`Editor`], IntelliJ's `TemplateBuilder`.
 pub struct RsTemplateBuilder<'a> {
@@ -93,11 +96,32 @@ impl<'a> RsTemplateBuilder<'a> {
     /// `None` if the range cannot be mapped to it.
     fn psi_to_range_marker(
         &mut self,
-        db: &RoverDb,
+        _db: &RoverDb,
         element: &impl PsiElement,
         range_within_element: Option<TextRange>,
     ) -> Option<RangeMarkerId> {
-        todo!()
+        let range_within_element = range_within_element
+            .unwrap_or_else(|| TextRange::new(TextSize::ZERO, element.text_range().len()));
+        let absolute_range = range_within_element.shift_right(element.text_range().start());
+        let is_in_expansion_copy = self.editor.macro_expansion_context().is_some()
+            && element.psi().file_id() == Some(self.editor.file_id());
+        let range = if is_in_expansion_copy {
+            let context = self.macro_expansion_context.as_deref()?;
+            let body_offset = context.root_macro_call_body_offset(self.editor.unwrap_editor())?;
+            let mapped = context
+                .range_map
+                .map_text_range_from_expansion_to_call_body(absolute_range);
+            let [mapped] = mapped.as_slice() else {
+                return None;
+            };
+            mapped.src_range().shift_right(body_offset)
+        } else {
+            absolute_range
+        };
+        if range.end() > self.host_document().len() {
+            return None;
+        }
+        Some(self.editor.unwrap_editor().create_range_marker(range))
     }
 
     pub fn replace_element(
@@ -106,7 +130,9 @@ impl<'a> RsTemplateBuilder<'a> {
         element: &impl PsiElement,
         replacement_text: Option<&str>,
     ) -> &mut Self {
-        todo!()
+        let range = self.psi_to_range_marker(db, element, None);
+        self.replace_range_marker(range, constant(replacement_text), None, true);
+        self
     }
 
     pub fn replace_element_with_range_within_element(
@@ -116,7 +142,9 @@ impl<'a> RsTemplateBuilder<'a> {
         range_within_element: TextRange,
         replacement_text: Option<&str>,
     ) -> &mut Self {
-        todo!()
+        let range = self.psi_to_range_marker(db, element, Some(range_within_element));
+        self.replace_range_marker(range, constant(replacement_text), None, true);
+        self
     }
 
     pub fn replace_element_expression(
@@ -125,7 +153,9 @@ impl<'a> RsTemplateBuilder<'a> {
         element: &impl PsiElement,
         expression: TemplateExpression,
     ) -> &mut Self {
-        todo!()
+        let range = self.psi_to_range_marker(db, element, None);
+        self.replace_range_marker(range, Some(expression), None, true);
+        self
     }
 
     pub fn replace_element_with_range_within_element_expression(
@@ -135,7 +165,9 @@ impl<'a> RsTemplateBuilder<'a> {
         range_within_element: TextRange,
         expression: TemplateExpression,
     ) -> &mut Self {
-        todo!()
+        let range = self.psi_to_range_marker(db, element, Some(range_within_element));
+        self.replace_range_marker(range, Some(expression), None, true);
+        self
     }
 
     fn replace_element_with_variable(
@@ -145,7 +177,14 @@ impl<'a> RsTemplateBuilder<'a> {
         variable: &TemplateVariable,
         replacement_text: Option<&str>,
     ) -> &mut Self {
-        todo!()
+        let range = self.psi_to_range_marker(db, element, None);
+        self.replace_range_marker(
+            range,
+            constant(replacement_text),
+            Some(variable.name.clone()),
+            true,
+        );
+        self
     }
 
     pub fn introduce_variable(
@@ -172,7 +211,10 @@ impl<'a> RsTemplateBuilder<'a> {
 
     fn new_variable_with_name(&mut self, name: SmolStr) -> TemplateVariable {
         let previous = self.variables.insert(name.clone(), 0);
-        debug_assert!(previous.is_none(), "the variable `{name}` is already defined");
+        debug_assert!(
+            previous.is_none(),
+            "the variable `{name}` is already defined"
+        );
         TemplateVariable { name }
     }
 
@@ -210,7 +252,9 @@ impl<'a> RsTemplateBuilder<'a> {
     }
 
     fn do_postponed_operations_and_commit(db: &RoverDb, editor: &mut Editor) {
-        todo!()
+        if let Err(err) = editor.commit(db) {
+            tracing::warn!("failed to commit the document of the template editor: {err}");
+        }
     }
 
     /// Replaces the collected elements with an inline template and starts it in the host
@@ -218,7 +262,97 @@ impl<'a> RsTemplateBuilder<'a> {
     /// [`Self::with_expressions_highlighting`] was requested and the template is still running;
     /// the caller updates it on stop changes.
     pub fn run_inline(&mut self, db: &RoverDb) -> Option<RsTemplateHighlighting> {
-        todo!()
+        let is_expansion_copy = self.editor.macro_expansion_context().is_some();
+        if is_expansion_copy {
+            if self
+                .macro_expansion_context
+                .as_deref()
+                .is_some_and(|context| context.broken)
+            {
+                return None;
+            }
+            IntentionInMacroUtil::finish_action_in_macro_expansion_copy_editor(db, self.editor);
+        }
+
+        Self::do_postponed_operations_and_commit(db, self.editor);
+        if is_expansion_copy {
+            Self::do_postponed_operations_and_commit(db, self.editor.unwrap_editor());
+        }
+
+        if self.elements_to_replace.is_empty() {
+            return None;
+        }
+
+        let host = self.editor.unwrap_editor();
+        let mut common_range: Option<TextRange> = None;
+        let mut elements = Vec::with_capacity(self.elements_to_replace.len());
+        for element in std::mem::take(&mut self.elements_to_replace) {
+            let range = host.marker_range(element.range);
+            host.dispose_range_marker(element.range);
+            let Some(range) = range else {
+                continue;
+            };
+            common_range = Some(common_range.map_or(range, |common| common.cover(range)));
+            elements.push(RsUnwrappedTemplateElement {
+                range,
+                expression: element.expression,
+                variable_name: element.variable_name,
+                always_stop_at: element.always_stop_at,
+            });
+        }
+        let common_range = common_range?;
+
+        let host_file = RsFileBase::from_file_id(db, host.file_id())
+            .unwrap_or_else(|| self.host_psi_file.clone());
+        let owner_range = host_file
+            .syntax(db)
+            .token_at_offset(common_range.start())
+            .right_biased()
+            .and_then(|token| {
+                std::iter::once(token.text_range())
+                    .chain(
+                        token
+                            .parent()
+                            .into_iter()
+                            .flat_map(|parent| parent.ancestors())
+                            .map(|node| node.text_range()),
+                    )
+                    .find(|range| range.contains_range(common_range))
+            })?;
+
+        let segments = elements
+            .into_iter()
+            .enumerate()
+            .map(|(index, element)| {
+                let expression = element.expression.unwrap_or_else(|| {
+                    TemplateExpression::Constant(host.text()[element.range].to_owned())
+                });
+                TemplateSegment {
+                    range: element.range,
+                    variable: element
+                        .variable_name
+                        .unwrap_or_else(|| SmolStr::from(format!("__Variable{index}"))),
+                    expression,
+                    always_stop_at: element.always_stop_at,
+                }
+            })
+            .collect();
+        let template = InlineTemplate {
+            range: owner_range,
+            segments,
+        };
+
+        host.move_caret_to_offset(owner_range.start());
+        let listeners = std::mem::take(&mut self.listeners);
+        if let Err(err) = host.run_template(template.clone(), listeners) {
+            tracing::warn!("failed to run the inline template: {err}");
+            return None;
+        }
+
+        if host.template_state().is_none() || !self.highlight_expressions {
+            return None;
+        }
+        Self::setup_usage_highlighting(&self.variables, &self.usage_to_var, host, &template)
     }
 
     pub fn run_inline_with_on_finish(
@@ -231,11 +365,49 @@ impl<'a> RsTemplateBuilder<'a> {
     }
 
     fn setup_usage_highlighting(
-        &self,
+        variables: &FxHashMap<SmolStr, u32>,
+        usage_to_var: &FxHashMap<SmolStr, SmolStr>,
         editor: &Editor,
         template: &InlineTemplate,
     ) -> Option<RsTemplateHighlighting> {
-        todo!()
+        let mut var_to_usages: FxHashMap<SmolStr, FxHashSet<usize>> = FxHashMap::default();
+        for (index, segment) in template.segments.iter().enumerate() {
+            if variables.contains_key(&segment.variable) {
+                continue;
+            }
+            if let Some(parent) = usage_to_var.get(&segment.variable) {
+                var_to_usages
+                    .entry(parent.clone())
+                    .or_default()
+                    .insert(index);
+            }
+        }
+        if var_to_usages.is_empty() {
+            return None;
+        }
+
+        let mut highlighting = RsTemplateHighlighting::new(var_to_usages);
+        highlighting.usage_positions = highlighting
+            .var_to_usages
+            .iter()
+            .map(|(variable, usages)| {
+                let linked = template
+                    .segments
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, segment)| is_linked_to(segment, variable))
+                    .map(|(index, _)| index);
+                let positions = linked
+                    .enumerate()
+                    .filter(|(_, index)| usages.contains(index))
+                    .map(|(position, _)| position)
+                    .collect();
+                (variable.clone(), positions)
+            })
+            .collect();
+        let current = editor.template_state()?.current_variable().clone();
+        highlighting.highlight_variables_at(editor, &current);
+        Some(highlighting)
     }
 }
 
@@ -253,7 +425,14 @@ impl TemplateVariable {
         builder: &mut RsTemplateBuilder<'_>,
         element: &impl PsiElement,
     ) {
-        todo!()
+        let range = builder.psi_to_range_marker(db, element, None);
+        let variable_name = self.new_subsequent_variable(builder);
+        builder.replace_range_marker(
+            range,
+            Some(TemplateExpression::Variable(self.name.clone())),
+            Some(variable_name),
+            false,
+        );
     }
 
     fn new_subsequent_variable(&self, builder: &mut RsTemplateBuilder<'_>) -> SmolStr {
@@ -272,7 +451,23 @@ impl TemplateVariable {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RsTemplateHighlighting {
     var_to_usages: FxHashMap<SmolStr, FxHashSet<usize>>,
+    /// For each variable, the positions of its usages among the linked ranges of the template
+    /// while the variable is being edited, see [`Editor::template_linked_ranges`].
+    usage_positions: FxHashMap<SmolStr, Vec<usize>>,
     highlighters: Vec<TextRange>,
+}
+
+/// Whether `segment` is edited together with `variable`: it is the variable itself or mirrors it.
+fn is_linked_to(segment: &TemplateSegment, variable: &str) -> bool {
+    segment.variable == variable
+        || matches!(
+            &segment.expression,
+            TemplateExpression::Variable(name) if name == variable
+        )
+}
+
+fn constant(text: Option<&str>) -> Option<TemplateExpression> {
+    text.map(|text| TemplateExpression::Constant(text.to_owned()))
 }
 
 impl RsTemplateHighlighting {
@@ -280,6 +475,7 @@ impl RsTemplateHighlighting {
     pub fn new(var_to_usages: FxHashMap<SmolStr, FxHashSet<usize>>) -> RsTemplateHighlighting {
         RsTemplateHighlighting {
             var_to_usages,
+            usage_positions: FxHashMap::default(),
             highlighters: Vec::new(),
         }
     }
@@ -289,7 +485,21 @@ impl RsTemplateHighlighting {
     }
 
     pub fn highlight_variables_at(&mut self, host_editor: &Editor, variable: &str) {
-        todo!()
+        self.release_highlighters();
+        let Some(positions) = self.usage_positions.get(variable) else {
+            return;
+        };
+        let is_current = host_editor
+            .template_state()
+            .is_some_and(|state| state.current_variable() == variable);
+        if !is_current {
+            return;
+        }
+        let linked = host_editor.template_linked_ranges();
+        self.highlighters = positions
+            .iter()
+            .filter_map(|&position| linked.get(position).copied())
+            .collect();
     }
 
     /// Called when the template moves to another stop; `new_variable` is `None` if the template
