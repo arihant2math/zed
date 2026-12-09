@@ -23,7 +23,7 @@ use crate::harness::{
     RsCompletionTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase,
     RsFormatterTestBase, RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase,
     RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
-    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
     RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
@@ -923,6 +923,50 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+fn macro_expansion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let hooks = ctx.config.hooks.clone().unwrap_or_else(engine_hooks);
+    let testmark = |arg: &Arg| match arg {
+        Arg::Literal { value } if value.is_null() => Ok(None),
+        Arg::Symbol { name } => hooks
+            .testmark(name)
+            .map(Some)
+            .ok_or_else(|| Unsupported::new(format!("testmark `{name}` is not registered"))),
+        other => Err(Unsupported::new(format!("bad testmark {other:?}"))),
+    };
+    match call.callee.as_str() {
+        "doTest" => {
+            let code = call.string(0)?;
+            let positional = call.positional();
+            let expected = positional[1..]
+                .iter()
+                .map(|arg| match arg {
+                    Arg::String { value } => Ok((value.as_str(), None)),
+                    Arg::Pair { first, second } => {
+                        let expansion = first
+                            .as_str()
+                            .ok_or_else(|| Unsupported::new("expected expansion is not literal"))?;
+                        Ok((expansion, testmark(second)?))
+                    }
+                    other => Err(Unsupported::new(format!(
+                        "expected expansion is not literal: {other:?}"
+                    ))),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            RsMacroExpansionTestBase::new()
+                .with_config(ctx.config.clone())
+                .named(&ctx.method.name)
+                .do_test(code, &expected);
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no macro expansion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let name = ctx.method.name.as_str();
     let class_is = |class: &str| ctx.file.class_chain().any(|it| it == class);
@@ -1120,6 +1164,7 @@ impl CorpusRunner {
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
         runner.register("RsFoldingBuilderTest", "doTest", presentation_driver);
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
+        runner.register("RsMacroExpansionTestBase", "doTest", macro_expansion_driver);
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);

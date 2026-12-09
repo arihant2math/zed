@@ -199,6 +199,24 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("expand_macro_at"))
     }
 
+    /// The ranges of the `RsPossibleMacroCall`s of a file that are macro calls, in preorder.
+    fn macro_calls(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<TextRange>> {
+        Err(HookError::Unwired("macro_calls"))
+    }
+
+    /// `RsMacroExpansionTestBase.checkMacroExpansion`: the macro call at `range` expanded with
+    /// `expandMacrosRecursively(replaceDollarCrate = false)`, the call itself by the
+    /// function-like expander without the expansion cache (`expandMacroOrFail`). Fails if the
+    /// call cannot be resolved or expanded.
+    fn expand_macro_recursively(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _range: TextRange,
+    ) -> HookResult<String> {
+        Err(HookError::Unwired("expand_macro_recursively"))
+    }
+
     /// Resolves the reference element containing `offset`.
     fn resolve_at(
         &self,

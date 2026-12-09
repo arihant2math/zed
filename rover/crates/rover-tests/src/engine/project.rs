@@ -1,21 +1,33 @@
 //! Project setup: the engine services of a fresh fixture, macro expansion and testmarks.
 
+use std::cell::RefCell;
 use std::sync::{Arc, LazyLock};
 
 use parking_lot::Mutex;
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
-use rover_base::text::TextSize;
+use rover_base::text::{TextRange, TextSize};
 use rover_cargo::project::settings::{
     RsExternalLinterProjectSettingsService, RustfmtProjectSettingsService,
 };
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
+use rover_core::macros::errors::{
+    DeclMacroExpansionError, MacroExpansionAndParsingError, MacroExpansionError,
+};
 use rover_core::macros::macro_expansion_manager::{
-    MacroExpansionScope as EngineScope, MacroExpansionUnitTestDisposable, macro_expansion_manager,
+    MacroExpansionManagerExt, MacroExpansionScope as EngineScope, MacroExpansionUnitTestDisposable,
+    macro_expansion_manager,
+};
+use rover_core::macros::{
+    FunctionLikeMacroExpander, MacroExpansion, MacroExpansionMacroExpanderExt, RsExpandedElement,
+    RsMacroDataWithHash,
 };
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
-use rover_core::psi::ext::{AnyRsPossibleMacroCall, RsPossibleMacroCallExt};
+use rover_core::psi::ext::{
+    AnyRsElement, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt, RsPossibleMacroCall,
+    RsPossibleMacroCallExt,
+};
 use rover_db::RoverDb;
 use rover_ide::folding::RsCodeFoldingSettings;
 use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
@@ -101,6 +113,147 @@ pub fn expand_macro_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResu
         .expansion(db)
         .ok_or_else(|| HookError::Failed("the macro call is not expanded".to_owned()))?;
     Ok(expansion.file.syntax_node(db).syntax().text().to_string())
+}
+
+/// The possible macro calls of a file with their ranges, in preorder.
+fn possible_macro_calls(
+    db: &RoverDb,
+    file: FileId,
+) -> HookResult<Vec<(TextRange, AnyRsPossibleMacroCall)>> {
+    let root = db
+        .rust_syntax(file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    Ok(root
+        .descendants()
+        .filter_map(|node| {
+            let range = node.text_range();
+            AnyRsPossibleMacroCall::from_psi_node(PsiNode::new(RsNode::from(node)))
+                .map(|call| (range, call))
+        })
+        .collect())
+}
+
+pub fn macro_calls(db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
+    Ok(possible_macro_calls(db, file)?
+        .into_iter()
+        .filter(|(_, call)| call.is_macro_call(db))
+        .map(|(range, _)| range)
+        .collect())
+}
+
+pub fn expand_macro_recursively(
+    db: &RoverDb,
+    file: FileId,
+    range: TextRange,
+) -> HookResult<String> {
+    let call = possible_macro_calls(db, file)?
+        .into_iter()
+        .find_map(|(it, call)| (it == range).then_some(call))
+        .ok_or_else(|| HookError::Failed(format!("no macro call at {range:?}")))?;
+    let error = RefCell::new(None);
+    let expanded = call.expand_macros_recursively(db, u32::MAX, false, &|db, call| {
+        expand_macro_or_fail(db, call)
+            .map_err(|message| *error.borrow_mut() = Some(message))
+            .ok()
+    });
+    match error.into_inner() {
+        Some(message) => Err(HookError::Failed(message)),
+        None => Ok(expanded),
+    }
+}
+
+/// `RsMacroExpansionTestBase.expandMacroOrFail`: expands `call` without the expansion cache,
+/// placing the expanded elements into the context of the call.
+fn expand_macro_or_fail(
+    db: &RoverDb,
+    call: &AnyRsPossibleMacroCall,
+) -> Result<MacroExpansion, String> {
+    let path = || {
+        call.path(db)
+            .map_or_else(|| "null".to_owned(), |path| path.text(db))
+    };
+    let def = call
+        .resolve_to_macro_without_psi_with_err(db, false)
+        .map_err(|error| format!("Failed to resolve macro `{}`: {error:?}", path()))?;
+    let crate_ = call.containing_crate(db);
+    if crate_.is_fake() {
+        return Err("Invalid `containingCrate` for the macro call".to_owned());
+    }
+    let expansion = FunctionLikeMacroExpander::for_crate(db, &crate_)
+        .expand_macro(
+            db,
+            &RsMacroDataWithHash::new(def.data, None),
+            call,
+            true,
+            false,
+        )
+        .map_err(|error| {
+            format!(
+                "Failed to expand macro `{}`: {}",
+                path(),
+                format_expansion_error(db, call, &error)
+            )
+        })?;
+    let context = call
+        .context_to_set_for_expansion(db)
+        .and_then(AnyRsElement::from_psi_node);
+    for element in expansion.elements() {
+        if let Some(context) = &context {
+            element.set_context(db, context);
+        }
+        element.set_expanded_from(db, call);
+    }
+    Ok(expansion)
+}
+
+fn format_expansion_error(
+    db: &RoverDb,
+    call: &AnyRsPossibleMacroCall,
+    error: &MacroExpansionAndParsingError<MacroExpansionError>,
+) -> String {
+    match error {
+        MacroExpansionAndParsingError::ExpansionError(MacroExpansionError::Decl(error)) => {
+            format_decl_macro_error(db, call, error)
+        }
+        MacroExpansionAndParsingError::ExpansionError(error) => error.to_string(),
+        MacroExpansionAndParsingError::ParsingError {
+            expansion_text,
+            context,
+        } => format!("can't parse expansion text `{expansion_text}` as {context:?}"),
+        MacroExpansionAndParsingError::MacroCallSyntaxError => {
+            "there is a syntax error in the macro call".to_owned()
+        }
+    }
+}
+
+fn format_decl_macro_error(
+    db: &RoverDb,
+    call: &AnyRsPossibleMacroCall,
+    error: &DeclMacroExpansionError,
+) -> String {
+    match error {
+        DeclMacroExpansionError::Matching(errors) => {
+            let body = match call {
+                AnyRsPossibleMacroCall::MacroCall(call) => call.macro_body(db),
+                AnyRsPossibleMacroCall::MetaItem(_) => None,
+            }
+            .unwrap_or_default();
+            let mut message = "no matching patterns:".to_owned();
+            for (i, error) in errors.iter().enumerate() {
+                let tail: String = usize::try_from(error.offset_in_call_body)
+                    .ok()
+                    .and_then(|offset| body.get(offset..))
+                    .unwrap_or_default()
+                    .chars()
+                    .take(10)
+                    .collect();
+                message.push_str(&format!("\n\t#{} {error} at `{tail}`", i + 1));
+            }
+            message
+        }
+        DeclMacroExpansionError::DefSyntax => "syntax error in the macro definition".to_owned(),
+        DeclMacroExpansionError::TooLargeExpansion => "too large expansion".to_owned(),
+    }
 }
 
 /// The testmark of a Kotlin testmark object path like `TypeInferenceMarks.MethodPickDerefOrder`

@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use rover_base::colors::RsColor;
-use rover_base::openapiext::Testmark;
+use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
@@ -488,6 +488,73 @@ fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bo
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+test_base!(
+    /// `RsMacroExpansionTestBase`.
+    RsMacroExpansionTestBase {}
+);
+
+impl Default for RsMacroExpansionTestBase {
+    fn default() -> Self {
+        RsMacroExpansionTestBase::new()
+    }
+}
+
+impl RsMacroExpansionTestBase {
+    pub fn new() -> RsMacroExpansionTestBase {
+        RsMacroExpansionTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, *expectedExpansions)`: the macro calls of the file expand, in order, to
+    /// the expected texts (ignoring whitespace), each hitting the testmark paired with it.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected_expansions: &[(&str, Option<&'static Testmark>)]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            check_all_macro_expansions_in_file(fixture, expected_expansions);
+        });
+    }
+}
+
+#[track_caller]
+fn check_all_macro_expansions_in_file(
+    fixture: &TestFixture,
+    expected_expansions: &[(&str, Option<&'static Testmark>)],
+) {
+    let hooks = fixture.hooks();
+    let (db, file) = (fixture.db(), fixture.file_id());
+    let calls = expect_hook(hooks.macro_calls(db, file));
+    assert_eq!(
+        calls.len(),
+        expected_expansions.len(),
+        "Number of macros calls is not equals to number of expected expansions: {} != {}",
+        calls.len(),
+        expected_expansions.len()
+    );
+    for (i, (&range, &(expected, mark))) in calls.iter().zip(expected_expansions).enumerate() {
+        let expand = || expect_hook(hooks.expand_macro_recursively(db, file, range));
+        let expanded = match mark {
+            Some(mark) => mark.check_hit(expand),
+            None => expand(),
+        };
+        if !equals_ignore_whitespaces(expected, &expanded) {
+            panic!(
+                "{} macro comparison failed\nexpected:\n{}\nactual:\n{expanded}",
+                i + 1,
+                trim_indent(expected)
+            );
+        }
+    }
+}
+
+/// `StringUtil.equalsIgnoreWhitespaces`.
+fn equals_ignore_whitespaces(a: &str, b: &str) -> bool {
+    a.chars()
+        .filter(|it| !it.is_whitespace())
+        .eq(b.chars().filter(|it| !it.is_whitespace()))
 }
 
 test_base!(

@@ -67,6 +67,19 @@ impl TestEngineHooks for RoverEngine {
         project::expand_macro_at(db, file, offset)
     }
 
+    fn macro_calls(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
+        project::macro_calls(db, file)
+    }
+
+    fn expand_macro_recursively(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        range: TextRange,
+    ) -> HookResult<String> {
+        project::expand_macro_recursively(db, file, range)
+    }
+
     fn resolve_at(
         &self,
         db: &RoverDb,
