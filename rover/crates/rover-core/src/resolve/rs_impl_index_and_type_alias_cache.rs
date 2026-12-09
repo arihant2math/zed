@@ -5,8 +5,11 @@ use std::sync::Arc;
 use dashmap::DashMap;
 use parking_lot::Mutex;
 use rover_db::RoverDb;
+use rover_db::events::RustStructureChanged;
+use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
+use crate::resolve::indexes::{RsAliasIndex, RsImplIndex};
 use crate::resolve::rs_cached_impl_item::RsCachedImplItem;
 use crate::types::ty_fingerprint::TyFingerprint;
 
@@ -25,7 +28,16 @@ pub struct RsImplIndexAndTypeAliasCache {
 impl RsImplIndexAndTypeAliasCache {
     /// Creates the cache and subscribes it to Rust structure changes of `db`.
     pub fn new(db: &RoverDb) -> Arc<RsImplIndexAndTypeAliasCache> {
-        todo!()
+        let cache = Arc::new(RsImplIndexAndTypeAliasCache::default());
+        db.events().subscribe::<RustStructureChanged>({
+            let cache = Arc::downgrade(&cache);
+            move |_| {
+                if let Some(cache) = cache.upgrade() {
+                    cache.invalidate();
+                }
+            }
+        });
+        cache
     }
 
     pub fn get_instance(db: &RoverDb) -> Arc<RsImplIndexAndTypeAliasCache> {
@@ -33,7 +45,9 @@ impl RsImplIndexAndTypeAliasCache {
     }
 
     fn invalidate(&self) {
-        todo!()
+        *self.impl_index_cache.lock() = None;
+        *self.type_alias_shallow_index_cache.lock() = None;
+        *self.type_alias_transitive_index_cache.lock() = None;
     }
 
     fn impl_index_cache(&self) -> FingerprintMap<Arc<[Arc<RsCachedImplItem>]>> {
@@ -53,17 +67,55 @@ impl RsImplIndexAndTypeAliasCache {
         db: &RoverDb,
         tyf: &TyFingerprint,
     ) -> Arc<[Arc<RsCachedImplItem>]> {
-        todo!()
+        get_or_compute(&self.impl_index_cache(), tyf, || {
+            RsImplIndex::find_potential_impls(db, tyf)
+                .into_iter()
+                .filter(|it| it.is_valid)
+                .map(|it| RsCachedImplItem::for_impl(db, &it.impl_))
+                .collect()
+        })
     }
 
     fn shallow_find_potential_aliases(&self, db: &RoverDb, tyf: &TyFingerprint) -> Arc<[SmolStr]> {
-        todo!()
+        get_or_compute(&self.type_alias_shallow_index_cache(), tyf, || {
+            RsAliasIndex::find_potential_aliases(db, tyf).into()
+        })
     }
 
     /// The names of all type aliases (transitively) aliasing types with the fingerprint `tyf`.
     pub fn find_potential_aliases(&self, db: &RoverDb, tyf: &TyFingerprint) -> Arc<[SmolStr]> {
-        todo!()
+        get_or_compute(&self.type_alias_transitive_index_cache(), tyf, || {
+            let mut visited = FxHashSet::default();
+            visited.insert(tyf.name.clone());
+            let mut result = Vec::new();
+            let mut queue = self.shallow_find_potential_aliases(db, tyf).to_vec();
+            while let Some(alias) = queue.pop() {
+                if visited.insert(alias.clone()) {
+                    queue.extend(
+                        self.shallow_find_potential_aliases(db, &TyFingerprint::new(alias.clone()))
+                            .iter()
+                            .cloned(),
+                    );
+                    result.push(alias);
+                }
+            }
+            result.into()
+        })
     }
+}
+
+/// Looks `tyf` up in `map`, computing and storing the value if it is missing. The computation
+/// runs without holding the map's locks, as it may use the cache itself.
+fn get_or_compute<T: Clone>(
+    map: &DashMap<TyFingerprint, T>,
+    tyf: &TyFingerprint,
+    compute: impl FnOnce() -> T,
+) -> T {
+    if let Some(cached) = map.get(tyf) {
+        return cached.clone();
+    }
+    let value = compute();
+    map.entry(tyf.clone()).or_insert(value).clone()
 }
 
 fn get_or_create_map<T>(cell: &Mutex<Option<FingerprintMap<T>>>) -> FingerprintMap<T> {
