@@ -1,11 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/RsRefactoringAdaptorIntention.kt
 
+use rover_core::psi::rs_file::RsFileBase;
 use rover_db::RoverDb;
 use rover_syntax::red::SyntaxToken;
 
 use crate::framework::action::{ActionContext, IntentionContext};
 use crate::framework::editor::Editor;
-use crate::framework::refactoring::RefactoringHandler;
+use crate::framework::refactoring::{
+    RefactoringConflict, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
+    RefactoringUi, RefactoringUserInput,
+};
 
 /// An intention that runs an editor refactoring at the caret.
 ///
@@ -20,11 +24,48 @@ pub trait RsRefactoringAdaptorIntention: Send + Sync {
     fn refactoring_action(&self) -> Box<dyn RefactoringHandler>;
 
     fn is_available(&self, db: &RoverDb, editor: &Editor, element: &SyntaxToken) -> bool {
-        todo!()
+        let Some(file) = containing_file(element) else {
+            return false;
+        };
+        self.refactoring_action()
+            .is_available_on_element_in_editor_and_file(db, element, editor, &file)
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &SyntaxToken) {
-        todo!()
+        let Some(file) = containing_file(element) else {
+            return;
+        };
+        let db = ctx.db;
+        let Some(editor) = ctx.editor.as_deref_mut() else {
+            tracing::error!("a refactoring intention is invoked without an editor");
+            return;
+        };
+        let mut no_ui = NoRefactoringUi;
+        let ui: &mut dyn RefactoringUi = match ctx.ui.as_deref_mut() {
+            Some(ui) => ui,
+            None => &mut no_ui,
+        };
+        let mut refactoring_ctx = RefactoringContext::new(db, editor, file, ui);
+        refactoring_ctx.transaction = std::mem::take(&mut ctx.transaction);
+        self.refactoring_action().invoke(&mut refactoring_ctx);
+        ctx.transaction = refactoring_ctx.transaction;
+    }
+}
+
+fn containing_file(element: &SyntaxToken) -> Option<RsFileBase> {
+    RsFileBase::from_root(&element.parent()?.root())
+}
+
+/// The UI of a context without one: the user cancels every step and refuses every conflict.
+struct NoRefactoringUi;
+
+impl RefactoringUi for NoRefactoringUi {
+    fn request(&mut self, _data: RefactoringPrepareData) -> Option<RefactoringUserInput> {
+        None
+    }
+
+    fn confirm_conflicts(&mut self, _conflicts: &[RefactoringConflict]) -> bool {
+        false
     }
 }
 
