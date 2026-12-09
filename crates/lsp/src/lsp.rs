@@ -24,7 +24,7 @@ use util::command::{Child, Stdio};
 use gpui_util::{ResultExt, TryFutureExt};
 use std::path::Path;
 use std::{
-    any::TypeId,
+    any::{Any, TypeId},
     collections::BTreeSet,
     ffi::{OsStr, OsString},
     fmt,
@@ -233,9 +233,17 @@ pub enum RequestId {
     Str(String),
 }
 
-fn is_unit<T: 'static>(_: &T) -> bool {
+fn omit_params<T: 'static>(params: &T) -> bool {
     TypeId::of::<T>() == TypeId::of::<()>()
+        || (params as &dyn Any)
+            .downcast_ref::<RawParams>()
+            .is_some_and(|params| params.0.is_null())
 }
+
+/// Untyped params of a raw request or notification, omitted from the message when null.
+#[derive(Serialize)]
+#[serde(transparent)]
+struct RawParams(Value);
 
 fn deserialize_params<T: DeserializeOwned + 'static>(params: Value) -> serde_json::Result<T> {
     if TypeId::of::<T>() == TypeId::of::<()>() {
@@ -264,7 +272,7 @@ where
     jsonrpc: &'static str,
     id: RequestId,
     method: &'a str,
-    #[serde(default, skip_serializing_if = "is_unit")]
+    #[serde(default, skip_serializing_if = "omit_params")]
     params: T,
 }
 
@@ -309,7 +317,7 @@ where
     jsonrpc: &'static str,
     #[serde(borrow)]
     method: &'a str,
-    #[serde(default, skip_serializing_if = "is_unit")]
+    #[serde(default, skip_serializing_if = "omit_params")]
     params: T,
 }
 
@@ -1283,6 +1291,15 @@ impl LanguageServer {
         self.on_custom_notification(T::METHOD, f)
     }
 
+    /// Register a handler for incoming LSP notifications with an arbitrary method name and untyped params.
+    #[must_use]
+    pub fn on_raw_notification<F>(&self, method: &'static str, f: F) -> Subscription
+    where
+        F: 'static + Send + FnMut(Value, &mut AsyncApp),
+    {
+        self.on_custom_notification(method, f)
+    }
+
     /// Register a handler to handle incoming LSP requests.
     ///
     /// [LSP Specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#requestMessage)
@@ -1521,6 +1538,26 @@ impl LanguageServer {
         )
     }
 
+    /// Send a RPC request with an arbitrary method name and untyped params to the language server.
+    ///
+    /// Null params are omitted from the request; a missing result is reported as [`Value::Null`].
+    pub fn request_raw(
+        &self,
+        method: &str,
+        params: Value,
+        request_timeout: Duration,
+    ) -> impl LspRequestFuture<Value> + use<> {
+        Self::request_with_timer(
+            &self.next_id,
+            &self.response_handlers,
+            &self.outbound_tx,
+            &self.executor,
+            Self::request_timeout_future(self.executor.clone(), request_timeout),
+            SharedString::from(method.to_owned()),
+            RawParams(params),
+        )
+    }
+
     fn request_internal_with_timer<T, U>(
         next_id: &AtomicI32,
         response_handlers: &Arc<Mutex<Option<HashMap<RequestId, ResponseHandler>>>>,
@@ -1534,11 +1571,36 @@ impl LanguageServer {
         T: request::Request,
         U: Future<Output = String>,
     {
+        Self::request_with_timer(
+            next_id,
+            response_handlers,
+            outbound_tx,
+            executor,
+            timer,
+            SharedString::new_static(T::METHOD),
+            params,
+        )
+    }
+
+    fn request_with_timer<P, R, U>(
+        next_id: &AtomicI32,
+        response_handlers: &Arc<Mutex<Option<HashMap<RequestId, ResponseHandler>>>>,
+        outbound_tx: &async_channel::Sender<OutboundMessage>,
+        executor: &BackgroundExecutor,
+        timer: U,
+        method: SharedString,
+        params: P,
+    ) -> impl LspRequestFuture<R> + use<P, R, U>
+    where
+        P: Serialize + 'static,
+        R: DeserializeOwned + 'static + Send,
+        U: Future<Output = String>,
+    {
         let id = next_id.fetch_add(1, SeqCst);
         let message = serde_json::to_string(&Request {
             jsonrpc: JSON_RPC_VERSION,
             id: RequestId::Int(id),
-            method: T::METHOD,
+            method: &method,
             params,
         })
         .expect("LSP message should be serializable to JSON");
@@ -1598,7 +1660,6 @@ impl LanguageServer {
                 }
             });
 
-            let method = T::METHOD;
             select! {
                 response = rx.fuse() => {
                     let elapsed = started.elapsed();
@@ -1681,14 +1742,36 @@ impl LanguageServer {
         Self::notify_internal::<T>(&self.outbound_tx, params)
     }
 
+    /// Sends a RPC notification with an arbitrary method name and untyped params to the language server.
+    ///
+    /// Null params are omitted from the notification.
+    pub fn notify_raw(&self, method: &str, params: Value) -> Result<()> {
+        Self::notify_with_method(
+            &self.outbound_tx,
+            SharedString::from(method.to_owned()),
+            RawParams(params),
+        )
+    }
+
     fn notify_internal<T: notification::Notification>(
         outbound_tx: &async_channel::Sender<OutboundMessage>,
         params: T::Params,
     ) -> Result<()> {
+        Self::notify_with_method(outbound_tx, SharedString::new_static(T::METHOD), params)
+    }
+
+    fn notify_with_method<P>(
+        outbound_tx: &async_channel::Sender<OutboundMessage>,
+        method: SharedString,
+        params: P,
+    ) -> Result<()>
+    where
+        P: Serialize + Send + Sync + 'static,
+    {
         let message = OutboundMessage::PendingSerialization(Box::new(move || {
             serde_json::to_string(&Notification {
                 jsonrpc: JSON_RPC_VERSION,
-                method: T::METHOD,
+                method: &method,
                 params,
             })
             .unwrap()
@@ -2647,6 +2730,168 @@ mod tests {
             name: "my project".to_string(),
         }];
         assert_eq!(workspace_folders, expected_workspace_folders);
+    }
+
+    #[gpui::test]
+    async fn test_raw_messages_wire_format(cx: &mut TestAppContext) {
+        let (server, mut stdout, output) = shutdown_test_server(None, cx);
+
+        server
+            .notify_raw("rover/didToggleFeature", json!({"feature": "std"}))
+            .expect("raw notification must be queued");
+        server
+            .notify_raw("rover/reloadProjects", Value::Null)
+            .expect("raw notification without params must be queued");
+        let expand = server.request_raw(
+            "rover/expandMacro",
+            json!({"position": {"line": 1}}),
+            DEFAULT_LSP_REQUEST_TIMEOUT,
+        );
+        let status = server.request_raw("rover/status", Value::Null, DEFAULT_LSP_REQUEST_TIMEOUT);
+        let missing =
+            server.request_raw("rover/missing", json!([1, 2]), DEFAULT_LSP_REQUEST_TIMEOUT);
+        cx.run_until_parked();
+
+        let expected = [
+            r#"{"jsonrpc":"2.0","method":"rover/didToggleFeature","params":{"feature":"std"}}"#,
+            r#"{"jsonrpc":"2.0","method":"rover/reloadProjects"}"#,
+            r#"{"jsonrpc":"2.0","id":0,"method":"rover/expandMacro","params":{"position":{"line":1}}}"#,
+            r#"{"jsonrpc":"2.0","id":1,"method":"rover/status"}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"rover/missing","params":[1,2]}"#,
+        ]
+        .into_iter()
+        .flat_map(framed_test_message)
+        .collect::<Vec<_>>();
+        assert_eq!(
+            String::from_utf8(output.lock().bytes.clone()).expect("UTF-8 output"),
+            String::from_utf8(expected).expect("UTF-8 expected output"),
+        );
+
+        for response in [
+            r#"{"jsonrpc":"2.0","id":1}"#,
+            r#"{"jsonrpc":"2.0","id":0,"result":{"name":"foo","expansion":"1 + 2"}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"unknown method"}}"#,
+        ] {
+            stdout
+                .write_all(&framed_test_message(response))
+                .await
+                .expect("response must reach stdout");
+        }
+
+        assert_eq!(
+            expand.await.into_response().expect("expandMacro response"),
+            json!({"name": "foo", "expansion": "1 + 2"}),
+        );
+        assert_eq!(
+            status.await.into_response().expect("status response"),
+            Value::Null,
+        );
+        let error = missing
+            .await
+            .into_response()
+            .expect_err("error response must fail the request");
+        assert!(
+            error.to_string().contains("unknown method"),
+            "unexpected error: {error:#}"
+        );
+    }
+
+    #[gpui::test]
+    async fn test_raw_request_cancelled_on_drop(cx: &mut TestAppContext) {
+        let (server, _stdout, output) = shutdown_test_server(None, cx);
+
+        let request = server.request_raw("rover/slow", Value::Null, DEFAULT_LSP_REQUEST_TIMEOUT);
+        cx.run_until_parked();
+        let mut cx_poll = Context::from_waker(futures::task::noop_waker_ref());
+        let mut request = Box::pin(request);
+        assert!(request.as_mut().poll(&mut cx_poll).is_pending());
+        drop(request);
+        cx.run_until_parked();
+
+        let expected = [
+            r#"{"jsonrpc":"2.0","id":0,"method":"rover/slow"}"#,
+            r#"{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":0}}"#,
+        ]
+        .into_iter()
+        .flat_map(framed_test_message)
+        .collect::<Vec<_>>();
+        assert_eq!(
+            String::from_utf8(output.lock().bytes.clone()).expect("UTF-8 output"),
+            String::from_utf8(expected).expect("UTF-8 expected output"),
+        );
+    }
+
+    #[gpui::test]
+    async fn test_raw_messages_loopback(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            release_channel::init(semver::Version::new(0, 0, 0), cx);
+        });
+        let (server, fake) = FakeLanguageServer::new(
+            LanguageServerId(0),
+            LanguageServerBinary {
+                path: "path/to/language-server".into(),
+                arguments: vec![],
+                env: None,
+            },
+            "the-lsp".to_string(),
+            Default::default(),
+            &mut cx.to_async(),
+        );
+
+        fake.server
+            .on_custom_request("rover/echo", |params: Value, _| async move {
+                Ok(json!({ "echo": params }))
+            })
+            .detach();
+        let response = server
+            .request_raw(
+                "rover/echo",
+                json!({"text": "fn main() {}"}),
+                DEFAULT_LSP_REQUEST_TIMEOUT,
+            )
+            .await
+            .into_response()
+            .expect("echo response");
+        assert_eq!(response, json!({"echo": {"text": "fn main() {}"}}));
+
+        server
+            .notify_raw("rover/didChangeSettings", json!({"macros": true}))
+            .expect("raw notification must be queued");
+        assert_eq!(
+            fake.notifications_rx.recv().await.expect("notification"),
+            (
+                "rover/didChangeSettings".to_string(),
+                r#"{"macros":true}"#.to_string()
+            ),
+        );
+
+        let (projects_tx, projects_rx) = async_channel::unbounded();
+        let subscription = server
+            .on_raw_notification("rover/cargoProjectsChanged", move |params, _| {
+                projects_tx.try_send(params).expect("receiver alive")
+            });
+        fake.server
+            .notify_raw("rover/cargoProjectsChanged", json!({"projects": ["a"]}))
+            .expect("raw notification must be queued");
+        fake.server
+            .notify_raw("rover/cargoProjectsChanged", Value::Null)
+            .expect("raw notification must be queued");
+        assert_eq!(
+            projects_rx.recv().await.expect("first notification"),
+            json!({"projects": ["a"]}),
+        );
+        assert_eq!(
+            projects_rx.recv().await.expect("second notification"),
+            Value::Null,
+        );
+
+        drop(subscription);
+        assert!(
+            !server
+                .notification_handlers
+                .lock()
+                .contains_key("rover/cargoProjectsChanged")
+        );
     }
 
     struct ShutdownTestOutput {

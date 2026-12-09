@@ -765,6 +765,7 @@ message UpdateLanguageServer {
     RegisteredForBuffer registered_for_buffer = 10;
     ServerMetadataUpdated metadata_updated = 11;
     ServerRemoved removed = 12;
+    CustomNotification custom_notification = 13;
   }
 }
 
@@ -1160,6 +1161,23 @@ message LspExtRunFlycheck {
 message LspExtClearFlycheck {
   uint64 project_id = 1;
   uint64 language_server_id = 2;
+}
+
+message LspExtCustomRequest {
+  uint64 project_id = 1;
+  uint64 language_server_id = 2;
+  string method = 3;
+  string params_json = 4;
+  bool is_notification = 5;
+}
+
+message LspExtCustomResponse {
+  string result_json = 1;
+}
+
+message CustomNotification {
+  string method = 1;
+  string params_json = 2;
 }
 
 message LspDiagnosticRelatedInformation {
