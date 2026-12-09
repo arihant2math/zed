@@ -1,7 +1,19 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/lints/RsSelfConventionInspection.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::TextRange;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    RsAbstractableExt as _, RsAbstractableOwner, RsFunctionExt as _, RsSelfParameterExt as _,
+};
+use rover_core::resolve::ImplLookup;
+use rover_core::types::extensions::{
+    ExtensionsRsTraitOrImplExt as _, ExtensionsRsTypeReferenceExt as _,
+};
+use rover_core::types::infer::type_inference_walker::{
+    TypeInferenceWalkerRsFunctionExt as _, TypeInferenceWalkerRsSelfParameterExt as _,
+};
+use rover_core::types::ty::{Ty, TyKind};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsFunction;
 use rover_syntax::red::SyntaxElement;
@@ -40,7 +52,69 @@ impl RsSelfConventionInspection {
         m: &PsiNode<RsFunction>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        let owner = m.owner(db);
+        let trait_or_impl = match &owner {
+            RsAbstractableOwner::Trait(trait_) => Some(trait_.psi()),
+            RsAbstractableOwner::Impl {
+                impl_,
+                is_inherent: true,
+            } => Some(impl_.psi()),
+            _ => None,
+        };
+        let Some(trait_or_impl) = trait_or_impl else {
+            return;
+        };
+
+        let Some(identifier) = m.syntax_node(db).identifier() else {
+            return;
+        };
+        let name = identifier.text();
+        let Some(convention) = SELF_CONVENTIONS.iter().find(|convention| {
+            name.starts_with(convention.prefix) && name.ends_with(convention.postfix.unwrap_or(""))
+        }) else {
+            return;
+        };
+
+        let self_signature = self_signature(db, m);
+        if let SelfSignature::BasicSelfSignature(signature) = self_signature
+            && convention.self_signatures.contains(&signature)
+        {
+            return;
+        }
+
+        // Ignore the inspection if the self type is arbitrary
+        if self_signature == SelfSignature::ArbitrarySelfSignature
+            && convention.self_signatures != [SelfSignature::NO_SELF]
+        {
+            return;
+        }
+
+        if self_signature == SelfSignature::BY_VAL.into() {
+            let (self_type, impl_lookup) = match &owner {
+                RsAbstractableOwner::Trait(trait_) => {
+                    (trait_.self_type(db), ImplLookup::relative_to(db, trait_))
+                }
+                RsAbstractableOwner::Impl { impl_, .. } => {
+                    (impl_.self_type(db), ImplLookup::relative_to(db, impl_))
+                }
+                _ => return,
+            };
+            if matches!(self_type.kind(), TyKind::Unknown)
+                || !impl_lookup.is_copy(&self_type).is_false()
+            {
+                return;
+            }
+        }
+
+        match m.self_parameter(db) {
+            Some(self_parameter) => {
+                register_problem(db, holder, &self_parameter, None, convention);
+            }
+            None => {
+                let range = identifier.text_range() - m.text_range().start();
+                register_problem(db, holder, m, Some(range), convention);
+            }
+        }
     }
 }
 
@@ -127,14 +201,76 @@ impl SelfConvention {
 }
 
 fn self_signature(db: &RoverDb, function: &PsiNode<RsFunction>) -> SelfSignature {
-    todo!()
+    let Some(self_parameter) = function.self_parameter(db) else {
+        return SelfSignature::NO_SELF.into();
+    };
+
+    // self: Self, self: &Self, self: Box<Self>, ...
+    if self_parameter.is_explicit_type(db) {
+        let expected_self_type = function.self_type(db).unwrap_or_else(Ty::unknown);
+        let actual_self_type = self_parameter.type_of_value(db);
+
+        let signature = if expected_self_type.is_equivalent_to(Some(&actual_self_type)) {
+            Some(SelfSignature::BY_VAL)
+        } else if let TyKind::Reference(reference) = actual_self_type.kind() {
+            if expected_self_type.is_equivalent_to(Some(&reference.referenced)) {
+                Some(if reference.mutability.is_mut() {
+                    SelfSignature::BY_MUT_REF
+                } else {
+                    SelfSignature::BY_REF
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        signature.map_or(SelfSignature::ArbitrarySelfSignature, SelfSignature::from)
+    } else if self_parameter.is_ref(db) && self_parameter.mutability(db).is_mut() {
+        SelfSignature::BY_MUT_REF.into()
+    } else if self_parameter.is_ref(db) {
+        SelfSignature::BY_REF.into()
+    } else {
+        SelfSignature::BY_VAL.into()
+    }
 }
 
+/// Reports `convention` as violated at `range_in_element` of `element`, at the whole element if
+/// there is no range.
 fn register_problem(
     db: &RoverDb,
     holder: &mut RsProblemsHolder<'_>,
     element: &impl PsiElement,
+    range_in_element: Option<TextRange>,
     convention: &SelfConvention,
 ) {
-    todo!()
+    let self_types = convention
+        .self_signatures
+        .iter()
+        .map(|signature| signature.description)
+        .collect::<Vec<_>>()
+        .join(" or ");
+
+    let description = RsBundle::message(
+        "inspection.message.methods.called.usually.take.consider.choosing.less.ambiguous.name",
+        &[
+            &convention.prefix,
+            &convention.postfix.unwrap_or(""),
+            &self_types,
+        ],
+    );
+
+    match range_in_element {
+        Some(range) => {
+            holder.register_problem_with_range_in_element(
+                db,
+                element,
+                range,
+                description,
+                Vec::new(),
+                false,
+            );
+        }
+        None => holder.register_problem(db, element, description, Vec::new()),
+    }
 }
