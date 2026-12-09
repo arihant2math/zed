@@ -43,8 +43,8 @@ use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CmtInfo, CompletionOutcome, ExecutionOutcome,
     FoundUsage, HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope,
     ParameterInfoHandlerKind, ProducerContext, RefactoringRequest, ReferenceElement,
-    ResolveOutcome, RunConfigurationContext,
-    RunConfigurationProducerKind, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind, TestEngineHooks,
+    TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -380,6 +380,15 @@ impl TestEngineHooks for RoverEngine {
         kind: InlayHintKind,
     ) -> HookResult<Vec<HintMarker>> {
         presentation::inlay_hints(db, file, kind)
+    }
+
+    fn parameter_hints(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        smart: bool,
+    ) -> HookResult<Vec<HintMarker>> {
+        presentation::parameter_hints(db, file, smart)
     }
 
     fn folding_regions(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {

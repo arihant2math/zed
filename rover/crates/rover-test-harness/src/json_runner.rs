@@ -25,13 +25,14 @@ use crate::harness::{
     MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
     RsCompletionTestBase, RsControlFlowGraphTestBase, RsConvertJsonToStructCopyPasteTestBase,
     RsDocumentationTestBase, RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase,
-    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
-    RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
-    RsLineMarkerProviderTestBase, RsMacroExpansionTestBase, RsMemoryCategorizationTestBase,
-    RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase, RsParameterInfoHandlerTestBase,
-    RsParsingTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
+    RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
+    RsInlayParameterHintsTestBase, RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase,
+    RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
+    RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1313,6 +1314,21 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .check_by_text(call.string(0)?)
         }
+        "checkByText" if class_is("RsInlayParameterHintsProviderTest") => {
+            let smart = match call
+                .named("smart")
+                .or_else(|| call.positional().get(1).copied())
+            {
+                Some(arg) => arg
+                    .as_bool()
+                    .ok_or_else(|| Unsupported::new("`smart` is not a boolean literal"))?,
+                None => true,
+            };
+            RsInlayParameterHintsTestBase::new()
+                .with_config(config)
+                .named(name)
+                .check_by_text(call.string(0)?, smart)
+        }
         other => return Err(Unsupported::new(format!("no editing driver for `{other}`"))),
     }
     Ok(())
@@ -1866,6 +1882,11 @@ impl CorpusRunner {
             presentation_driver,
         );
         runner.register("RsInlayTypeHintsTestBase", "checkByText", editing_driver);
+        runner.register(
+            "RsInlayParameterHintsProviderTest",
+            "checkByText",
+            editing_driver,
+        );
         runner.register(
             "RsParameterInfoHandlerTestBase",
             "checkByText",

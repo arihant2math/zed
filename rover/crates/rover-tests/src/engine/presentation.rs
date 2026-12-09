@@ -3,7 +3,7 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
-use rover_core::psi::element::{AnyRsNamedElement, PsiElement};
+use rover_core::psi::element::{AnyRsNamedElement, PsiElement, PsiNode, RsNode};
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
@@ -13,8 +13,8 @@ use rover_ide::framework::{
     LineMarkerInfo, ParameterInfo, StructureViewElement, find_element_at,
 };
 use rover_ide::hints::parameter::{
-    RsAsyncParameterInfoHandler, RsGenericParameterInfoHandler, RsParameterInfoHandler,
-    RsStructLiteralParameterInfoHandler,
+    InlayParameterHintsProvider, RsAsyncParameterInfoHandler, RsGenericParameterInfoHandler,
+    RsInlayParameterHintsProvider, RsParameterInfoHandler, RsStructLiteralParameterInfoHandler,
 };
 use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodTypeHintsProvider;
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
@@ -140,6 +140,28 @@ pub fn inlay_hints(db: &RoverDb, file: FileId, kind: InlayHintKind) -> HookResul
             text: presentation_to_string(&hint.presentation),
         })
         .collect())
+}
+
+/// `ParameterHintsPass.doCollectInformation` over the whole file. The provider has an empty
+/// default exclude list, so every hint of a call is shown.
+pub fn parameter_hints(db: &RoverDb, file: FileId, smart: bool) -> HookResult<Vec<HintMarker>> {
+    let root = root(db, file)?;
+    let range = root.text_range();
+    let provider = RsInlayParameterHintsProvider;
+    let mut hints = Vec::new();
+    for node in root.descendants() {
+        let element = PsiNode::new(RsNode::from(node));
+        for hint in provider.parameter_hints(db, &element, smart) {
+            if !(range.start() <= hint.offset && hint.offset <= range.end()) {
+                continue;
+            }
+            hints.push(HintMarker {
+                offset: hint.offset,
+                text: provider.inlay_presentation(&hint.text),
+            });
+        }
+    }
+    Ok(hints)
 }
 
 pub fn folding_regions(db: &RoverDb, file: FileId) -> HookResult<Vec<FoldingDescriptor>> {

@@ -2703,6 +2703,60 @@ impl RsInlayHintsTestBase {
 }
 
 test_base!(
+    /// `RsInlayParameterHintsProviderTest`: parameter name hints written as `/*hint text="..."*/`
+    /// inside `fn main`.
+    RsInlayParameterHintsTestBase {}
+);
+
+impl Default for RsInlayParameterHintsTestBase {
+    fn default() -> Self {
+        RsInlayParameterHintsTestBase::new()
+    }
+}
+
+impl RsInlayParameterHintsTestBase {
+    pub fn new() -> RsInlayParameterHintsTestBase {
+        RsInlayParameterHintsTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `checkByText(code, smart)`: checks the hints of `code` as is and with `fn main` under the
+    /// `#[test_proc_macros::attr_as_is]` attribute macro.
+    #[track_caller]
+    pub fn check_by_text(&self, code: &str, smart: bool) {
+        assert!(
+            code.contains("fn main() {"),
+            "Please use hints inside `fn main` function - needed for testing with attr macros"
+        );
+        let hint_comment = regex::Regex::new(r"/\*(hint.*?)\*/").expect("invariant: a valid regex");
+        let markups = [
+            code.to_owned(),
+            code.replace("fn main() {", "#[test_proc_macros::attr_as_is] fn main() {"),
+        ]
+        .map(|code| {
+            hint_comment
+                .replace_all(&trim_indent(&code), "<$1/>")
+                .into_owned()
+        });
+        self.base.run(|fixture| {
+            for markup in &markups {
+                let (text, expected_hints) = extract_hints(markup);
+                fixture.inline_main(&text);
+                let hints = expect_hook(fixture.hooks().parameter_hints(
+                    fixture.db(),
+                    fixture.file_id(),
+                    smart,
+                ));
+                let actual = render_hints(&fixture.file_text(), &hints);
+                let expected = render_hints(&extract_carets(&text).text, &expected_hints);
+                assert_same_lines(&expected, &actual);
+            }
+        });
+    }
+}
+
+test_base!(
     /// `RsFoldingBuilderTest`: `<fold text='...'>` markup.
     RsFoldingTestBase {}
 );

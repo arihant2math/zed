@@ -860,6 +860,17 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("inlay_hints"))
     }
 
+    /// The parameter name hints of a file, the way `ParameterHintsPass` collects them from the
+    /// `InlayParameterHintsProvider`. `smart` is the value of the provider's smart hints option.
+    fn parameter_hints(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _smart: bool,
+    ) -> HookResult<Vec<HintMarker>> {
+        Err(HookError::Unwired("parameter_hints"))
+    }
+
     fn folding_regions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<FoldingDescriptor>> {
         Err(HookError::Unwired("folding_regions"))
     }
