@@ -13,6 +13,7 @@ use rover_base::openapiext::{Testmark, TestmarkPred};
 use rover_base::text::TextSize;
 use rover_base::vfs::VfsPath;
 use rover_cargo::project::workspace::Edition;
+use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_ide::framework::{Annotation, HighlightSeverity, InlayHintKind, StructureViewElement};
 use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
@@ -548,6 +549,68 @@ impl RsTypificationTestBase {
             if let Some(reconstructed) = types.reconstructed {
                 assert!(reconstructed == expected, "{reconstructed} != {expected}");
             }
+        });
+    }
+}
+
+test_base!(
+    /// `RsNeedsDropTest`.
+    RsNeedsDropTestBase {}
+);
+
+impl Default for RsNeedsDropTestBase {
+    fn default() -> Self {
+        RsNeedsDropTestBase::new()
+    }
+}
+
+impl RsNeedsDropTestBase {
+    pub fn new() -> RsNeedsDropTestBase {
+        RsNeedsDropTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, beforeCode)`: whether the raw type of the type reference at
+    /// `//^ needs_drop`, `//^ !needs_drop` or `//^ ?needs_drop` needs drop, with `Copy`, `Drop`
+    /// and a `Droppable` struct implementing `Drop` declared between `before_code` and `code`.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, before_code: &str) {
+        let full_test_code = format!(
+            "
+            {before_code}
+
+            #[lang = \"copy\"]   pub trait Copy {{}}
+            #[lang = \"drop\"]   pub trait Drop {{}}
+
+            struct Droppable;
+            impl Drop for Droppable {{}}
+
+            {code}
+        "
+        );
+        self.base.run(|fixture| {
+            fixture.inline_main(&full_test_code);
+            let marker = fixture.find_marker("^");
+            let expected = match marker.data.as_str() {
+                "needs_drop" => ThreeValuedLogic::True,
+                "!needs_drop" => ThreeValuedLogic::False,
+                "?needs_drop" => ThreeValuedLogic::Unknown,
+                data => panic!("Unknown marker: `{data}`"),
+            };
+            let hooks = fixture.hooks();
+            let needs_drop = expect_hook(hooks.type_reference_needs_drop_at(
+                fixture.db(),
+                fixture.file_id(),
+                marker.offset,
+            ))
+            .unwrap_or_else(|| panic!("No RsTypeReference at the `//^` marker"));
+            let message = match expected {
+                ThreeValuedLogic::True => "Type needs drop",
+                ThreeValuedLogic::False => "Type does not need drop",
+                ThreeValuedLogic::Unknown => "Unknown if type needs drop",
+            };
+            assert!(expected == needs_drop, "{message} but was {needs_drop:?}");
         });
     }
 }

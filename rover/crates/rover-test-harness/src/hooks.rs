@@ -13,6 +13,7 @@ use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
+use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
@@ -558,6 +559,18 @@ pub trait TestEngineHooks: Send + Sync {
         _mode: TypeRenderMode,
     ) -> HookResult<Option<TypeReferenceTypes>> {
         Err(HookError::Unwired("type_reference_types_at"))
+    }
+
+    /// Whether the `rawType` of the innermost type reference containing `offset` needs drop,
+    /// `ImplLookup.relativeTo(typeRef).needsDrop(typeRef.rawType, typeRef)`; `None` if there is
+    /// no type reference.
+    fn type_reference_needs_drop_at(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _offset: TextSize,
+    ) -> HookResult<Option<ThreeValuedLogic>> {
+        Err(HookError::Unwired("type_reference_needs_drop_at"))
     }
 
     /// The adjustments of the innermost `element` containing `offset`; `None` if there is no

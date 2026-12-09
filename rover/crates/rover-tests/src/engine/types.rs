@@ -15,14 +15,17 @@ use rover_core::psi::ext::{
 };
 use rover_core::psi::rs_file::RsFile;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::resolve::ImplLookup;
 use rover_core::resolve::ref_::path_psi_subst;
 use rover_core::types::extensions::{
     ExtensionsPsiElementExt, ExtensionsRsExprExt, ExtensionsRsInferenceContextOwnerExt,
     ExtensionsRsStructLiteralFieldExt, ExtensionsRsTypeReferenceExt,
 };
 use rover_core::types::infer::fold::FoldExt;
+use rover_core::types::infer::needs_drop::NeedsDropExt as _;
 use rover_core::types::infer::type_inference::{self, Adjustment};
 use rover_core::types::ty::{Mutability, Ty, TyKind};
+use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_core::utils::rs_diagnostic::Severity;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{
@@ -224,6 +227,25 @@ pub fn type_reference_types_at(
     let reconstructed = reconstructed_type_reference(db, &type_at_caret)
         .map(|it| render_type_reference_type(db, &it, normalize, mode));
     Ok(Some(TypeReferenceTypes { ty, reconstructed }))
+}
+
+pub fn type_reference_needs_drop_at(
+    db: &RoverDb,
+    file: FileId,
+    offset: TextSize,
+) -> HookResult<Option<ThreeValuedLogic>> {
+    let Some(type_ref) = innermost_at(db, file, offset, |it| {
+        PsiNode::<RsTypeReference>::from_psi_node(it.clone()).is_some()
+    })?
+    else {
+        return Ok(None);
+    };
+    let element = AnyRsElement::from_psi_node(type_ref.clone())
+        .expect("invariant: a type reference is an RsElement");
+    let type_ref =
+        PsiNode::<RsTypeReference>::from_psi_node(type_ref).expect("invariant: checked above");
+    let lookup = ImplLookup::relative_to(db, &element);
+    Ok(Some(lookup.needs_drop(&type_ref.raw_type(db), &element)))
 }
 
 fn reconstructed_type_reference(

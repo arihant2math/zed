@@ -26,6 +26,7 @@ pub use highlight::EXTERNAL_LINTER_PASS;
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
 use rover_base::text::{TextRange, TextSize};
+use rover_core::utils::evaluation::ThreeValuedLogic;
 use rover_db::RoverDb;
 use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, ParameterInfo,
@@ -153,6 +154,15 @@ impl TestEngineHooks for RoverEngine {
         mode: TypeRenderMode,
     ) -> HookResult<Option<TypeReferenceTypes>> {
         types::type_reference_types_at(db, file, offset, normalize, mode)
+    }
+
+    fn type_reference_needs_drop_at(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        offset: TextSize,
+    ) -> HookResult<Option<ThreeValuedLogic>> {
+        types::type_reference_needs_drop_at(db, file, offset)
     }
 
     fn adjustments_at(

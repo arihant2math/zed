@@ -27,9 +27,9 @@ use crate::harness::{
     RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
     RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsResolveLinkTestBase, RsResolveTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsResolveLinkTestBase,
+    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
+    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -971,6 +971,24 @@ fn memory_categorization_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupport
     Ok(())
 }
 
+fn needs_drop_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let before_code = match call
+        .named("beforeCode")
+        .or(call.positional().get(1).copied())
+    {
+        Some(arg) => arg
+            .as_str()
+            .ok_or_else(|| Unsupported::new(format!("non-literal `beforeCode`: {arg:?}")))?,
+        None => "",
+    };
+    RsNeedsDropTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .do_test(call.string(0)?, before_code);
+    Ok(())
+}
+
 fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     RsControlFlowGraphTestBase::new()
         .with_config(ctx.config.clone())
@@ -1694,6 +1712,7 @@ impl CorpusRunner {
                 copy_paste_driver,
             );
         }
+        runner.register("RsNeedsDropTest", "doTest", needs_drop_driver);
         runner.register("RsAdjustmentTest", "testExpr", adjustment_driver);
         runner.register("RsAdjustmentTest", "testFieldShorthand", adjustment_driver);
         runner.register(
