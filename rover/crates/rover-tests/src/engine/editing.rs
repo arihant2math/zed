@@ -1,7 +1,7 @@
 //! Editing: formatting, surround-with and refactorings, driven the way the IntelliJ actions
 //! drive the Rust extensions.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -17,7 +17,8 @@ use rover_ide::formatter::code_style_manager::{adjust_line_indent, reformat_edit
 use rover_ide::formatter::settings::RsCodeStyleSettings;
 use rover_ide::framework::{
     ActionContext, ChangeSignatureInput, ChangeSignatureParameter, CommonCodeStyleSettings, Editor,
-    ExtractFunctionInput, ExtractFunctionParameter, FunctionVisibility, MemberChooserInput,
+    ExpressionChooserInput, ExpressionChooserStep, ExtractFunctionInput, ExtractFunctionParameter,
+    FunctionVisibility, MemberChooserInput,
     MockRefactoringUi, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
     RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
@@ -26,6 +27,7 @@ use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::RsInlineValueHandler;
+use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
 use rover_ide::refactoring::move_::{MOVE_TARGET_MOD_KEY, RsMoveTopLevelItemsHandler};
 use rover_ide::refactoring::rs_import_optimizer::RsImportOptimizer;
 use rover_ide::surround_with::expression::RsExpressionSurroundDescriptor;
@@ -615,10 +617,15 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "implement_members" => Some(MockTraitMemberChooser::from_options(&request.options)?),
         _ => None,
     };
-    let mut ui = match (request.kind.as_str(), &chooser) {
-        ("extract_function", _) => extract_function_ui(&request.options)?,
-        ("change_signature", _) => change_signature_ui(&request.options)?,
-        (_, Some(chooser)) => chooser.ui(),
+    let expression_chooser = match request.kind.as_str() {
+        "introduce_variable" => Some(MockExpressionChooser::from_options(&request.options)?),
+        _ => None,
+    };
+    let mut ui = match (request.kind.as_str(), &chooser, &expression_chooser) {
+        ("extract_function", _, _) => extract_function_ui(&request.options)?,
+        ("change_signature", _, _) => change_signature_ui(&request.options)?,
+        (_, Some(chooser), _) => chooser.ui(),
+        (_, _, Some(chooser)) => chooser.ui(),
         _ => MockRefactoringUi::new(),
     };
     let mut ctx = RefactoringContext::new(db, editor, file, &mut ui);
@@ -630,6 +637,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
             rover_ide::refactoring::change_signature::RsChangeSignatureHandler.invoke(&mut ctx)
         }
         "implement_members" => implement_members(&mut ctx),
+        "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
         other => {
             return Err(HookError::Unsupported(format!(
                 "refactoring `{other}` is not supported"
@@ -637,6 +645,9 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         }
     }
     if let Some(chooser) = &chooser {
+        chooser.check()?;
+    }
+    if let Some(chooser) = &expression_chooser {
         chooser.check()?;
     }
     ctx.commit()
@@ -764,5 +775,103 @@ impl MockTraitMemberChooser {
             None => Err(failed("Selector was not called")),
             Some(outcome) => outcome.map_err(failed),
         }
+    }
+}
+
+/// `withMockTargetExpressionChooser` of `RsIntroduceVariableHandlerTest.doTest`, with the
+/// options `{"expressions": ["10", "5 + 10"], "target": 1, "replaceAll": true}`: the target
+/// chooser must offer exactly `expressions` and answers with the `target`-th one; the
+/// occurrences chooser replaces all occurrences if `replaceAll` is set and only the chosen
+/// expression otherwise. The target chooser must be shown unless `expressions` is empty.
+struct MockExpressionChooser {
+    expressions: Rc<Vec<String>>,
+    target: usize,
+    replace_all: bool,
+    /// The first assertion of the mock that failed.
+    error: Rc<RefCell<Option<String>>>,
+    shown_target_chooser: Rc<Cell<bool>>,
+}
+
+impl MockExpressionChooser {
+    fn from_options(options: &serde_json::Value) -> HookResult<MockExpressionChooser> {
+        let expressions = options
+            .get("expressions")
+            .cloned()
+            .ok_or_else(|| failed("no `expressions` option"))?;
+        let expressions: Vec<String> = serde_json::from_value(expressions)
+            .map_err(|error| failed(format!("malformed `expressions` option: {error}")))?;
+        let target = options
+            .get("target")
+            .and_then(|it| it.as_u64())
+            .ok_or_else(|| failed("no `target` option"))? as usize;
+        let replace_all = options
+            .get("replaceAll")
+            .and_then(|it| it.as_bool())
+            .unwrap_or(false);
+        Ok(MockExpressionChooser {
+            expressions: Rc::new(expressions),
+            target,
+            replace_all,
+            error: Rc::default(),
+            shown_target_chooser: Rc::default(),
+        })
+    }
+
+    fn ui(&self) -> MockRefactoringUi {
+        let expressions = self.expressions.clone();
+        let target = self.target;
+        let replace_all = self.replace_all;
+        let error = self.error.clone();
+        let shown_target_chooser = self.shown_target_chooser.clone();
+        MockRefactoringUi::new().with_responder(move |data| {
+            let fail = |message: String| {
+                error.borrow_mut().get_or_insert(message);
+                None
+            };
+            let RefactoringPrepareData::ExpressionChooser(data) = data else {
+                return fail(format!("unexpected `{}` refactoring step", data.kind_name()));
+            };
+            let selected = match data.step {
+                ExpressionChooserStep::TargetExpression => {
+                    shown_target_chooser.set(true);
+                    let labels: Vec<&str> =
+                        data.candidates.iter().map(|it| it.label.as_str()).collect();
+                    if labels != *expressions {
+                        return fail(format!(
+                            "chooser expressions differ\nexpected: {expressions:?}\nactual:   {labels:?}"
+                        ));
+                    }
+                    match data.candidates.get(target) {
+                        Some(candidate) => candidate.id,
+                        None => {
+                            return fail(format!(
+                                "no target expression #{target} among {labels:?}"
+                            ));
+                        }
+                    }
+                }
+                ExpressionChooserStep::Occurrences => {
+                    let index = usize::from(replace_all);
+                    match data.candidates.get(index) {
+                        Some(candidate) => candidate.id,
+                        None => return fail("malformed occurrences chooser".to_owned()),
+                    }
+                }
+                step => return fail(format!("unexpected expression chooser step {step:?}")),
+            };
+            Some(RefactoringUserInput::ExpressionChooser(
+                ExpressionChooserInput { selected },
+            ))
+        })
+    }
+
+    fn check(&self) -> HookResult<()> {
+        if let Some(error) = self.error.borrow().clone() {
+            return Err(failed(error));
+        }
+        if !self.expressions.is_empty() && !self.shown_target_chooser.get() {
+            return Err(failed("Chooser isn't shown"));
+        }
+        Ok(())
     }
 }

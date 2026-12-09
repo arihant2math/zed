@@ -1,6 +1,7 @@
 mod rs_change_signature_test;
 mod rs_downgrade_module_to_file_test;
 mod rs_import_optimizer_test;
+mod rs_introduce_variable_handler_test;
 mod rs_promote_module_to_directory_action_test;
 
 use rover_base::vfs::VfsPath;
@@ -46,5 +47,6 @@ pub fn register(runner: &mut CorpusRunner) {
     rs_change_signature_test::register(runner);
     rs_downgrade_module_to_file_test::register(runner);
     rs_import_optimizer_test::register(runner);
+    rs_introduce_variable_handler_test::register(runner);
     rs_promote_module_to_directory_action_test::register(runner);
 }
