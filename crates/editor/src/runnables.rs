@@ -566,33 +566,36 @@ impl Editor {
             self.buffer().read(cx).all_buffers()
         };
 
+        let Some(project) = self.project() else {
+            return HashMap::default();
+        };
+        let project = project.read(cx);
         let lsp_settings = &ProjectSettings::get_global(cx).lsp;
 
         buffers
             .into_iter()
             .filter_map(|buffer| {
+                let buffer = buffer.read(cx);
+                let buffer_id = buffer.remote_id();
+                if skip_cached && self.runnables.has_cached(buffer_id, &buffer.version()) {
+                    return None;
+                }
                 let lsp_tasks_source = buffer
-                    .read(cx)
                     .language()?
                     .context_provider()?
-                    .lsp_task_source()?;
-                if lsp_settings
-                    .get(&lsp_tasks_source)
-                    .is_none_or(|s| s.enable_lsp_tasks)
-                {
-                    let buffer_id = buffer.read(cx).remote_id();
-                    if skip_cached
-                        && self
-                            .runnables
-                            .has_cached(buffer_id, &buffer.read(cx).version())
-                    {
-                        None
-                    } else {
-                        Some((lsp_tasks_source, buffer_id))
-                    }
-                } else {
-                    None
-                }
+                    .lsp_task_sources()
+                    .into_iter()
+                    .filter(|source| {
+                        lsp_settings
+                            .get(source)
+                            .is_none_or(|settings| settings.enable_lsp_tasks)
+                    })
+                    .find(|source| {
+                        project
+                            .language_server_id_for_name(buffer, source, cx)
+                            .is_some()
+                    })?;
+                Some((lsp_tasks_source, buffer_id))
             })
             .fold(
                 HashMap::default(),

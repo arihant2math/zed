@@ -15,17 +15,64 @@ use project::LocationLink;
 use project::Project;
 use project::TaskSourceKind;
 use project::lsp_store::lsp_ext_command::GetLspRunnables;
+use project::lsp_store::rover_ext::ROVER_SERVER_NAME;
+use project::lsp_store::rust_analyzer_ext::RUST_ANALYZER_NAME;
 use task::ResolvedTask;
 use task::TaskContext;
 use text::BufferId;
 use ui::SharedString;
 use util::ResultExt as _;
 
+/// Language servers that serve Rust code, in order of preference.
+pub(crate) const RUST_LANGUAGE_SERVERS: [LanguageServerName; 2] =
+    [ROVER_SERVER_NAME, RUST_ANALYZER_NAME];
+
+pub(crate) fn is_rust_language(language: &Language) -> bool {
+    language.name() == "Rust"
+}
+
+/// Finds the first selection in a Rust buffer served by `rover` or, failing that, `rust-analyzer`.
+pub(crate) fn find_rust_language_server_in_selection(
+    editor: &Editor,
+    cx: &mut App,
+) -> Option<(
+    text::Anchor,
+    Arc<Language>,
+    LanguageServerId,
+    Entity<Buffer>,
+)> {
+    find_language_server_in_selection(editor, cx, is_rust_language, &RUST_LANGUAGE_SERVERS)
+}
+
 pub(crate) fn find_specific_language_server_in_selection<F>(
     editor: &Editor,
     cx: &mut App,
     filter_language: F,
     language_server_name: LanguageServerName,
+) -> Option<(
+    text::Anchor,
+    Arc<Language>,
+    LanguageServerId,
+    Entity<Buffer>,
+)>
+where
+    F: Fn(&Language) -> bool,
+{
+    find_language_server_in_selection(
+        editor,
+        cx,
+        filter_language,
+        std::slice::from_ref(&language_server_name),
+    )
+}
+
+/// Finds the first selection whose language passes `filter_language` and whose buffer is served by
+/// one of `language_server_names`, preferring earlier names.
+pub(crate) fn find_language_server_in_selection<F>(
+    editor: &Editor,
+    cx: &mut App,
+    filter_language: F,
+    language_server_names: &[LanguageServerName],
 ) -> Option<(
     text::Anchor,
     Arc<Language>,
@@ -54,10 +101,9 @@ where
 
             let language = buffer.read(cx).language_at(position)?;
             if filter_language(&language) {
-                let server_id = buffer.update(cx, |buffer, cx| {
-                    project
-                        .read(cx)
-                        .language_server_id_for_name(buffer, &language_server_name, cx)
+                let project = project.read(cx);
+                let server_id = language_server_names.iter().find_map(|name| {
+                    project.language_server_id_for_name(buffer.read(cx), name, cx)
                 })?;
                 Some((position, language, server_id, buffer))
             } else {

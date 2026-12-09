@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use collections::{HashMap, HashSet};
 use futures::{StreamExt as _, stream::FuturesUnordered};
-use gpui::{MouseButton, SharedString, Task, TaskExt, WeakEntity};
+use gpui::{App, Global, MouseButton, SharedString, Task, TaskExt, WeakEntity};
 use itertools::Itertools;
 use language::{BufferId, ClientCommand};
 use multi_buffer::{Anchor, BufferOffset, MultiBufferRow, MultiBufferSnapshot, ToPoint as _};
@@ -58,6 +58,43 @@ impl Default for CodeLensState {
     }
 }
 
+type CustomClientCommandHandler =
+    Arc<dyn Fn(&CodeAction, &[serde_json::Value], &mut Editor, &mut Window, &mut Context<Editor>)>;
+
+#[derive(Default)]
+struct CustomClientCommandHandlers(HashMap<SharedString, CustomClientCommandHandler>);
+
+impl Global for CustomClientCommandHandlers {}
+
+impl Editor {
+    /// Registers the handler invoked when a code action or code lens resolves to
+    /// [`ClientCommand::Custom`] with the given `command` name.
+    ///
+    /// Commands without a registered handler fall through to `workspace/executeCommand`.
+    pub fn register_custom_client_command(
+        command: impl Into<SharedString>,
+        handler: impl Fn(
+            &CodeAction,
+            &[serde_json::Value],
+            &mut Editor,
+            &mut Window,
+            &mut Context<Editor>,
+        ) + 'static,
+        cx: &mut App,
+    ) {
+        cx.default_global::<CustomClientCommandHandlers>()
+            .0
+            .insert(command.into(), Arc::new(handler));
+    }
+}
+
+fn custom_client_command_handler(command: &str, cx: &App) -> Option<CustomClientCommandHandler> {
+    cx.try_global::<CustomClientCommandHandlers>()?
+        .0
+        .get(command)
+        .cloned()
+}
+
 pub(super) fn try_handle_client_command(
     action: &CodeAction,
     editor: &mut Editor,
@@ -95,6 +132,19 @@ pub(super) fn try_handle_client_command(
         }
         Some(ClientCommand::ShowLocations) => {
             try_show_references(arguments, action, editor, window, cx)
+        }
+        Some(ClientCommand::OpenUrl(url)) => {
+            cx.open_url(&url);
+            true
+        }
+        Some(ClientCommand::Custom { command, arguments }) => {
+            match custom_client_command_handler(&command, cx) {
+                Some(handler) => {
+                    handler(action, &arguments, editor, window, cx);
+                    true
+                }
+                None => false,
+            }
         }
         None => false,
     }
