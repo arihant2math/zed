@@ -1,0 +1,197 @@
+### 555x at crates/rover-core/src/psi/element.rs:290:32 (ripgrep: 173, rustlings: 133, tokio: 94, serde: 78, clap: 77)
+message: PsiNode(FUNCTION@159333..161055 TreeId(file 47) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsFunction>>::value_parameter_list
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsFunction> as rover_core::psi::ext::rs_function::RsFunctionExt>::has_self_parameters
+    <rover_core::resolve::processors::NonNullMappingProcessor<dyn rover_core::resolve::processors::RsResolveProcessorBase<rover_core::resolve::ref_::rs_method_call_
+    rover_core::resolve::name_resolution::process_associated_items
+    rover_core::resolve::name_resolution::process_method_declarations_with_deref
+    rover_core::resolve::processors::collect_resolve_variants_as_scope_entries
+    rover_core::resolve::ref_::rs_method_call_reference_impl::resolve_method_call_reference_with_receiver_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_dot_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::process_statement
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_if_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::process_statement
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference::RsInferenceContext>::infer
+    rover_base::stdext::recursion_guard::recursion_guard
+    rover_core::types::infer::type_inference::infer_types_in_with_options
+    rover_core::types::infer::type_inference::infer_types_in
+    <rover_db::cache::CacheStorage>::get_or_compute_impl
+    rover_core::types::extensions::self_inference_result
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsExpr> as rover_core::types::extensions::ExtensionsPsiElementExt>::inference
+
+### 489x at crates/rover-core/src/psi/element.rs:290:32 (rustlings: 187, clap: 114, ripgrep: 95, tokio: 77, serde: 16)
+message: PsiNode(IMPL_ITEM@4762..5029 TreeId(file 57) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode>>::stub_child
+    <rover_core::psi::ext::rs_generic_declaration::AnyRsGenericDeclaration as rover_core::psi::ext::rs_generic_declaration::RsGenericDeclarationExt>::type_parameter
+    <rover_core::psi::ext::rs_generic_declaration::AnyRsGenericDeclaration as rover_core::types::infer::type_inference::TypeInferenceRsGenericDeclarationExt>::gener
+    <rover_core::resolve::impl_lookup::ImplCandidateExplicitImpl>::prepare_subst_and_trait_ref_with_lookup
+    <rover_core::resolve::impl_lookup::ImplLookup>::confirm_candidate
+    <rover_core::types::infer::fulfillment::FulfillmentContext>::process_predicate
+    <rover_core::types::infer::fulfillment::FulfillmentContext>::select_where_possible
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_dot_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_child_exprs_recursively
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_child_exprs_recursively
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_child_exprs_recursively
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_macro_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::process_statement
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference::RsInferenceContext>::infer
+    rover_base::stdext::recursion_guard::recursion_guard
+    rover_core::types::infer::type_inference::infer_types_in_with_options
+    rover_core::types::infer::type_inference::infer_types_in
+    <rover_db::cache::CacheStorage>::get_or_compute_impl
+    rover_core::types::extensions::self_inference_result
+
+### 139x at crates/rover-core/src/psi/element.rs:271:32 (tokio: 45, ripgrep: 43, rustlings-sol: 37, clap: 12, serde: 2)
+message: PsiNode(STRUCT_ITEM@48605..48741 TreeId(file 86) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::doc::psi::rs_doc_comment::RsDocComment> as rover_core::psi::element::PsiElement>::syntax
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode> as rover_core::psi::element::PsiElement>::stub_children_of_type
+    <rover_core::psi::ext::rs_doc_and_attribute_owner::RsInnerAttributeOwnerRegistry>::raw_meta_items
+    <rover_core::psi::ext::rs_doc_and_attribute_owner::AnyRsOuterAttributeOwner as rover_core::psi::ext::rs_doc_and_attribute_owner::RsDocAndAttributeOwnerExt>::que
+    <rover_ide::inspections::lints::rs_deprecation_inspection::RsDeprecationInspection>::visit_element
+    <rover_ide::inspections::lints::rs_deprecation_inspection::RsDeprecationInspection as rover_ide::framework::annotator::LocalInspection>::visit
+    rover_ide::framework::annotator::inspect_tree
+    rover_lsp::engine::guarded
+    rover_lsp::engine::diagnostics::inspect
+    rover_lsp::engine::diagnostics::annotations
+    <rover_lsp::engine::RoverEngine as rover_lsp::handlers::EngineHooks>::diagnostics
+    <rover_base::cancel::Cancelled>::catch::<core::result::Result<alloc::vec::Vec<lsp_types::Diagnostic>, anyhow::Error>, core::panic::unwind_safe::AssertUnwindSafe
+    <<rover_lsp::server::Server>::update_diagnostics::{closure#0} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+
+### 103x at crates/rover-core/src/psi/element.rs:290:32 (clap: 57, serde: 26, ripgrep: 20)
+message: PsiNode(STRUCT_ITEM@49722..49906 TreeId(file 149) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode>>::stub_child
+    <rover_core::psi::ext::rs_generic_declaration::AnyRsGenericDeclaration as rover_core::psi::ext::rs_generic_declaration::RsGenericDeclarationExt>::get_generic_pa
+    <rover_core::types::infer::ty_lowering::TyLowering>::instantiate_path_generics
+    <rover_core::types::infer::ty_lowering::TyLowering>::lower_ty
+    <rover_core::types::infer::ty_lowering::TyLowering>::instantiate_path_generics
+    <rover_core::types::infer::ty_lowering::TyLowering>::lower_ty
+    <rover_core::types::infer::ty_lowering::TyLowering>::lower_type_reference
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_dot_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_dot_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::process_statement
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_match_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_if_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_type_coercable_to
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+
+### 22x at crates/rover-core/src/psi/element.rs:271:32 (clap: 8, ripgrep: 8, rustlings: 4, serde: 2)
+message: PsiNode(FUNCTION@11947..13461 TreeId(file 68) stub) does not exist in the current file version
+    <rover_core::psi::element::AnyRsItemElement as rover_core::psi::element::PsiElement>::syntax
+    <rover_core::psi::element::AnyRsItemElement as rover_core::psi::ext::rs_visibility::RsVisibilityOwner>::vis
+    <rover_core::psi::element::AnyRsItemElement as rover_core::psi::ext::rs_visibility::RsVisibilityRsVisibleExt>::is_visible_from
+    rover_core::resolve::processors::is_visible_completion_variant
+    <rover_ide::completion::rs_common_completion_provider::ByRef<rover_core::resolve::processors::FilteringProcessor<dyn rover_core::resolve::processors::RsResolveP
+    <rover_core::resolve::processors::ShadowingProcessor<dyn rover_core::resolve::processors::RsResolveProcessorBase<rover_core::resolve::processors::AnyScopeEntry>
+    <rover_core::resolve::processors::NonNullMappingProcessor<dyn rover_core::resolve::processors::RsResolveProcessorBase<rover_core::resolve::processors::AnyScopeE
+    <rover_core::resolve::processors::MappingProcessor<dyn rover_core::resolve::processors::RsResolveProcessorBase<rover_core::resolve::processors::AssocItemScopeEn
+    rover_core::resolve::name_resolution::process_associated_items
+    rover_core::resolve::name_resolution::process_type_qualified_path_resolve_variants
+    rover_core::resolve::name_resolution::process_with_shadowing
+    rover_core::resolve::name_resolution::process_qualified_path_resolve_variants1
+    rover_core::resolve::name_resolution::process_qualified_path_resolve_variants
+    rover_core::resolve::name_resolution::process_path_resolve_variants_path_resolution_context
+    rover_core::resolve::name_resolution::process_path_resolve_variants
+    <rover_ide::completion::rs_common_completion_provider::RsCommonCompletionProvider>::process_path_variants
+    <rover_ide::completion::rs_common_completion_provider::RsCommonCompletionProvider>::add_completion_variants
+    <rover_ide::completion::rs_common_completion_provider::RsCommonCompletionProvider as rover_ide::framework::completion::CompletionProvider>::add_completion_varia
+    <rover_ide::completion::rs_completion_contributor::DbPatternCompletionProvider as rover_ide::framework::completion::CompletionProvider>::add_completion_variants
+    <rover_ide::framework::completion::CompletionProviders>::fill_completion_variants
+    <rover_ide::completion::rs_completion_contributor::RsCompletionContributor as rover_ide::framework::completion::CompletionContributor>::fill_completion_variants
+    rover_ide::framework::completion::collect_completions
+
+### 14x at crates/rover-core/src/psi/element.rs:290:32 (clap: 6, ripgrep: 6, serde: 2)
+message: PsiNode(STRUCT_ITEM@48605..48741 TreeId(file 86) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode>>::stub_child
+    <rover_core::psi::ext::rs_generic_declaration::AnyRsGenericDeclaration as rover_core::psi::ext::rs_generic_declaration::RsGenericDeclarationExt>::lifetime_param
+    <rover_ide::inspections::rs_wrong_lifetime_parameters_number_inspection::Visitor as rover_ide::inspections::rs_with_macros_inspection_visitor::RsWithMacrosInspe
+    <rover_ide::inspections::rs_wrong_lifetime_parameters_number_inspection::RsWrongLifetimeParametersNumberInspection as rover_ide::inspections::rs_local_inspectio
+    <rover_ide::inspections::rs_wrong_lifetime_parameters_number_inspection::RsWrongLifetimeParametersNumberInspection as rover_ide::framework::annotator::LocalInsp
+    rover_ide::framework::annotator::inspect_tree
+    rover_lsp::engine::guarded
+    rover_lsp::engine::diagnostics::inspect
+    rover_lsp::engine::diagnostics::annotations
+    <rover_lsp::engine::RoverEngine as rover_lsp::handlers::EngineHooks>::diagnostics
+    <rover_base::cancel::Cancelled>::catch::<core::result::Result<alloc::vec::Vec<lsp_types::Diagnostic>, anyhow::Error>, core::panic::unwind_safe::AssertUnwindSafe
+    <<rover_lsp::server::Server>::update_diagnostics::{closure#0} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+
+### 11x at crates/rover-core/src/psi/element.rs:271:32 (clap: 6, ripgrep: 5)
+message: PsiNode(STRUCT_ITEM@48605..48741 TreeId(file 86) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsStructItem> as rover_core::psi::ext::rs_struct_item::RsStructItemExt>::struct_kind
+    rover_ide::annotator::rs_highlighting_annotator::color_for
+    rover_ide::annotator::rs_highlighting_annotator::highlight_leaf
+    <rover_ide::annotator::rs_highlighting_annotator::RsHighlightingAnnotator as rover_ide::annotator::annotator_base::AnnotatorBase>::annotate_internal
+    rover_ide::framework::annotator::annotate_tree
+    rover_lsp::engine::guarded
+    rover_lsp::engine::diagnostics::annotations
+    <rover_lsp::engine::RoverEngine as rover_lsp::handlers::EngineHooks>::diagnostics
+    <rover_base::cancel::Cancelled>::catch::<core::result::Result<alloc::vec::Vec<lsp_types::Diagnostic>, anyhow::Error>, core::panic::unwind_safe::AssertUnwindSafe
+    <<rover_lsp::server::Server>::update_diagnostics::{closure#0} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+
+### 5x at crates/rover-core/src/psi/element.rs:271:32 (ripgrep: 5)
+message: PsiNode(FILE@0..47159 TreeId(file 74) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode>>::context
+    <rover_core::psi::element::AnyRsMod as rover_core::psi::ext::rs_element::RsElementPsiElementExt>::edition
+    <rover_core::resolve::path_resolution_context::PathResolutionContext>::classify_path
+    rover_base::stdext::recursion_guard::recursion_guard::<rover_core::resolve::ref_::rs_resolve_cache::ResolveGuardKey, alloc::sync::Arc<std::collections::hash::ma
+    <rover_core::resolve::ref_::rs_resolve_cache::RsResolveCache>::resolve_with_caching::<rover_core::psi::element::AnyRsElement, alloc::sync::Arc<std::collections:
+    <rover_core::resolve::ref_::rs_path_reference_impl::RsPathReferenceImpl>::resolve_neighbor_paths_internal
+    <rover_core::types::infer::ty_lowering::TyLowering>::raw_multi_resolve_path
+    <rover_core::types::infer::ty_lowering::TyLowering>::lower_ty
+    <rover_core::types::infer::ty_lowering::TyLowering>::lower_type_reference
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsFunction> as rover_core::psi::ext::rs_function::RsFunctionExt>::raw_return_type
+    <rover_core::types::ty::ty::FnSig>::of
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsFunction> as rover_core::types::infer::type_inference_walker::TypeInferenceWalkerRsFunction
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_path_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_call_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_match_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_block_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_for_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::infer_expr_type
+    <rover_core::types::infer::type_inference_walker::RsTypeInferenceWalker>::process_statement
+
+### 4x at crates/rover-core/src/psi/element.rs:271:32 (ripgrep: 3, serde: 1)
+message: PsiNode(MACRO@66420..67416 TreeId(file 73) stub) does not exist in the current file version
+    rover_core::psi::ext::rs_named_element::name_identifier_of
+    rover_core::psi::ext::rs_named_element::name_of
+    <rover_core::psi::element::PsiNode<rover_syntax::generated::nodes::RsConstant> as rover_core::psi::ext::rs_named_element::RsNamedElement>::name
+    rover_ide::annotator::format::impl_::get_format_macro_ctx
+    <rover_ide::annotator::format::rs_format_macro_annotator::RsFormatMacroAnnotator as rover_ide::annotator::annotator_base::AnnotatorBase>::annotate_internal
+    <rover_ide::annotator::format::rs_format_macro_annotator::RsFormatMacroAnnotator as rover_ide::framework::annotator::Annotator>::annotate
+    <rover_ide::annotator::rs_macro_expansion_highlighting_pass::RsMacroExpansionHighlightingPass>::do_collect_information
+    rover_lsp::engine::guarded
+    rover_lsp::engine::diagnostics::annotations
+    <rover_lsp::engine::RoverEngine as rover_lsp::handlers::EngineHooks>::diagnostics
+    <rover_base::cancel::Cancelled>::catch::<core::result::Result<alloc::vec::Vec<lsp_types::Diagnostic>, anyhow::Error>, core::panic::unwind_safe::AssertUnwindSafe
+    <<rover_lsp::server::Server>::update_diagnostics::{closure#0} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+
+### 4x at crates/rover-core/src/psi/element.rs:271:32 (tokio: 4)
+message: PsiNode(FUNCTION@9763..9873 TreeId(file 40) stub) does not exist in the current file version
+    <rover_core::psi::element::PsiNode<rover_core::psi::element::RsNode>>::context
+    <rover_ide::inspections::lints::rs_deprecation_inspection::RsDeprecationInspection>::visit_element
+    <rover_ide::inspections::lints::rs_deprecation_inspection::RsDeprecationInspection as rover_ide::framework::annotator::LocalInspection>::visit
+    rover_ide::framework::annotator::inspect_tree
+    rover_lsp::engine::guarded
+    rover_lsp::engine::diagnostics::inspect
+    rover_lsp::engine::diagnostics::annotations
+    <rover_lsp::engine::RoverEngine as rover_lsp::handlers::EngineHooks>::diagnostics
+    <rover_base::cancel::Cancelled>::catch::<core::result::Result<alloc::vec::Vec<lsp_types::Diagnostic>, anyhow::Error>, core::panic::unwind_safe::AssertUnwindSafe
+    <<rover_lsp::server::Server>::update_diagnostics::{closure#0} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+

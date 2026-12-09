@@ -1,0 +1,704 @@
+{
+ "totals": {
+  "clap": 5473,
+  "ripgrep": 3405,
+  "rustlings-sol": 133,
+  "rustlings": 525,
+  "serde": 7922,
+  "tokio": 2251
+ },
+ "groups": [
+  {
+   "code": "E0603",
+   "message": "Item `_` is private",
+   "total": 12572,
+   "files": 390,
+   "projects": {
+    "clap": 1699,
+    "ripgrep": 3035,
+    "rustlings-sol": 105,
+    "rustlings": 449,
+    "serde": 5596,
+    "tokio": 1688
+   },
+   "top_names": [
+    [
+     "Some",
+     2934
+    ],
+    [
+     "Ok",
+     1696
+    ],
+    [
+     "None",
+     1189
+    ],
+    [
+     "Err",
+     825
+    ],
+    [
+     "Str",
+     718
+    ],
+    [
+     "I32",
+     389
+    ],
+    [
+     "U32",
+     232
+    ],
+    [
+     "Struct",
+     224
+    ]
+   ],
+   "examples": [
+    "clap/clap_builder/src/builder/arg.rs:183: if let Some(s) = s.into_resettable().into_option() {",
+    "ripgrep/build.rs:15: let Ok(target_os) = std::env::var(\"CARGO_CFG_TARGET_OS\") else { return };",
+    "rustlings-sol/solutions/10_modules/modules3.rs:5: Ok(n) => println!(\"1970-01-01 00:00:00 UTC was {} seconds ago!\", n.as_secs()),",
+    "rustlings/build.rs:52: if let Some(ind) = dirs.iter().rev().position(|dir| *dir == exercise.dir) {",
+    "serde/serde/build.rs:29: let Some(minor) = rustc_minor_version() else {",
+    "tokio/benches/net_accept.rs:78: BatchSize::PerIteration,"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Unresolved reference: `_`",
+   "total": 6726,
+   "files": 362,
+   "projects": {
+    "clap": 3679,
+    "ripgrep": 319,
+    "rustlings-sol": 25,
+    "rustlings": 64,
+    "serde": 2213,
+    "tokio": 426
+   },
+   "top_names": [
+    [
+     "Command",
+     1002
+    ],
+    [
+     "Arg",
+     732
+    ],
+    [
+     "ArgAction",
+     600
+    ],
+    [
+     "Self",
+     539
+    ],
+    [
+     "Error",
+     425
+    ],
+    [
+     "Visitor",
+     229
+    ],
+    [
+     "clap",
+     159
+    ],
+    [
+     "Deserializer",
+     140
+    ]
+   ],
+   "examples": [
+    "clap/clap_bench/benches/complex.rs:3: use clap::{ArgMatches, Command, arg};",
+    "ripgrep/crates/cli/src/decompress.rs:9: use globset::{Glob, GlobSet, GlobSetBuilder};",
+    "rustlings-sol/solutions/11_hashmaps/hashmaps2.rs:48: HashMap::from_iter(content)",
+    "rustlings/build.rs:1: use quote::quote;",
+    "serde/serde/src/private/de.rs:5: Deserialize, DeserializeSeed, Deserializer, EnumAccess, Error, IntoDeserializer, VariantAccess,",
+    "tokio/benches/net_accept.rs:197: writer: Option<std::thread::JoinHandle<()>>,"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "the trait bound `_` is not satisfied",
+   "total": 205,
+   "files": 81,
+   "projects": {
+    "clap": 58,
+    "ripgrep": 30,
+    "rustlings-sol": 1,
+    "serde": 33,
+    "tokio": 83
+   },
+   "top_names": [
+    [
+     "Str: PointeeSized",
+     13
+    ],
+    [
+     "Error: PointeeSized",
+     8
+    ],
+    [
+     "Id: PointeeSized",
+     7
+    ],
+    [
+     "Arg: PointeeSized",
+     6
+    ],
+    [
+     "KeyType: PointeeSized",
+     5
+    ],
+    [
+     "Name: PointeeSized",
+     5
+    ],
+    [
+     "Glob: PointeeSized",
+     4
+    ],
+    [
+     "Symbol: PointeeSized",
+     4
+    ]
+   ],
+   "examples": [
+    "clap/clap_bench/benches/complex.rs:130: impl std::fmt::Display for Args {",
+    "ripgrep/crates/cli/src/human.rs:43: impl std::fmt::Display for ParseSizeError {",
+    "rustlings-sol/solutions/13_error_handling/errors5.rs:24: impl fmt::Display for CreationError {",
+    "serde/serde/src/private/de.rs:2453: impl<'a, 'de: 'a, E> Copy for ContentRefDeserializer<'a, 'de, E> {}",
+    "tokio/examples/tinyhttp.rs:260: impl fmt::Display for Now {"
+   ]
+  },
+  {
+   "code": "E0308",
+   "message": "mismatched types",
+   "total": 45,
+   "files": 20,
+   "projects": {
+    "clap": 7,
+    "ripgrep": 5,
+    "rustlings": 1,
+    "serde": 29,
+    "tokio": 3
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_builder/src/builder/arg.rs:4377: if type_id == AnyValueId::of::<std::path::PathBuf>() {",
+    "ripgrep/crates/ignore/src/lib.rs:125: Error::Partial(ref errs) => Error::Partial(errs.clone()),",
+    "rustlings/src/watch.rs:167: rustix::termios::LocalModes::ICANON | rustix::termios::LocalModes::ECHO;",
+    "serde/serde/src/private/de.rs:248: Content::ByteBuf(b) => Content::ByteBuf(b.clone()),",
+    "tokio/examples/tinyhttp.rs:271: f.write_str(cache.buffer())"
+   ]
+  },
+  {
+   "code": "",
+   "message": "No such field",
+   "total": 35,
+   "files": 7,
+   "projects": {
+    "ripgrep": 4,
+    "tokio": 31
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/ignore/src/walk.rs:353: metadata: md,",
+    "tokio/tokio/src/runtime/builder.rs:342: before_poll: None,"
+   ]
+  },
+  {
+   "code": "E0603",
+   "message": "Function `_` is private",
+   "total": 22,
+   "files": 2,
+   "projects": {
+    "clap": 22
+   },
+   "top_names": [
+    [
+     "assert_matches",
+     9
+    ],
+    [
+     "load_runtime",
+     3
+    ],
+    [
+     "register_example",
+     1
+    ],
+    [
+     "basic_command",
+     1
+    ],
+    [
+     "feature_sample_command",
+     1
+    ],
+    [
+     "special_commands_command",
+     1
+    ],
+    [
+     "quoting_command",
+     1
+    ],
+    [
+     "aliases_command",
+     1
+    ]
+   ],
+   "examples": [
+    "clap/clap_complete_nushell/tests/completion.rs:11: common::register_example::<completest_nu::NuRuntimeBuilder>(\"static\", \"test\");"
+   ]
+  },
+  {
+   "code": "E0603",
+   "message": "Module `_` is private",
+   "total": 14,
+   "files": 12,
+   "projects": {
+    "tokio": 14
+   },
+   "top_names": [
+    [
+     "poll_fn",
+     7
+    ],
+    [
+     "ready",
+     4
+    ],
+    [
+     "pending",
+     3
+    ]
+   ],
+   "examples": [
+    "tokio/tokio-stream/src/stream_ext/chunks_timeout.rs:7: use core::task::{ready, Context, Poll};"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Unused import: `_`",
+   "total": 10,
+   "files": 3,
+   "projects": {
+    "serde": 10
+   },
+   "top_names": [
+    [
+     "crate::de::value::{BorrowedBytesDeserializer, BytesDeserializer}",
+     1
+    ],
+    [
+     "Unexpected",
+     1
+    ],
+    [
+     "IgnoredAny",
+     1
+    ],
+    [
+     "crate::serde_core_private::size_hint",
+     1
+    ],
+    [
+     "Impossible",
+     1
+    ],
+    [
+     "ContentSerializer",
+     1
+    ],
+    [
+     "SerializeStructVariantAsMapValue",
+     1
+    ],
+    [
+     "SerializeTupleVariantAsMapValue",
+     1
+    ]
+   ],
+   "examples": [
+    "serde/serde/src/private/de.rs:3: use crate::de::value::{BorrowedBytesDeserializer, BytesDeserializer};"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Use of moved value",
+   "total": 9,
+   "files": 5,
+   "projects": {
+    "clap": 5,
+    "ripgrep": 2,
+    "rustlings": 1,
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_complete/src/engine/complete.rs:45: let current_state = next_state;",
+    "ripgrep/crates/cli/src/decompress.rs:62: CommandError::io(io::Error::new(io::ErrorKind::Other, err))",
+    "rustlings/src/watch.rs:144: match run_watch(app_state, notify_exercise_names)? {",
+    "serde/serde_derive/src/internals/ast.rs:216: attrs,"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Cannot move",
+   "total": 8,
+   "files": 5,
+   "projects": {
+    "ripgrep": 5,
+    "rustlings": 2,
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/printer/src/json.rs:712: let msg = jsont::Message::Begin(jsont::Begin { path: self.path });",
+    "rustlings/src/exercise.rs:233: self.dir",
+    "serde/serde_core/src/de/value.rs:1451: lifetime: self.lifetime,"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'[' expected, got '!'",
+   "total": 8,
+   "files": 3,
+   "projects": {
+    "serde": 8
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:153: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'(', '+', ',', '-', <operator>, '[' or '}' expected, got '=>'",
+   "total": 8,
+   "files": 3,
+   "projects": {
+    "serde": 8
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "E0658",
+   "message": "`_` expressions in this position are unstable",
+   "total": 7,
+   "files": 5,
+   "projects": {
+    "ripgrep": 1,
+    "rustlings": 6
+   },
+   "top_names": [
+    [
+     "let",
+     7
+    ]
+   ],
+   "examples": [
+    "ripgrep/crates/ignore/src/incremental.rs:317: && let Some(max_filesize) = self.options.max_filesize",
+    "rustlings/src/embedded.rs:31: if let Err(e) = create_dir(path)"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'!', '(', '::', '=>', if, '{' or '|' expected, got '.'",
+   "total": 5,
+   "files": 2,
+   "projects": {
+    "serde": 5
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got ','",
+   "total": 5,
+   "files": 2,
+   "projects": {
+    "serde": 5
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "E0747",
+   "message": "Constant provided when a type was expected",
+   "total": 4,
+   "files": 1,
+   "projects": {
+    "ripgrep": 4
+   },
+   "top_names": [],
+   "examples": [
+    "ripgrep/crates/core/flags/defs.rs:7968: pub(super) fn usize(v: &OsStr) -> anyhow::Result<usize> {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'syn'",
+   "total": 4,
+   "files": 2,
+   "projects": {
+    "serde": 4
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:153: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "E0004",
+   "message": "Match must be exhaustive",
+   "total": 3,
+   "files": 2,
+   "projects": {
+    "rustlings": 1,
+    "tokio": 2
+   },
+   "top_names": [],
+   "examples": [
+    "rustlings/src/list.rs:27: match event::read().context(\"Failed to read terminal event\")? {",
+    "tokio/tokio/src/runtime/blocking/schedule.rs:23: match &handle.inner {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "')', ',', '@' or '|' expected, got '.'",
+   "total": 3,
+   "files": 2,
+   "projects": {
+    "serde": 3
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/bound.rs:154: syn::Type::Array(ty) => self.visit_type(&ty.elem),"
+   ]
+  },
+  {
+   "code": "",
+   "message": "This feature is only available in Edition 2018",
+   "total": 2,
+   "files": 1,
+   "projects": {
+    "rustlings-sol": 2
+   },
+   "top_names": [],
+   "examples": [
+    "rustlings-sol/solutions/24_async/async1.rs:13: async fn main() {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Use of possibly uninitialized variable",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "clap": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/clap_mangen/src/lib.rs:273: (args, args_with_heading) = args_with_heading"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 3 parameters but 2 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "clap": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/examples/find.rs:98: output.insert(index, (id.clone(), value.clone().into()));"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 2 parameters but 1 parameter was supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "clap": 1
+   },
+   "top_names": [],
+   "examples": [
+    "clap/examples/typed-derive/custom.rs:36: if let Ok(bump_level) = BumpLevel::from_str(s) {"
+   ]
+  },
+  {
+   "code": "",
+   "message": "<pattern> expected, got '}'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "rustlings": 1
+   },
+   "top_names": [],
+   "examples": [
+    "rustlings/tests/test_exercises/exercises/compilation_failure.rs:2: let"
+   ]
+  },
+  {
+   "code": "E0277",
+   "message": "`_` doesn't implement `_` (required by {})",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [
+    [
+     "Unsupported",
+     1
+    ]
+   ],
+   "examples": [
+    "serde/serde/src/private/ser.rs:88: self.type_ident, self.variant_ident, what"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'Type'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:109: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'GenericArgument'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:180: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'TypeParamBound'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:209: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "'=>', if or '|' expected, got 'WherePredicate'",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [],
+   "examples": [
+    "serde/serde_derive/src/internals/receiver.rs:232: #![cfg_attr(all(test, exhaustive), deny(non_exhaustive_omitted_patterns))]"
+   ]
+  },
+  {
+   "code": "E0463",
+   "message": "Can't find crate for `_`",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "serde": 1
+   },
+   "top_names": [
+    [
+     "proc_macro",
+     1
+    ]
+   ],
+   "examples": [
+    "serde/serde_derive/src/lib.rs:73: extern crate proc_macro;"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 1 parameter but 0 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [],
+   "examples": [
+    "tokio/examples/tinyhttp.rs:271: f.write_str(cache.buffer())"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 2 parameters but 3 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [],
+   "examples": [
+    "tokio/tokio/src/runtime/task/core.rs:264: #[cfg(all(tokio_unstable, feature = \"tracing\"))]"
+   ]
+  },
+  {
+   "code": "E0061",
+   "message": "This function takes 4 parameters but 5 parameters were supplied",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [],
+   "examples": [
+    "tokio/tokio/src/runtime/task/core.rs:315: #[cfg(tokio_unstable)]"
+   ]
+  },
+  {
+   "code": "",
+   "message": "Cannot borrow immutable local variable `_` as mutable",
+   "total": 1,
+   "files": 1,
+   "projects": {
+    "tokio": 1
+   },
+   "top_names": [
+    [
+     "release",
+     1
+    ]
+   ],
+   "examples": [
+    "tokio/tokio/tests/task_blocking.rs:273: release.send(()).unwrap();"
+   ]
+  }
+ ]
+}
