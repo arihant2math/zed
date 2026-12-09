@@ -20,6 +20,7 @@ use crate::psi::ext::{
     RsReferenceElementBase, RsUseSpeckExt,
 };
 use crate::psi::rs_code_fragment::RsCodeFragment;
+use crate::psi::rs_code_fragment_factory::PATH_CODE_FRAGMENT_NAMESPACES;
 use crate::psi::rs_proc_macro_psi_util::{RsProcMacroPsiUtil, is_derived_trait_meta_item};
 use crate::resolve::ref_::{
     RsAttributeProcMacroReferenceImpl, RsDeriveTraitReferenceImpl, RsMacroPathReferenceImpl,
@@ -252,10 +253,19 @@ impl RsPathExt for PsiNode<RsPath> {
             }
         } else if RsMacroCall::can_cast(kind) {
             Namespaces::MACROS
+        } else if kind == SyntaxKind::TYPE_PATH_CODE_FRAGMENT_ELEMENT.raw()
+            || kind == SyntaxKind::VALUE_PATH_CODE_FRAGMENT_ELEMENT.raw()
+        {
+            let namespaces = self
+                .syntax_node(db)
+                .syntax()
+                .tree_root()
+                .user_data()
+                .get(&PATH_CODE_FRAGMENT_NAMESPACES);
+            namespaces.map_or(Namespaces::TYPES_N_VALUES, |it| *it)
         } else if RsDocPathLinkParent::can_cast(kind) {
             Namespaces::TYPES_N_VALUES_N_MACROS
         } else {
-            // The namespaces of a path code fragment are not recorded in the fragment.
             Namespaces::TYPES_N_VALUES
         }
     }

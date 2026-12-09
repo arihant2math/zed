@@ -456,7 +456,7 @@ fn insert_before_first_item(
     item: impl Into<SyntaxElement>,
     newline: SyntaxToken,
 ) {
-    let new = vec![item.into(), newline.into()];
+    let new = vec![item.into(), newline.clone().into(), newline.into()];
     let syntax = owner.syntax(db);
     let anchor = if owner.kind() == SyntaxKind::MOD_ITEM && owner.items_and_macros(db).is_empty() {
         support::token(&syntax, SyntaxKind::RBRACE.raw()).map(SyntaxElement::from)
