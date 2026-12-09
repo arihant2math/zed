@@ -1,19 +1,30 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/move/common/RsMoveUtil.kt
 
+use rover_core::psi::element::set_tree_context;
 use rover_core::psi::element::{
-    AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement,
+    AnyRsElement, AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode,
 };
-use rover_core::psi::ext::{AnyRsQualifiedNamedElement, RsQualifiedNamedElementExt};
-use rover_core::psi::rs_code_fragment_factory::RsCodeFragmentFactory;
-use rover_core::psi::rs_file::RsFile;
+use rover_core::psi::ext::{
+    AnyRsFieldDecl, AnyRsQualifiedNamedElement, PathKind, RsElementExt, RsMod, RsModExt, RsPathExt,
+    RsQualifiedNamedElement, RsQualifiedNamedElementExt, RsReferenceElement,
+    RsReferenceElementBase, RsVisibilityRsVisibleExt, common_parent_mod,
+};
+use rover_core::psi::rs_code_fragment_factory::{RsCodeFragmentFactory, TMP_MOD_NAME};
+use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::resolve::Namespaces;
 use rover_core::resolve::ref_::RsReference;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsModDeclItem, RsPath, RsVisRestriction};
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{
+    RsBlock, RsEnumVariant, RsModDeclItem, RsPath, RsUseItem, RsVisRestriction,
+};
+use rover_syntax::parser::rust_parser_util::PathParsingMode;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use super::ElementToMove;
+use crate::utils::import::ImportUtilsRsItemsOwnerExt;
 
 /// A usage found by the move refactoring.
 pub enum RsMoveUsageInfo {
@@ -122,7 +133,9 @@ impl RsMoveReferenceInfo {
     }
 
     pub fn is_inside_use_directive(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.path_old_original
+            .ancestor_strict::<PsiNode<RsUseItem>>(db)
+            .is_some()
     }
 
     pub fn to_string(&self, db: &RoverDb) -> String {
@@ -142,7 +155,13 @@ impl RsMoveUtil {
         text: &str,
         psi_factory: &RsPsiFactory,
     ) -> Option<PsiNode<RsPath>> {
-        todo!()
+        match psi_factory.try_create_path(text, PathParsingMode::Type) {
+            Some(path) => Some(PsiNode::new(path)),
+            None => {
+                tracing::error!("Can't create RsPath from '{text}'");
+                None
+            }
+        }
     }
 
     pub fn to_rs_path_rs_code_fragment_factory(
@@ -150,7 +169,16 @@ impl RsMoveUtil {
         code_fragment_factory: &RsCodeFragmentFactory<'_>,
         context: &AnyRsElement,
     ) -> Option<PsiNode<RsPath>> {
-        todo!()
+        let path = code_fragment_factory.create_path(
+            text,
+            context,
+            PathParsingMode::Type,
+            Namespaces::TYPES_N_VALUES,
+        );
+        if path.is_none() {
+            tracing::error!("Can't create RsPath from '{text}' in context {context:?}");
+        }
+        path
     }
 
     /// Parses `text` as a path in a new empty module placed in `context`.
@@ -160,29 +188,57 @@ impl RsMoveUtil {
         psi_factory: &RsPsiFactory,
         context: &AnyRsMod,
     ) -> Option<PsiNode<RsPath>> {
-        todo!()
+        let mod_item = psi_factory.create_mod_item(TMP_MOD_NAME, "");
+        set_tree_context(&mod_item.syntax().root(), context.clone().into());
+        let mod_element = AnyRsElement::from_psi_node(PsiNode::new(mod_item).upcast())?;
+        RsMoveUtil::to_rs_path_rs_code_fragment_factory(text, code_fragment_factory, &mod_element)
     }
 
     pub fn is_absolute(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        let base_path = path.base_path(db);
+        if base_path.has_colon_colon(db) {
+            return true;
+        }
+        if RsMoveUtil::starts_with_super(db, path) {
+            return false;
+        }
+
+        let Some(base_path_target) = base_path
+            .reference(db)
+            .and_then(|reference| reference.resolve(db))
+            .and_then(|target| target.cast::<AnyRsMod>())
+        else {
+            return false;
+        };
+        base_path_target.is_crate_root(db)
     }
 
     pub fn starts_with_super(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        path.base_path(db).reference_name(db).as_deref() == Some("super")
     }
 
     pub fn starts_with_self(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        path.base_path(db).reference_name(db).as_deref() == Some("self")
     }
 
     fn starts_with_c_self(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        path.base_path(db).reference_name(db).as_deref() == Some("Self")
     }
 
     /// Like `text`, but without spaces and comments. Expected to be used for paths without type
     /// qualifiers and type arguments.
     pub fn text_normalized(db: &RoverDb, path: &PsiNode<RsPath>) -> String {
-        todo!()
+        let mut result = String::new();
+        if let Some(qualifier) = path.path(db) {
+            result.push_str(&RsMoveUtil::text_normalized(db, &qualifier));
+        }
+        if let Some(coloncolon) = path.syntax_node(db).coloncolon() {
+            result.push_str(coloncolon.text());
+        }
+        if let Some(reference_name) = RsReferenceElementBase::reference_name(path, db) {
+            result.push_str(&reference_name);
+        }
+        result
     }
 
     /// Whether `path` is simple: the targets of all its subpaths are modules (the target of
@@ -193,7 +249,24 @@ impl RsMoveUtil {
     /// `mod1::mod2::mod3` (when its parent is not a path). Not simple: `Struct1::func1`,
     /// `Vec::<i32>::new()`, `Self::Item1`.
     pub fn is_simple_path(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        // TODO: don't ignore `self::`, only `Self::` ?
+        if RsMoveUtil::starts_with_self(db, path) || RsMoveUtil::starts_with_c_self(db, path) {
+            return false;
+        }
+        let Some(target) = resolve_path(db, path) else {
+            return false;
+        };
+        if target.cast::<AnyRsMod>().is_some()
+            && path
+                .parent(db)
+                .is_some_and(|parent| parent.cast::<RsPath>().is_some())
+        {
+            return false;
+        }
+
+        std::iter::successors(path.path(db), |subpath| subpath.path(db)).all(|subpath| {
+            resolve_path(db, &subpath).is_some_and(|target| target.cast::<AnyRsMod>().is_some())
+        })
     }
 
     /// Creates `path_old` from `path_original`, see [`RsMoveReferenceInfo::path_old`].
@@ -202,7 +275,32 @@ impl RsMoveUtil {
         path_original: &AnyRsElement,
         code_fragment_factory: &RsCodeFragmentFactory<'_>,
     ) -> Option<PsiNode<RsPath>> {
-        todo!()
+        match path_original {
+            AnyRsElement::Path(path) => Some(RsMoveUtil::remove_type_arguments(
+                db,
+                path,
+                code_fragment_factory,
+            )),
+            AnyRsElement::PatIdent(_) => {
+                let context = path_original
+                    .context(db)
+                    .and_then(|context| AnyRsElement::from_psi_node(context))
+                    .unwrap_or_else(|| path_original.clone());
+                code_fragment_factory.create_path(
+                    &path_original.text(db),
+                    &context,
+                    PathParsingMode::Type,
+                    Namespaces::TYPES_N_VALUES,
+                )
+            }
+            _ => {
+                tracing::error!(
+                    "unexpected path_original: {path_original:?}, text={}",
+                    path_original.text(db)
+                );
+                None
+            }
+        }
     }
 
     /// Converts `mod1::mod2::Struct1::<T>` to `mod1::mod2::Struct1`; the original path is kept
@@ -213,7 +311,31 @@ impl RsMoveUtil {
         path: &PsiNode<RsPath>,
         code_fragment_factory: &RsCodeFragmentFactory<'_>,
     ) -> PsiNode<RsPath> {
-        todo!()
+        let Some(type_arguments) = path.type_argument_list(db) else {
+            return path.clone();
+        };
+
+        let path_start = path.text_range().start();
+        let range = type_arguments.text_range();
+        let mut text = path.text(db);
+        text.replace_range(
+            usize::from(range.start() - path_start)..usize::from(range.end() - path_start),
+            "",
+        );
+
+        let context = path
+            .context(db)
+            .and_then(|context| AnyRsElement::from_psi_node(context))
+            .or_else(|| AnyRsElement::from_psi_node(path.psi()));
+        context
+            .and_then(|context| {
+                RsMoveUtil::to_rs_path_rs_code_fragment_factory(
+                    &text,
+                    code_fragment_factory,
+                    &context,
+                )
+            })
+            .unwrap_or_else(|| path.clone())
     }
 
     pub fn resolves_to_and_accessible(
@@ -221,17 +343,41 @@ impl RsMoveUtil {
         path: &PsiNode<RsPath>,
         target: &AnyRsQualifiedNamedElement,
     ) -> bool {
-        todo!()
+        let Some(reference) = path.reference(db) else {
+            return false;
+        };
+        let Some(target) = AnyRsElement::from_psi_node(target.psi()) else {
+            return false;
+        };
+        if !reference.is_reference_to(db, &target) {
+            return false;
+        }
+        RsMoveUtil::is_target_of_each_subpath_accessible(db, path)
     }
 
     pub fn is_target_of_each_subpath_accessible(db: &RoverDb, path: &PsiNode<RsPath>) -> bool {
-        todo!()
+        let Some(containing_mod) = path.containing_mod(db) else {
+            return false;
+        };
+        let subpaths = std::iter::successors(Some(path.clone()), |subpath| subpath.path(db));
+        for subpath in subpaths {
+            let Some(target) = resolve_path(db, &subpath) else {
+                continue;
+            };
+            if is_visible_from(db, &target, &containing_mod) == Some(false) {
+                return false;
+            }
+        }
+        true
     }
 
     /// The containing module of `element`, but the parent module for an inline module or a
     /// file (whose containing module is the module itself).
     pub fn containing_mod_strict(db: &RoverDb, element: &impl RsElement) -> Option<AnyRsMod> {
-        todo!()
+        match AnyRsMod::from_psi_node(element.psi()) {
+            Some(mod_) => mod_.super_(db).or(Some(mod_)),
+            None => element.containing_mod(db),
+        }
     }
 
     /// Inserts `element` as the last child of `mod_`, before the closing brace of an inline
@@ -242,7 +388,13 @@ impl RsMoveUtil {
         mod_: &AnyRsMod,
         element: SyntaxElement,
     ) {
-        todo!()
+        match mod_ {
+            AnyRsMod::ModItem(mod_item) => match mod_item.syntax_node(db).rbrace() {
+                Some(rbrace) => editor.insert_before(rbrace, element),
+                None => editor.append_child(&mod_item.syntax(db), element),
+            },
+            AnyRsMod::File(file) => editor.append_child(&file.syntax(db), element),
+        }
     }
 
     pub fn is_inside_moved_elements(
@@ -250,7 +402,15 @@ impl RsMoveUtil {
         element: &impl RsElement,
         elements_to_move: &[ElementToMove],
     ) -> bool {
-        todo!()
+        if let Some(RsFileBase::CodeFragment(_)) = element.containing_file(db) {
+            tracing::error!("Unexpected containing file: a code fragment");
+        }
+        elements_to_move.iter().any(|it| match it {
+            ElementToMove::ItemToMove(item) => item.is_ancestor_of(db, element),
+            ElementToMove::ModToMove(mod_) => element
+                .containing_mod_or_self(db)
+                .is_some_and(|containing| containing.super_mods(db).contains(mod_)),
+        })
     }
 }
 
@@ -261,7 +421,17 @@ pub fn moved_elements_shallow_descendants_of_type<T: FromPsiNode>(
     elements_to_move: &[ElementToMove],
     process_inline_modules: bool,
 ) -> Vec<T> {
-    todo!()
+    elements_to_move
+        .iter()
+        .flat_map(|it| {
+            let element = it.element();
+            let is_mod = element.cast::<AnyRsMod>().is_some();
+            if matches!(element, AnyRsElement::File(_)) || (!process_inline_modules && is_mod) {
+                return Vec::new();
+            }
+            descendants_or_self(db, &element)
+        })
+        .collect()
 }
 
 /// The descendants of type `T` of the moved elements, including the descendants of the files
@@ -270,7 +440,25 @@ pub fn moved_elements_deep_descendants_of_type<T: FromPsiNode>(
     db: &RoverDb,
     elements_to_move: &[ElementToMove],
 ) -> Vec<T> {
-    todo!()
+    let mut result = Vec::new();
+    for element_to_move in elements_to_move {
+        match element_to_move {
+            ElementToMove::ItemToMove(item) => {
+                result.extend(descendants_or_self(db, item));
+            }
+            ElementToMove::ModToMove(mod_) => {
+                let child_modules: Vec<_> = mod_
+                    .child_modules(db)
+                    .into_iter()
+                    .filter(|it| it.tree_id() != mod_.tree_id())
+                    .map(ElementToMove::ModToMove)
+                    .collect();
+                result.extend(descendants_or_self(db, mod_));
+                result.extend(moved_elements_deep_descendants_of_type(db, &child_modules));
+            }
+        }
+    }
+    result
 }
 
 pub trait RsMoveUtilExt {
@@ -293,7 +481,33 @@ impl RsMoveUtilExt for PsiNode<RsVisRestriction> {
         psi_factory: &RsPsiFactory,
         new_parent: &AnyRsMod,
     ) {
-        todo!()
+        if self.crate_root(db) == new_parent.crate_root(db) {
+            let Some(path) = self.path(db) else {
+                return;
+            };
+            if path.path_kind(db) == PathKind::Self_ {
+                // `pub(self)`
+                return;
+            }
+            // TODO: pass `old_scope` as parameter?
+            let Some(old_scope) = resolve_path(db, &path).and_then(|it| it.cast::<AnyRsMod>())
+            else {
+                return;
+            };
+            let Some(new_scope) = common_parent_mod(db, &old_scope, new_parent) else {
+                return;
+            };
+            let Some(new_scope_path) = new_scope.crate_relative_path(db) else {
+                return;
+            };
+            let new_vis_restriction =
+                psi_factory.create_vis_restriction(&format!("crate{new_scope_path}"));
+            editor.replace(self.syntax(db), new_vis_restriction.syntax().clone());
+        } else {
+            // `RsVisibility` has text `pub(in path)`;
+            // after removing `RsVisRestriction` it will be changed to `pub`
+            editor.delete(self.syntax(db));
+        }
     }
 }
 
@@ -307,5 +521,50 @@ pub fn add_import(
     use_path: &str,
     alias: Option<&str>,
 ) {
-    todo!()
+    if !use_path.contains("::") {
+        return;
+    }
+    let block_scope = context
+        .ancestors_of_type::<PsiNode<RsBlock>>(db)
+        .find(|block| block.child_of_type::<PsiNode<RsUseItem>>(db).is_some());
+    debug_assert!(context.cast::<AnyRsMod>().is_none());
+    let use_item = PsiNode::new(psi_factory.create_use_item(use_path, "", alias));
+    match block_scope {
+        Some(block) => block.insert_use_item_rs_use_item(db, editor, psi_factory, &use_item),
+        None => {
+            if let Some(containing_mod) = context.containing_mod(db) {
+                containing_mod.insert_use_item_rs_use_item(db, editor, psi_factory, &use_item);
+            }
+        }
+    }
+}
+
+fn resolve_path(db: &RoverDb, path: &PsiNode<RsPath>) -> Option<AnyRsElement> {
+    path.reference(db)?.resolve(db)
+}
+
+/// Whether `element` is visible from `mod_`, or `None` if the element has no visibility.
+fn is_visible_from(db: &RoverDb, element: &AnyRsElement, mod_: &AnyRsMod) -> Option<bool> {
+    if let Some(it) = element.cast::<AnyRsMod>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<AnyRsItemElement>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<AnyRsFieldDecl>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    if let Some(it) = element.cast::<PsiNode<RsEnumVariant>>() {
+        return Some(it.is_visible_from(db, mod_));
+    }
+    None
+}
+
+/// The descendants of type `T` of `element`, the element itself included.
+fn descendants_or_self<T: FromPsiNode>(db: &RoverDb, element: &impl PsiElement) -> Vec<T> {
+    element
+        .syntax(db)
+        .descendants()
+        .filter_map(|node| T::from_psi_node(PsiNode::new(RsNode::from(node))))
+        .collect()
 }
