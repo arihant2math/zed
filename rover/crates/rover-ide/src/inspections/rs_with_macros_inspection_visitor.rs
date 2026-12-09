@@ -1,7 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/RsWithMacrosInspectionVisitor.kt
 
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
-use rover_core::psi::ext::AnyRsAttrProcMacroOwner;
+use rover_core::macros::macro_highlighting_util::{
+    MacroCallPreparedForHighlighting, MacroHighlightingUtilExt,
+};
+use rover_core::psi::ext::{AnyRsAttrProcMacroOwner, AnyRsPossibleMacroCall, RsAttrProcMacroOwner};
 use rover_db::RoverDb;
 use rover_syntax::red::SyntaxElement;
 
@@ -31,5 +34,31 @@ fn visit_macro_expansion<V: RsWithMacrosInspectionVisitor + ?Sized>(
     db: &RoverDb,
     item: &AnyRsAttrProcMacroOwner,
 ) {
-    todo!()
+    let Some(prepared) = prepare_attr(db, item, None) else {
+        return;
+    };
+    let mut macros = vec![prepared];
+    while let Some(prepared) = macros.pop() {
+        for element in prepared.elements_for_error_highlighting(db) {
+            visitor.visit_element(db, &element);
+            let Some(owner) = element.as_node().and_then(|node| {
+                AnyRsAttrProcMacroOwner::from_psi_node(PsiNode::new(RsNode::from(node.clone())))
+            }) else {
+                continue;
+            };
+            if let Some(nested) = prepare_attr(db, &owner, Some(&prepared)) {
+                macros.push(nested);
+            }
+        }
+    }
+}
+
+fn prepare_attr(
+    db: &RoverDb,
+    owner: &AnyRsAttrProcMacroOwner,
+    ancestor_macro: Option<&MacroCallPreparedForHighlighting>,
+) -> Option<MacroCallPreparedForHighlighting> {
+    let attribute = owner.proc_macro_attribute(db)?;
+    let attr = attribute.attr()?;
+    AnyRsPossibleMacroCall::from(attr.clone()).prepare_for_expansion_highlighting(db, ancestor_macro)
 }
