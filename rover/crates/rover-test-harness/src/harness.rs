@@ -21,6 +21,8 @@ use rover_ide::inspections::import::auto_import_fix::AutoImportFix;
 use rover_ide::refactoring::inline_value::InlineValueMode;
 use rover_ide::typing::paste::{Transferable, convert_json_with_serde_present};
 use rover_syntax::generated::SyntaxKind;
+use rover_syntax::parser::parse_file_with_origin;
+use rover_syntax::red::{Direction, SyntaxToken, TreeOrigin};
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
@@ -1175,6 +1177,49 @@ impl RsCompletionTestBase {
         });
     }
 
+    /// `checkSingleCompletion(target, code)`: completes the only variant and checks that the
+    /// text before the caret is `target`, either as a whole element or as adjacent leaves.
+    #[track_caller]
+    pub fn check_single_completion(&self, target: &str, code: &str) {
+        self.base.run(|fixture| {
+            assert!(
+                has_caret_marker(code),
+                "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
+            );
+            fixture.inline_file(&trim_indent(code), &self.file_name);
+            Self::execute_solo_completion(fixture);
+
+            let norm_name = substring_before_last(target, "()");
+            let norm_name = substring_before_last(norm_name, " {}");
+            let norm_name = substring_after_last(norm_name, "::");
+            let norm_name = substring_after_last(norm_name, ".");
+            let shift: u32 = if target.ends_with("()") || target.ends_with("::") {
+                3
+            } else if target.ends_with(" {}") {
+                4
+            } else {
+                2
+            };
+
+            let text = fixture.file_text();
+            let root = parse_file_with_origin(&text, TreeOrigin::synthetic()).syntax_node();
+            let offset = fixture
+                .caret_offset()
+                .checked_sub(TextSize::from(shift))
+                .expect("the caret is after the completed element");
+            let element = root
+                .token_at_offset(offset)
+                .right_biased()
+                .expect("an element at the caret");
+            let skip_text_check = norm_name.is_empty() || norm_name.contains(' ');
+            assert!(
+                (skip_text_check || element.text() == norm_name)
+                    && (fits_hierarchically(&element, target) || fits_linearly(&element, target)),
+                "Wrong completion, expected `{target}`, but got\n{text}"
+            );
+        });
+    }
+
     /// `RsAttributeCompletionTestBase.doSingleAttributeCompletion(before, after)`: completes
     /// the attribute as is and wrapped in `cfg_attr`.
     #[track_caller]
@@ -1357,6 +1402,75 @@ impl RsCompletionTestBase {
             }
         });
     }
+}
+
+fn substring_before_last<'a>(text: &'a str, delimiter: &str) -> &'a str {
+    text.rfind(delimiter).map_or(text, |index| &text[..index])
+}
+
+fn substring_after_last<'a>(text: &'a str, delimiter: &str) -> &'a str {
+    text.rfind(delimiter)
+        .map_or(text, |index| &text[index + delimiter.len()..])
+}
+
+/// Whether `token` or one of its ancestors has exactly the text `target`.
+fn fits_hierarchically(token: &SyntaxToken, target: &str) -> bool {
+    if token.text() == target {
+        return true;
+    }
+    if token.text().len() > target.len() {
+        return false;
+    }
+    for node in token.parent_ancestors() {
+        let text = node.text();
+        if text == target {
+            return true;
+        }
+        if text.len() > target.len() {
+            return false;
+        }
+    }
+    false
+}
+
+/// Whether `token` together with the visible leaves to its left or to its right spells `target`.
+fn fits_linearly(token: &SyntaxToken, target: &str) -> bool {
+    check_linearly(token, target, Direction::Prev) || check_linearly(token, target, Direction::Next)
+}
+
+fn check_linearly(token: &SyntaxToken, target: &str, direction: Direction) -> bool {
+    let mut leaf = token.clone();
+    let mut text = String::new();
+    while text.len() < target.len() {
+        match direction {
+            Direction::Prev => text.insert_str(0, leaf.text()),
+            Direction::Next => text.push_str(leaf.text()),
+        }
+        if text == target {
+            return true;
+        }
+        let next = match direction {
+            Direction::Prev => prev_visible_leaf(&leaf),
+            Direction::Next => next_visible_leaf(&leaf),
+        };
+        match next {
+            Some(next) => leaf = next,
+            None => break,
+        }
+    }
+    false
+}
+
+/// `PsiTreeUtil.prevVisibleLeaf`: the previous leaf that is not empty or blank.
+fn prev_visible_leaf(token: &SyntaxToken) -> Option<SyntaxToken> {
+    std::iter::successors(token.prev_token(), SyntaxToken::prev_token)
+        .find(|it| !it.text().trim().is_empty())
+}
+
+/// `PsiTreeUtil.nextVisibleLeaf`: the next leaf that is not empty or blank.
+fn next_visible_leaf(token: &SyntaxToken) -> Option<SyntaxToken> {
+    std::iter::successors(token.next_token(), SyntaxToken::next_token)
+        .find(|it| !it.text().trim().is_empty())
 }
 
 /// Wraps the attribute holding the caret marker in `cfg_attr(unix, ...)`.

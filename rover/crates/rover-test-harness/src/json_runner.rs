@@ -1122,6 +1122,7 @@ fn completion_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             true,
         ),
         "doFirstCompletion" => base.do_first_completion(call.string(0)?, call.string(1)?),
+        "checkSingleCompletion" => base.check_single_completion(call.string(0)?, call.string(1)?),
         "checkNoCompletion" => base.check_no_completion(call.string(0)?),
         "checkNoCompletionByFileTree" => {
             base.check_no_completion_by_tree(&file_tree_from_text(call.string(0)?))
@@ -1984,6 +1985,7 @@ impl CorpusRunner {
             "checkContainsCompletionByFileTree",
             "checkNotContainsCompletion",
             "checkCompletion",
+            "checkSingleCompletion",
         ] {
             runner.register("RsCompletionTestBase", callee, completion_driver);
         }
@@ -2011,7 +2013,11 @@ impl CorpusRunner {
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
         runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
-        runner.register("RsEnterInStringLiteralHandlerTest", "doTest", editing_driver);
+        runner.register(
+            "RsEnterInStringLiteralHandlerTest",
+            "doTest",
+            editing_driver,
+        );
         runner.register(
             "RsLineMarkerProviderTestBase",
             "doTestByText",
