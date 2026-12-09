@@ -2,7 +2,10 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsExpr;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,6 +38,12 @@ impl RsQuickFixBase for EncloseExprInBracesFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExpr>) {
-        todo!()
+        let expr = element.syntax(ctx.db);
+        let enclosed = RsPsiFactory::new().create_expression(&format!("{{ {} }}", expr.text()));
+        let mut editor = SyntaxEditor::new(expr.clone());
+        editor.replace(expr, enclosed.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot enclose the expression in braces: {error}");
+        }
     }
 }

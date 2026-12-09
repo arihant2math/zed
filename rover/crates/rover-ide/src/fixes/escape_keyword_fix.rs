@@ -1,7 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/EscapeKeywordFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -42,6 +44,21 @@ impl RsQuickFixBase for EscapeKeywordFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &SyntaxElement) {
-        todo!()
+        let name = element.text();
+        let identifier = RsPsiFactory::new().create_identifier(&format!("r#{name}"));
+        let root = match element {
+            SyntaxElement::Node(node) => node.clone(),
+            SyntaxElement::Token(token) => {
+                let Some(parent) = token.parent() else {
+                    return;
+                };
+                parent
+            }
+        };
+        let mut editor = SyntaxEditor::new(root);
+        editor.replace(element.clone(), identifier);
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot escape the keyword: {error}");
+        }
     }
 }
