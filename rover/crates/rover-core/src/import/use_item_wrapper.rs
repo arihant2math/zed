@@ -2,10 +2,13 @@
 
 use std::cmp::Ordering;
 
+use rover_cargo::project::workspace::PackageOrigin;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsUseItem, RsUseSpeck};
 
 use crate::psi::element::PsiNode;
+use crate::psi::ext::{RsElementExt, RsPathExt, RsReferenceElement};
+use crate::resolve::ref_::RsReference;
 
 /// A `use` item ordered by its group, then by its path:
 /// 1. standard library;
@@ -20,7 +23,34 @@ pub struct UseItemWrapper {
 
 impl UseItemWrapper {
     pub fn new(db: &RoverDb, use_item: PsiNode<RsUseItem>) -> UseItemWrapper {
-        todo!()
+        let use_speck = use_item.use_speck(db);
+        let base_path = use_speck
+            .as_ref()
+            .and_then(|use_speck| use_speck.path(db))
+            .map(|path| path.base_path(db));
+        let use_speck_text = use_speck.and_then(|use_speck| path_text_lower(db, &use_speck));
+        let package_group_level = match &base_path {
+            Some(path) if path.syntax_node(db).self_().is_some() => 6,
+            Some(path) if path.syntax_node(db).super_().is_some() => 5,
+            Some(path) if path.syntax_node(db).crate_().is_some() => 4,
+            _ => {
+                let origin = base_path
+                    .as_ref()
+                    .and_then(|path| path.reference(db))
+                    .and_then(|reference| reference.resolve(db))
+                    .map(|element| element.containing_crate(db).origin());
+                match origin {
+                    Some(PackageOrigin::Dependency) => 2,
+                    Some(PackageOrigin::Stdlib | PackageOrigin::StdlibDependency) => 1,
+                    Some(PackageOrigin::Workspace) | None => 3,
+                }
+            }
+        };
+        UseItemWrapper {
+            use_item,
+            use_speck_text,
+            package_group_level,
+        }
     }
 }
 

@@ -4,6 +4,8 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 
+use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::util::rust_crate_util::AutoInjectedCrates;
 use rover_syntax::literal::escape_identifier_if_needed;
 use smol_str::SmolStr;
 
@@ -178,5 +180,14 @@ impl Eq for ImportCandidate {}
 /// Workspace crates first, then `std`, `core`, other stdlib crates, dependencies and stdlib
 /// dependencies.
 fn origin_order(crate_: &dyn Crate) -> u8 {
-    todo!()
+    match crate_.origin() {
+        PackageOrigin::Workspace => 0,
+        PackageOrigin::Stdlib => match crate_.norm_name().as_str() {
+            AutoInjectedCrates::STD => 1,
+            AutoInjectedCrates::CORE => 2,
+            _ => 3,
+        },
+        PackageOrigin::Dependency => 4,
+        PackageOrigin::StdlibDependency => 5,
+    }
 }
