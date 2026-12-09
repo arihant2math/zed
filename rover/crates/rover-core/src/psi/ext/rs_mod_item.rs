@@ -1,26 +1,30 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsModItem.kt
 
-use rover_base::icons::RsIcon;
+use rover_base::icons::{RsIcon, RsIcons};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsModItem;
 use smol_str::SmolStr;
 
-use crate::psi::element::{AnyRsMod, PsiNode};
-use crate::psi::ext::{RsMod, StubbedAttributeProperty};
+use crate::psi::element::{AnyRsMod, PsiNode, RsElement};
+use crate::psi::ext::{
+    RsDocAndAttributeOwnerExt, RsMod, RsNamedElement, RsVisibilityRsVisibilityOwnerExt,
+    StubbedAttributeProperty,
+};
 use crate::stubs::stub_implementations::RsModItemStub;
 
 impl RsMod for PsiNode<RsModItem> {
     /// The containing module.
     fn super_(&self, db: &RoverDb) -> Option<AnyRsMod> {
-        todo!()
+        self.containing_mod(db)
     }
 
     fn mod_name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        self.name(db)
     }
 
     fn path_attribute(&self, db: &RoverDb) -> Option<String> {
-        todo!()
+        self.query_attributes(db)
+            .lookup_string_value_for_key(db, "path")
     }
 
     /// Any inline nested module owns a directory.
@@ -46,7 +50,7 @@ impl RsModItemExt for PsiNode<RsModItem> {
     }
 
     fn icon(&self, db: &RoverDb, flags: u32) -> RsIcon {
-        todo!()
+        self.icon_with_visibility(db, flags, RsIcons::MODULE)
     }
 }
 

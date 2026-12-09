@@ -4,9 +4,13 @@ use std::sync::Arc;
 
 use rover_base::mod_tracker::AtomicModificationCounter;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsFunction, RsMacro, RsMacro2, RsMacroCall};
 
-use crate::psi::element::{PsiElement, PsiNode, RsElement, RsNode};
+use crate::macros::rs_expanded_element::RsExpandedElement;
+use crate::psi::element::{
+    AnyRsItemElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode, is_expanded_element_kind,
+};
 
 /// An element that holds its own modification tracker, mostly to invalidate cached type
 /// inference results without bumping the Rust structure modification tracker.
@@ -57,7 +61,22 @@ impl<T: PsiElement + ?Sized> RsModificationTrackerOwnerExt for T {
         db: &RoverDb,
         strict: bool,
     ) -> Option<AnyRsModificationTrackerOwner> {
-        todo!()
+        let mut element = if strict {
+            context_without_index_access(db, &self.psi())
+        } else {
+            Some(self.psi())
+        };
+        while let Some(current) = element {
+            let kind = current.raw_kind();
+            if AnyRsItemElement::can_cast(kind)
+                || RsMacroCall::can_cast(kind)
+                || RsMacro::can_cast(kind)
+            {
+                return AnyRsModificationTrackerOwner::from_psi_node(current);
+            }
+            element = context_without_index_access(db, &current);
+        }
+        None
     }
 }
 
@@ -66,5 +85,9 @@ fn context_without_index_access(
     db: &RoverDb,
     element: &PsiNode<RsNode>,
 ) -> Option<PsiNode<RsNode>> {
-    todo!()
+    if is_expanded_element_kind(element.raw_kind()) {
+        element.get_context_impl(db, true)
+    } else {
+        element.parent(db)
+    }
 }
