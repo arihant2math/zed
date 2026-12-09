@@ -26,6 +26,7 @@ use rustc_hash::FxHashSet;
 use crate::annotator::rs_error_annotator::{
     RsErrorAnnotatorRsCallExprExt as _, RsErrorAnnotatorRsMethodCallExt as _,
 };
+use crate::fixes::add_remaining_arms_fix::{CommittedEdit, commit_syntax_edit, reformat_ranges};
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::{HighlightSeverity, RsProblemsHolder};
 use crate::inspections::RsLocalInspectionTool;
@@ -77,6 +78,15 @@ fn find_node_at<N: AstNode>(db: &RoverDb, file_id: FileId, range: TextRange) -> 
         .find(|node| node.syntax().text_range() == range)
 }
 
+fn find_let_decl_at(db: &RoverDb, file_id: FileId, start: TextSize) -> Option<RsLetDecl> {
+    RsFile::from_file_id(db, file_id)?
+        .syntax_node(db)
+        .syntax()
+        .descendants()
+        .filter_map(RsLetDecl::cast)
+        .find(|decl| decl.syntax().text_range().start() == start)
+}
+
 /// Binds the unused value to `_`: `let _ = expr;`.
 struct FixAddLetUnderscore {
     anchor: PsiNode<RsExpr>,
@@ -96,27 +106,23 @@ impl LocalQuickFix for FixAddLetUnderscore {
             return;
         };
         let let_decl = RsPsiFactory::new().create_let_declaration("_", Some(&expr), false, None);
-        let range = TextRange::at(
-            stmt.text_range().start(),
-            TextSize::of(&let_decl.syntax().text().to_string()),
-        );
+        let start = stmt.text_range().start();
         let mut editor = SyntaxEditor::new(stmt.clone());
         editor.replace(stmt, let_decl.syntax().clone());
-        let file_id = match ctx.transaction.add_syntax_edit(editor) {
-            Ok(file_id) => file_id,
-            Err(error) => {
-                tracing::error!("cannot add `let _ =`: {error}");
-                return;
-            }
-        };
+        let file_id =
+            match commit_syntax_edit(ctx, editor).and_then(|CommittedEdit { file_id, inserted }| {
+                reformat_ranges(ctx, file_id, &inserted).map(|()| file_id)
+            }) {
+                Ok(file_id) => file_id,
+                Err(error) => {
+                    tracing::error!("cannot add `let _ =`: {error}");
+                    return;
+                }
+            };
         if ctx.editor.is_none() {
             return;
         }
-        if let Err(error) = ctx.commit() {
-            tracing::error!("cannot add `let _ =`: {error}");
-            return;
-        }
-        let Some(new_let_decl) = find_node_at::<RsLetDecl>(db, file_id, range) else {
+        let Some(new_let_decl) = find_let_decl_at(db, file_id, start) else {
             return;
         };
         let Some(pat) = new_let_decl.pat() else {
