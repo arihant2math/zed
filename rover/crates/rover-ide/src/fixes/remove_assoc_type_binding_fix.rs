@@ -63,8 +63,8 @@ impl RsQuickFixBase for RemoveAssocTypeBindingFix {
     }
 }
 
-/// Commits the edit built by `editor` and reformats the whitespace around the places it changed,
-/// IntelliJ's postponed reformatting of the junctions left by removed PSI elements.
+/// Commits the edit built by `editor` and reformats the places where it inserted text,
+/// IntelliJ's postponed reformatting of the changed PSI elements.
 pub(crate) fn commit_and_reformat_junctions(
     ctx: &mut ActionContext<'_>,
     editor: SyntaxEditor,
@@ -79,7 +79,9 @@ pub(crate) fn commit_and_reformat_junctions(
     for indel in edit.iter() {
         let start = i64::from(u32::from(indel.delete.start())) + shift;
         let inserted = TextSize::of(&indel.insert);
-        if let Ok(start) = u32::try_from(start) {
+        if inserted > TextSize::new(0)
+            && let Ok(start) = u32::try_from(start)
+        {
             junctions.push(TextRange::at(TextSize::new(start), inserted));
         }
         shift += i64::from(u32::from(inserted)) - i64::from(u32::from(indel.delete.len()));
