@@ -13,10 +13,11 @@ use rover_syntax::parser::create_rust_psi_builder;
 use semver::Version;
 use smol_str::SmolStr;
 
+use super::pro_macro_expander_version::ProMacroExpanderVersion;
 use super::proc_macro_application_service::ProcMacroApplicationService;
 use super::proc_macro_server_pool::{ProcMacroServerPool, RequestSendError};
 use super::process_aborted_exception::ProcessAbortedException;
-use super::request::Request;
+use super::request::{ExpnGlobals, Request};
 use super::response::Response;
 use crate::macros::range_map::{MappedText, RangeMap};
 use crate::macros::tt::{FlatTree, MappedSubtree, Subtree, TokenTreeParserExt};
@@ -232,6 +233,8 @@ impl ProcMacroExpander {
                 .map(|(k, v)| vec![(*k).to_owned(), v.clone()])
                 .collect(),
             current_dir: env_mapped.get("CARGO_MANIFEST_DIR").cloned(),
+            has_global_spans: (version >= ProMacroExpanderVersion::HasGlobalSpans)
+                .then_some(ExpnGlobals::UNSPECIFIED),
         };
         let response = server
             .send(request, self.timeout)

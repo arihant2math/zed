@@ -8,10 +8,11 @@ use std::sync::{Arc, LazyLock};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use rover_base::openapiext::general_command_line;
+use rover_base::openapiext::rs_path_manager::RsPathManager;
 use semver::Version;
 
 use crate::cargo::CargoConstants;
-use crate::util::{ToolchainUtilStrExt, absolute};
+use crate::util::{ToolchainUtilStrExt, absolute, is_executable};
 
 use super::flavors::{get_applicable_flavors, get_flavor};
 use super::tools::Cargo;
@@ -145,6 +146,20 @@ impl Hash for dyn RsToolchainBase {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.location().hash(state);
     }
+}
+
+/// The proc macro expander executable of `toolchain` with the given sysroot: the
+/// `rust-analyzer-proc-macro-srv` shipped with the toolchain, or the embedded native helper.
+pub fn find_proc_macro_expander_executable_path(
+    toolchain: &dyn RsToolchainBase,
+    sysroot: &str,
+) -> Option<Utf8PathBuf> {
+    let binary_name = toolchain.get_executable_name("rust-analyzer-proc-macro-srv");
+    let expander_path = Utf8Path::new(sysroot).join("libexec").join(binary_name);
+    if is_executable(&expander_path) {
+        return Some(expander_path);
+    }
+    RsPathManager::native_helper(false).and_then(|it| Utf8PathBuf::from_path_buf(it).ok())
 }
 
 /// Finds a toolchain in one of the standard locations.

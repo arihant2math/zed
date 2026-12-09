@@ -15,8 +15,29 @@ pub enum Request {
         lib: String,
         env: Vec<Vec<String>>,
         current_dir: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        has_global_spans: Option<ExpnGlobals>,
     },
     ApiVersionCheck {},
+}
+
+/// The token ids of the def, call and mixed site spans, sent since
+/// [`ProMacroExpanderVersion::HasGlobalSpans`](super::ProMacroExpanderVersion::HasGlobalSpans).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExpnGlobals {
+    pub def_site: u32,
+    pub call_site: u32,
+    pub mixed_site: u32,
+}
+
+impl ExpnGlobals {
+    /// Tokens created by a proc macro at the def, call or mixed site are not mapped to the
+    /// macro call, as with servers that predate global spans.
+    pub const UNSPECIFIED: ExpnGlobals = ExpnGlobals {
+        def_site: u32::MAX,
+        call_site: u32::MAX,
+        mixed_site: u32::MAX,
+    };
 }
 
 impl Request {

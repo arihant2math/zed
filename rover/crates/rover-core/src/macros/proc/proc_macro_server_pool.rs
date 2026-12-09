@@ -17,7 +17,9 @@ use rover_base::cancel::check_canceled_current;
 use rover_base::openapiext::rs_path_manager::RsPathManager;
 use rover_base::openapiext::utils::is_unit_test_mode;
 use rover_base::stdext::{CancellableOnceLock, await_with_check_cancelled};
-use rover_cargo::toolchain::rs_toolchain_base::RsToolchainBase;
+use rover_cargo::toolchain::rs_toolchain_base::{
+    RsToolchainBase, find_proc_macro_expander_executable_path,
+};
 use rover_cargo::toolchain::{BacktraceMode, EnvironmentVariablesData};
 use serde::Deserialize;
 
@@ -122,8 +124,8 @@ impl ProcMacroServerPool {
         toolchain: &dyn RsToolchainBase,
         sysroot: &str,
     ) -> Option<PathBuf> {
-        find_expander_from_toolchain(toolchain, sysroot)
-            .or_else(|| RsPathManager::native_helper(false))
+        find_proc_macro_expander_executable_path(toolchain, sysroot)
+            .map(Utf8PathBuf::into_std_path_buf)
     }
 }
 
@@ -140,27 +142,6 @@ fn unexpected_response() -> RequestSendError {
         io::ErrorKind::InvalidData,
         "unexpected response kind",
     )))
-}
-
-fn find_expander_from_toolchain(toolchain: &dyn RsToolchainBase, sysroot: &str) -> Option<PathBuf> {
-    let binary_name = toolchain.get_executable_name("rust-analyzer-proc-macro-srv");
-    let expander_path = Path::new(sysroot).join("libexec").join(binary_name);
-    is_executable(&expander_path).then_some(expander_path)
-}
-
-fn is_executable(path: &Path) -> bool {
-    let Ok(metadata) = fs::metadata(path) else {
-        return false;
-    };
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        metadata.is_file()
-    }
 }
 
 static WORKING_DIR: LazyLock<Utf8PathBuf> = LazyLock::new(|| {

@@ -502,6 +502,27 @@ fn flat_tree_without_close_span() {
 }
 
 #[test]
+fn flat_tree_with_extended_leaf_data() {
+    let subtree =
+        parse(r###"r#foo bar "a\"b" 1u8 2.5f32 3_ 'c' b'd' b"e" r#"f"# br##"g"## c"h" cr"i""###)
+            .subtree;
+    let version = ProMacroExpanderVersion::HashedAstId;
+    let flat = FlatTree::from_subtree(&subtree, version);
+    assert_eq!(&flat.ident, &[0, 0, 1, 1, 1, 0]);
+    assert_eq!(
+        &flat.literal[..12],
+        &[2, 2, 5, u32::MAX, 3, 3, 3, 4, 4, 5, 4, 6]
+    );
+    assert_eq!(
+        &flat.text[..7],
+        &["foo", "bar", "a\\\"b", "1", "u8", "2.5", "f32"]
+    );
+    assert_eq!(&flat.literal[28..32], &[9, 11, 6 | 1 << 8, u32::MAX]);
+    assert_eq!(&flat.literal[32..36], &[10, 12, 8 | 2 << 8, u32::MAX]);
+    assert_eq!(flat.to_token_tree(version).unwrap(), subtree);
+}
+
+#[test]
 fn flat_tree_interns_strings_and_ignores_unknown_fields() {
     let flat: FlatTree = serde_json::from_str(
         r#"{"subtree":[4294967295,4294967295,0,0,2],"ident":[0,0,1,0],"token_tree":[3,7],"text":["a"],"span_data_table":[]}"#,

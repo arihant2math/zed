@@ -1,31 +1,24 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/RsProcMacroPsiUtil.kt
 
 use std::iter;
-use std::sync::LazyLock;
 
 use rover_db::RoverDb;
-use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::generated::nodes::{RsMetaItem, RsOuterAttr};
-use rover_syntax::pattern::{ProcessingContext, PsiPattern};
+use rover_syntax::generated::nodes::{RsMetaItem, RsMetaItemArgs};
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 
-use crate::lang_core::rs_psi_pattern::RsPsiPattern;
 use crate::macros::proc::ProcMacroApplicationService;
 use crate::psi::builtin_attributes::{RS_BUILTIN_ATTRIBUTES, RS_BUILTIN_TOOL_ATTRIBUTES};
 use crate::psi::custom_attributes::CustomAttributes;
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsNode};
 use crate::psi::ext::{
-    AnyRsAttrProcMacroOwner, RsAttrExt, RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt,
-    RsMetaItemExt, RsMetaItemRsMetaItemPsiOrStubExt,
+    AnyRsAttr, AnyRsAttrProcMacroOwner, RsAttrExt, RsAttrProcMacroOwner, RsDocAndAttributeOwnerExt,
+    RsMetaItemRsMetaItemPsiOrStubExt,
 };
 use crate::resolve::KNOWN_DERIVABLE_TRAITS;
 use crate::stubs::common::RsPathPsiOrStub;
 use crate::stubs::common::{RsAttrProcMacroOwnerPsiOrStub, RsMetaItemPsiOrStub};
 use crate::stubs::stub_implementations::RsStubPayload;
-
-static DERIVED_TRAIT_META_ITEM: LazyLock<PsiPattern> =
-    LazyLock::new(RsPsiPattern::derived_trait_meta_item);
 
 pub struct RsProcMacroPsiUtil;
 
@@ -80,7 +73,7 @@ impl RsProcMacroPsiUtil {
     ///
     /// The function is syntax-based, i.e. it doesn't perform name resolution or index lookup.
     pub fn can_be_custom_derive(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
-        DERIVED_TRAIT_META_ITEM.accepts(&meta_item.syntax(db).into())
+        is_derived_trait_meta_item(db, meta_item)
             && RsProcMacroPsiUtil::can_be_custom_derive_without_context_check(db, meta_item)
     }
 
@@ -99,17 +92,13 @@ impl RsProcMacroPsiUtil {
         meta_item: &PsiNode<RsMetaItem>,
         custom_attrs: &CustomAttributes,
     ) -> bool {
-        let mut context = ProcessingContext::new();
-        if !meta_item.is_root_meta_item(db, Some(&mut context)) {
-            return false;
-        }
-        let Some(containing_attr) = context
-            .get(&RsPsiPattern::META_ITEM_ATTR)
-            .and_then(|attr| RsOuterAttr::cast((*attr).clone()))
-        else {
+        let Some(containing_attr) = root_meta_item_attr(db, meta_item) else {
             return false;
         };
-        let owner = PsiNode::new(containing_attr).owner(db);
+        if containing_attr.kind() != SyntaxKind::OUTER_ATTR {
+            return false;
+        }
+        let owner = containing_attr.owner(db);
         if !owner.is_some_and(|owner| AnyRsAttrProcMacroOwner::can_cast(owner.raw_kind())) {
             return false;
         }
@@ -215,4 +204,44 @@ impl RsProcMacroPsiUtil {
     ) -> bool {
         true
     }
+}
+
+/// `RsPsiPattern.derivedTraitMetaItem`, following stub parents like IntelliJ's PSI patterns do,
+/// so that the syntax tree of a stub-based meta item is not loaded.
+fn is_derived_trait_meta_item(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> bool {
+    let Some(derive) = meta_item
+        .parent(db)
+        .and_then(|parent| parent.parent(db))
+        .and_then(|grand_parent| grand_parent.cast::<RsMetaItem>())
+    else {
+        return false;
+    };
+    derive.name(db).is_some_and(|name| name == "derive")
+        && root_meta_item_attr(db, &derive)
+            .and_then(|attr| attr.owner(db))
+            .is_some_and(|owner| {
+                matches!(
+                    owner.kind(),
+                    SyntaxKind::STRUCT_ITEM | SyntaxKind::ENUM_ITEM
+                )
+            })
+}
+
+/// The attribute of `meta_item` if it is a root meta item (`RsMetaItem.isRootMetaItem`), i.e.
+/// the meta item of an attribute or the attribute in `#[cfg_attr(condition, attr)]`.
+fn root_meta_item_attr(db: &RoverDb, meta_item: &PsiNode<RsMetaItem>) -> Option<AnyRsAttr> {
+    let parent = meta_item.parent(db)?;
+    if let Some(attr) = AnyRsAttr::from_psi_node(parent.clone()) {
+        return Some(attr);
+    }
+    let args = parent.cast::<RsMetaItemArgs>()?;
+    let parent_meta_item = args.parent(db)?.cast::<RsMetaItem>()?;
+    if parent_meta_item.name(db)? != "cfg_attr" {
+        return None;
+    }
+    let attr = root_meta_item_attr(db, &parent_meta_item)?;
+    let condition_part = args.meta_item_list(db).into_iter().next();
+    condition_part
+        .is_none_or(|condition| condition != *meta_item)
+        .then_some(attr)
 }

@@ -29,6 +29,7 @@ use crate::project::workspace::{
     CargoWorkspace, FeatureState, Package, PackageFeature, PackageOrigin, PackageRoot,
     StandardLibrary, Target,
 };
+use crate::toolchain::rs_toolchain_base::find_proc_macro_expander_executable_path;
 use crate::toolchain::tools::{CargoProjectContext, CargoProjectInfo};
 use crate::toolchain::{MIN_SUPPORTED_TOOLCHAIN, RsToolchainBase};
 use crate::util::AutoInjectedCrates;
@@ -46,7 +47,8 @@ use super::{
 pub const CARGO_DISABLE_PROJECT_REFRESH_ON_CREATION: &str =
     "cargo.disable.project.refresh.on.creation";
 
-/// Locates the proc macro expander executable of a toolchain with the given sysroot.
+/// Locates the proc macro expander executable of a toolchain with the given sysroot, overriding
+/// [`find_proc_macro_expander_executable_path`].
 pub type ProcMacroExpanderLocator =
     dyn Fn(&Arc<dyn RsToolchainBase>, &str) -> Option<Utf8PathBuf> + Send + Sync;
 
@@ -199,8 +201,10 @@ impl CargoProjectsServiceImpl {
     ) -> Option<Utf8PathBuf> {
         let sysroot = &rustc_info?.sysroot;
         let toolchain = self.toolchain()?;
-        let locator = self.proc_macro_expander_locator.read().clone()?;
-        locator(&toolchain, sysroot)
+        match self.proc_macro_expander_locator.read().clone() {
+            Some(locator) => locator(&toolchain, sysroot),
+            None => find_proc_macro_expander_executable_path(&*toolchain, sysroot),
+        }
     }
 
     /// Records an automatic project discovery attempt, returning whether one was already made.
