@@ -3,14 +3,21 @@
 use rover_base::text::TextRange;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFieldLookup, RsFunction, RsMethodCall};
+use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 use smol_str::SmolStr;
 
 use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::ext::{RsFunctionExt, RsReferenceElementBase};
+use crate::resolve::name_resolution::{
+    process_field_expr_resolve_variants, process_method_call_expr_resolve_variants,
+};
+use crate::resolve::processors::collect_resolve_variants_as_scope_entries;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
 use crate::resolve::scope_entry::{Namespaces, ScopeEntry};
 use crate::resolve::{AssocItemScopeEntryBase, ImplLookup, TraitImplSource};
+use crate::types::extensions::ExtensionsPsiElementExt;
 use crate::types::infer::{AutoderefStep, Obligation};
 use crate::types::ty::Ty;
 
@@ -38,7 +45,17 @@ impl RsReference for RsMethodCallReferenceImpl {
     }
 
     fn multi_resolve(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        self.base
+            .element
+            .inference(db)
+            .map(|inference| {
+                inference
+                    .get_resolved_method(&self.base.element)
+                    .into_iter()
+                    .map(|variant| variant.element.into())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn range_in_element(&self, db: &RoverDb) -> TextRange {
@@ -47,7 +64,8 @@ impl RsReference for RsMethodCallReferenceImpl {
 
     /// Method calls only reference methods.
     fn is_reference_to(&self, db: &RoverDb, element: &AnyRsElement) -> bool {
-        todo!()
+        matches!(element, AnyRsElement::Function(function) if function.is_method(db))
+            && self.base.is_reference_to(db, self, element)
     }
 
     fn handle_element_rename(&self, db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
@@ -79,7 +97,11 @@ impl RsReference for RsFieldLookupReferenceImpl {
     }
 
     fn multi_resolve(&self, db: &RoverDb) -> Vec<AnyRsElement> {
-        todo!()
+        self.base
+            .element
+            .inference(db)
+            .map(|inference| inference.get_resolved_field(&self.base.element))
+            .unwrap_or_default()
     }
 
     fn range_in_element(&self, db: &RoverDb) -> TextRange {
@@ -95,7 +117,9 @@ impl RsReference for RsFieldLookupReferenceImpl {
 
     /// Renames the identifier of the lookup; tuple field indices are kept.
     fn handle_element_rename(&self, db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
-        todo!()
+        if let Some(identifier) = self.base.element.syntax_node(db).identifier() {
+            RsReferenceBase::do_rename(db, editor, &SyntaxElement::from(identifier), new_name);
+        }
     }
 }
 
@@ -105,7 +129,20 @@ pub fn resolve_method_call_reference_with_receiver_type(
     receiver_type: &Ty,
     method_call: &PsiNode<RsMethodCall>,
 ) -> Vec<MethodResolveVariant> {
-    todo!()
+    let context = AnyRsElement::from(method_call.clone());
+    collect_resolve_variants_as_scope_entries(
+        db,
+        method_call.reference_name(db).as_deref(),
+        |processor| {
+            process_method_call_expr_resolve_variants(
+                db,
+                lookup,
+                receiver_type,
+                &context,
+                processor,
+            )
+        },
+    )
 }
 
 pub fn resolve_field_lookup_reference_with_receiver_type(
@@ -114,7 +151,9 @@ pub fn resolve_field_lookup_reference_with_receiver_type(
     receiver_type: &Ty,
     expr: &PsiNode<RsFieldLookup>,
 ) -> Vec<FieldResolveVariant> {
-    todo!()
+    collect_resolve_variants_as_scope_entries(db, expr.reference_name(db).as_deref(), |processor| {
+        process_field_expr_resolve_variants(db, lookup, receiver_type, processor)
+    })
 }
 
 /// A resolve variant of a dot expression (a method call or a field lookup). The namespace of

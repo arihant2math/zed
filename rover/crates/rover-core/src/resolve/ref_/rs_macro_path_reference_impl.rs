@@ -6,6 +6,9 @@ use rover_syntax::generated::nodes::RsPath;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::psi::element::{AnyRsElement, AnyRsNamedElement, PsiNode};
+use crate::psi::ext::RsReferenceElementBase;
+use crate::resolve::name_resolution::process_macro_call_path_resolve_variants;
+use crate::resolve::processors::pick_first_resolve_variant;
 use crate::resolve::ref_::rs_path_reference::RsPathReference;
 use crate::resolve::ref_::rs_reference::RsReference;
 use crate::resolve::ref_::rs_reference_base::RsReferenceBase;
@@ -101,5 +104,8 @@ impl RsPathReference for RsMacroPathReferenceImpl {
 
 /// The resolver of [`RsMacroPathReferenceImpl`]: the first macro named by `path`.
 fn resolve_macro_call_path(db: &RoverDb, path: &PsiNode<RsPath>) -> Option<AnyRsNamedElement> {
-    todo!()
+    pick_first_resolve_variant(db, path.reference_name(db).as_deref(), |processor| {
+        process_macro_call_path_resolve_variants(db, path, false, processor)
+    })
+    .and_then(|element| element.cast::<AnyRsNamedElement>())
 }

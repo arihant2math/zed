@@ -2,9 +2,11 @@
 
 use bitflags::bitflags;
 use rover_db::{GlobalSearchScope, RoverDb};
+use rover_syntax::generated::nodes::{RsTupleFieldDecl, RsTupleFields};
 use smol_str::SmolStr;
 
-use crate::psi::element::AnyRsElement;
+use crate::psi::element::{AnyRsElement, PsiNode};
+use crate::psi::ext::RsMod;
 
 bitflags! {
     /// Where occurrences of a searched word are looked for, IntelliJ's `UsageSearchContext`.
@@ -44,6 +46,44 @@ impl RsReferencesSearchExtensionImpl {
         element_to_search: &AnyRsElement,
         effective_search_scope: &GlobalSearchScope,
     ) -> Vec<WordSearchRequest> {
-        todo!()
+        match element_to_search {
+            AnyRsElement::TupleFieldDecl(field) => {
+                let Some(index) = tuple_field_index(db, field) else {
+                    return Vec::new();
+                };
+                vec![WordSearchRequest {
+                    word: SmolStr::new(index.to_string()),
+                    scope: effective_search_scope.clone(),
+                    search_context: UsageSearchContext::IN_CODE,
+                    case_sensitive: false,
+                    search_target: element_to_search.clone(),
+                }]
+            }
+            AnyRsElement::File(file) => {
+                let Some(directory) = file.get_owned_directory(db, false) else {
+                    return Vec::new();
+                };
+                vec![WordSearchRequest {
+                    word: SmolStr::new(directory.name()),
+                    scope: effective_search_scope.clone(),
+                    search_context: UsageSearchContext::IN_CODE
+                        | UsageSearchContext::IN_FOREIGN_LANGUAGES
+                        | UsageSearchContext::IN_COMMENTS
+                        | UsageSearchContext::IN_STRINGS,
+                    case_sensitive: true,
+                    search_target: element_to_search.clone(),
+                }]
+            }
+            _ => Vec::new(),
+        }
     }
+}
+
+fn tuple_field_index(db: &RoverDb, field: &PsiNode<RsTupleFieldDecl>) -> Option<usize> {
+    field
+        .parent(db)?
+        .cast::<RsTupleFields>()?
+        .tuple_field_decl_list(db)
+        .iter()
+        .position(|it| it == field)
 }
