@@ -1,0 +1,61 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/dfa/borrowck/gatherLoans/GatherLoans.kt
+
+use rover_db::RoverDb;
+use rover_syntax::generated::nodes::{RsPat, RsPatBinding};
+
+use crate::dfa::borrowck::gather_loans::gather_moves::GatherMoveContext;
+use crate::dfa::borrowck::{BorrowCheckContext, LoanPath, MoveData};
+use crate::dfa::{
+    Cmt, ConsumeMode, Delegate, ExprUseWalker, MatchMode, MemoryCategorizationContext, MutateMode,
+};
+use crate::psi::element::PsiNode;
+use crate::psi::ext::AnyRsElement;
+
+pub struct GatherLoanContext<'a, 'db> {
+    bccx: &'a BorrowCheckContext<'db>,
+    gmcx: GatherMoveContext<'a, 'db>,
+}
+
+impl<'a, 'db> GatherLoanContext<'a, 'db> {
+    pub fn new(db: &'db RoverDb, bccx: &'a BorrowCheckContext<'db>, move_data: MoveData) -> Self {
+        Self {
+            bccx,
+            gmcx: GatherMoveContext::new(db, bccx, move_data),
+        }
+    }
+
+    /// Guarantees that `cmt` is assignable, or reports an error
+    fn guarantee_assignment_valid(&mut self, assignment: &AnyRsElement, cmt: &Cmt, mode: MutateMode) {
+        todo!()
+    }
+
+    pub fn check(self) -> MoveData {
+        todo!()
+    }
+}
+
+impl Delegate for GatherLoanContext<'_, '_> {
+    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: &ConsumeMode) {
+        if let ConsumeMode::Move(reason) = mode {
+            self.gmcx.gather_move_from_expr(element, cmt, *reason);
+        }
+    }
+
+    fn matched_pat(&mut self, _pat: &PsiNode<RsPat>, _cmt: &Cmt, _mode: MatchMode) {}
+
+    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: &ConsumeMode) {
+        if let ConsumeMode::Move(_) = mode {
+            self.gmcx.gather_move_from_pat(pat, cmt);
+        }
+    }
+
+    fn declaration_without_init(&mut self, binding: &PsiNode<RsPatBinding>) {
+        todo!()
+    }
+
+    fn mutate(&mut self, assignment_element: &AnyRsElement, assignee_cmt: &Cmt, mode: MutateMode) {
+        self.guarantee_assignment_valid(assignment_element, assignee_cmt, mode);
+    }
+
+    fn use_element(&mut self, _element: &AnyRsElement, _cmt: &Cmt) {}
+}
