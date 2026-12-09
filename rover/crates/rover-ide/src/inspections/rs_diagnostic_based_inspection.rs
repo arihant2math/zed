@@ -2,18 +2,44 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{
-    AnyRsInferenceContextOwner, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
+    AnyRsElement, AnyRsInferenceContextOwner, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode,
+    RsNode,
 };
+use rover_core::psi::ext::{RsExprRsUnaryExprExt, UnaryOperator};
 use rover_core::types::ExtensionsRsInferenceContextOwnerExt;
+use rover_core::types::extensions::{
+    ExtensionsRsElementExt, ExtensionsRsExprExt, ExtensionsRsNamedElementExt,
+};
+use rover_core::types::infer::FoldExt;
+use rover_core::types::ty::{Mutability, Ty, TyKind, TyReference};
 use rover_core::utils::rs_diagnostic::{
-    FixDescriptor, RsDiagnostic, RsDiagnosticInspectionClass, Severity,
+    FixDescriptor, RsDiagnostic, RsDiagnosticInspectionClass, RsDiagnosticKind, Severity, TypeError,
 };
 use rover_db::RoverDb;
+use rover_syntax::generated::nodes::{RsExpr, RsLetDecl, RsPat, RsUnaryExpr};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode};
 
+use crate::fixes::add_as_ty_fix::AddAsTyFix;
 use crate::fixes::add_feature_attribute_fix::AddFeatureAttributeFix;
 use crate::fixes::add_mutable_fix::AddMutableFix;
+use crate::fixes::change_ref_to_mutable_fix::ChangeRefToMutableFix;
+use crate::fixes::change_repr_attribute_fix::ChangeReprAttributeFix;
+use crate::fixes::change_return_type_fix::ChangeReturnTypeFix;
+use crate::fixes::convert_to_str_fix::{ConvertToImmutableStrFix, ConvertToMutStrFix};
+use crate::fixes::convert_to_ty_using_from_trait_fix::ConvertToTyUsingFromTraitFix;
+use crate::fixes::convert_to_ty_using_trait_fix::{
+    ConvertToBorrowedTyFix, ConvertToBorrowedTyWithMutFix, ConvertToMutTyFix, ConvertToOwnedTyFix,
+    ConvertToRefTyFix, ConvertToStringFix,
+};
+use crate::fixes::convert_to_ty_using_try_from_trait_fix::{
+    ConvertToTyUsingFromStrAndUnpackFix, ConvertToTyUsingFromStrFix,
+    ConvertToTyUsingTryFromTraitAndUnpackFix, ConvertToTyUsingTryFromTraitFix,
+};
+use crate::fixes::convert_to_ty_with_derefs_refs_fix::{
+    ConvertToTyWithDerefsRefsFix, DerefRefPath,
+};
+use crate::fixes::convert_type_reference_fix::ConvertTypeReferenceFix;
 use crate::fixes::make_public_fix::MakePublicFix;
 use crate::fixes::remove_element_fix::RemoveElementFix;
 use crate::fixes::remove_struct_literal_field_fix::RemoveStructLiteralFieldFix;
@@ -162,11 +188,16 @@ fn add_to_holder(
         Severity::Error => ProblemHighlightType::GenericError,
         Severity::UnknownSymbol => ProblemHighlightType::LikeUnknownSymbol,
     };
-    let fixes: Vec<Box<dyn LocalQuickFix>> = prepared
+    let mut fixes: Vec<Box<dyn LocalQuickFix>> = prepared
         .fixes
         .iter()
         .filter_map(|fix| quick_fix(db, tree, &fix.fix))
         .collect();
+    if let (RsDiagnosticKind::TypeError(error), Some(node)) =
+        (&diagnostic.kind, psi_node(element.clone()))
+    {
+        fixes.extend(type_error_fixes(db, error, &node));
+    }
     let description = prepared.full_description();
     let end_element = diagnostic
         .end_element
@@ -210,6 +241,228 @@ fn add_to_holder(
             );
         }
     }
+}
+
+fn boxed(fix: impl LocalQuickFix + 'static) -> Box<dyn LocalQuickFix> {
+    Box::new(fix)
+}
+
+/// The fixes of a mismatched types error reported for `element`.
+fn type_error_fixes(
+    db: &RoverDb,
+    error: &TypeError,
+    element: &PsiNode<RsNode>,
+) -> Vec<Box<dyn LocalQuickFix>> {
+    let mut fixes = Vec::new();
+    if let Some(rs_element) = AnyRsElement::from_psi_node(element.clone()) {
+        if let Some(expr) = element.cast::<RsExpr>() {
+            fixes.extend(expr_type_error_fixes(db, error, &expr));
+        }
+        if let Some(fix) =
+            ChangeReturnTypeFix::create_if_compatible(db, &rs_element, &error.actual_ty)
+        {
+            fixes.push(boxed(fix));
+        }
+        if let Some(fix) =
+            ChangeReprAttributeFix::create_if_compatible(db, &rs_element, &error.actual_ty)
+        {
+            fixes.push(boxed(fix));
+        }
+    }
+
+    if let Some(let_decl) = element.parent(db).and_then(|it| it.cast::<RsLetDecl>())
+        && let Some(type_reference) = let_decl.type_reference(db)
+        && let Some(RsPat::PatIdent(pat)) = let_decl.syntax_node(db).pat()
+        && !error
+            .actual_ty
+            .contains_ty_of_class(|it| matches!(it.kind(), TyKind::Unknown | TyKind::Anon(_)))
+    {
+        let identifier = pat
+            .pat_binding()
+            .and_then(|it| it.identifier())
+            .map_or_else(|| "?".to_owned(), |it| it.text().to_owned());
+        fixes.push(boxed(ConvertTypeReferenceFix::new(
+            db,
+            type_reference,
+            identifier,
+            error.actual_ty.clone(),
+        )));
+    }
+    fixes
+}
+
+/// The fixes converting `element` to the expected type of a mismatched types error.
+fn expr_type_error_fixes(
+    db: &RoverDb,
+    error: &TypeError,
+    element: &PsiNode<RsExpr>,
+) -> Vec<Box<dyn LocalQuickFix>> {
+    let expected_ty = &error.expected_ty;
+    let actual_ty = &error.actual_ty;
+    let mut fixes = Vec::new();
+    if expected_ty.is_numeric() && error.is_actual_ty_numeric() {
+        fixes.push(boxed(AddAsTyFix::new(
+            db,
+            element.clone(),
+            expected_ty.clone(),
+        )));
+        return fixes;
+    }
+
+    let (lookup, items) = element.impl_lookup_and_known_items(db);
+    if error.is_from_actual_impl_for_expected(&items, &lookup) {
+        fixes.push(boxed(ConvertToTyUsingFromTraitFix::new(
+            db,
+            element.clone(),
+            expected_ty.clone(),
+        )));
+    } else if let Some(err_ty) =
+        error.err_ty_of_try_from_actual_impl_for_ty(expected_ty, &items, &lookup)
+    {
+        fixes.push(boxed(ConvertToTyUsingTryFromTraitAndUnpackFix::new(
+            db,
+            element.clone(),
+            expected_ty.clone(),
+            err_ty,
+        )));
+    }
+    if let Some(err_ty) =
+        error.if_actual_is_str_get_err_ty_of_from_str_impl_for_ty(expected_ty, &items, &lookup)
+    {
+        fixes.push(boxed(ConvertToTyUsingFromStrAndUnpackFix::new(
+            db,
+            element.clone(),
+            expected_ty.clone(),
+            err_ty,
+        )));
+    }
+    if error.is_to_owned_impl_with_expected_for_actual(&items, &lookup) {
+        fixes.push(boxed(ConvertToOwnedTyFix::new(
+            db,
+            element.clone(),
+            expected_ty,
+        )));
+    }
+
+    let string_ty = items.string(db).as_ty(db);
+    if expected_ty.is_equivalent_to(Some(&string_ty))
+        && (error.is_to_string_impl_for_actual(&items, &lookup) || error.is_actual_ty_numeric())
+    {
+        fixes.push(boxed(ConvertToStringFix::new(element.clone())));
+    } else if let TyKind::Reference(expected_ref) = expected_ty.kind() {
+        match expected_ref.mutability {
+            Mutability::Immutable => {
+                let borrow = items.borrow(db);
+                if error.is_trait_with_ty_subst_impl_for_actual(
+                    &lookup,
+                    borrow.as_ref(),
+                    expected_ref,
+                ) {
+                    fixes.push(boxed(ConvertToBorrowedTyFix::new(
+                        db,
+                        element.clone(),
+                        expected_ty,
+                    )));
+                }
+                let as_ref = items.as_ref(db);
+                if error.is_trait_with_ty_subst_impl_for_actual(
+                    &lookup,
+                    as_ref.as_ref(),
+                    expected_ref,
+                ) {
+                    fixes.push(boxed(ConvertToRefTyFix::new(
+                        db,
+                        element.clone(),
+                        expected_ty,
+                    )));
+                }
+            }
+            Mutability::Mutable => {
+                if let TyKind::Reference(actual_ref) = actual_ty.kind()
+                    && actual_ref.mutability == Mutability::Immutable
+                    && let Some(unary) = element.cast::<RsUnaryExpr>()
+                    && unary.operator_type(db) == UnaryOperator::Ref
+                {
+                    fixes.push(boxed(ChangeRefToMutableFix::new(unary)));
+                }
+
+                if element.is_mutable(db)
+                    && lookup
+                        .coercion_sequence(actual_ty.clone())
+                        .all(|it| match it.kind() {
+                            TyKind::Reference(it) => it.mutability == Mutability::Mutable,
+                            _ => true,
+                        })
+                {
+                    let borrow_mut = items.borrow_mut(db);
+                    if error.is_trait_with_ty_subst_impl_for_actual(
+                        &lookup,
+                        borrow_mut.as_ref(),
+                        expected_ref,
+                    ) {
+                        fixes.push(boxed(ConvertToBorrowedTyWithMutFix::new(
+                            db,
+                            element.clone(),
+                            expected_ty,
+                        )));
+                    }
+                    let as_mut = items.as_mut(db);
+                    if error.is_trait_with_ty_subst_impl_for_actual(
+                        &lookup,
+                        as_mut.as_ref(),
+                        expected_ref,
+                    ) {
+                        fixes.push(boxed(ConvertToMutTyFix::new(
+                            db,
+                            element.clone(),
+                            expected_ty,
+                        )));
+                    }
+                }
+            }
+        }
+    } else if let TyKind::Adt(expected_adt) = expected_ty.kind()
+        && items.result(db).as_ref() == Some(&expected_adt.item)
+        && let [exp_ok_ty, exp_err_ty, ..] = expected_adt.type_arguments.as_slice()
+    {
+        let try_from_err_ty =
+            error.err_ty_of_try_from_actual_impl_for_ty(exp_ok_ty, &items, &lookup);
+        if exp_err_ty.is_equivalent_to(try_from_err_ty.as_ref()) {
+            fixes.push(boxed(ConvertToTyUsingTryFromTraitFix::new(
+                db,
+                element.clone(),
+                exp_ok_ty.clone(),
+            )));
+        }
+        let from_str_err_ty =
+            error.if_actual_is_str_get_err_ty_of_from_str_impl_for_ty(exp_ok_ty, &items, &lookup);
+        if exp_err_ty.is_equivalent_to(from_str_err_ty.as_ref()) {
+            fixes.push(boxed(ConvertToTyUsingFromStrFix::new(
+                db,
+                element.clone(),
+                exp_ok_ty.clone(),
+            )));
+        }
+    }
+    if actual_ty.is_equivalent_to(Some(&string_ty)) {
+        let ref_str_ty = |mutability| Ty::from(TyReference::new(Ty::str(), mutability));
+        if expected_ty.is_equivalent_to(Some(&ref_str_ty(Mutability::Immutable))) {
+            fixes.push(boxed(ConvertToImmutableStrFix::new(element.clone())));
+        } else if expected_ty.is_equivalent_to(Some(&ref_str_ty(Mutability::Mutable))) {
+            fixes.push(boxed(ConvertToMutStrFix::new(element.clone())));
+        }
+    }
+
+    if let Some((derefs, refs)) = error.deref_ref_path_from_actual_to_expected(db, &lookup, element)
+    {
+        fixes.push(boxed(ConvertToTyWithDerefsRefsFix::new(
+            db,
+            element.clone(),
+            expected_ty,
+            DerefRefPath::new(derefs, refs),
+        )));
+    }
+    fixes
 }
 
 fn psi_node(element: SyntaxElement) -> Option<PsiNode<RsNode>> {
