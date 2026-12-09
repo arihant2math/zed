@@ -14,6 +14,7 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::red::SyntaxElement;
 
+use crate::fixes::AddMainFnFix;
 use crate::framework::annotator::{HighlightSeverity, ProblemHighlightType};
 use crate::inspections::rs_local_inspection_tool::{RsLocalInspectionTool, RsProblemsHolder};
 
@@ -96,6 +97,6 @@ fn visit_file(db: &RoverDb, file: &RsFile, holder: &mut RsProblemsHolder<'_>) {
         file,
         prepared.full_description(),
         highlight_type,
-        Vec::new(),
+        vec![Box::new(AddMainFnFix::new(file.clone()))],
     );
 }
