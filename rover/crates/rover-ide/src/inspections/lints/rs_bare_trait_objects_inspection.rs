@@ -3,7 +3,7 @@
 use rover_base::bundle::RsBundle;
 use std::sync::Arc;
 
-use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::element::{PsiElement as _, PsiNode, RsNode};
 use rover_core::psi::ext::{
     RsElementPsiElementExt as _, RsReferenceElement as _, RsTraitTypeExt as _,
     RsTypeReferenceExt as _,
@@ -37,6 +37,9 @@ impl RsBareTraitObjectsInspection {
         holder: &mut RsProblemsHolder<'_>,
     ) {
         if !type_reference.is_at_least_edition_2018(db) {
+            return;
+        }
+        if self.is_suppressed_for(db, &type_reference.psi()) {
             return;
         }
 
