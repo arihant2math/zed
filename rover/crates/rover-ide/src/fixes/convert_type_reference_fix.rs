@@ -1,10 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ConvertTypeReferenceFix.kt
 
 use rover_base::bundle::RsBundle;
+use rover_core::presentation::TypeRenderingExt;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsTypeReference;
+use rover_syntax::syntax_editor::SyntaxEditor;
+use rustc_hash::FxHashSet;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,7 +40,22 @@ impl ConvertTypeReferenceFix {
     }
 
     fn render_ty(db: &RoverDb, ty: &Ty) -> String {
-        todo!()
+        ty.render(
+            db,
+            None,
+            usize::MAX,
+            "<unknown>",
+            "<anonymous>",
+            "'<unknown>",
+            "<unknown>",
+            "{integer}",
+            "{float}",
+            &FxHashSet::default(),
+            true,
+            false,
+            true,
+            true,
+        )
     }
 }
 
@@ -58,6 +78,18 @@ impl RsQuickFixBase for ConvertTypeReferenceFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsTypeReference>) {
-        todo!()
+        let factory = RsPsiFactory::new();
+        let Some(type_) = factory.try_create_type(&self.ty.render_insertion_safe_default(ctx.db))
+        else {
+            return;
+        };
+        let Some(reference) = element.try_syntax_node(ctx.db) else {
+            return;
+        };
+        let mut editor = SyntaxEditor::new(reference.syntax().clone());
+        editor.replace(reference.syntax().clone(), type_.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot change the type: {error}");
+        }
     }
 }

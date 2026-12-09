@@ -2,8 +2,12 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsLitExpr;
+use rover_syntax::literal::{RsLitExprExt, RsLiteralKindKind};
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -33,7 +37,17 @@ impl ConvertToUnsuffixedIntegerFix {
     /// The value of a literal as an unsuffixed integer: integers as they are, floats truncated,
     /// strings and chars if they hold an integer.
     fn convert_to_unsuffixed_integer(db: &RoverDb, element: &PsiNode<RsLitExpr>) -> Option<String> {
-        todo!()
+        let literal = element.try_syntax_node(db)?;
+        let kind = literal.kind()?;
+        let value = match kind.kind {
+            RsLiteralKindKind::Integer => kind.integer_value(),
+            RsLiteralKindKind::Boolean => None,
+            RsLiteralKindKind::Float => kind.float_value().map(|value| value as i64),
+            RsLiteralKindKind::String { .. } | RsLiteralKindKind::Char { .. } => {
+                kind.text_value()?.parse::<i64>().ok()
+            }
+        }?;
+        Some(value.to_string())
     }
 }
 
@@ -53,6 +67,19 @@ impl RsQuickFixBase for ConvertToUnsuffixedIntegerFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsLitExpr>) {
-        todo!()
+        let Some(integer) =
+            ConvertToUnsuffixedIntegerFix::convert_to_unsuffixed_integer(ctx.db, element)
+        else {
+            return;
+        };
+        let Some(literal) = element.try_syntax_node(ctx.db) else {
+            return;
+        };
+        let new_expr = RsPsiFactory::new().create_expression(&integer);
+        let mut editor = SyntaxEditor::new(literal.syntax().clone());
+        editor.replace(literal.syntax().clone(), new_expr.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot convert the literal: {error}");
+        }
     }
 }

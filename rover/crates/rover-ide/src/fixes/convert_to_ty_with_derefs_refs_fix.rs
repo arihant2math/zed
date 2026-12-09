@@ -1,9 +1,12 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ConvertToTyWithDerefsRefsFix.kt
 
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::ty::{Mutability, Ty};
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsExpr;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::convert_to_ty_fix::ConvertToTyFix;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
@@ -58,7 +61,35 @@ impl RsQuickFixBase for ConvertToTyWithDerefsRefsFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExpr>) {
-        todo!()
+        let Some(expr) = element.try_syntax_node(ctx.db) else {
+            return;
+        };
+        let psi_factory = RsPsiFactory::new();
+        let dereferenced = psi_factory.create_deref_expr(&expr, self.path.derefs);
+        let converted = create_ref_expr(&psi_factory, &dereferenced, &self.path.refs);
+        let mut editor = SyntaxEditor::new(expr.syntax().clone());
+        editor.replace(expr.syntax().clone(), converted.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot convert the expression: {error}");
+        }
+    }
+}
+
+/// `expr` behind references of the given mutabilities.
+fn create_ref_expr(psi_factory: &RsPsiFactory, expr: &RsExpr, muts: &[Mutability]) -> RsExpr {
+    if muts.is_empty() {
+        return expr.clone();
+    }
+    let refs: String = muts
+        .iter()
+        .map(|mutability| if mutability.is_mut() { "&mut " } else { "&" })
+        .collect();
+    let text = expr.syntax().text();
+    match expr {
+        RsExpr::BinaryExpr(_) | RsExpr::CastExpr(_) => {
+            psi_factory.create_expression(&format!("{refs}({text})"))
+        }
+        _ => psi_factory.create_expression(&format!("{refs}{text}")),
     }
 }
 
