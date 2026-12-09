@@ -3,6 +3,7 @@
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
 use rover_syntax::generated::nodes::RsExprStmt;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,6 +36,14 @@ impl RsQuickFixBase for RemoveSemicolonFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExprStmt>) {
-        todo!()
+        let db = ctx.db;
+        let Some(semicolon) = element.syntax_node(db).semicolon() else {
+            return;
+        };
+        let mut editor = SyntaxEditor::new(element.syntax(db));
+        editor.delete(semicolon);
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove the semicolon: {error}");
+        }
     }
 }
