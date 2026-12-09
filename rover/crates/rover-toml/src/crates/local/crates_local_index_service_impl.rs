@@ -3,18 +3,24 @@
 use std::any::Any;
 use std::env;
 use std::fmt;
-use std::io::{self, Read, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Weak};
+use std::thread;
+use std::time::Duration;
 
+use camino::Utf8Path;
 use parking_lot::{Mutex, RwLock};
-use rover_base::cancel::CancellationToken;
+use rover_base::cancel::{CancellationToken, check_canceled};
 use rover_base::openapiext::RsPathManager;
+use rover_base::stdext::PathExt;
 use rover_base::task_queue::{RsBackgroundTaskQueue, RsTask};
-use rover_base::vfs::VfsEvent;
+use rover_base::vfs::{VfsEvent, VfsPath, VirtualFile};
 use rover_db::RoverDb;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
 use super::crates_local_index_service::{
@@ -98,18 +104,124 @@ impl CratesLocalIndexServiceImpl {
         &self,
         action: impl FnOnce(&InnerState) -> InnerState,
     ) -> Option<InnerState> {
-        todo!()
+        let mut state = self.inner_state.write();
+        let new_state = action(&state);
+        let old_state = std::mem::replace(&mut *state, new_state.clone());
+        if new_state != old_state {
+            tracing::debug!(
+                "CratesLocalIndexService state transition {old_state:?} -> {new_state:?}"
+            );
+            Some(new_state)
+        } else {
+            None
+        }
     }
 
     fn load_async(&self) {
-        todo!()
+        tracing::debug!("Loading CratesLocalIndexService");
+        let Some(this) = self.this.upgrade() else {
+            return;
+        };
+        let spawned = thread::Builder::new()
+            .name("CratesLocalIndexService".to_owned())
+            .spawn(move || this.load());
+        if let Err(e) = spawned {
+            tracing::error!("Failed to start loading CratesLocalIndexService: {e}");
+        }
+    }
+
+    fn load(&self) {
+        if let Err(e) = Self::reset_index_if_needed() {
+            tracing::error!("{e}");
+        }
+
+        let inner = match Self::base_crates_local_index_dir() {
+            Some(base_dir) => CratesLocalIndexServiceImplInner::try_create(
+                &Self::cargo_registry_index_path(),
+                &base_dir,
+            ),
+            None => Err(InternalError::PersistentHashMapInitError {
+                path: PathBuf::from("crates-local-index"),
+                message: "the system directory is unknown".to_owned(),
+            }),
+        };
+        let inner = inner.and_then(|inner| self.watch_registry_refs(inner));
+
+        let mut loaded = None;
+        self.state_transition(|old_state| match old_state {
+            InnerState::Loading => match &inner {
+                Ok(inner) => {
+                    self.update_task_count.fetch_add(1, Ordering::SeqCst);
+                    loaded = Some(inner.clone());
+                    InnerState::Loaded(inner.clone())
+                }
+                Err(err) => InnerState::Err(err.clone()),
+            },
+            InnerState::Loaded(_) | InnerState::Err(_) => {
+                tracing::error!("unreachable: CratesLocalIndexService loaded twice");
+                if let Ok(inner) = &inner {
+                    inner.close();
+                }
+                old_state.clone()
+            }
+            InnerState::Disposed => {
+                if let Ok(inner) = &inner {
+                    inner.close();
+                }
+                InnerState::Disposed
+            }
+        });
+        if let Some(inner) = loaded {
+            self.run_update_task(&inner);
+        }
+
+        tracing::debug!("Loading CratesLocalIndexService finished");
+    }
+
+    /// Makes the VFS aware of the refs of the cargo registry index, so their changes are
+    /// reported to the listeners.
+    fn watch_registry_refs(
+        &self,
+        inner: Arc<CratesLocalIndexServiceImplInner>,
+    ) -> Result<Arc<CratesLocalIndexServiceImplInner>, InternalError> {
+        let Some(db) = self.db.upgrade() else {
+            return Ok(inner);
+        };
+        let refs_location = &inner.cargo_registry_index_refs_location;
+        let vfs = db.vfs();
+        let refs_path = Utf8Path::from_path(refs_location).map(VfsPath::new_local);
+        let Some(refs_file) = refs_path.as_ref().and_then(|path| vfs.find_file(path)) else {
+            tracing::error!(
+                "Failed to subscribe to cargo registry changes in {}",
+                refs_location.display()
+            );
+            inner.close();
+            return Err(InternalError::NoCargoIndex {
+                path: refs_location.clone(),
+            });
+        };
+        // The VFS fills up lazily, so the children have to be visited explicitly.
+        visit_files_recursively(&refs_file);
+        vfs.refresh(&refs_file.path());
+        Ok(inner)
     }
 
     fn handle_errors<T>(
         &self,
         action: impl FnOnce(&CratesLocalIndexServiceImplInner) -> io::Result<T>,
     ) -> Result<T, Error> {
-        todo!()
+        if self.is_updating() {
+            return Err(Error::Updating);
+        }
+        let inner_state = self.inner_state.read().clone();
+        match inner_state {
+            InnerState::Loading => Err(Error::NotYetLoaded),
+            InnerState::Loaded(inner) => {
+                action(&inner).map_err(|e| self.on_persistent_hash_map_error(&inner, e).into())
+            }
+            InnerState::Err(err) => Err(err.into()),
+            InnerState::Disposed => Err(Error::Disposed),
+        }
     }
 
     fn on_persistent_hash_map_error(
@@ -117,41 +229,106 @@ impl CratesLocalIndexServiceImpl {
         last_inner: &Arc<CratesLocalIndexServiceImplInner>,
         e: io::Error,
     ) -> InternalError {
-        todo!()
+        let err = InternalError::PersistentHashMapReadError {
+            message: e.to_string(),
+        };
+        self.state_transition(|old_state| match old_state {
+            InnerState::Loaded(inner) if Arc::ptr_eq(inner, last_inner) => {
+                last_inner.close();
+                InnerState::Err(err.clone())
+            }
+            _ => old_state.clone(),
+        });
+        tracing::warn!("{e}");
+        err
     }
 
     pub fn recover_if_needed(&self) {
-        todo!()
+        let new_state = self.state_transition(|old_state| match old_state {
+            InnerState::Err(_) => InnerState::Loading,
+            _ => old_state.clone(),
+        });
+
+        if new_state.is_some() {
+            self.load_async();
+        }
     }
 
     pub fn has_interesting_event(&self, events: &[VfsEvent]) -> bool {
-        todo!()
+        let InnerState::Loaded(inner) = self.inner_state.read().clone() else {
+            return false;
+        };
+        let refs_location = &inner.cargo_registry_index_refs_location;
+        events.iter().any(|event| {
+            event
+                .path
+                .as_local()
+                .is_some_and(|path| path.as_std_path().starts_with(refs_location))
+        })
     }
 
     pub fn update_index(&self) {
-        todo!()
+        let InnerState::Loaded(inner) = self.inner_state.read().clone() else {
+            return;
+        };
+        self.update_index_with_inner(&inner);
     }
 
     fn update_index_with_inner(&self, inner: &Arc<CratesLocalIndexServiceImplInner>) {
-        todo!()
+        self.update_task_count.fetch_add(1, Ordering::SeqCst);
+        self.run_update_task(inner);
+    }
+
+    /// Runs an update task, the update task counter must already account for it.
+    fn run_update_task(&self, inner: &Arc<CratesLocalIndexServiceImplInner>) {
+        let on_error_this = self.this.clone();
+        let on_finish_this = self.this.clone();
+        let task = inner.create_update_task(
+            move |inner, err| {
+                if let Some(this) = on_error_this.upgrade() {
+                    this.update_task_failed(inner, err);
+                }
+            },
+            move || {
+                if let Some(this) = on_finish_this.upgrade() {
+                    this.update_task_finished();
+                }
+            },
+        );
+        self.queue.run(Box::new(task));
     }
 
     pub fn dispose(&self) {
-        todo!()
+        self.queue.dispose();
+        self.state_transition(|old_state| {
+            if let InnerState::Loaded(inner) = old_state {
+                inner.close();
+            }
+            InnerState::Disposed
+        });
     }
 
     /// Called from a background thread.
-    fn update_task_failed(&self, inner: &Arc<CratesLocalIndexServiceImplInner>, err: InternalError) {
-        todo!()
+    fn update_task_failed(
+        &self,
+        inner: &Arc<CratesLocalIndexServiceImplInner>,
+        err: InternalError,
+    ) {
+        self.state_transition(|old_state| match old_state {
+            InnerState::Loaded(loaded) if Arc::ptr_eq(loaded, inner) => InnerState::Err(err),
+            _ => old_state.clone(),
+        });
     }
 
     fn update_task_finished(&self) {
-        todo!()
+        self.update_task_count.fetch_sub(1, Ordering::SeqCst);
     }
 
     /// Blocks until the index is loaded and no update is running. For tests only.
     pub fn await_loaded_and_updated(&self) {
-        todo!()
+        while matches!(*self.inner_state.read(), InnerState::Loading) || self.is_updating() {
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn base_crates_local_index_dir() -> Option<PathBuf> {
@@ -179,11 +356,36 @@ impl CratesLocalIndexServiceImpl {
     /// Marks the index as corrupted so it is rebuilt on the next start. Must not load the
     /// service.
     pub fn invalidate_caches() -> io::Result<()> {
-        todo!()
+        let marker = Self::corruption_marker_file().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "the system directory is unknown")
+        })?;
+        if let Some(parent) = marker.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&marker)?;
+        Ok(())
     }
 
     pub fn reset_index_if_needed() -> io::Result<()> {
-        todo!()
+        let (Some(base_dir), Some(marker)) = (
+            Self::base_crates_local_index_dir(),
+            Self::corruption_marker_file(),
+        ) else {
+            return Ok(());
+        };
+        if marker.exists() {
+            base_dir.clean_directory()?;
+        }
+        Ok(())
+    }
+}
+
+fn visit_files_recursively(file: &VirtualFile<'_>) {
+    for child in file.children() {
+        visit_files_recursively(&child);
     }
 }
 
@@ -219,11 +421,36 @@ impl CratesLocalIndexServiceImplInner {
     }
 
     fn get_all_crate_names(&self) -> io::Result<Vec<String>> {
-        todo!()
+        let mut crate_names = Vec::new();
+        self.crates
+            .process_keys(|name| crate_names.push(name.to_owned()))?;
+        Ok(crate_names)
     }
 
     fn write_crates_update(&self, update: &CratesUpdate) -> io::Result<()> {
-        todo!()
+        {
+            let is_closed = self.is_closed.lock();
+            if *is_closed {
+                return Ok(());
+            }
+            // An extra protection from a crash.
+            Self::write_commit_hash(&self.indexed_commit_hash_file, INVALID_COMMIT_HASH)?;
+        }
+
+        for (name, crate_) in &update.updated_crates {
+            self.crates.put(name.clone(), crate_.clone())?;
+        }
+
+        self.crates.force()?;
+
+        let is_closed = self.is_closed.lock();
+        if *is_closed {
+            return Ok(());
+        }
+        // The new hash is written only if the crates were written successfully.
+        Self::write_commit_hash(&self.indexed_commit_hash_file, &update.new_head_hash)?;
+        *self.indexed_commit_hash.lock() = update.new_head_hash.clone();
+        Ok(())
     }
 
     fn create_update_task(
@@ -231,46 +458,160 @@ impl CratesLocalIndexServiceImplInner {
         on_error: impl Fn(&Arc<CratesLocalIndexServiceImplInner>, InternalError) + Send + 'static,
         on_finish: impl FnOnce() + Send + 'static,
     ) -> CratesLocalIndexUpdateTask {
-        todo!()
+        let getter_inner = self.clone();
+        let writer_inner = self.clone();
+        let error_inner = self.clone();
+        CratesLocalIndexUpdateTask {
+            cargo_registry_index_path: self.cargo_registry_index_path.clone(),
+            indexed_commit_hash_getter: Box::new(move || {
+                getter_inner.indexed_commit_hash.lock().clone()
+            }),
+            write_crates_update: Box::new(move |update| writer_inner.write_crates_update(update)),
+            on_error: Box::new(move |err| on_error(&error_inner, err)),
+            on_finish: Some(Box::new(on_finish)),
+        }
     }
 
     fn close(&self) {
-        todo!()
+        *self.is_closed.lock() = true;
+        Self::catch_and_warn(|| self.crates.close());
     }
 
     fn try_create(
         cargo_registry_index_path: &Path,
         base_crates_local_registry_dir: &Path,
     ) -> Result<Arc<CratesLocalIndexServiceImplInner>, InternalError> {
-        todo!()
+        let cargo_registry_index_refs_path = cargo_registry_index_path.join("refs");
+
+        if !cargo_registry_index_path.exists() || !cargo_registry_index_refs_path.exists() {
+            return Err(InternalError::NoCargoIndex {
+                path: cargo_registry_index_path.to_owned(),
+            });
+        }
+
+        let indexed_commit_hash_file = base_crates_local_registry_dir.join("indexed-commit-hash");
+        let mut indexed_commit_hash = Self::read_commit_hash(&indexed_commit_hash_file);
+
+        if indexed_commit_hash == INVALID_COMMIT_HASH
+            && base_crates_local_registry_dir.exists()
+            && let Err(e) = base_crates_local_registry_dir.clean_directory()
+        {
+            tracing::error!(
+                "Cannot clean directory {}: {e}",
+                base_crates_local_registry_dir.display()
+            );
+        }
+
+        let crates_file_path = base_crates_local_registry_dir.join("crates-local-index");
+        let crates = PersistentCratesMap::open_clean_or_reset_broken(
+            &crates_file_path,
+            CRATES_INDEX_VERSION,
+            || {
+                // Also deletes `indexed_commit_hash_file`.
+                base_crates_local_registry_dir.clean_directory()?;
+                indexed_commit_hash = INVALID_COMMIT_HASH.to_owned();
+                Ok(())
+            },
+        );
+        let crates = match crates {
+            Ok(crates) => crates,
+            Err(e) => {
+                tracing::error!(
+                    "Cannot open or create PersistentHashMap in {}: {e}",
+                    crates_file_path.display()
+                );
+                return Err(InternalError::PersistentHashMapInitError {
+                    path: crates_file_path,
+                    message: e.to_string(),
+                });
+            }
+        };
+
+        Ok(Arc::new(CratesLocalIndexServiceImplInner {
+            cargo_registry_index_path: cargo_registry_index_path.to_owned(),
+            crates,
+            cargo_registry_index_refs_location: cargo_registry_index_refs_path,
+            indexed_commit_hash_file,
+            indexed_commit_hash: Mutex::new(indexed_commit_hash),
+            is_closed: Mutex::new(false),
+        }))
     }
 
     fn read_commit_hash(indexed_commit_hash_file: &Path) -> String {
-        todo!()
+        if !indexed_commit_hash_file.exists() {
+            return INVALID_COMMIT_HASH.to_owned();
+        }
+        fs::read_to_string(indexed_commit_hash_file).unwrap_or_else(|e| {
+            tracing::warn!(
+                "Cannot read file {}: {e}",
+                indexed_commit_hash_file.display()
+            );
+            INVALID_COMMIT_HASH.to_owned()
+        })
     }
 
     fn write_commit_hash(indexed_commit_hash_file: &Path, hash: &str) -> io::Result<()> {
-        todo!()
+        fs::write(indexed_commit_hash_file, hash)
     }
 
     fn catch_and_warn(runnable: impl FnOnce() -> io::Result<()>) {
-        todo!()
+        if let Err(e) = runnable() {
+            tracing::warn!("{e}");
+        }
     }
 }
 
+/// Identifies the files of [`PersistentCratesMap`].
+const PERSISTENT_CRATES_MAP_MAGIC: u32 = 0x5243_4C49;
+
 /// An on-disk map from crate names to crates, the equivalent of IntelliJ's `PersistentHashMap`
 /// with [`CrateExternalizer`] values.
-#[derive(Debug)]
+///
+/// The whole map is kept in memory; [`PersistentCratesMap::force`] atomically replaces the file
+/// with the current contents.
 struct PersistentCratesMap {
     path: PathBuf,
     version: i32,
     crates: RwLock<FxHashMap<String, CargoRegistryCrate>>,
     is_dirty: Mutex<bool>,
+    is_closed: Mutex<bool>,
+}
+
+impl fmt::Debug for PersistentCratesMap {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PersistentCratesMap")
+            .field("path", &self.path)
+            .field("version", &self.version)
+            .field("len", &self.crates.read().len())
+            .finish()
+    }
 }
 
 impl PersistentCratesMap {
     fn open(path: &Path, version: i32) -> io::Result<PersistentCratesMap> {
-        todo!()
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let map = PersistentCratesMap {
+            path: path.to_owned(),
+            version,
+            crates: RwLock::new(FxHashMap::default()),
+            is_dirty: Mutex::new(false),
+            is_closed: Mutex::new(false),
+        };
+        match File::open(path) {
+            Ok(file) => {
+                let crates = Self::read_crates(&mut BufReader::new(file), version)
+                    .map_err(|e| corrupted(path, e))?;
+                *map.crates.write() = crates;
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                *map.is_dirty.lock() = true;
+                map.force()?;
+            }
+            Err(e) => return Err(e),
+        }
+        Ok(map)
     }
 
     /// Opens the map, calling `clean` and retrying once if the stored data is broken.
@@ -279,29 +620,120 @@ impl PersistentCratesMap {
         version: i32,
         clean: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<PersistentCratesMap> {
-        todo!()
+        match Self::open(path, version) {
+            Ok(map) => return Ok(map),
+            Err(e) => tracing::debug!("Resetting broken {}: {e}", path.display()),
+        }
+        clean()?;
+        Self::open(path, version)
     }
 
     fn get(&self, name: &str) -> io::Result<Option<CargoRegistryCrate>> {
-        todo!()
+        self.check_not_closed()?;
+        Ok(self.crates.read().get(name).cloned())
     }
 
-    fn process_keys(&self, processor: impl FnMut(&str)) -> io::Result<()> {
-        todo!()
+    fn process_keys(&self, mut processor: impl FnMut(&str)) -> io::Result<()> {
+        self.check_not_closed()?;
+        for name in self.crates.read().keys() {
+            processor(name);
+        }
+        Ok(())
     }
 
     fn put(&self, name: String, crate_: CargoRegistryCrate) -> io::Result<()> {
-        todo!()
+        self.check_not_closed()?;
+        self.crates.write().insert(name, crate_);
+        *self.is_dirty.lock() = true;
+        Ok(())
     }
 
     /// Saves everything to the disk.
     fn force(&self) -> io::Result<()> {
-        todo!()
+        self.check_not_closed()?;
+        let mut is_dirty = self.is_dirty.lock();
+        if !*is_dirty {
+            return Ok(());
+        }
+        let mut temp_name = self.path.file_name().unwrap_or_default().to_owned();
+        temp_name.push(".tmp");
+        let temp_path = self.path.with_file_name(temp_name);
+        {
+            let mut out = BufWriter::new(File::create(&temp_path)?);
+            Self::write_crates(&mut out, self.version, &self.crates.read())?;
+            out.into_inner()
+                .map_err(io::IntoInnerError::into_error)?
+                .sync_all()?;
+        }
+        fs::rename(&temp_path, &self.path)?;
+        *is_dirty = false;
+        Ok(())
     }
 
     fn close(&self) -> io::Result<()> {
-        todo!()
+        if *self.is_closed.lock() {
+            return Ok(());
+        }
+        let result = self.force();
+        *self.is_closed.lock() = true;
+        result
     }
+
+    fn check_not_closed(&self) -> io::Result<()> {
+        if *self.is_closed.lock() {
+            return Err(io::Error::other(format!(
+                "{} is already closed",
+                self.path.display()
+            )));
+        }
+        Ok(())
+    }
+
+    fn read_crates(
+        inp: &mut dyn Read,
+        version: i32,
+    ) -> io::Result<FxHashMap<String, CargoRegistryCrate>> {
+        let magic = read_i32(inp)? as u32;
+        if magic != PERSISTENT_CRATES_MAP_MAGIC {
+            return Err(invalid_data("unknown file format"));
+        }
+        let stored_version = read_i32(inp)?;
+        if stored_version != version {
+            return Err(invalid_data(format!(
+                "version mismatch: expected {version}, found {stored_version}"
+            )));
+        }
+        let len = read_i32(inp)?;
+        let mut crates = FxHashMap::default();
+        for _ in 0..len {
+            let name = read_utf(inp)?;
+            let crate_ = CrateExternalizer::read(inp)?;
+            crates.insert(name, crate_);
+        }
+        if inp.read(&mut [0])? != 0 {
+            return Err(invalid_data("unexpected trailing data"));
+        }
+        Ok(crates)
+    }
+
+    fn write_crates(
+        out: &mut dyn Write,
+        version: i32,
+        crates: &FxHashMap<String, CargoRegistryCrate>,
+    ) -> io::Result<()> {
+        write_i32(out, PERSISTENT_CRATES_MAP_MAGIC as i32)?;
+        write_i32(out, version)?;
+        write_len(out, crates.len())?;
+        for (name, crate_) in crates {
+            write_utf(out, name)?;
+            CrateExternalizer::save(out, crate_)?;
+        }
+        Ok(())
+    }
+}
+
+fn corrupted(path: &Path, e: io::Error) -> io::Error {
+    invalid_data(format!("{} is corrupted: {e}", path.display()))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,19 +742,65 @@ struct CratesUpdate {
     new_head_hash: String,
 }
 
+/// Restricts the files of the registry index that are read.
+enum IndexFileFilter {
+    All,
+    /// Only the files with these paths.
+    Paths(FxHashSet<String>),
+}
+
+impl IndexFileFilter {
+    fn includes(&self, path: &str) -> bool {
+        match self {
+            IndexFileFilter::All => true,
+            IndexFileFilter::Paths(paths) => paths.contains(path),
+        }
+    }
+}
+
+type WriteCratesUpdate = dyn Fn(&CratesUpdate) -> io::Result<()> + Send;
+
 /// Reads the crates changed since the last indexed commit from the cargo registry index
 /// repository, using the `git` CLI.
 struct CratesLocalIndexUpdateTask {
     cargo_registry_index_path: PathBuf,
     indexed_commit_hash_getter: Box<dyn Fn() -> String + Send>,
-    write_crates_update: Box<dyn Fn(&CratesUpdate) -> io::Result<()> + Send>,
+    write_crates_update: Box<WriteCratesUpdate>,
     on_error: Box<dyn Fn(InternalError) + Send>,
     on_finish: Option<Box<dyn FnOnce() + Send>>,
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "git runs synchronously on the background task thread"
+)]
 impl CratesLocalIndexUpdateTask {
+    fn read_update(&self, indicator: &CancellationToken) -> io::Result<Option<CratesUpdate>> {
+        let indexed_commit_hash = (self.indexed_commit_hash_getter)();
+        let new_head = self.read_registry_head_commit_hash()?;
+        if new_head == indexed_commit_hash {
+            return Ok(None);
+        }
+
+        check_canceled(indicator);
+
+        let updated_crates = self.read_new_crates(indicator, &new_head, &indexed_commit_hash)?;
+        Ok(Some(CratesUpdate {
+            updated_crates,
+            new_head_hash: new_head,
+        }))
+    }
+
     fn read_registry_head_commit_hash(&self) -> io::Result<String> {
-        todo!()
+        match self.rev_parse(CARGO_REGISTRY_INDEX_TAG)? {
+            Some(hash) => Ok(hash),
+            None => {
+                tracing::error!(
+                    "Failed to resolve remote branch in the cargo registry index repository"
+                );
+                Ok(INVALID_COMMIT_HASH.to_owned())
+            }
+        }
     }
 
     fn read_new_crates(
@@ -331,12 +809,259 @@ impl CratesLocalIndexUpdateTask {
         new_head_hash: &str,
         prev_head_hash: &str,
     ) -> io::Result<Vec<(String, CargoRegistryCrate)>> {
-        todo!()
+        let Some(current_head_tree) = self.resolve_tree_object(new_head_hash)? else {
+            tracing::error!(
+                "Git revision `{new_head_hash}^{{tree}}` cannot be resolved to any object id"
+            );
+            return Ok(Vec::new());
+        };
+
+        let filter = match self.resolve_tree_object(prev_head_hash)? {
+            Some(prev_head_tree) => self.changed_files_filter(&prev_head_tree, &current_head_tree),
+            None => IndexFileFilter::All,
+        };
+
+        let output = self.git(&["ls-tree", "-r", "-z", &current_head_tree])?;
+        let mut files = Vec::new();
+        for entry in output.stdout.split(|&b| b == 0) {
+            if entry.is_empty() {
+                continue;
+            }
+            let (object_type, object_id, path) = parse_ls_tree_entry(entry)?;
+            if object_type != "blob" || !filter.includes(path) {
+                continue;
+            }
+            // Ignore paths starting with dot (e.g. .github/) and config.json.
+            if path.starts_with('.') || path == "config.json" {
+                continue;
+            }
+
+            check_canceled(indicator);
+
+            let name = path.rsplit('/').next().unwrap_or(path);
+            files.push((object_id.to_owned(), name.to_owned()));
+        }
+
+        self.read_crate_files(indicator, &files)
+    }
+
+    /// The paths changed between two trees; deleted files have no new path, so they don't
+    /// match anything.
+    fn changed_files_filter(&self, prev_tree: &str, current_tree: &str) -> IndexFileFilter {
+        let output = match self.git(&[
+            "diff-tree",
+            "-r",
+            "-z",
+            "--no-renames",
+            "--name-status",
+            prev_tree,
+            current_tree,
+        ]) {
+            Ok(output) => output,
+            Err(e) => {
+                tracing::error!("Failed to calculate diff due to Git error: {e}");
+                return IndexFileFilter::All;
+            }
+        };
+        let mut changes = 0;
+        let mut new_paths = FxHashSet::default();
+        let mut fields = output
+            .stdout
+            .split(|&b| b == 0)
+            .map(String::from_utf8_lossy);
+        while let Some(status) = fields.next() {
+            if status.is_empty() {
+                continue;
+            }
+            let path = fields.next().unwrap_or_default();
+            changes += 1;
+            match status.as_bytes()[0] {
+                b'D' => {}
+                b'R' | b'C' => {
+                    new_paths.insert(fields.next().unwrap_or_default().into_owned());
+                }
+                _ => {
+                    new_paths.insert(path.into_owned());
+                }
+            }
+        }
+        if changes == 0 {
+            IndexFileFilter::All
+        } else {
+            IndexFileFilter::Paths(new_paths)
+        }
+    }
+
+    /// Reads and parses the crate files `(object id, crate name)` with `git cat-file --batch`.
+    fn read_crate_files(
+        &self,
+        indicator: &CancellationToken,
+        files: &[(String, String)],
+    ) -> io::Result<Vec<(String, CargoRegistryCrate)>> {
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut child = self
+            .git_command(&["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::other(
+                "cannot access the pipes of `git cat-file`",
+            ));
+        };
+        let result = thread::scope(|scope| {
+            scope.spawn(move || {
+                let mut stdin = BufWriter::new(stdin);
+                for (object_id, _) in files {
+                    if writeln!(stdin, "{object_id}").is_err() {
+                        return;
+                    }
+                }
+                let _ = stdin.flush();
+            });
+            let result = read_batch(&mut BufReader::new(stdout), files, indicator);
+            if !matches!(result, Ok(Some(_))) {
+                // Unblocks the writer thread.
+                let _ = child.kill();
+            }
+            result
+        });
+        let _ = child.wait();
+        match result? {
+            Some(crates) => Ok(crates),
+            None => {
+                check_canceled(indicator);
+                Ok(Vec::new())
+            }
+        }
     }
 
     fn resolve_tree_object(&self, hash: &str) -> io::Result<Option<String>> {
-        todo!()
+        let tree = self.rev_parse(&format!("{hash}^{{tree}}"))?;
+        if tree.is_none() && hash != INVALID_COMMIT_HASH {
+            tracing::warn!("Missing git object `{hash}^{{tree}}`");
+        }
+        Ok(tree)
     }
+
+    /// Resolves a revision to an object id, `None` if it doesn't name an existing object.
+    fn rev_parse(&self, revision: &str) -> io::Result<Option<String>> {
+        let output = self
+            .git_command(&["rev-parse", "--verify", "--quiet", revision])
+            .output()?;
+        match output.status.code() {
+            Some(0) => Ok(Some(
+                String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            )),
+            Some(1) => Ok(None),
+            _ => Err(git_error(&["rev-parse", revision], &output)),
+        }
+    }
+
+    fn git(&self, args: &[&str]) -> io::Result<Output> {
+        let output = self.git_command(args).output()?;
+        if !output.status.success() {
+            return Err(git_error(args, &output));
+        }
+        Ok(output)
+    }
+
+    fn git_command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new("git");
+        command
+            .arg("--git-dir")
+            .arg(&self.cargo_registry_index_path)
+            .args(args)
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .stdin(Stdio::null());
+        command
+    }
+}
+
+fn git_error(args: &[&str], output: &Output) -> io::Error {
+    io::Error::other(format!(
+        "`git {}` failed with {}: {}",
+        args.join(" "),
+        output.status,
+        String::from_utf8_lossy(&output.stderr).trim()
+    ))
+}
+
+/// Parses `<mode> SP <type> SP <object> TAB <path>`.
+fn parse_ls_tree_entry(entry: &[u8]) -> io::Result<(&str, &str, &str)> {
+    let entry = std::str::from_utf8(entry).map_err(invalid_data)?;
+    let malformed = || invalid_data(format!("malformed `git ls-tree` entry `{entry}`"));
+    let (info, path) = entry.split_once('\t').ok_or_else(malformed)?;
+    let mut info = info.split(' ');
+    let (Some(_mode), Some(object_type), Some(object_id), None) =
+        (info.next(), info.next(), info.next(), info.next())
+    else {
+        return Err(malformed());
+    };
+    Ok((object_type, object_id, path))
+}
+
+/// Reads the output of `git cat-file --batch` for `files`, `None` if cancelled.
+fn read_batch(
+    reader: &mut impl BufRead,
+    files: &[(String, String)],
+    indicator: &CancellationToken,
+) -> io::Result<Option<Vec<(String, CargoRegistryCrate)>>> {
+    let mut crates = Vec::with_capacity(files.len());
+    let mut header = String::new();
+    for (_, name) in files {
+        if indicator.is_cancelled() {
+            return Ok(None);
+        }
+        header.clear();
+        if reader.read_line(&mut header)? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        let size = parse_batch_header(header.trim_end_matches('\n'))?;
+        let mut content = vec![0; size];
+        reader.read_exact(&mut content)?;
+        let mut terminator = [0];
+        reader.read_exact(&mut terminator)?;
+        crates.push((name.clone(), parse_crate_file(name, &content)));
+    }
+    Ok(Some(crates))
+}
+
+/// Parses `<object> SP <type> SP <size>` or `<object> SP missing`, returning the size.
+fn parse_batch_header(header: &str) -> io::Result<usize> {
+    let parts: Vec<&str> = header.split(' ').collect();
+    match parts[..] {
+        [_, _, size] => size
+            .parse()
+            .map_err(|_| invalid_data(format!("malformed `git cat-file` header `{header}`"))),
+        [object_id, "missing"] => Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Missing unknown {object_id}"),
+        )),
+        _ => Err(invalid_data(format!(
+            "unexpected `git cat-file` header `{header}`"
+        ))),
+    }
+}
+
+fn parse_crate_file(name: &str, content: &[u8]) -> CargoRegistryCrate {
+    let text = String::from_utf8_lossy(content);
+    let mut versions = Vec::new();
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match crate_from_json(line) {
+            Ok(version) => versions.push(version),
+            Err(e) => tracing::warn!("Failed to parse JSON for crate {name}, line {line}: {e}"),
+        }
+    }
+    CargoRegistryCrate { versions }
 }
 
 impl RsTask for CratesLocalIndexUpdateTask {
@@ -345,7 +1070,38 @@ impl RsTask for CratesLocalIndexUpdateTask {
     }
 
     fn run(&mut self, indicator: &CancellationToken) {
-        todo!()
+        if !self.cargo_registry_index_path.is_dir() {
+            tracing::warn!(
+                "Repository not found: {}",
+                self.cargo_registry_index_path.display()
+            );
+            (self.on_error)(InternalError::NoCargoIndex {
+                path: self.cargo_registry_index_path.clone(),
+            });
+            return;
+        }
+
+        let update = match self.read_update(indicator) {
+            Ok(Some(update)) => update,
+            Ok(None) => return,
+            Err(e) => {
+                (self.on_error)(InternalError::RepoReadError {
+                    path: self.cargo_registry_index_path.clone(),
+                    message: e.to_string(),
+                });
+                tracing::warn!("{e}");
+                return;
+            }
+        };
+
+        if !update.updated_crates.is_empty()
+            && let Err(e) = (self.write_crates_update)(&update)
+        {
+            tracing::warn!("{e}");
+            (self.on_error)(InternalError::PersistentHashMapWriteError {
+                message: e.to_string(),
+            });
+        }
     }
 
     fn on_finished(&mut self) {
@@ -360,12 +1116,132 @@ struct CrateExternalizer;
 
 impl CrateExternalizer {
     fn save(out: &mut dyn Write, value: &CargoRegistryCrate) -> io::Result<()> {
-        todo!()
+        write_len(out, value.versions.len())?;
+        for version in &value.versions {
+            write_utf(out, &version.version)?;
+            out.write_all(&[u8::from(version.is_yanked)])?;
+
+            write_len(out, version.features.len())?;
+            for feature in &version.features {
+                write_utf(out, feature)?;
+            }
+        }
+        Ok(())
     }
 
     fn read(inp: &mut dyn Read) -> io::Result<CargoRegistryCrate> {
-        todo!()
+        let mut versions = Vec::new();
+        let versions_size = read_i32(inp)?;
+        for _ in 0..versions_size {
+            let version = read_utf(inp)?;
+            let yanked = read_u8(inp)? != 0;
+
+            let mut features = Vec::new();
+            let features_size = read_i32(inp)?;
+            for _ in 0..features_size {
+                features.push(read_utf(inp)?);
+            }
+            versions.push(CargoRegistryCrateVersion {
+                version,
+                is_yanked: yanked,
+                features,
+            });
+        }
+        Ok(CargoRegistryCrate { versions })
     }
+}
+
+fn invalid_data(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error)
+}
+
+fn read_u8(inp: &mut dyn Read) -> io::Result<u8> {
+    let mut byte = [0];
+    inp.read_exact(&mut byte)?;
+    Ok(byte[0])
+}
+
+fn read_i32(inp: &mut dyn Read) -> io::Result<i32> {
+    let mut bytes = [0; 4];
+    inp.read_exact(&mut bytes)?;
+    Ok(i32::from_be_bytes(bytes))
+}
+
+fn write_i32(out: &mut dyn Write, value: i32) -> io::Result<()> {
+    out.write_all(&value.to_be_bytes())
+}
+
+fn write_len(out: &mut dyn Write, len: usize) -> io::Result<()> {
+    let len = i32::try_from(len)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "collection is too large"))?;
+    write_i32(out, len)
+}
+
+/// Writes a string like `DataOutput.writeUTF`: a big-endian `u16` byte length followed by the
+/// modified UTF-8 encoding of its UTF-16 code units.
+fn write_utf(out: &mut dyn Write, value: &str) -> io::Result<()> {
+    let mut bytes = Vec::with_capacity(value.len());
+    for unit in value.encode_utf16() {
+        match unit {
+            0x0001..=0x007F => bytes.push(unit as u8),
+            0x0000 | 0x0080..=0x07FF => {
+                bytes.push(0xC0 | (unit >> 6) as u8);
+                bytes.push(0x80 | (unit & 0x3F) as u8);
+            }
+            _ => {
+                bytes.push(0xE0 | (unit >> 12) as u8);
+                bytes.push(0x80 | ((unit >> 6) & 0x3F) as u8);
+                bytes.push(0x80 | (unit & 0x3F) as u8);
+            }
+        }
+    }
+    let len = u16::try_from(bytes.len()).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("encoded string too long: {} bytes", bytes.len()),
+        )
+    })?;
+    out.write_all(&len.to_be_bytes())?;
+    out.write_all(&bytes)
+}
+
+/// Reads a string written by [`write_utf`], like `DataInput.readUTF`.
+fn read_utf(inp: &mut dyn Read) -> io::Result<String> {
+    let mut len = [0; 2];
+    inp.read_exact(&mut len)?;
+    let mut bytes = vec![0; usize::from(u16::from_be_bytes(len))];
+    inp.read_exact(&mut bytes)?;
+
+    let malformed = || invalid_data("malformed modified UTF-8 input");
+    let continuation = |index: usize| match bytes.get(index) {
+        Some(&byte) if byte & 0xC0 == 0x80 => Ok(u16::from(byte & 0x3F)),
+        _ => Err(malformed()),
+    };
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let first = u16::from(bytes[index]);
+        match first >> 4 {
+            0..=7 => {
+                units.push(first);
+                index += 1;
+            }
+            12 | 13 => {
+                units.push(((first & 0x1F) << 6) | continuation(index + 1)?);
+                index += 2;
+            }
+            14 => {
+                units.push(
+                    ((first & 0x0F) << 12)
+                        | (continuation(index + 1)? << 6)
+                        | continuation(index + 2)?,
+                );
+                index += 3;
+            }
+            _ => return Err(malformed()),
+        }
+    }
+    String::from_utf16(&units).map_err(invalid_data)
 }
 
 /// A line of a crate file in the cargo registry index.
@@ -384,4 +1260,244 @@ fn crate_from_json(json: &str) -> serde_json::Result<CargoRegistryCrateVersion> 
         is_yanked: parsed_version.yanked,
         features: parsed_version.features.into_keys().collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn version(version: &str, is_yanked: bool, features: &[&str]) -> CargoRegistryCrateVersion {
+        CargoRegistryCrateVersion {
+            version: version.to_owned(),
+            is_yanked,
+            features: features.iter().map(|it| (*it).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn utf_matches_java_encoding() {
+        let mut out = Vec::new();
+        write_utf(&mut out, "a\0é😀").unwrap();
+        assert_eq!(
+            out,
+            [
+                0, 11, b'a', 0xC0, 0x80, 0xC3, 0xA9, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80
+            ]
+        );
+        assert_eq!(read_utf(&mut out.as_slice()).unwrap(), "a\0é😀");
+    }
+
+    #[test]
+    fn utf_rejects_malformed_input() {
+        assert!(read_utf(&mut [0, 1, 0xC3].as_slice()).is_err());
+        assert!(read_utf(&mut [0, 1, 0xFF].as_slice()).is_err());
+    }
+
+    #[test]
+    fn crate_externalizer_round_trip() {
+        let crate_ = CargoRegistryCrate {
+            versions: vec![
+                version("0.1.0", false, &[]),
+                version("1.0.0", true, &["std", "derive"]),
+            ],
+        };
+        let mut out = Vec::new();
+        CrateExternalizer::save(&mut out, &crate_).unwrap();
+        assert_eq!(
+            CrateExternalizer::read(&mut out.as_slice()).unwrap(),
+            crate_
+        );
+    }
+
+    #[test]
+    fn persistent_crates_map_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index/crates");
+        let map = PersistentCratesMap::open(&path, 1).unwrap();
+        map.put("serde".to_owned(), CargoRegistryCrate::of(&["1.0.0"]))
+            .unwrap();
+        map.close().unwrap();
+        assert!(map.get("serde").is_err());
+
+        let map = PersistentCratesMap::open(&path, 1).unwrap();
+        assert_eq!(
+            map.get("serde").unwrap(),
+            Some(CargoRegistryCrate::of(&["1.0.0"]))
+        );
+        assert_eq!(map.get("rand").unwrap(), None);
+        map.close().unwrap();
+
+        assert!(PersistentCratesMap::open(&path, 2).is_err());
+        let mut cleaned = false;
+        let map = PersistentCratesMap::open_clean_or_reset_broken(&path, 2, || {
+            cleaned = true;
+            fs::remove_file(&path)
+        })
+        .unwrap();
+        assert!(cleaned);
+        assert_eq!(map.get("serde").unwrap(), None);
+    }
+
+    #[test]
+    fn parse_crate_file_skips_blank_and_broken_lines() {
+        let content =
+            br#"{"name":"foo","vers":"0.1.0","yanked":false,"features":{"std":[]},"cksum":"x"}
+
+not json
+{"name":"foo","vers":"0.2.0","yanked":true,"features":{}}
+"#;
+        assert_eq!(
+            parse_crate_file("foo", content),
+            CargoRegistryCrate {
+                versions: vec![
+                    version("0.1.0", false, &["std"]),
+                    version("0.2.0", true, &[])
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn parse_batch_headers() {
+        assert_eq!(parse_batch_header("abc blob 42").unwrap(), 42);
+        assert_eq!(
+            parse_batch_header("abc missing").unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+        assert!(parse_batch_header("abc blob").is_err());
+    }
+
+    #[allow(clippy::disallowed_methods, reason = "test setup")]
+    fn run_git(dir: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .current_dir(dir)
+            .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    fn write(dir: &Path, path: &str, text: &str) {
+        let path = dir.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    fn crate_line(name: &str, vers: &str) -> String {
+        format!(r#"{{"name":"{name}","vers":"{vers}","yanked":false,"features":{{}}}}"#)
+    }
+
+    fn commit(dir: &Path) -> String {
+        run_git(dir, &["add", "-A"]);
+        run_git(dir, &["commit", "-q", "-m", "update"]);
+        run_git(dir, &["update-ref", "refs/remotes/origin/HEAD", "HEAD"]);
+        run_git(dir, &["rev-parse", "HEAD"])
+    }
+
+    fn run_update(
+        git_dir: &Path,
+        indexed_commit_hash: &str,
+    ) -> (Vec<CratesUpdate>, Vec<InternalError>) {
+        let updates = Arc::new(Mutex::new(Vec::new()));
+        let errors = Arc::new(Mutex::new(Vec::new()));
+        let indexed_commit_hash = indexed_commit_hash.to_owned();
+        let mut task = CratesLocalIndexUpdateTask {
+            cargo_registry_index_path: git_dir.to_owned(),
+            indexed_commit_hash_getter: Box::new(move || indexed_commit_hash.clone()),
+            write_crates_update: Box::new({
+                let updates = updates.clone();
+                move |update| {
+                    updates.lock().push(update.clone());
+                    Ok(())
+                }
+            }),
+            on_error: Box::new({
+                let errors = errors.clone();
+                move |err| errors.lock().push(err)
+            }),
+            on_finish: None,
+        };
+        task.run(&CancellationToken::never());
+        let updates = updates.lock().clone();
+        let errors = errors.lock().clone();
+        (updates, errors)
+    }
+
+    #[test]
+    fn update_task_reads_changed_crates() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        run_git(repo, &["init", "-q"]);
+        write(repo, "config.json", "{}");
+        write(repo, ".github/workflow", "x");
+        write(repo, "se/rd/serde", &crate_line("serde", "1.0.0"));
+        write(
+            repo,
+            "3/f/foo",
+            &format!(
+                "{}\n{}\n",
+                crate_line("foo", "0.1.0"),
+                crate_line("foo", "0.2.0")
+            ),
+        );
+        let first = commit(repo);
+        let git_dir = repo.join(".git");
+
+        let (updates, errors) = run_update(&git_dir, INVALID_COMMIT_HASH);
+        assert_eq!(errors, []);
+        let [update] = &updates[..] else {
+            panic!("{updates:?}");
+        };
+        assert_eq!(update.new_head_hash, first);
+        let mut crates = update.updated_crates.clone();
+        crates.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            crates,
+            [
+                (
+                    "foo".to_owned(),
+                    CargoRegistryCrate::of(&["0.1.0", "0.2.0"])
+                ),
+                ("serde".to_owned(), CargoRegistryCrate::of(&["1.0.0"])),
+            ]
+        );
+
+        let (updates, errors) = run_update(&git_dir, &first);
+        assert_eq!((updates, errors), (vec![], vec![]));
+
+        write(
+            repo,
+            "se/rd/serde",
+            &format!(
+                "{}\n{}",
+                crate_line("serde", "1.0.0"),
+                crate_line("serde", "1.0.1")
+            ),
+        );
+        fs::remove_file(repo.join("3/f/foo")).unwrap();
+        let second = commit(repo);
+        let (updates, errors) = run_update(&git_dir, &first);
+        assert_eq!(errors, []);
+        assert_eq!(
+            updates,
+            [CratesUpdate {
+                updated_crates: vec![(
+                    "serde".to_owned(),
+                    CargoRegistryCrate::of(&["1.0.0", "1.0.1"])
+                )],
+                new_head_hash: second,
+            }]
+        );
+    }
+
+    #[test]
+    fn update_task_reports_missing_repository() {
+        let dir = tempfile::tempdir().unwrap();
+        let git_dir = dir.path().join("missing/.git");
+        let (updates, errors) = run_update(&git_dir, INVALID_COMMIT_HASH);
+        assert_eq!(updates, []);
+        assert_eq!(errors, [InternalError::NoCargoIndex { path: git_dir }]);
+    }
 }
