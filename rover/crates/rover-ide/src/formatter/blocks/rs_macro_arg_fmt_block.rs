@@ -1,6 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/formatter/blocks/RsMacroArgFmtBlock.kt
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use rover_base::text::TextRange;
 use rover_syntax::generated::syntax_kind::SyntaxKind::{self, *};
@@ -9,8 +9,10 @@ use rover_syntax::literal::MacroBraces;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_set::TokenSet;
 
-use crate::formatter::ASTBlock;
+use crate::formatter::blocks::{SharedBlock, is_incomplete_node};
+use crate::formatter::impl_::UtilsAstNodeExt;
 use crate::formatter::RsFmtContext;
+use crate::formatter::{ASTBlock, RsFormattingModelBuilder};
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
 const SUBTREES: TokenSet = TokenSet::new(&[
@@ -27,6 +29,7 @@ pub struct RsMacroArgFmtBlock {
     indent: Option<Indent>,
     wrap: Option<Wrap>,
     pub ctx: RsFmtContext,
+    sub_blocks: OnceLock<Vec<Arc<dyn Block>>>,
     is_incomplete: OnceLock<bool>,
 }
 
@@ -44,6 +47,7 @@ impl RsMacroArgFmtBlock {
             indent,
             wrap,
             ctx,
+            sub_blocks: OnceLock::new(),
             is_incomplete: OnceLock::new(),
         }
     }
@@ -52,8 +56,28 @@ impl RsMacroArgFmtBlock {
         &self.node
     }
 
-    fn build_children(&self) -> Vec<Box<dyn Block>> {
-        todo!()
+    fn cached_sub_blocks(&self) -> &[Arc<dyn Block>] {
+        self.sub_blocks.get_or_init(|| self.build_children())
+    }
+
+    fn build_children(&self) -> Vec<Arc<dyn Block>> {
+        let Some(node) = self.node.as_node() else {
+            return Vec::new();
+        };
+        node.children_with_tokens()
+            .filter(|child| !child.is_whitespace_or_empty())
+            .map(|child| {
+                let indent = self.compute_indent_for_child(&child);
+                let block: Arc<dyn ASTBlock> = Arc::from(RsFormattingModelBuilder::create_block(
+                    child,
+                    None,
+                    indent,
+                    None,
+                    self.ctx.clone(),
+                ));
+                block as Arc<dyn Block>
+            })
+            .collect()
     }
 
     fn compute_indent_for_child(&self, child: &SyntaxElement) -> Option<Indent> {
@@ -87,7 +111,10 @@ impl Block for RsMacroArgFmtBlock {
     }
 
     fn sub_blocks(&self) -> Vec<Box<dyn Block>> {
-        self.build_children()
+        self.cached_sub_blocks()
+            .iter()
+            .map(|block| Box::new(SharedBlock(block.clone())) as Box<dyn Block>)
+            .collect()
     }
 
     fn wrap(&self) -> Option<Wrap> {
@@ -116,7 +143,7 @@ impl Block for RsMacroArgFmtBlock {
     }
 
     fn is_incomplete(&self) -> bool {
-        *self.is_incomplete.get_or_init(|| todo!())
+        *self.is_incomplete.get_or_init(|| is_incomplete_node(&self.node))
     }
 
     fn is_leaf(&self) -> bool {
