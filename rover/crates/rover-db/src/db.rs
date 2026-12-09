@@ -55,6 +55,7 @@ pub type StubIndexer = dyn Fn(FileId, &StubTree, &mut IndexSink) + Send + Sync;
 enum FileOp {
     SetText { path: VfsPath, text: Arc<str> },
     Edit { file_id: FileId, edit: TextEdit },
+    CreateDirectory { path: VfsPath },
     Delete { path: VfsPath },
     RemoveOverlay { path: VfsPath },
     Reload { path: VfsPath },
@@ -94,6 +95,12 @@ impl Change {
     /// Applies `edit` to the text `file_id` has at this point of the change.
     pub fn edit_file(&mut self, file_id: FileId, edit: TextEdit) -> &mut Change {
         self.ops.push(FileOp::Edit { file_id, edit });
+        self
+    }
+
+    /// Creates a directory together with its missing ancestors.
+    pub fn create_directory(&mut self, path: VfsPath) -> &mut Change {
+        self.ops.push(FileOp::CreateDirectory { path });
         self
     }
 
@@ -495,6 +502,10 @@ impl RoverDb {
                     current.insert(path.clone(), Some(text.clone()));
                     plan.ops.push(PlannedOp::Write { path, text });
                 }
+                FileOp::CreateDirectory { path } => {
+                    plan.ops
+                        .push(PlannedOp::CreateDirectory { path: path.clone() });
+                }
                 FileOp::Delete { path } => {
                     plan.forget_edits(path);
                     current.insert(path.clone(), None);
@@ -525,6 +536,11 @@ impl RoverDb {
                         self.vfs.set_overlay(&path, text);
                     } else if let Err(error) = self.vfs.write_file(&path, text) {
                         tracing::error!("failed to write {path}: {error}");
+                    }
+                }
+                PlannedOp::CreateDirectory { path } => {
+                    if let Err(error) = self.vfs.create_directory(&path) {
+                        tracing::error!("failed to create {path}: {error}");
                     }
                 }
                 PlannedOp::Delete { path } => {
@@ -1235,6 +1251,7 @@ impl Plan {
 #[derive(Debug)]
 enum PlannedOp {
     Write { path: VfsPath, text: Arc<str> },
+    CreateDirectory { path: VfsPath },
     Delete { path: VfsPath },
     RemoveOverlay { path: VfsPath },
     Reload { path: VfsPath },

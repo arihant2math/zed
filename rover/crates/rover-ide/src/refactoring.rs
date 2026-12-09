@@ -10,6 +10,8 @@ pub mod extraxt_expression_ui;
 pub use self::extraxt_expression_ui::*;
 pub mod extraxt_expression_utils;
 pub use self::extraxt_expression_utils::*;
+pub mod file_rename_references;
+pub use self::file_rename_references::*;
 pub mod function_signature;
 pub use self::function_signature::*;
 pub mod generate;

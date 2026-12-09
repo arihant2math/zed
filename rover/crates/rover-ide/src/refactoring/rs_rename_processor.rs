@@ -44,6 +44,7 @@ use smol_str::SmolStr;
 use crate::framework::editor::Editor;
 use crate::framework::hints::FileRange;
 use crate::framework::refactoring::RefactoringConflict;
+use crate::refactoring::file_rename_references::file_rename_reference_edits;
 
 const MOD_RS_FILE: &str = "mod.rs";
 
@@ -296,7 +297,7 @@ impl RsRenameProcessor {
 
         match element {
             RenameTarget::Element(AnyRsElement::File(file)) => {
-                rename_file(db, transaction, file.psi().file_id(), new_name);
+                rename_file(db, transaction, file.psi().file_id(), new_name)?;
             }
             RenameTarget::Element(element) => {
                 if renamed_in_new_field {
@@ -315,7 +316,7 @@ impl RsRenameProcessor {
                     fake.set_name(db, editor, new_name);
                 }
             }
-            RenameTarget::Directory(path) => rename_directory(db, transaction, path, new_name),
+            RenameTarget::Directory(path) => rename_directory(db, transaction, path, new_name)?,
         }
 
         for (_, editor) in editors.editors {
@@ -593,12 +594,12 @@ fn rename_file(
     transaction: &mut PsiTransaction,
     file_id: Option<FileId>,
     new_name: &str,
-) {
+) -> Result<(), PsiTransactionError> {
     let Some(from) = file_id.and_then(|file_id| db.file_path(file_id)) else {
-        return;
+        return Ok(());
     };
     if from.name() == MOD_RS_FILE {
-        return;
+        return Ok(());
     }
     let new_name = if new_name.contains('.') {
         new_name.to_owned()
@@ -606,41 +607,50 @@ fn rename_file(
         format!("{new_name}.rs")
     };
     let Some(parent) = from.parent() else {
-        return;
+        return Ok(());
     };
     let to = parent.join(&new_name);
     if to != from {
+        add_reference_edits(db, transaction, &from, &to)?;
         transaction.add_file_system_edit(FileSystemEdit::Move { from, to });
     }
+    Ok(())
 }
 
-/// Moves the files of the directory `path` into the directory named `new_name` next to it.
+/// Adds the edits updating the references to `from` outside of Rust code once it is renamed to
+/// `to`.
+fn add_reference_edits(
+    db: &RoverDb,
+    transaction: &mut PsiTransaction,
+    from: &VfsPath,
+    to: &VfsPath,
+) -> Result<(), PsiTransactionError> {
+    for (file_id, edit) in file_rename_reference_edits(db, from, to) {
+        transaction.add_file_edit(file_id, edit)?;
+    }
+    Ok(())
+}
+
+/// Moves the directory `path` to the directory named `new_name` next to it.
 fn rename_directory(
     db: &RoverDb,
     transaction: &mut PsiTransaction,
     path: &VfsPath,
     new_name: &str,
-) {
+) -> Result<(), PsiTransactionError> {
     let Some(parent) = path.parent() else {
-        return;
+        return Ok(());
     };
     let new_path = parent.join(new_name);
     if new_path == *path {
-        return;
+        return Ok(());
     }
-    for file_id in db.files().file_ids() {
-        let Some(from) = db.file_path(file_id) else {
-            continue;
-        };
-        let Some(relative) = from.relative_to(path) else {
-            continue;
-        };
-        if relative.is_empty() || !from.starts_with(path) {
-            continue;
-        }
-        let to = new_path.join(&relative);
-        transaction.add_file_system_edit(FileSystemEdit::Move { from, to });
-    }
+    add_reference_edits(db, transaction, path, &new_path)?;
+    transaction.add_file_system_edit(FileSystemEdit::Move {
+        from: path.clone(),
+        to: new_path,
+    });
+    Ok(())
 }
 
 /// Whether the part of the reference in its element lies in `scope`.

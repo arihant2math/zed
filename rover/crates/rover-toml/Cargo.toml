@@ -36,6 +36,7 @@ toml_edit.workspace = true
 tracing.workspace = true
 triomphe.workspace = true
 walkdir.workspace = true
+inventory = "0.3.21"
 
 [dev-dependencies]
 tempfile.workspace = true

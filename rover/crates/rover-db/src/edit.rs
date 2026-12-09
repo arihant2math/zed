@@ -320,18 +320,13 @@ impl WorkspaceEdit {
                         .vfs()
                         .file_id(from)
                         .ok_or_else(|| ChangeError::UnknownPath(from.clone()))?;
-                    let text = db
-                        .file_text(file_id)
-                        .ok_or_else(|| ChangeError::UnknownPath(from.clone()))?;
-                    let text = match self.text_edits.get(&file_id) {
-                        Some(edit) => edit
-                            .try_apply(&text)
-                            .map_err(|source| ChangeError::InvalidEdit { file_id, source })?
-                            .into(),
-                        None => text,
-                    };
-                    change.delete_file(from.clone());
-                    change.set_file_text(to.clone(), text);
+                    if db.vfs().is_directory(file_id) {
+                        self.move_directory(db, file_id, to, &mut change)?;
+                        change.delete_file(from.clone());
+                    } else {
+                        change.delete_file(from.clone());
+                        self.move_file(db, file_id, to, &mut change)?;
+                    }
                 }
                 FileSystemEdit::Delete { path } => {
                     change.delete_file(path.clone());
@@ -339,6 +334,50 @@ impl WorkspaceEdit {
             }
         }
         Ok(change)
+    }
+
+    /// Writes the text of `file_id` with the edits of this edit applied to `to`.
+    fn move_file(
+        &self,
+        db: &RoverDb,
+        file_id: FileId,
+        to: &VfsPath,
+        change: &mut Change,
+    ) -> Result<(), ChangeError> {
+        let text = db
+            .file_text(file_id)
+            .ok_or(ChangeError::UnknownFile(file_id))?;
+        let text = match self.text_edits.get(&file_id) {
+            Some(edit) => edit
+                .try_apply(&text)
+                .map_err(|source| ChangeError::InvalidEdit { file_id, source })?
+                .into(),
+            None => text,
+        };
+        change.set_file_text(to.clone(), text);
+        Ok(())
+    }
+
+    /// Recreates the directory `directory` and its contents at `to`.
+    fn move_directory(
+        &self,
+        db: &RoverDb,
+        directory: FileId,
+        to: &VfsPath,
+        change: &mut Change,
+    ) -> Result<(), ChangeError> {
+        change.create_directory(to.clone());
+        let vfs = db.vfs();
+        for child in vfs.children(directory) {
+            let name = vfs.path(child).ok_or(ChangeError::UnknownFile(child))?;
+            let target = to.join(name.name());
+            if vfs.is_directory(child) {
+                self.move_directory(db, child, &target, change)?;
+            } else {
+                self.move_file(db, child, &target, change)?;
+            }
+        }
+        Ok(())
     }
 }
 
