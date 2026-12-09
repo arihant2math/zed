@@ -4,18 +4,27 @@ use std::fmt;
 
 use rover_base::ids::FileId;
 use rover_base::stdext::UtilsStrExt;
-use rover_cargo::project::workspace::Target;
+use rover_cargo::project::model::impl_::CargoProjectImplExt;
+use rover_cargo::project::workspace::{PackageOrigin, Target};
 use rover_cargo::toolchain::{CargoCommandLine, EnvironmentVariablesData, RustChannel};
-use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::{AnyRsQualifiedNamedElement, RsQualifiedNamedElement};
+use rover_core::crate_::CrateExt;
+use rover_core::psi::element::{AnyRsElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    AnyRsQualifiedNamedElement, PsiElementFileIdExt,
+    RsDocAndAttributeOwnerRsOuterAttributeOwnerExt, RsElementExt, RsMod, RsQualifiedNamedElement,
+    RsReferenceElement,
+};
 use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
+use rover_syntax::generated::nodes::RsFunction;
 use rover_syntax::literal::RS_RAW_PREFIX;
 use rover_syntax::names_validator::RsNamesValidator;
+use rustc_hash::FxHashSet;
 
 use crate::runconfig::command::{
     CargoCommandConfiguration, CargoRunConfigurationProducer, ConfigurationContext, ContextElement,
 };
+use crate::runconfig::utils::UtilsCargoCommandLineExt;
 
 /// An element run configurations are created from, IntelliJ's `PsiElement` as found in a
 /// `ConfigurationContext`: an element of a syntax tree (including files) or a directory.
@@ -81,7 +90,11 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         db: &RoverDb,
         context: &ConfigurationContext<'_>,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let elements = match &context.selected_elements {
+            Some(elements) => elements.clone(),
+            None => vec![context.psi_location()?.clone()],
+        };
+        self.find_test_config(db, &elements, true)
     }
 
     fn create_config_for_directory(
@@ -89,7 +102,22 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         db: &RoverDb,
         dir: FileId,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let files = directory_targets(db, dir)
+            .into_iter()
+            .map(|file| PsiElementOrDirectory::Node(file.psi()))
+            .collect::<Vec<_>>();
+        let files_config = self.create_config_for_multiple_files(db, &files, false)?;
+
+        let source_root = dir.source_root(db)?;
+        if source_root.name() != self.command_name().pluralize() {
+            return None;
+        }
+
+        Some(Box::new(DirectoryTestConfig {
+            command_name: self.command_name().to_owned(),
+            targets: files_config.targets(),
+            source_element: dir,
+        }))
     }
 
     fn create_config_for_multiple_files(
@@ -98,7 +126,38 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         elements: &[PsiElementOrDirectory],
         climb_up: bool,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let mut mod_configs = elements
+            .iter()
+            .filter_map(|element| {
+                self.create_config_for::<AnyRsMod>(db, std::slice::from_ref(element), climb_up)
+            })
+            .collect::<Vec<_>>();
+
+        if mod_configs.len() == 1 {
+            return mod_configs.pop();
+        }
+
+        let targets = mod_configs
+            .iter()
+            .flat_map(|config| config.targets())
+            .collect::<Vec<_>>();
+        if targets.len() <= 1 {
+            return None;
+        }
+
+        // If the selection spans more than one package, bail out.
+        if targets
+            .iter()
+            .any(|target| target.pkg() != targets[0].pkg())
+        {
+            return None;
+        }
+
+        Some(Box::new(MultipleFileTestConfig {
+            command_name: self.command_name().to_owned(),
+            targets,
+            source_element: mod_configs[0].source_element(),
+        }))
     }
 
     fn create_config_for<T: RsQualifiedNamedElement + FromPsiNode>(
@@ -107,7 +166,35 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         elements: &[PsiElementOrDirectory],
         climb_up: bool,
     ) -> Option<Box<dyn TestConfig>> {
-        todo!()
+        let mut candidates = elements
+            .iter()
+            .filter_map(|element| {
+                let original_element = self.find_element::<T>(db, element, climb_up)?;
+                let original_element =
+                    AnyRsQualifiedNamedElement::from_psi_node(original_element.psi())?;
+                let source_element = get_source_element(db, &original_element)?;
+                Some((original_element, source_element))
+            })
+            .filter(|(_, source_element)| {
+                self.is_suitable(db, &source_element.psi())
+                    && source_element.containing_cargo_target(db).is_some()
+            });
+        let (original_element, source_element) = candidates.next()?;
+        if candidates.next().is_some() {
+            return None;
+        }
+
+        let target = source_element.containing_cargo_target(db)?;
+        let path = config_path(source_element.crate_relative_path(db).as_deref())?;
+        let is_ignored = self.is_ignored_test(db, &source_element.psi());
+        Some(Box::new(SingleItemTestConfig {
+            command_name: self.command_name().to_owned(),
+            path,
+            target,
+            source_element: AnyRsElement::from_psi_node(source_element.psi())?,
+            original_element: AnyRsElement::from_psi_node(original_element.psi())?,
+            is_ignored,
+        }))
     }
 
     fn find_element<T: FromPsiNode>(
@@ -116,7 +203,14 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
         base: &PsiElementOrDirectory,
         climb_up: bool,
     ) -> Option<T> {
-        todo!()
+        let node = base.as_element()?;
+        if let Some(element) = T::from_psi_node(node.clone()) {
+            return Some(element);
+        }
+        if !climb_up {
+            return None;
+        }
+        node.ancestor_or_self::<T>(db)
     }
 
     fn is_suitable(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
@@ -124,7 +218,9 @@ pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
     }
 
     fn is_ignored_test(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
-        todo!()
+        element
+            .cast::<RsFunction>()
+            .is_some_and(|function| function.find_outer_attr(db, "ignore").is_some())
     }
 }
 
@@ -134,7 +230,11 @@ impl<P: CargoTestRunConfigurationProducerBase> CargoRunConfigurationProducer for
         configuration: &CargoCommandConfiguration,
         context: &ConfigurationContext<'_>,
     ) -> bool {
-        todo!()
+        let Some(test_config) = self.find_test_config_configuration_context(context.db, context)
+        else {
+            return false;
+        };
+        configuration.can_be_from(&test_config.cargo_command_line())
     }
 
     fn setup_configuration_from_context(
@@ -143,19 +243,47 @@ impl<P: CargoTestRunConfigurationProducerBase> CargoRunConfigurationProducer for
         context: &ConfigurationContext<'_>,
         source_element: &mut Option<ContextElement>,
     ) -> bool {
-        todo!()
+        let db = context.db;
+        let Some(test_config) = self.find_test_config_configuration_context(db, context) else {
+            return false;
+        };
+        *source_element = Some(test_config.original_element());
+        configuration.name = test_config.configuration_name(db);
+        let cmd = test_config
+            .cargo_command_line()
+            .merge_with_default(configuration);
+        configuration.set_from_cmd(&cmd);
+        true
     }
 }
 
 /// The base suitability check of [`CargoTestRunConfigurationProducerBase::is_suitable`]: the
 /// element belongs to a workspace crate.
 pub(crate) fn is_suitable_base(db: &RoverDb, element: &PsiNode<RsNode>) -> bool {
-    todo!()
+    element
+        .containing_crate(db)
+        .as_not_fake()
+        .is_some_and(|crate_| crate_.origin() == PackageOrigin::Workspace)
 }
 
 /// The Rust files of the crate roots of the workspace targets located under `dir`.
 fn directory_targets(db: &RoverDb, dir: FileId) -> Vec<RsFile> {
-    todo!()
+    let (Some(root_path), Some(projects)) = (db.file_path(dir), db.cargo_projects()) else {
+        return Vec::new();
+    };
+    let mut seen = FxHashSet::default();
+    projects
+        .all_targets()
+        .into_iter()
+        .filter(|target| target.pkg().origin() == PackageOrigin::Workspace)
+        .filter_map(|target| Some(db.vfs().find_file(&target.crate_root())?.file_id()))
+        .filter(|&file_id| seen.insert(file_id))
+        .filter(|&file_id| {
+            db.file_path(file_id)
+                .is_some_and(|path| path.starts_with(&root_path))
+        })
+        .filter_map(|file_id| RsFile::from_file_id(db, file_id))
+        .collect()
 }
 
 /// Converts a crate relative path to a test path: chops off the leading `::`, since
@@ -183,7 +311,13 @@ pub fn get_source_element(
     db: &RoverDb,
     element: &AnyRsQualifiedNamedElement,
 ) -> Option<AnyRsQualifiedNamedElement> {
-    todo!()
+    match element {
+        AnyRsQualifiedNamedElement::ModDeclItem(item) => item
+            .reference(db)?
+            .resolve(db)?
+            .cast::<AnyRsQualifiedNamedElement>(),
+        _ => Some(element.clone()),
+    }
 }
 
 /// A test run configuration that can be created from a context.
@@ -337,7 +471,23 @@ impl TestConfig for SingleItemTestConfig {
     }
 
     fn configuration_name(&self, db: &RoverDb) -> String {
-        todo!()
+        let mut name = self.command_name.capitalized();
+        name.push(' ');
+
+        let Some(mod_) = self.source_element.cast::<AnyRsMod>() else {
+            name.push_str(&self.path);
+            return name;
+        };
+
+        let mod_name = mod_.mod_name(db).unwrap_or_default();
+        if matches!(mod_name.as_str(), "test" | "tests") {
+            if let Some(parent_name) = mod_.super_(db).and_then(|parent| parent.mod_name(db)) {
+                name.push_str(&parent_name);
+            }
+            name.push_str("::");
+        }
+        name.push_str(&mod_name);
+        name
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
