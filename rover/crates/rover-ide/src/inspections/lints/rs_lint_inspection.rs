@@ -2,11 +2,19 @@
 
 use rover_base::bundle::RsBundle;
 use rover_base::text::TextRange;
-use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
-use rover_core::psi::ext::AnyRsDocAndAttributeOwner;
+use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    AnyRsDocAndAttributeOwner, AnyRsInnerAttributeOwner, AnyRsOuterAttributeOwner, Attribute,
+    RsDocAndAttributeOwnerRsInnerAttributeOwnerExt as _,
+    RsDocAndAttributeOwnerRsOuterAttributeOwnerExt as _, RsNamedElement as _,
+    RsOuterAttributeOwner as _,
+};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
+use rover_syntax::generated::nodes::RsExprStmt;
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::action::{ActionContext, LocalQuickFix};
 use crate::framework::annotator::{ProblemHighlightType, RsProblemsHolder};
@@ -162,7 +170,7 @@ impl RsSuppressQuickFix {
     }
 
     pub fn is_available(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.suppress_at.psi().try_syntax(db).is_some()
     }
 
     pub fn is_suppress_all(&self) -> bool {
@@ -184,7 +192,13 @@ impl RsSuppressQuickFix {
         element: &impl PsiElement,
         lint: &RsLint,
     ) -> Vec<RsSuppressQuickFix> {
-        todo!()
+        if lint.level_for(db, element) != RsLintLevel::Warn {
+            return Vec::new();
+        }
+        element
+            .ancestors(db)
+            .filter_map(|ancestor| suppress_fix_for(db, &ancestor, lint))
+            .collect()
     }
 }
 
@@ -201,6 +215,75 @@ impl LocalQuickFix for RsSuppressQuickFix {
     }
 
     fn apply(&self, ctx: &mut ActionContext<'_>) {
-        todo!()
+        let db = ctx.db;
+        let psi = self.suppress_at.psi();
+        let Some(node) = psi.try_syntax(db) else {
+            return;
+        };
+        let attribute = Attribute::new("allow", Some(self.lint.id().to_owned()));
+        let mut editor = SyntaxEditor::new(node.root());
+        if let Some(owner) = AnyRsOuterAttributeOwner::from_psi_node(psi.clone()) {
+            let anchor = match owner.outer_attr_list(db).first() {
+                Some(attr) => Some(SyntaxElement::Node(attr.syntax(db))),
+                None => node.first_child_or_token(),
+            };
+            let Some(anchor) = anchor else {
+                return;
+            };
+            owner.add_outer_attribute(db, &mut editor, &attribute, &anchor);
+        } else if let Some(owner) = AnyRsInnerAttributeOwner::from_psi_node(psi) {
+            let Some(anchor) = node
+                .children()
+                .find(|child| child.kind() != SyntaxKind::INNER_ATTR.raw())
+            else {
+                return;
+            };
+            owner.add_inner_attribute(db, &mut editor, &attribute, &SyntaxElement::Node(anchor));
+        } else {
+            return;
+        }
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot suppress `{}`: {error}", self.lint.id());
+        }
     }
+}
+
+fn suppress_fix_for(
+    db: &RoverDb,
+    ancestor: &PsiNode<RsNode>,
+    lint: &RsLint,
+) -> Option<RsSuppressQuickFix> {
+    let kind = ancestor.kind();
+    if kind == SyntaxKind::EXPR_STMT {
+        let stmt = ancestor.cast::<RsExprStmt>()?.syntax_node(db);
+        let expr = PsiNode::new(RsNode::from(stmt.expr()?.syntax().clone()));
+        AnyRsOuterAttributeOwner::from_psi_node(expr.clone())?;
+        let owner = AnyRsDocAndAttributeOwner::from_psi_node(expr)?;
+        return Some(RsSuppressQuickFix::new(owner, lint.clone(), "statement"));
+    }
+    let mut target = match kind {
+        SyntaxKind::LET_DECL => "statement",
+        SyntaxKind::NAMED_FIELD_DECL | SyntaxKind::TUPLE_FIELD_DECL => "field",
+        SyntaxKind::ENUM_VARIANT => "enum variant",
+        SyntaxKind::STRUCT_ITEM => "struct",
+        SyntaxKind::ENUM_ITEM => "enum",
+        SyntaxKind::FUNCTION => "fn",
+        SyntaxKind::TYPE_ALIAS => "type",
+        SyntaxKind::CONSTANT => "const",
+        SyntaxKind::MOD_ITEM => "mod",
+        SyntaxKind::IMPL_ITEM => "impl",
+        SyntaxKind::TRAIT_ITEM => "trait",
+        SyntaxKind::USE_ITEM => "use",
+        SyntaxKind::FILE => "file",
+        _ => return None,
+    }
+    .to_owned();
+    if let Some(name) =
+        AnyRsNamedElement::from_psi_node(ancestor.clone()).and_then(|named| named.name(db))
+    {
+        target.push(' ');
+        target.push_str(&name);
+    }
+    let owner = AnyRsDocAndAttributeOwner::from_psi_node(ancestor.clone())?;
+    Some(RsSuppressQuickFix::new(owner, lint.clone(), target))
 }
