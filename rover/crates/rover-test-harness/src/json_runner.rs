@@ -1608,6 +1608,12 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
                 .named(name)
                 .do_test_by_text(call.string(0)?, call.string(1)?, c)
         }
+        "doTest" if class_is("RsRawLiteralHashesBalancerTest") => {
+            let (before, after) = (call.string(0)?, call.string(1)?);
+            let base = RsTypingTestBase::new().with_config(config).named(name);
+            base.do_test_by_text(before, after, '#');
+            base.do_test_by_text(after, before, '\u{8}');
+        }
         "doTest" if class_is("RsEnterInStringLiteralHandlerTest") => RsTypingTestBase::new()
             .with_config(config)
             .named(name)
@@ -2318,6 +2324,7 @@ impl CorpusRunner {
         }
         runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
+        runner.register("RsRawLiteralHashesBalancerTest", "doTest", editing_driver);
         runner.register(
             "RsEnterInStringLiteralHandlerTest",
             "doTest",
