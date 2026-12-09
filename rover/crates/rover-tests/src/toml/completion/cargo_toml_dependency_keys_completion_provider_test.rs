@@ -1,17 +1,10 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/toml/completion/CargoTomlDependencyKeysCompletionProviderTest.kt
-//! Ported from intellij-rust: src/test/kotlin/org/rust/toml/completion/LocalCargoTomlCompletionTestBase.kt
-
-use std::sync::Arc;
 
 use indexmap::IndexMap;
-use rover_base::experiments::RsExperiments;
 use rover_test_harness::harness::CargoTomlTestBase;
 use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
 use rover_test_harness::register_ported;
-use rover_toml::crates::local::crates_local_index_service::{
-    CargoRegistryCrate, CratesLocalIndexService,
-};
-use rover_toml::crates::local::test_crates_local_index_service_impl::TestCratesLocalIndexServiceImpl;
+use rover_toml::crates::local::CargoRegistryCrate;
 
 /// The parameters of the test class: a key prefix, the key and the delimiters of its value.
 const KEYS: [(&str, &str, &str, &str); 10] = [
@@ -30,22 +23,9 @@ const KEYS: [(&str, &str, &str, &str); 10] = [
 /// `LocalCargoTomlCompletionTestBase`: the crates local index is enabled and mocked with the
 /// crate `foo` of version `0.1.0` (`withMockedCrates`).
 fn local_base(ctx: &MethodContext<'_>) -> CargoTomlTestBase {
-    let mut config = ctx.config.clone();
-    config
-        .experimental_features
-        .push((RsExperiments::CRATES_LOCAL_INDEX.into(), true));
-    config.set_up.push(Arc::new(|fixture| {
-        let index = TestCratesLocalIndexServiceImpl::new();
-        let mut crates = IndexMap::new();
-        crates.insert("foo".to_owned(), CargoRegistryCrate::of(&["0.1.0"]));
-        index.set_test_crates(crates);
-        fixture
-            .db()
-            .register_service::<dyn CratesLocalIndexService>(Arc::new(index));
-    }));
-    CargoTomlTestBase::new()
-        .with_config(config)
-        .named(&ctx.method.name)
+    let mut crates = IndexMap::new();
+    crates.insert("foo".to_owned(), CargoRegistryCrate::of(&["0.1.0"]));
+    super::local_cargo_toml_completion_test_base::local_base(&ctx.config, &ctx.method.name, crates)
 }
 
 fn expand(
