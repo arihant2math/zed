@@ -1,0 +1,322 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/CompilerFeature.kt
+
+use std::fmt;
+use std::sync::LazyLock;
+
+use rover_base::bundle::{COMPILER_FEATURES_JSON, RsBundle};
+use rover_db::RoverDb;
+use rover_syntax::ptr::{NodeKey, SyntaxNodePtr};
+use rover_syntax::red::SyntaxElement;
+use rustc_hash::FxHashMap;
+use semver::Version;
+use serde::Deserialize;
+use smol_str::SmolStr;
+
+use crate::psi::element::{PsiElement, PsiNode, RsNode};
+use crate::utils::rs_diagnostic::{FixDescriptor, RsDiagnostic, RsDiagnosticKind};
+
+/// A language feature of the compiler together with its stability state, as listed in
+/// `compiler-info/compiler-features.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[serde(try_from = "CompilerFeatureJson")]
+pub struct CompilerFeature {
+    pub name: SmolStr,
+    pub state: FeatureState,
+    pub since: Option<Version>,
+}
+
+#[derive(Deserialize)]
+struct CompilerFeatureJson {
+    name: String,
+    state: FeatureState,
+    since: String,
+}
+
+impl TryFrom<CompilerFeatureJson> for CompilerFeature {
+    type Error = semver::Error;
+
+    fn try_from(json: CompilerFeatureJson) -> Result<CompilerFeature, semver::Error> {
+        Ok(CompilerFeature::new(
+            json.name.into(),
+            json.state,
+            Some(Version::parse(&json.since)?),
+        ))
+    }
+}
+
+const COMPILER_FEATURES_PATH: &str = "compiler-info/compiler-features.json";
+
+static KNOWN_FEATURES: LazyLock<FxHashMap<SmolStr, CompilerFeature>> =
+    LazyLock::new(read_features_from_resources);
+
+fn read_features_from_resources() -> FxHashMap<SmolStr, CompilerFeature> {
+    let features: Vec<CompilerFeature> = match serde_json::from_str(COMPILER_FEATURES_JSON) {
+        Ok(features) => features,
+        Err(error) => {
+            tracing::error!("Can't read `{COMPILER_FEATURES_PATH}`: {error}");
+            Vec::new()
+        }
+    };
+    features
+        .into_iter()
+        .map(|feature| (feature.name.clone(), feature))
+        .collect()
+}
+
+/// The [`NodeKey`] of a node or a token.
+fn element_key(element: &SyntaxElement) -> NodeKey {
+    NodeKey::new(
+        element.tree_id(),
+        SyntaxNodePtr {
+            raw_kind: element.kind(),
+            range: element.text_range(),
+        },
+    )
+}
+
+macro_rules! known_features {
+    ($($fn_name:ident => $feature_name:literal,)+) => {
+        impl CompilerFeature {
+            $(
+                pub fn $fn_name() -> &'static CompilerFeature {
+                    CompilerFeature::get($feature_name)
+                }
+            )+
+        }
+    };
+}
+
+known_features! {
+    abi_amdgpu_kernel => "abi_amdgpu_kernel",
+    abi_avr_interrupt => "abi_avr_interrupt",
+    abi_c_cmse_nonsecure_call => "abi_c_cmse_nonsecure_call",
+    abi_efiapi => "abi_efiapi",
+    abi_msp430_interrupt => "abi_msp430_interrupt",
+    abi_ptx => "abi_ptx",
+    abi_thiscall => "abi_thiscall",
+    abi_unadjusted => "abi_unadjusted",
+    abi_vectorcall => "abi_vectorcall",
+    abi_x86_interrupt => "abi_x86_interrupt",
+    adt_const_params => "adt_const_params",
+    arbitrary_enum_discriminant => "arbitrary_enum_discriminant",
+    associated_type_defaults => "associated_type_defaults",
+    box_patterns => "box_patterns",
+    box_syntax => "box_syntax",
+    const_fn_trait_bound => "const_fn_trait_bound",
+    const_generics_defaults => "const_generics_defaults",
+    const_trait_impl => "const_trait_impl",
+    crate_in_paths => "crate_in_paths",
+    c_unwind => "c_unwind",
+    c_variadic => "c_variadic",
+    decl_macro => "decl_macro",
+    exclusive_range_pattern => "exclusive_range_pattern",
+    extern_crate_self => "extern_crate_self",
+    extern_types => "extern_types",
+    format_args_capture => "format_args_capture",
+    generators => "generators",
+    generic_associated_types => "generic_associated_types",
+    if_let_guard => "if_let_guard",
+    if_while_or_patterns => "if_while_or_patterns",
+    inherent_associated_types => "inherent_associated_types",
+    inline_const => "inline_const",
+    inline_const_pat => "inline_const_pat",
+    intrinsics => "intrinsics",
+    irrefutable_let_patterns => "irrefutable_let_patterns",
+    label_break_value => "label_break_value",
+    let_chains => "let_chains",
+    let_else => "let_else",
+    min_const_generics => "min_const_generics",
+    non_modrs_mods => "non_modrs_mods",
+    or_patterns => "or_patterns",
+    param_attrs => "param_attrs",
+    platform_intrinsics => "platform_intrinsics",
+    raw_ref_op => "raw_ref_op",
+    return_position_impl_trait_in_trait => "return_position_impl_trait_in_trait",
+    slice_patterns => "slice_patterns",
+    start => "start",
+    unboxed_closures => "unboxed_closures",
+    wasm_abi => "wasm_abi",
+    half_open_range_patterns => "half_open_range_patterns",
+    const_closures => "const_closures",
+    c_str_literal => "c_str_literals",
+}
+
+impl CompilerFeature {
+    pub fn new(name: SmolStr, state: FeatureState, since: Option<Version>) -> CompilerFeature {
+        CompilerFeature { name, state, since }
+    }
+
+    /// Whether the feature can be used at `element`: available since the rustc version of the
+    /// project, enabled by a `#![feature]` attribute of the crate, or neither.
+    pub fn availability(&self, db: &RoverDb, element: &impl PsiElement) -> FeatureAvailability {
+        todo!()
+    }
+
+    /// Reports `element` if the feature is experimental or removed at its position.
+    pub fn check(
+        &self,
+        db: &RoverDb,
+        element: &SyntaxElement,
+        presentable_feature_name: &str,
+        experimental_fixes: Vec<FixDescriptor>,
+        removed_fixes: Vec<FixDescriptor>,
+    ) -> Option<RsDiagnostic> {
+        self.check_with_end_element(
+            db,
+            element,
+            None,
+            RsBundle::message(
+                "inspection.message.experimental",
+                &[&presentable_feature_name],
+            ),
+            RsBundle::message(
+                "inspection.message.has.been.removed2",
+                &[&presentable_feature_name],
+            ),
+            experimental_fixes,
+            removed_fixes,
+        )
+    }
+
+    /// Reports the range from `start_element` to `end_element` if the feature is experimental or
+    /// removed at the position of `start_element`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn check_with_end_element(
+        &self,
+        db: &RoverDb,
+        start_element: &SyntaxElement,
+        end_element: Option<&SyntaxElement>,
+        experimental_message: String,
+        removed_message: String,
+        experimental_fixes: Vec<FixDescriptor>,
+        removed_fixes: Vec<FixDescriptor>,
+    ) -> Option<RsDiagnostic> {
+        self.get_diagnostic(
+            db,
+            start_element,
+            end_element,
+            experimental_message,
+            removed_message,
+            experimental_fixes,
+            removed_fixes,
+        )
+    }
+
+    /// `AddFeatureAttributeFix`: adds `#![feature(<name>)]` to the crate root of `element`.
+    pub fn add_feature_fix(&self, element: NodeKey) -> FixDescriptor {
+        FixDescriptor::AddFeatureAttribute {
+            feature_name: self.name.clone(),
+            element,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn get_diagnostic(
+        &self,
+        db: &RoverDb,
+        start_element: &SyntaxElement,
+        end_element: Option<&SyntaxElement>,
+        experimental_message: String,
+        removed_message: String,
+        experimental_fixes: Vec<FixDescriptor>,
+        removed_fixes: Vec<FixDescriptor>,
+    ) -> Option<RsDiagnostic> {
+        let owner = match start_element {
+            SyntaxElement::Node(node) => node.clone(),
+            SyntaxElement::Token(token) => token.parent()?,
+        };
+        let start = element_key(start_element);
+        let end = end_element.map(element_key);
+        let kind = match self.availability(db, &PsiNode::new(RsNode::from(owner))) {
+            FeatureAvailability::NotAvailable => RsDiagnosticKind::ExperimentalFeature {
+                message: experimental_message,
+                fixes: experimental_fixes,
+            },
+            FeatureAvailability::CanBeAdded => {
+                let mut fixes = experimental_fixes;
+                fixes.push(self.add_feature_fix(start));
+                RsDiagnosticKind::ExperimentalFeature {
+                    message: experimental_message,
+                    fixes,
+                }
+            }
+            FeatureAvailability::Removed => RsDiagnosticKind::RemovedFeature {
+                message: removed_message,
+                fixes: removed_fixes,
+            },
+            FeatureAvailability::Available | FeatureAvailability::Unknown => return None,
+        };
+        Some(RsDiagnostic::with_end_element(start, end, kind))
+    }
+
+    pub fn find(feature_name: &str) -> Option<&'static CompilerFeature> {
+        KNOWN_FEATURES.get(feature_name)
+    }
+
+    fn get(name: &str) -> &'static CompilerFeature {
+        KNOWN_FEATURES.get(name).unwrap_or_else(|| {
+            panic!("invariant: `{name}` is listed in `{COMPILER_FEATURES_PATH}`")
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FeatureState {
+    /// Represents active features that are currently being implemented or
+    /// currently being considered for addition/removal.
+    /// Such features can be used only with nightly compiler with the corresponding feature attribute
+    Active,
+
+    /// Represents incomplete features that may not be safe to use and/or cause compiler crashes.
+    /// Such features can be used only with nightly compiler with the corresponding feature attribute
+    Incomplete,
+
+    /// Those language feature has since been Accepted (it was once Active)
+    /// so such language features can be used with stable/beta compiler since some version
+    /// without any additional attributes
+    Accepted,
+
+    /// Represents unstable features which have since been removed (it was once Active)
+    Removed,
+
+    /// Represents stable features which have since been removed (it was once Accepted)
+    Stabilized,
+}
+
+impl fmt::Display for FeatureState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            FeatureState::Active => "active",
+            FeatureState::Incomplete => "incomplete",
+            FeatureState::Accepted => "accepted",
+            FeatureState::Removed => "removed",
+            FeatureState::Stabilized => "stabilized",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FeatureAvailability {
+    Available,
+    CanBeAdded,
+    NotAvailable,
+    Removed,
+    Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_features_are_read_from_resources() {
+        let feature = CompilerFeature::c_str_literal();
+        assert_eq!(feature.name, "c_str_literals");
+        let let_else = CompilerFeature::let_else();
+        assert_eq!(let_else.state, FeatureState::Accepted);
+        assert_eq!(let_else.since, Some(Version::new(1, 65, 0)));
+        assert!(CompilerFeature::find("no_such_feature").is_none());
+        assert_eq!(FeatureState::Incomplete.to_string(), "incomplete");
+    }
+}
