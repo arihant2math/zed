@@ -7,6 +7,7 @@ use rover_base::text::TextRange;
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxElement;
 
+use crate::formatter::ASTBlock;
 use crate::formatter::RsFmtContext;
 use crate::formatter::impl_::*;
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
@@ -44,6 +45,12 @@ impl RsFmtBlock {
 
     fn build_children(&self) -> Vec<Box<dyn Block>> {
         todo!()
+    }
+}
+
+impl ASTBlock for RsFmtBlock {
+    fn node(&self) -> &SyntaxElement {
+        &self.node
     }
 }
 

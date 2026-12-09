@@ -9,6 +9,7 @@ use rover_syntax::literal::MacroBraces;
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::token_set::TokenSet;
 
+use crate::formatter::ASTBlock;
 use crate::formatter::RsFmtContext;
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
@@ -67,6 +68,12 @@ impl RsMacroArgFmtBlock {
         } else {
             Indent::normal()
         })
+    }
+}
+
+impl ASTBlock for RsMacroArgFmtBlock {
+    fn node(&self) -> &SyntaxElement {
+        &self.node
     }
 }
 

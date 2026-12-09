@@ -3,6 +3,7 @@
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsBlock;
 use rover_syntax::red::SyntaxElement;

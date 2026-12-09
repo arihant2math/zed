@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use crate::completion::rs_lookup_element::RsLookupElementProperties;
+use crate::completion::rs_lookup_element::{RsLookupElement, RsLookupElementProperties};
 use crate::completion::sort::rs_completion_weigher::{RsCompletionWeigher, RsCompletionWeight};
 use crate::framework::completion::LookupElement;
 
@@ -72,7 +72,7 @@ struct PreferTrue {
 
 impl RsCompletionWeigher for PreferTrue {
     fn weigh(&self, element: &LookupElement) -> RsCompletionWeight {
-        let weight = match P::of(element) {
+        let weight = match RsLookupElement::props_of(element) {
             Some(props) => !(self.property)(&props),
             None => true,
         };
@@ -91,7 +91,7 @@ struct PreferUpperVariant {
 
 impl RsCompletionWeigher for PreferUpperVariant {
     fn weigh(&self, element: &LookupElement) -> RsCompletionWeight {
-        let weight = match P::of(element) {
+        let weight = match RsLookupElement::props_of(element) {
             Some(props) => i32::try_from((self.ordinal)(&props)).unwrap_or(i32::MAX),
             None => i32::MAX,
         };

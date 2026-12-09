@@ -9,7 +9,8 @@ use rover_db::edit::Document;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
-use crate::framework::{PostfixTemplateProvider, TemplateExpression};
+use crate::framework::TemplateExpression;
+use crate::template::postfix::PostfixTemplateProvider;
 use crate::template::postfix::editable::rs_postfix_template_expression_condition::RsPostfixTemplateExpressionCondition;
 
 /// A variable of a [`TemplateImpl`].

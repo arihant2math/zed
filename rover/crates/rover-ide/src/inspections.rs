@@ -185,7 +185,10 @@ pub static ALL_INSPECTIONS: &[&dyn LocalInspection] = &[
     &RsDuplicatedTraitMethodBindingInspection,
     &RsUnreachableCodeInspection,
     &RsUnknownCrateTypesInspection,
-    &RsUnusedImportInspection,
+    &RsUnusedImportInspection {
+        ignore_doctest: true,
+        enable_only_if_proc_macros_enabled: true,
+    },
     &RsUnnecessaryQualificationsInspection,
     &RsWrongAssocTypeArgumentsInspection,
     &RsUnusedLabelsInspection,

@@ -31,7 +31,7 @@ const MACRO_COMPOSITE_NODES: TokenSet = token_set_of(&[
 
 /// A block that is backed by a syntax element, IntelliJ's `ASTBlock`.
 pub trait ASTBlock: Block {
-    fn node(&self) -> SyntaxElement;
+    fn node(&self) -> &SyntaxElement;
 }
 
 pub struct RsFormattingModelBuilder;

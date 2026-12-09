@@ -182,7 +182,10 @@ impl TestConfig for CargoPackageTestConfig {
             .file(self.source_element)
             .map(|dir| dir.name())
             .unwrap_or_default();
-        format!("{} in '{name}'", self.command_name.pluralize().capitalized())
+        format!(
+            "{} in '{name}'",
+            self.command_name.pluralize().capitalized()
+        )
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
@@ -276,7 +279,7 @@ impl TestConfig for DocTestConfig {
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
-        PsiElementOrDirectory::Element(self.source_element.upcast())
+        PsiElementOrDirectory::Node(self.source_element.upcast())
     }
 
     fn is_ignored(&self) -> bool {

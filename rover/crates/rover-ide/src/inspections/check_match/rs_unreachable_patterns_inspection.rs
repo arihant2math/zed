@@ -6,7 +6,8 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMatchExpr;
 use rover_syntax::red::SyntaxElement;
 
-use crate::framework::annotator::{LocalInspection, RsProblemsHolder};
+use crate::framework::annotator::RsProblemsHolder;
+use crate::inspections::RsLocalInspectionTool;
 use crate::inspections::lints::{RsLint, RsLintInspection};
 
 pub struct RsUnreachablePatternsInspection;
@@ -31,7 +32,7 @@ impl RsUnreachablePatternsInspection {
     }
 }
 
-impl LocalInspection for RsUnreachablePatternsInspection {
+impl RsLocalInspectionTool for RsUnreachablePatternsInspection {
     fn short_name(&self) -> &'static str {
         "RsUnreachablePatterns"
     }
@@ -46,7 +47,7 @@ impl LocalInspection for RsUnreachablePatternsInspection {
 }
 
 impl RsLintInspection for RsUnreachablePatternsInspection {
-    fn get_lint(&self, db: &RoverDb, element: &PsiNode<RsNode>) -> Option<RsLint> {
+    fn get_lint(&self, _element: &PsiNode<RsNode>) -> Option<RsLint> {
         Some(RsLint::UnreachablePattern)
     }
 }

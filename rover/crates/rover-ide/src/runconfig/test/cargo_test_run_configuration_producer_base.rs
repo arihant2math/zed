@@ -14,38 +14,12 @@ use rover_syntax::literal::RS_RAW_PREFIX;
 use rover_syntax::names_validator::RsNamesValidator;
 
 use crate::runconfig::command::{
-    CargoCommandConfiguration, CargoRunConfigurationProducer, ConfigurationContext,
+    CargoCommandConfiguration, CargoRunConfigurationProducer, ConfigurationContext, ContextElement,
 };
 
 /// An element run configurations are created from, IntelliJ's `PsiElement` as found in a
 /// `ConfigurationContext`: an element of a syntax tree (including files) or a directory.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum PsiElementOrDirectory {
-    Element(PsiNode<RsNode>),
-    Directory(FileId),
-}
-
-impl PsiElementOrDirectory {
-    pub fn as_element(&self) -> Option<&PsiNode<RsNode>> {
-        match self {
-            PsiElementOrDirectory::Element(element) => Some(element),
-            PsiElementOrDirectory::Directory(_) => None,
-        }
-    }
-
-    pub fn as_directory(&self) -> Option<FileId> {
-        match self {
-            PsiElementOrDirectory::Element(_) => None,
-            PsiElementOrDirectory::Directory(dir) => Some(*dir),
-        }
-    }
-}
-
-impl From<PsiNode<RsNode>> for PsiElementOrDirectory {
-    fn from(element: PsiNode<RsNode>) -> PsiElementOrDirectory {
-        PsiElementOrDirectory::Element(element)
-    }
-}
+pub type PsiElementOrDirectory = ContextElement;
 
 /// Creates a test configuration for the given elements; the flag tells whether the elements
 /// may be replaced by their ancestors.
@@ -56,7 +30,7 @@ pub type TestConfigProvider<P> = Box<
 >;
 
 /// The shared logic of the `cargo test` and `cargo bench` run configuration producers.
-pub trait CargoTestRunConfigurationProducerBase: Sized + 'static {
+pub trait CargoTestRunConfigurationProducerBase: Send + Sync + Sized + 'static {
     fn command_name(&self) -> &str;
 
     fn test_config_providers(&self) -> &[TestConfigProvider<Self>];
@@ -65,7 +39,12 @@ pub trait CargoTestRunConfigurationProducerBase: Sized + 'static {
 
     fn register_config_provider(
         &mut self,
-        provider: impl Fn(&Self, &RoverDb, &[PsiElementOrDirectory], bool) -> Option<Box<dyn TestConfig>>
+        provider: impl Fn(
+            &Self,
+            &RoverDb,
+            &[PsiElementOrDirectory],
+            bool,
+        ) -> Option<Box<dyn TestConfig>>
         + Send
         + Sync
         + 'static,
@@ -100,12 +79,16 @@ pub trait CargoTestRunConfigurationProducerBase: Sized + 'static {
     fn find_test_config_configuration_context(
         &self,
         db: &RoverDb,
-        context: &ConfigurationContext,
+        context: &ConfigurationContext<'_>,
     ) -> Option<Box<dyn TestConfig>> {
         todo!()
     }
 
-    fn create_config_for_directory(&self, db: &RoverDb, dir: FileId) -> Option<Box<dyn TestConfig>> {
+    fn create_config_for_directory(
+        &self,
+        db: &RoverDb,
+        dir: FileId,
+    ) -> Option<Box<dyn TestConfig>> {
         todo!()
     }
 
@@ -148,19 +131,17 @@ pub trait CargoTestRunConfigurationProducerBase: Sized + 'static {
 impl<P: CargoTestRunConfigurationProducerBase> CargoRunConfigurationProducer for P {
     fn is_configuration_from_context(
         &self,
-        db: &RoverDb,
         configuration: &CargoCommandConfiguration,
-        context: &ConfigurationContext,
+        context: &ConfigurationContext<'_>,
     ) -> bool {
         todo!()
     }
 
     fn setup_configuration_from_context(
         &self,
-        db: &RoverDb,
         configuration: &mut CargoCommandConfiguration,
-        context: &ConfigurationContext,
-        source_element: &mut Option<PsiElementOrDirectory>,
+        context: &ConfigurationContext<'_>,
+        source_element: &mut Option<ContextElement>,
     ) -> bool {
         todo!()
     }
@@ -281,7 +262,10 @@ impl TestConfig for DirectoryTestConfig {
             .file(self.source_element)
             .map(|dir| dir.name())
             .unwrap_or_default();
-        format!("{} in '{name}'", self.command_name.pluralize().capitalized())
+        format!(
+            "{} in '{name}'",
+            self.command_name.pluralize().capitalized()
+        )
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
@@ -314,7 +298,10 @@ impl TestConfig for MultipleFileTestConfig {
     }
 
     fn configuration_name(&self, _db: &RoverDb) -> String {
-        format!("{} multiple selected files", self.command_name.capitalized())
+        format!(
+            "{} multiple selected files",
+            self.command_name.capitalized()
+        )
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
@@ -354,11 +341,11 @@ impl TestConfig for SingleItemTestConfig {
     }
 
     fn source_element(&self) -> PsiElementOrDirectory {
-        PsiElementOrDirectory::Element(self.source_element.psi())
+        PsiElementOrDirectory::Node(self.source_element.psi())
     }
 
     fn original_element(&self) -> PsiElementOrDirectory {
-        PsiElementOrDirectory::Element(self.original_element.psi())
+        PsiElementOrDirectory::Node(self.original_element.psi())
     }
 
     fn is_ignored(&self) -> bool {

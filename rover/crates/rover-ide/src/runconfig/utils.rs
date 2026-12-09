@@ -23,13 +23,13 @@ pub trait UtilsCargoCommandLineExt {
 impl UtilsCargoCommandLineExt for CargoCommandLine {
     fn merge_with_default(&self, default: &CargoCommandConfiguration) -> CargoCommandLine {
         CargoCommandLine {
-            backtrace_mode: default.backtrace(),
-            channel: default.channel(),
-            environment_variables: default.env().clone(),
-            required_features: default.required_features(),
-            all_features: default.all_features(),
-            emulate_terminal: default.emulate_terminal(),
-            with_sudo: default.with_sudo(),
+            backtrace_mode: default.backtrace,
+            channel: default.channel,
+            environment_variables: default.env.clone(),
+            required_features: default.required_features,
+            all_features: default.all_features,
+            emulate_terminal: default.emulate_terminal,
+            with_sudo: default.with_sudo,
             ..self.clone()
         }
     }
@@ -37,11 +37,12 @@ impl UtilsCargoCommandLineExt for CargoCommandLine {
 
 /// A run configuration for `cargo_command_line`, named `name` or after the command.
 pub fn create_cargo_command_run_configuration(
+    db: &RoverDb,
     cargo_command_line: &CargoCommandLine,
     name: Option<&str>,
 ) -> CargoCommandConfiguration {
     let mut configuration =
-        CargoCommandConfiguration::new(name.unwrap_or(&cargo_command_line.command));
+        CargoCommandConfiguration::new(db, name.unwrap_or(&cargo_command_line.command));
     configuration.set_from_cmd(cargo_command_line);
     configuration
 }
@@ -119,15 +120,14 @@ pub fn get_appropriate_cargo_project(
     selected_cargo_project.or_else(|| all_projects.first().cloned())
 }
 
-pub fn create_filters(db: &RoverDb, cargo_project: Option<&CargoProject>) -> Vec<Box<dyn Filter>> {
-    let mut filters: Vec<Box<dyn Filter>> = vec![Box::new(RsExplainFilter::new())];
+pub fn create_filters(cargo_project: Option<&CargoProject>) -> Vec<Box<dyn Filter>> {
+    let mut filters: Vec<Box<dyn Filter>> = vec![Box::new(RsExplainFilter)];
     let dir = cargo_project.and_then(|it| it.workspace_root_dir().or_else(|| it.root_dir()));
     if let (Some(cargo_project), Some(dir)) = (cargo_project, dir) {
-        filters.push(Box::new(RsConsoleFilter::new(db, dir.clone())));
-        filters.push(Box::new(RsDbgFilter::new(db, dir.clone())));
-        filters.push(Box::new(RsPanicFilter::new(db, dir.clone())));
+        filters.push(Box::new(RsConsoleFilter::new(dir.clone())));
+        filters.push(Box::new(RsDbgFilter::new(dir.clone())));
+        filters.push(Box::new(RsPanicFilter::new(dir.clone())));
         filters.push(Box::new(RsBacktraceFilter::new(
-            db,
             Some(dir),
             cargo_project.workspace().cloned(),
         )));

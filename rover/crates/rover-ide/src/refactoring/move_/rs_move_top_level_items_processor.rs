@@ -9,24 +9,24 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::framework::refactoring::{RefactoringConflict, RefactoringContext};
 use crate::refactoring::move_::common::{
-    ElementToMove, RsMoveCommonProcessor, RsMoveCommonProcessorError, RsMoveUsageInfo,
+    ElementToMove, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo,
 };
 
 /// See overview of move refactoring in comment for [`RsMoveCommonProcessor`].
-pub struct RsMoveTopLevelItemsProcessor {
+pub struct RsMoveTopLevelItemsProcessor<'db> {
     items_to_move: IndexSet<AnyRsItemElement>,
     target_mod: AnyRsMod,
     search_for_references: bool,
-    common_processor: RsMoveCommonProcessor,
+    common_processor: RsMoveCommonProcessor<'db>,
 }
 
-impl RsMoveTopLevelItemsProcessor {
+impl<'db> RsMoveTopLevelItemsProcessor<'db> {
     pub fn new(
-        db: &RoverDb,
+        db: &'db RoverDb,
         items_to_move: IndexSet<AnyRsItemElement>,
         target_mod: AnyRsMod,
         search_for_references: bool,
-    ) -> Result<RsMoveTopLevelItemsProcessor, RsMoveCommonProcessorError> {
+    ) -> Result<RsMoveTopLevelItemsProcessor<'db>, RsMoveError> {
         let elements_to_move = items_to_move
             .iter()
             .map(|item| ElementToMove::from_item(item.clone()))
@@ -45,7 +45,7 @@ impl RsMoveTopLevelItemsProcessor {
         if !self.search_for_references {
             return Vec::new();
         }
-        self.common_processor.find_usages(db)
+        self.common_processor.find_usages()
     }
 
     fn check_no_items_with_same_name(
@@ -84,7 +84,7 @@ impl RsMoveTopLevelItemsProcessor {
     fn move_items(
         items_to_move: &IndexSet<AnyRsItemElement>,
         target_mod: &AnyRsMod,
-        common_processor: &mut RsMoveCommonProcessor,
+        common_processor: &mut RsMoveCommonProcessor<'db>,
         ctx: &mut RefactoringContext<'_>,
     ) -> Vec<ElementToMove> {
         todo!()
@@ -93,7 +93,7 @@ impl RsMoveTopLevelItemsProcessor {
     fn move_item(
         item: &AnyRsItemElement,
         target_mod: &AnyRsMod,
-        common_processor: &mut RsMoveCommonProcessor,
+        common_processor: &mut RsMoveCommonProcessor<'db>,
         ctx: &mut RefactoringContext<'_>,
         psi_factory: &RsPsiFactory,
     ) -> ElementToMove {

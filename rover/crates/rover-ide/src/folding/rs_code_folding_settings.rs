@@ -9,7 +9,7 @@ use rover_db::RoverDb;
 pub trait RsCodeFoldingSettings: Send + Sync {
     fn collapsible_one_line_methods(&self) -> bool;
 
-    fn set_collapsible_one_line_methods(&self, value: bool);
+    fn set_collapsible_one_line_methods(&mut self, value: bool);
 }
 
 impl dyn RsCodeFoldingSettings {

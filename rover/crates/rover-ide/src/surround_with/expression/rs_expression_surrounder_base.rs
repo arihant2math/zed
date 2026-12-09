@@ -5,13 +5,14 @@ use rover_core::psi::element::{PsiNode, RsNode};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsExpr;
+use rover_syntax::red::SyntaxElement;
 
 use crate::framework::{ActionContext, Surrounder};
 
 /// A [`Surrounder`] that wraps the selected expression into the template expression of
 /// type [`Self::Expr`]. The expression is moved to the place returned by
 /// [`Self::get_wrapped_expression`].
-pub trait RsExpressionSurrounderBase {
+pub trait RsExpressionSurrounderBase: Send + Sync {
     type Expr: AstNode;
 
     fn get_template_description(&self) -> String;
@@ -34,23 +35,27 @@ impl<T: RsExpressionSurrounderBase> Surrounder for T {
         RsExpressionSurrounderBase::get_template_description(self)
     }
 
-    fn is_applicable(&self, db: &RoverDb, elements: &[PsiNode<RsNode>]) -> bool {
+    fn is_applicable(&self, db: &RoverDb, elements: &[SyntaxElement]) -> bool {
         target_expr(elements).is_some_and(|expression| self.is_applicable_rs_expr(db, &expression))
     }
 
     fn surround_elements(
         &self,
         ctx: &mut ActionContext<'_>,
-        elements: &[PsiNode<RsNode>],
+        elements: &[SyntaxElement],
     ) -> Option<TextRange> {
         let _ = (ctx, elements);
         todo!()
     }
 }
 
-fn target_expr(elements: &[PsiNode<RsNode>]) -> Option<PsiNode<RsExpr>> {
+fn target_expr(elements: &[SyntaxElement]) -> Option<PsiNode<RsExpr>> {
     match elements {
-        [element] => element.cast(),
+        [element] => element
+            .as_node()
+            .cloned()
+            .and_then(RsExpr::cast)
+            .map(PsiNode::new),
         _ => None,
     }
 }

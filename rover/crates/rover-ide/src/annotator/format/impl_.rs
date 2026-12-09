@@ -12,7 +12,7 @@ use smol_str::SmolStr;
 use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::AnnotationHolder;
 
-pub use rover_core::macros::builtin::format_parser::{
+pub use super::format_parser::{
     ErrorAnnotation, FormatParameter, FormatParameterKind, FormatTraitType,
     ImplRsFormatMacroArgExt, ParameterLookup, ParameterMatchInfo, ParseContext, ParsedParameter,
     build_parameters, check_syntax_errors, parse_parameters,

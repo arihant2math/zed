@@ -6,6 +6,7 @@ use rover_base::text::{TextRange, TextSize};
 use rover_syntax::green::RawSyntaxKind;
 use rover_syntax::red::SyntaxElement;
 
+use crate::formatter::ASTBlock;
 use crate::framework::formatting::{Alignment, Block, ChildAttributes, Indent, Spacing, Wrap};
 
 /// Rust has multiline string literals, and whitespace inside them is actually significant.
@@ -36,6 +37,12 @@ impl RsMultilineStringLiteralBlock {
     }
 
     pub fn node(&self) -> &SyntaxElement {
+        &self.node
+    }
+}
+
+impl ASTBlock for RsMultilineStringLiteralBlock {
+    fn node(&self) -> &SyntaxElement {
         &self.node
     }
 }

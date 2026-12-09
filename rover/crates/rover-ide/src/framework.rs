@@ -11,6 +11,8 @@ pub mod formatting;
 pub mod hints;
 pub mod prefix_matcher;
 pub mod refactoring;
+pub mod suggested_refactoring;
+pub mod surround;
 
 pub use self::action::*;
 pub use self::annotator::*;
@@ -21,6 +23,7 @@ pub use self::formatting::*;
 pub use self::hints::*;
 pub use self::prefix_matcher::*;
 pub use self::refactoring::*;
+pub use self::surround::*;
 
 #[cfg(test)]
 mod tests;

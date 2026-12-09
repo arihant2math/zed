@@ -5,7 +5,7 @@ use std::fmt::Write;
 use rover_base::experiments::{Experiments, RsExperiments};
 use rover_cargo::project::settings::{MacroExpansionEngine, RustProjectSettingsService};
 use rover_cargo::toolchain::impl_::RustcVersion;
-use rover_core::psi::is_rust_file;
+use rover_core::psi::rs_file::is_rust_file;
 use rover_db::RoverDb;
 
 use crate::framework::editor::Editor;

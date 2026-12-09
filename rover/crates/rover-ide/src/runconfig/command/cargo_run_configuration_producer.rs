@@ -17,6 +17,20 @@ pub enum ContextElement {
 }
 
 impl ContextElement {
+    pub fn as_element(&self) -> Option<&PsiNode<RsNode>> {
+        match self {
+            ContextElement::Node(node) => Some(node),
+            ContextElement::Directory(_) => None,
+        }
+    }
+
+    pub fn as_directory(&self) -> Option<FileId> {
+        match self {
+            ContextElement::Node(_) => None,
+            ContextElement::Directory(dir) => Some(*dir),
+        }
+    }
+
     /// The file or directory the element belongs to.
     pub fn virtual_file(&self) -> Option<FileId> {
         match self {
@@ -28,6 +42,12 @@ impl ContextElement {
     /// The file root of a node, the directory itself for a directory.
     pub fn containing_file(&self, db: &RoverDb) -> Option<ContextElement> {
         todo!()
+    }
+}
+
+impl From<PsiNode<RsNode>> for ContextElement {
+    fn from(node: PsiNode<RsNode>) -> ContextElement {
+        ContextElement::Node(node)
     }
 }
 

@@ -11,7 +11,7 @@ use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::move_::common::{
-    ElementToMove, RsMoveCommonProcessor, RsMoveCommonProcessorError, RsMoveUsageInfo,
+    ElementToMove, RsMoveCommonProcessor, RsMoveError, RsMoveUsageInfo,
 };
 use crate::refactoring::move_::rs_move_files_or_directories_handler::FileOrDirectory;
 
@@ -41,11 +41,11 @@ pub enum RsMoveFilesOrDirectoriesError {
     )]
     EmptyCrateRelativePathAfterMove(String),
     #[error(transparent)]
-    Common(#[from] RsMoveCommonProcessorError),
+    Common(#[from] RsMoveError),
 }
 
 /// See overview of move refactoring in comment for [`RsMoveCommonProcessor`].
-pub struct RsMoveFilesOrDirectoriesProcessor {
+pub struct RsMoveFilesOrDirectoriesProcessor<'db> {
     files_or_directories_to_move: Vec<FileOrDirectory>,
     new_parent: VfsPath,
     target_mod: AnyRsMod,
@@ -53,23 +53,23 @@ pub struct RsMoveFilesOrDirectoriesProcessor {
     done_callback: Option<Box<dyn FnOnce()>>,
     files_to_move: IndexSet<RsFile>,
     elements_to_move: Vec<ElementToMove>,
-    common_processor: RsMoveCommonProcessor,
+    common_processor: RsMoveCommonProcessor<'db>,
 }
 
-impl RsMoveFilesOrDirectoriesProcessor {
+impl<'db> RsMoveFilesOrDirectoriesProcessor<'db> {
     pub fn new(
-        db: &RoverDb,
+        db: &'db RoverDb,
         files_or_directories_to_move: Vec<FileOrDirectory>,
         new_parent: VfsPath,
         target_mod: AnyRsMod,
         move_callback: Option<Box<dyn MoveCallback>>,
         done_callback: Box<dyn FnOnce()>,
-    ) -> Result<RsMoveFilesOrDirectoriesProcessor, RsMoveFilesOrDirectoriesError> {
+    ) -> Result<RsMoveFilesOrDirectoriesProcessor<'db>, RsMoveFilesOrDirectoriesError> {
         todo!()
     }
 
     pub fn find_usages(&self, db: &RoverDb) -> Vec<RsMoveUsageInfo> {
-        self.common_processor.find_usages(db)
+        self.common_processor.find_usages()
     }
 
     /// Returns whether the refactoring should proceed.

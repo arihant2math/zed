@@ -76,10 +76,10 @@ impl CargoTestRunState {
         command_line: CargoCommandLine,
         toolchain: Arc<dyn RsToolchainBase>,
     ) -> CargoTestRunState {
-        let cargo_project = CargoCommandConfiguration::find_cargo_project(
+        let cargo_project = CargoCommandConfiguration::find_cargo_project_list(
             db,
             &command_line.additional_arguments,
-            Some(&command_line.working_directory),
+            Some(command_line.working_directory.as_path()),
         );
         let mut command_line_patches = environment.cargo_patches();
         command_line_patches.push(CargoTestRunState::cargo_test_patch(

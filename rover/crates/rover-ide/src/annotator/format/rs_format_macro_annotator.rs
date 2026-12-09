@@ -15,6 +15,8 @@ use crate::framework::annotator::AnnotationHolder;
 pub struct RsFormatMacroAnnotator;
 
 impl AnnotatorBase for RsFormatMacroAnnotator {
+    const NAME: &'static str = "RsFormatMacroAnnotator";
+
     fn annotate_internal(
         &self,
         db: &RoverDb,

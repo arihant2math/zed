@@ -1,8 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/DeriveDebugAndChangeFormatToDebugFix.kt
 
+use crate::annotator::format::FormatParameter;
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
-use rover_core::macros::builtin::format_parser::FormatParameter;
 use rover_core::psi::element::PsiNode;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsExpr;

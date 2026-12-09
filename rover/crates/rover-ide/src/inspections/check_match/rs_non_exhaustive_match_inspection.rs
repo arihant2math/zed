@@ -6,7 +6,8 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsMatchExpr;
 use rover_syntax::red::SyntaxElement;
 
-use crate::framework::annotator::{HighlightSeverity, LocalInspection, RsProblemsHolder};
+use crate::framework::annotator::{HighlightSeverity, RsProblemsHolder};
+use crate::inspections::RsLocalInspectionTool;
 
 pub struct RsNonExhaustiveMatchInspection;
 
@@ -21,7 +22,7 @@ impl RsNonExhaustiveMatchInspection {
     }
 }
 
-impl LocalInspection for RsNonExhaustiveMatchInspection {
+impl RsLocalInspectionTool for RsNonExhaustiveMatchInspection {
     fn short_name(&self) -> &'static str {
         "RsNonExhaustiveMatch"
     }

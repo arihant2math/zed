@@ -7,20 +7,6 @@ use rover_syntax::red::SyntaxElement;
 
 use crate::framework::action::ActionContext;
 
-/// A code transformation offered by "Surround With", IntelliJ's `Surrounder`.
-pub trait Surrounder: Send + Sync {
-    fn template_description(&self) -> String;
-
-    fn is_applicable(&self, elements: &[SyntaxElement]) -> bool;
-
-    /// Surrounds `elements` and returns the range the caret is placed at afterwards.
-    fn surround_elements(
-        &self,
-        ctx: &mut ActionContext<'_>,
-        elements: &[SyntaxElement],
-    ) -> Option<TextRange>;
-}
-
 pub trait RsStatementsSurrounderBase {
     type Template: AstNode;
 

@@ -1,20 +1,20 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/generate/constructor/GenerateConstructorHandler.kt
 
-use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::types::Substitution;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsStructItem};
 
-use crate::framework::editor::Editor;
+use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::generate::{BaseGenerateAction, BaseGenerateHandler, StructMember};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GenerateConstructorAction;
 
 impl BaseGenerateAction for GenerateConstructorAction {
-    fn handler(&self) -> Box<dyn BaseGenerateHandler> {
-        Box::new(GenerateConstructorHandler)
+    fn handler(&self) -> &dyn BaseGenerateHandler {
+        &GenerateConstructorHandler
     }
 }
 
@@ -22,7 +22,7 @@ impl BaseGenerateAction for GenerateConstructorAction {
 pub struct GenerateConstructorHandler;
 
 impl BaseGenerateHandler for GenerateConstructorHandler {
-    fn dialog_title(&self) -> &'static str {
+    fn dialog_title(&self) -> &str {
         "Select constructor parameters"
     }
 
@@ -40,12 +40,11 @@ impl BaseGenerateHandler for GenerateConstructorHandler {
 
     fn perform_refactoring(
         &self,
-        db: &RoverDb,
+        ctx: &mut RefactoringContext<'_>,
         struct_: &PsiNode<RsStructItem>,
         impl_block: Option<&PsiNode<RsImplItem>>,
         chosen_fields: &[StructMember],
         substitution: &Substitution,
-        editor: &mut Editor,
     ) {
         todo!()
     }

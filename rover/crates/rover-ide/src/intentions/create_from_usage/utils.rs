@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/createFromUsage/utils.kt
 
 use rover_core::psi::element::{AnyRsElement, AnyRsMod, PsiNode};
+use rover_core::psi::ext::RsElementExt;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsPath;
 

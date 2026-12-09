@@ -6,7 +6,7 @@ use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsFunction, RsImplItem, RsStructItem};
 
-use crate::framework::editor::Editor;
+use crate::framework::refactoring::RefactoringContext;
 use crate::refactoring::generate::{
     BaseGenerateAction, BaseGenerateHandler, GenerateAccessorHandler, StructMember,
 };
@@ -25,25 +25,22 @@ impl BaseGenerateAction for GenerateGetterAction {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GenerateGetterHandler;
 
-impl BaseGenerateHandler for GenerateGetterHandler {
+impl GenerateAccessorHandler for GenerateGetterHandler {
     fn dialog_title(&self) -> &str {
         "Select Fields to Generate Getters"
     }
-}
 
-impl GenerateAccessorHandler for GenerateGetterHandler {
     fn method_name(&self, member: &StructMember) -> String {
         member.argument_identifier.clone()
     }
 
     fn generate_accessors(
         &self,
-        db: &RoverDb,
+        ctx: &mut RefactoringContext<'_>,
         struct_: &PsiNode<RsStructItem>,
         impl_block: Option<&PsiNode<RsImplItem>>,
         chosen_fields: &[StructMember],
         substitution: &Substitution,
-        editor: &mut Editor,
     ) -> Option<Vec<PsiNode<RsFunction>>> {
         todo!()
     }

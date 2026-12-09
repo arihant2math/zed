@@ -1,7 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/completion/lint/RsClippyLintCompletionProvider.kt
 
+use rover_core::lang_core::rs_psi_pattern::DbPsiPattern;
 use rover_db::RoverDb;
-use rover_syntax::pattern::{ProcessingContext, PsiPattern};
+use rover_syntax::pattern::ProcessingContext;
 
 use super::clippy_lints::CLIPPY_LINTS;
 use super::lint::Lint;
@@ -34,7 +35,7 @@ impl CompletionProvider for RsClippyLintCompletionProvider {
 }
 
 impl RsCompletionProvider for RsClippyLintCompletionProvider {
-    fn element_pattern(&self) -> PsiPattern {
-        lint_element_pattern()
+    fn element_pattern(&self) -> DbPsiPattern {
+        lint_element_pattern().into()
     }
 }
