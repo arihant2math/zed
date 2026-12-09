@@ -1,18 +1,28 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/inspections/lints/RsNamingInspection.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::element::{AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::{
+    RsAbstractableExt, RsAbstractableOwner, RsConstantExt, RsConstantKind, RsFunctionExt,
+    RsPatBindingExt,
+};
+use rover_core::psi::ext::{RsDocAndAttributeOwnerRsOuterAttributeOwnerExt, RsNameIdentifierOwner};
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsConstant, RsEnumItem, RsEnumVariant, RsFunction, RsLifetimeParameter, RsMacro, RsModDeclItem,
-    RsModItem, RsNamedFieldDecl, RsPatBinding, RsStructItem, RsTraitItem, RsTypeAlias,
+    RsModItem, RsNamedFieldDecl, RsPat, RsPatBinding, RsStructItem, RsTraitItem, RsTypeAlias,
     RsTypeParameter,
 };
+use rover_syntax::literal::unescaped_text;
 use rover_syntax::red::{SyntaxElement, SyntaxToken};
 
+use crate::fixes::rename_fix::RenameFix;
+use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::RsProblemsHolder;
 use crate::inspections::RsLocalInspectionTool;
 use crate::inspections::lints::rs_lint::RsLint;
+use crate::inspections::lints::rs_lint_highlighting_type::RsLintHighlightingType;
 use crate::inspections::lints::rs_lint_inspection::{
     RsLintInspection, is_lint_inspection_suppressed_for, node_of,
 };
@@ -46,7 +56,48 @@ pub trait RsNamingInspection: RsLintInspection {
     ) where
         Self: Sized,
     {
-        todo!()
+        let Some(id) = id else { return };
+        let Some(parent) = id.parent().map(|parent| PsiNode::new(RsNode::from(parent))) else {
+            return;
+        };
+        let name = unescaped_text(&id.clone().into());
+        let Some(suggested_name) = self.check_name(&name) else {
+            return;
+        };
+
+        let mut fixes: Vec<Box<dyn LocalQuickFix>> = Vec::new();
+        if fix {
+            if let Some(named) = AnyRsNamedElement::from_psi_node(parent.clone()) {
+                let fix_name = RenameFix::default_fix_name(&suggested_name);
+                fixes.push(Box::new(RenameFix::new(
+                    named,
+                    suggested_name.clone(),
+                    fix_name,
+                )));
+            }
+        }
+
+        let Some(range_in_element) = id.text_range().relative_to(parent.text_range()) else {
+            return;
+        };
+        let message = RsBundle::message(
+            "inspection.message.should.have.case.name.such.as",
+            &[
+                &self.element_type(),
+                &name,
+                &self.style_name(),
+                &suggested_name,
+            ],
+        );
+        self.register_lint_problem_with_range_in_element(
+            db,
+            holder,
+            &parent,
+            message,
+            range_in_element,
+            RsLintHighlightingType::DEFAULT,
+            fixes,
+        );
     }
 }
 
@@ -84,15 +135,42 @@ impl NamingStyle {
 }
 
 fn check_camel_case_name(name: &str) -> Option<String> {
-    todo!()
+    let trimmed = name.trim_matches('_');
+    if trimmed.is_camel_case() {
+        None
+    } else if trimmed.is_empty() {
+        Some("CamelCase".to_owned())
+    } else {
+        let result = name.to_camel_case();
+        Some(if result.is_empty() {
+            "CamelCase".to_owned()
+        } else {
+            result
+        })
+    }
 }
 
 fn check_snake_case_name(name: &str) -> Option<String> {
-    todo!()
+    let trimmed = name.trim_matches('_');
+    // Some characters don't have case so we can't use `is_lowercase` here
+    if !trimmed.is_empty() && !trimmed.chars().any(char::is_uppercase) {
+        None
+    } else if trimmed.is_empty() {
+        Some("snake_case".to_owned())
+    } else {
+        Some(name.to_snake_case(false))
+    }
 }
 
 fn check_upper_case_name(name: &str) -> Option<String> {
-    todo!()
+    let trimmed = name.trim_matches('_');
+    if !trimmed.is_empty() && !trimmed.chars().any(char::is_lowercase) {
+        None
+    } else if trimmed.is_empty() {
+        Some("UPPER_CASE".to_owned())
+    } else {
+        Some(name.to_snake_case(true))
+    }
 }
 
 fn naming_display_name(element_title: &str) -> String {
@@ -207,15 +285,90 @@ pub trait RsNamingInspectionStringExt {
 
 impl RsNamingInspectionStringExt for str {
     fn to_camel_case(&self) -> String {
-        todo!()
+        let mut result = String::with_capacity(self.len());
+        let mut was_underscore = true;
+        let mut start_word = true;
+        for char in self.chars() {
+            if char == '_' {
+                was_underscore = true;
+            } else if was_underscore || start_word && can_start_word(char) {
+                result.extend(char.to_uppercase());
+                was_underscore = false;
+                start_word = false;
+            } else {
+                start_word = char.is_lowercase();
+                result.extend(char.to_lowercase());
+            }
+        }
+        result
     }
 
     fn is_camel_case(&self) -> bool {
-        todo!()
+        let Some(first) = self.chars().next() else {
+            return false;
+        };
+        !first.is_lowercase()
+            && !self.contains("__")
+            && !self
+                .chars()
+                .zip(self.chars().skip(1))
+                .any(|(fst, snd)| (fst.has_case() && snd == '_') || (snd.has_case() && fst == '_'))
     }
 
     fn to_snake_case(&self, upper: bool) -> String {
-        todo!()
+        // 3 is a reasonable margin for growth when `_`s are added
+        let mut result = String::with_capacity(self.len() + 3);
+        let prefix_len = self
+            .find(|char| char != '_' && char != '\'')
+            .unwrap_or(self.len());
+        result.push_str(&self[..prefix_len]);
+        let mut first_part = true;
+        for part in self[prefix_len..].split('_') {
+            if part.is_empty() {
+                continue;
+            }
+            if !first_part {
+                result.push('_');
+            }
+            first_part = false;
+            let mut new_word = false;
+            let mut first_word = true;
+            for char in part.chars() {
+                new_word = if new_word && char.is_uppercase() {
+                    if !first_word {
+                        result.push('_');
+                    }
+                    false
+                } else {
+                    char.is_lowercase()
+                };
+                result.push(if upper {
+                    uppercase_char(char)
+                } else {
+                    lowercase_char(char)
+                });
+                first_word = false;
+            }
+        }
+        result
+    }
+}
+
+/// The single-character uppercase mapping of `char`, the char itself if it maps to several.
+fn uppercase_char(char: char) -> char {
+    let mut mapped = char.to_uppercase();
+    match (mapped.next(), mapped.next()) {
+        (Some(upper), None) => upper,
+        _ => char,
+    }
+}
+
+/// The single-character lowercase mapping of `char`, the char itself if it maps to several.
+fn lowercase_char(char: char) -> char {
+    let mut mapped = char.to_lowercase();
+    match (mapped.next(), mapped.next()) {
+        (Some(lower), None) => lower,
+        _ => char,
     }
 }
 
@@ -303,7 +456,13 @@ impl RsArgumentNamingInspection {
         el: &PsiNode<RsPatBinding>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        let is_parameter = el
+            .parent(db)
+            .and_then(|parent| parent.parent(db))
+            .is_some_and(|it| it.kind() == SyntaxKind::VALUE_PARAMETER);
+        if is_parameter {
+            self.inspect(db, el.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -323,7 +482,9 @@ impl RsConstNamingInspection {
         o: &PsiNode<RsConstant>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if o.constant_kind(db) == RsConstantKind::Const {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -343,7 +504,11 @@ impl RsStaticConstNamingInspection {
         o: &PsiNode<RsConstant>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if o.constant_kind(db) != RsConstantKind::Const
+            && matches!(o.owner(db), RsAbstractableOwner::Free)
+        {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -363,7 +528,7 @@ impl RsEnumNamingInspection {
         o: &PsiNode<RsEnumItem>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -383,7 +548,7 @@ impl RsEnumVariantNamingInspection {
         el: &PsiNode<RsEnumVariant>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, el.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -403,7 +568,9 @@ impl RsFunctionNamingInspection {
         o: &PsiNode<RsFunction>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if matches!(o.owner(db), RsAbstractableOwner::Free) {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -423,7 +590,10 @@ impl RsLintInspection for RsFunctionNamingInspection {
         if is_lint_inspection_suppressed_for(self, db, element) {
             return true;
         }
-        todo!()
+        let Some(function) = element.cast::<RsFunction>() else {
+            return false;
+        };
+        function.is_actually_extern(db) && function.find_outer_attr(db, "no_mangle").is_some()
     }
 }
 
@@ -437,7 +607,12 @@ impl RsMethodNamingInspection {
         o: &PsiNode<RsFunction>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if matches!(
+            o.owner(db),
+            RsAbstractableOwner::Trait(_) | RsAbstractableOwner::Impl { .. }
+        ) {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -457,7 +632,12 @@ impl RsLifetimeNamingInspection {
         el: &PsiNode<RsLifetimeParameter>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(
+            db,
+            el.syntax_node(db).quote_identifier().as_ref(),
+            holder,
+            true,
+        );
     }
 }
 
@@ -472,7 +652,7 @@ pub struct RsMacroNamingInspection;
 
 impl RsMacroNamingInspection {
     fn visit_macro(&self, db: &RoverDb, o: &PsiNode<RsMacro>, holder: &mut RsProblemsHolder<'_>) {
-        todo!()
+        self.inspect(db, o.name_identifier(db).as_ref(), holder, true);
     }
 }
 
@@ -492,7 +672,7 @@ impl RsModuleNamingInspection {
         el: &PsiNode<RsModDeclItem>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, el.syntax_node(db).identifier().as_ref(), holder, true);
     }
 
     fn visit_mod_item(
@@ -501,7 +681,7 @@ impl RsModuleNamingInspection {
         o: &PsiNode<RsModItem>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -521,7 +701,7 @@ impl RsStructNamingInspection {
         o: &PsiNode<RsStructItem>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -541,7 +721,7 @@ impl RsFieldNamingInspection {
         o: &PsiNode<RsNamedFieldDecl>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -561,7 +741,7 @@ impl RsTraitNamingInspection {
         o: &PsiNode<RsTraitItem>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -581,7 +761,9 @@ impl RsTypeAliasNamingInspection {
         o: &PsiNode<RsTypeAlias>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if matches!(o.owner(db), RsAbstractableOwner::Free) {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -601,7 +783,9 @@ impl RsAssocTypeNamingInspection {
         o: &PsiNode<RsTypeAlias>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if matches!(o.owner(db), RsAbstractableOwner::Trait(_)) {
+            self.inspect(db, o.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -621,7 +805,7 @@ impl RsTypeParameterNamingInspection {
         el: &PsiNode<RsTypeParameter>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        self.inspect(db, el.syntax_node(db).identifier().as_ref(), holder, true);
     }
 }
 
@@ -641,7 +825,21 @@ impl RsVariableNamingInspection {
         el: &PsiNode<RsPatBinding>,
         holder: &mut RsProblemsHolder<'_>,
     ) {
-        todo!()
+        if el.is_reference_to_constant(db) {
+            return;
+        }
+        let pattern = el
+            .ancestors(db)
+            .skip(1)
+            .filter_map(|it| it.cast::<RsPat>())
+            .last();
+        let Some(pattern) = pattern else { return };
+        if pattern
+            .parent(db)
+            .is_some_and(|parent| parent.kind() == SyntaxKind::LET_DECL)
+        {
+            self.inspect(db, el.syntax_node(db).identifier().as_ref(), holder, true);
+        }
     }
 }
 
@@ -650,3 +848,39 @@ naming_inspection!(
     lint: default,
     [RsPatBinding => visit_pat_binding]
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn camel_case() {
+        assert_eq!(check_camel_case_name("FooBar"), None);
+        assert_eq!(check_camel_case_name("_Foo"), None);
+        assert_eq!(check_camel_case_name("foo_bar"), Some("FooBar".to_owned()));
+        assert_eq!(check_camel_case_name("__"), Some("CamelCase".to_owned()));
+        assert_eq!(check_camel_case_name("Foo_Bar"), Some("FooBar".to_owned()));
+    }
+
+    #[test]
+    fn snake_case() {
+        assert_eq!(check_snake_case_name("foo_bar"), None);
+        assert_eq!(check_snake_case_name("_"), Some("snake_case".to_owned()));
+        assert_eq!(check_snake_case_name("fooBar"), Some("foo_bar".to_owned()));
+        assert_eq!(
+            check_snake_case_name("'FooBar"),
+            Some("'foo_bar".to_owned())
+        );
+        assert_eq!(
+            check_snake_case_name("__Foo__Bar"),
+            Some("__foo_bar".to_owned())
+        );
+    }
+
+    #[test]
+    fn upper_case() {
+        assert_eq!(check_upper_case_name("FOO_BAR"), None);
+        assert_eq!(check_upper_case_name("__"), Some("UPPER_CASE".to_owned()));
+        assert_eq!(check_upper_case_name("fooBar"), Some("FOO_BAR".to_owned()));
+    }
+}
