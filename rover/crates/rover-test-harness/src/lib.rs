@@ -12,6 +12,8 @@ pub mod harness;
 pub mod hooks;
 pub mod json_runner;
 pub mod markers;
+pub mod runconfig;
 pub mod stdlib_cache;
 pub mod test_wrapping;
+pub mod toolchain;
 pub mod util;

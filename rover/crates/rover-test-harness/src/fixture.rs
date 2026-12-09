@@ -313,7 +313,7 @@ impl RsTestBase {
         self
     }
 
-    fn engine(&self) -> Arc<dyn TestEngineHooks> {
+    pub(crate) fn engine(&self) -> Arc<dyn TestEngineHooks> {
         self.config.hooks.clone().unwrap_or_else(engine_hooks)
     }
 
@@ -527,9 +527,18 @@ impl TestFixture {
     /// `setUp`.
     #[track_caller]
     fn new(base: RsTestBase, hooks: Arc<dyn TestEngineHooks>) -> TestFixture {
+        TestFixture::new_in(base, hooks, VfsPath::new_memory(PROJECT_DIR))
+    }
+
+    /// `setUp` with the project in `project_dir`, e.g. a real directory on disk.
+    #[track_caller]
+    pub(crate) fn new_in(
+        base: RsTestBase,
+        hooks: Arc<dyn TestEngineHooks>,
+        project_dir: VfsPath,
+    ) -> TestFixture {
         let (descriptor, _) = base.effective_descriptor();
         let config = base.config.clone();
-        let project_dir = VfsPath::new_memory(PROJECT_DIR);
         let workspace = descriptor.create_test_cargo_workspace(&project_dir.url());
         let stdlib = descriptor.stdlib();
 

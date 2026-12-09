@@ -295,6 +295,16 @@ impl CorpusOptions {
 /// the Kotlin path) against `hooks`. In a worker process, serves the test methods the
 /// supervisor sends instead.
 pub fn corpus_main(binary: &str, select: fn(&str) -> bool, hooks: Arc<dyn TestEngineHooks>) {
+    corpus_main_with(binary, select, hooks, |_| {});
+}
+
+/// [`corpus_main`] with the runner extended by `set_up`, e.g. with hand-ported test methods.
+pub fn corpus_main_with(
+    binary: &str,
+    select: fn(&str) -> bool,
+    hooks: Arc<dyn TestEngineHooks>,
+    set_up: fn(&mut CorpusRunner),
+) {
     if std::env::args().any(|it| it == "--list") {
         let options = CorpusOptions::from_env();
         for case in corpus_cases(select, options.filter.as_deref()) {
@@ -303,17 +313,19 @@ pub fn corpus_main(binary: &str, select: fn(&str) -> bool, hooks: Arc<dyn TestEn
         return;
     }
     if std::env::var_os(WORKER_ENV).is_some() {
-        serve(select, hooks);
+        serve(select, hooks, set_up);
         return;
     }
     let options = CorpusOptions::from_env();
-    let entries = supervise(binary, select, &options);
+    let mut runner = CorpusRunner::new(hooks);
+    set_up(&mut runner);
+    let entries = supervise(binary, select, &runner, &options);
     print_summary(binary, &entries);
 }
 
 /// The worker side: announces readiness after warming up the shared caches, then runs the case
 /// index read from each stdin line and answers with a result line.
-fn serve(select: fn(&str) -> bool, hooks: Arc<dyn TestEngineHooks>) {
+fn serve(select: fn(&str) -> bool, hooks: Arc<dyn TestEngineHooks>, set_up: fn(&mut CorpusRunner)) {
     set_unit_test_mode(true);
     install_panic_recorder();
     set_engine_hooks(hooks.clone());
@@ -323,7 +335,9 @@ fn serve(select: fn(&str) -> bool, hooks: Arc<dyn TestEngineHooks>) {
         let _ = panic::catch_unwind(crate::stdlib_cache::proc_macro_package);
     }
     let _ = panic::catch_unwind(crate::stdlib_cache::prebuilt_stdlib);
-    let runner = Arc::new(CorpusRunner::new(hooks));
+    let mut runner = CorpusRunner::new(hooks);
+    set_up(&mut runner);
+    let runner = Arc::new(runner);
     let mut files: FxHashMap<PathBuf, Arc<CorpusFile>> = FxHashMap::default();
     let stdout = std::io::stdout();
     writeln!(stdout.lock(), "{RESULT_PREFIX}{READY}").ok();
@@ -559,7 +573,12 @@ impl Drop for Worker {
 
 /// The supervisor side: runs all cases on `options.jobs` workers and appends the results to
 /// the report.
-fn supervise(binary: &str, select: fn(&str) -> bool, options: &CorpusOptions) -> Vec<ReportEntry> {
+fn supervise(
+    binary: &str,
+    select: fn(&str) -> bool,
+    runner: &CorpusRunner,
+    options: &CorpusOptions,
+) -> Vec<ReportEntry> {
     let cases = corpus_cases(select, options.filter.as_deref());
     let rules = mapping_rules();
     let report = options.report.as_ref().map(|path| {
@@ -584,7 +603,10 @@ fn supervise(binary: &str, select: fn(&str) -> bool, options: &CorpusOptions) ->
     };
     let mut pending = Vec::new();
     for (index, case) in cases.iter().enumerate() {
-        match planned_outcome(&rules, &case.kotlin) {
+        let planned = planned_outcome(&rules, &case.kotlin).filter(|(outcome, _)| {
+            *outcome != ReportOutcome::Unsupported || !runner.supports_deferred(&case.kotlin)
+        });
+        match planned {
             Some((outcome, message)) => record(ReportEntry {
                 kotlin: case.kotlin.clone(),
                 class: case.class.clone(),

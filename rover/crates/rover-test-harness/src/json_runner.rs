@@ -31,6 +31,7 @@ use crate::harness::{
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
+use crate::toolchain::RsWithToolchainTestBase;
 use crate::util::{intellij_testdata_dir, panic_message};
 
 /// An argument of a call or annotation, as extracted from Kotlin.
@@ -462,6 +463,24 @@ impl DriverContext<'_> {
 
 /// Runs one call of a test method; fails by panicking.
 pub type Driver = fn(&DriverContext<'_>) -> Result<(), Unsupported>;
+
+/// What a hand-ported test method gets to run.
+pub struct MethodContext<'a> {
+    pub file: &'a CorpusFile,
+    pub method: &'a TestMethod,
+    pub config: TestConfig,
+}
+
+impl MethodContext<'_> {
+    pub fn base(&self) -> RsTestBase {
+        RsTestBase::new()
+            .named(&self.method.name)
+            .with_config(self.config.clone())
+    }
+}
+
+/// A hand-ported test method, for methods that are not fully literal; fails by panicking.
+pub type MethodDriver = Box<dyn Fn(&MethodContext<'_>) -> Result<(), Unsupported> + Send + Sync>;
 
 fn highlight_flags(call: &Call, defaults: HighlightFlags) -> HighlightFlags {
     HighlightFlags {
@@ -1231,6 +1250,8 @@ impl CorpusReport {
 /// the test class or one of its base classes.
 pub struct CorpusRunner {
     drivers: FxHashMap<(SmolStr, SmolStr), Driver>,
+    methods: FxHashMap<(SmolStr, SmolStr), MethodDriver>,
+    supported_deferred: Vec<SmolStr>,
     hooks: Arc<dyn TestEngineHooks>,
 }
 
@@ -1245,6 +1266,8 @@ impl CorpusRunner {
     pub fn new(hooks: Arc<dyn TestEngineHooks>) -> CorpusRunner {
         let mut runner = CorpusRunner {
             drivers: FxHashMap::default(),
+            methods: FxHashMap::default(),
+            supported_deferred: Vec::new(),
             hooks,
         };
         for callee in [
@@ -1352,6 +1375,39 @@ impl CorpusRunner {
             .insert((SmolStr::new(class), SmolStr::new(callee)), driver);
     }
 
+    /// Registers the hand-ported test method `method` of `class` (or of classes extending it).
+    pub fn register_method(
+        &mut self,
+        class: &str,
+        method: &str,
+        driver: impl Fn(&MethodContext<'_>) -> Result<(), Unsupported> + Send + Sync + 'static,
+    ) {
+        self.methods.insert(
+            (SmolStr::new(class), SmolStr::new(method)),
+            Box::new(driver),
+        );
+    }
+
+    /// Runs the tests of the Kotlin files below `prefix` although the plan defers them: the
+    /// harness supports them now.
+    pub fn support_deferred(&mut self, prefix: &str) {
+        self.supported_deferred.push(SmolStr::new(prefix));
+    }
+
+    /// Whether the tests of the Kotlin file `kotlin` run although the plan defers them.
+    pub fn supports_deferred(&self, kotlin: &str) -> bool {
+        self.supported_deferred
+            .iter()
+            .any(|prefix| kotlin.starts_with(prefix.as_str()))
+    }
+
+    fn method_driver(&self, file: &CorpusFile, method: &TestMethod) -> Option<&MethodDriver> {
+        file.class_chain().find_map(|class| {
+            self.methods
+                .get(&(SmolStr::new(class), SmolStr::new(&method.name)))
+        })
+    }
+
     fn driver(&self, file: &CorpusFile, call: &Call) -> Option<Driver> {
         file.class_chain()
             .chain(call.defined_in.as_deref())
@@ -1372,7 +1428,8 @@ impl CorpusRunner {
         if ignored {
             return Outcome::Ignored("ignored upstream".to_owned());
         }
-        if !method.fully_literal {
+        let method_driver = self.method_driver(file, method);
+        if !method.fully_literal && method_driver.is_none() {
             return Outcome::NonLiteral;
         }
         let (mut config, expectation) = match test_config(file, method, &*self.hooks) {
@@ -1380,24 +1437,44 @@ impl CorpusRunner {
             Err(reason) => return Outcome::Unsupported(reason.0),
         };
         config.hooks = Some(self.hooks.clone());
-        let probe = RsTestBase::new().with_config(config.clone());
-        if let Some(reason) = probe.skip_test_reason() {
-            return Outcome::Skipped(reason);
+        if file.class_chain().any(|it| it == "RsWithToolchainTestBase") {
+            let base = RsWithToolchainTestBase::new(
+                RsTestBase::new()
+                    .named(&method.name)
+                    .with_config(config.clone()),
+            );
+            if let Some(reason) = base.skip_test_reason() {
+                return Outcome::Skipped(reason);
+            }
+        } else {
+            let probe = RsTestBase::new().with_config(config.clone());
+            if let Some(reason) = probe.skip_test_reason() {
+                return Outcome::Skipped(reason);
+            }
         }
         let mut drivers = Vec::with_capacity(method.calls.len());
-        for call in &method.calls {
-            match self.driver(file, call) {
-                Some(driver) => drivers.push((call, driver)),
-                None => {
-                    return Outcome::Unsupported(format!(
-                        "no driver for `{}.{}`",
-                        file.class, call.callee
-                    ));
+        if method_driver.is_none() {
+            for call in &method.calls {
+                match self.driver(file, call) {
+                    Some(driver) => drivers.push((call, driver)),
+                    None => {
+                        return Outcome::Unsupported(format!(
+                            "no driver for `{}.{}`",
+                            file.class, call.callee
+                        ));
+                    }
                 }
             }
         }
         take_recorded_panic();
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            if let Some(method_driver) = method_driver {
+                return method_driver(&MethodContext {
+                    file,
+                    method,
+                    config: config.clone(),
+                });
+            }
             for (call, driver) in &drivers {
                 let ctx = DriverContext {
                     file,

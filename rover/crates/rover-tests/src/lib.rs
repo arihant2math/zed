@@ -1,8 +1,9 @@
 //! The intellij-rust test suite run against the Rover engine: [`engine::RoverEngine`]
 //! implements the harness hooks with the real engine, and the five test binaries run the
-//! extracted test corpus partitioned by area.
+//! extracted test corpus partitioned by area, together with the hand-ported tests.
 
 pub mod engine;
+mod runconfig;
 
 use std::sync::Arc;
 
@@ -54,7 +55,12 @@ pub fn corpus_main(binary: &str) {
         "toml" => select_toml,
         other => panic!("unknown test binary `{other}`"),
     };
-    corpus::corpus_main(binary, select, Arc::new(engine::RoverEngine::new()));
+    corpus::corpus_main_with(
+        binary,
+        select,
+        Arc::new(engine::RoverEngine::new()),
+        runconfig::register,
+    );
 }
 
 #[cfg(test)]

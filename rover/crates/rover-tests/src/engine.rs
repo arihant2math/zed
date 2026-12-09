@@ -11,8 +11,11 @@ mod mir_pretty_printer;
 mod presentation;
 mod project;
 mod resolve;
+mod runconfig;
 mod types;
 mod typing;
+
+use std::sync::Arc;
 
 use rover_base::ids::FileId;
 use rover_base::openapiext::Testmark;
@@ -21,11 +24,14 @@ use rover_db::RoverDb;
 use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
 };
+use rover_ide::runconfig::buildtool::{BuildProgress, CargoBuildResult};
+use rover_ide::runconfig::command::CargoCommandConfiguration;
 use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
-    AdjustedElement, AdjustmentInfo, CompletionOutcome, HighlightRequest, HookResult,
-    ItemWithAttrs, MacroExpansionScope, RefactoringRequest, ResolveOutcome, TestEngineHooks,
+    AdjustedElement, AdjustmentInfo, BuildViewEvent, CompletionOutcome, ExecutionOutcome,
+    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, RefactoringRequest,
+    ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind, TestEngineHooks,
     TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
@@ -289,6 +295,37 @@ impl TestEngineHooks for RoverEngine {
 
     fn run_configurations(&self, db: &RoverDb, editor: &Editor) -> HookResult<String> {
         presentation::run_configurations(db, editor)
+    }
+
+    fn run_configuration_from_context(
+        &self,
+        db: &RoverDb,
+        context: RunConfigurationContext<'_>,
+        producer: RunConfigurationProducerKind,
+    ) -> HookResult<Option<CargoCommandConfiguration>> {
+        runconfig::run_configuration_from_context(db, context, producer)
+    }
+
+    fn execute_run_configuration(
+        &self,
+        db: &RoverDb,
+        configuration: &CargoCommandConfiguration,
+    ) -> HookResult<ExecutionOutcome> {
+        runconfig::execute_run_configuration(db, configuration)
+    }
+
+    fn build(
+        &self,
+        db: &RoverDb,
+        configuration: &CargoCommandConfiguration,
+        indicator: Arc<dyn BuildProgress>,
+        listener: &mut dyn FnMut(BuildViewEvent),
+    ) -> HookResult<CargoBuildResult> {
+        runconfig::build(db, configuration, indicator, listener)
+    }
+
+    fn test_location(&self, db: &RoverDb, url: &str) -> HookResult<Option<(FileId, TextSize)>> {
+        runconfig::test_location(db, url)
     }
 
     fn testmark(&self, name: &str) -> Option<&'static Testmark> {

@@ -17,6 +17,11 @@ use rover_db::RoverDb;
 use rover_ide::framework::{
     Annotation, Editor, FoldingDescriptor, InlayHintKind, LineMarkerInfo, StructureViewElement,
 };
+use rover_ide::runconfig::buildtool::{
+    BuildEvent, BuildEventId, BuildProgress, CargoBuildResult, EventResult,
+};
+use rover_ide::runconfig::command::CargoCommandConfiguration;
+use rover_ide::runconfig::test::ServiceMessageBuilder;
 use rover_syntax::ptr::NodeKey;
 use smol_str::SmolStr;
 
@@ -244,6 +249,80 @@ pub struct ItemWithAttrs {
     pub kind: String,
     /// `None` if the element is not an `RsAttrProcMacroOwner`.
     pub proc_macro_owner: Option<AttrProcMacroOwnerInfo>,
+}
+
+/// The `RunConfigurationProducer` asked for a configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RunConfigurationProducerKind {
+    /// `CargoExecutableRunConfigurationProducer`.
+    Executable,
+    /// `CargoTestRunConfigurationProducer`.
+    Test,
+    /// `CargoBenchRunConfigurationProducer`.
+    Bench,
+}
+
+/// What a run configuration is created for, IntelliJ's `ConfigurationContext`.
+#[derive(Clone, Copy)]
+pub enum RunConfigurationContext<'a> {
+    /// The element at the caret of the editor.
+    Caret(&'a Editor),
+    /// A file or a directory, `ConfigurationContext.createEmptyContextForLocation`.
+    Location(FileId),
+}
+
+/// The kind of text a process printed, IntelliJ's `ProcessOutputTypes`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProcessTextKind {
+    Stdout,
+    Stderr,
+    /// Text of the IDE itself, like the command line or the exit code.
+    System,
+}
+
+/// What the console of a run received, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExecutionEvent {
+    /// Text the console shows as is.
+    Text { text: String, kind: ProcessTextKind },
+    /// Text the test events converter turned into the following test events.
+    ConvertedText { text: String, kind: ProcessTextKind },
+    /// A test event of a test run.
+    TestEvent(ServiceMessageBuilder),
+    /// The test framework started reporting tests, `onTestsReporterAttached`.
+    TestsReporterAttached,
+}
+
+/// How running a configuration went, as seen by an `ExecutionListener`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExecutionOutcome {
+    /// `processNotStarted`, with the cause if there is one.
+    NotStarted { cause: Option<String> },
+    /// The process ran to its end.
+    Terminated {
+        /// Whether the run was shown in the test console, `SMTRunnerConsoleView`.
+        test_console: bool,
+        events: Vec<ExecutionEvent>,
+        exit_code: i32,
+    },
+}
+
+/// An event of the build tool window, `BuildProgressListener.onEvent`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildViewEvent {
+    /// `StartBuildEvent`.
+    StartBuild {
+        id: BuildEventId,
+        message: String,
+        build_title: String,
+    },
+    /// `FinishBuildEvent`.
+    FinishBuild {
+        id: BuildEventId,
+        message: String,
+        result: EventResult,
+    },
+    Event(BuildEvent),
 }
 
 /// The parts of the engine the harness drives. All hooks default to
@@ -560,6 +639,44 @@ pub trait TestEngineHooks: Send + Sync {
     /// files), serialized like `RunConfigurationProducerTestBase.checkOnFiles`.
     fn run_configurations(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<String> {
         Err(HookError::Unwired("run_configurations"))
+    }
+
+    /// The configuration `producer` creates for `context`,
+    /// `RunConfigurationProducer.createConfigurationFromContext`.
+    fn run_configuration_from_context(
+        &self,
+        _db: &RoverDb,
+        _context: RunConfigurationContext<'_>,
+        _producer: RunConfigurationProducerKind,
+    ) -> HookResult<Option<CargoCommandConfiguration>> {
+        Err(HookError::Unwired("run_configuration_from_context"))
+    }
+
+    /// Runs a configuration with the default executor and waits for the process to end.
+    fn execute_run_configuration(
+        &self,
+        _db: &RoverDb,
+        _configuration: &CargoCommandConfiguration,
+    ) -> HookResult<ExecutionOutcome> {
+        Err(HookError::Unwired("execute_run_configuration"))
+    }
+
+    /// Builds a build configuration (`cargo build`, `check`...) with `CargoBuildManager.build`,
+    /// reporting its progress to `indicator` and the build tool window events to `listener`.
+    fn build(
+        &self,
+        _db: &RoverDb,
+        _configuration: &CargoCommandConfiguration,
+        _indicator: Arc<dyn BuildProgress>,
+        _listener: &mut dyn FnMut(BuildViewEvent),
+    ) -> HookResult<CargoBuildResult> {
+        Err(HookError::Unwired("build"))
+    }
+
+    /// Where the test tree node with the location URL `url` (`cargo:test://...`) navigates
+    /// to, `SMTestProxy.getLocation(...).openFileDescriptor`.
+    fn test_location(&self, _db: &RoverDb, _url: &str) -> HookResult<Option<(FileId, TextSize)>> {
+        Err(HookError::Unwired("test_location"))
     }
 
     /// The testmark of a Kotlin testmark object, e.g. `TypeInferenceMarks.MethodPickDerefOrder`.
