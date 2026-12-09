@@ -270,9 +270,36 @@ impl AnnotationHolder {
     }
 
     /// The annotations, without the ones covered by errors like the highlighters IntelliJ adds
-    /// to the editor for the results of a highlighting pass.
+    /// to the editor for the results of a highlighting pass, and without fixes that an annotation
+    /// covering the same text already offers.
     pub fn into_annotations(self) -> Vec<Annotation> {
-        remove_warnings_covered_by_errors(self.annotations)
+        let mut annotations = remove_warnings_covered_by_errors(self.annotations);
+        remove_duplicate_fixes(&mut annotations);
+        annotations
+    }
+}
+
+/// Removes the fixes of an annotation that an annotation covering its range offers under the same
+/// name, as `CachedIntentions` shows one intention for equal actions at the caret. Every position
+/// inside the annotation is inside the covering one, so the available fix names don't change.
+fn remove_duplicate_fixes(annotations: &mut [Annotation]) {
+    let offered: Vec<(TextRange, Vec<String>)> = annotations
+        .iter()
+        .map(|annotation| {
+            let names = annotation.fixes.iter().map(|fix| fix.name()).collect();
+            (annotation.range, names)
+        })
+        .collect();
+    for (index, annotation) in annotations.iter_mut().enumerate() {
+        let range = annotation.range;
+        annotation.fixes.retain(|fix| {
+            let name = fix.name();
+            !offered.iter().enumerate().any(|(other, (other_range, names))| {
+                let covers = other_range.contains_range(range)
+                    && (*other_range != range || other < index);
+                other != index && covers && names.contains(&name)
+            })
+        });
     }
 }
 
