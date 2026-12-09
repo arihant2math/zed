@@ -4,9 +4,9 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsTraitItem, RsTraitType};
 
 use crate::psi::element::PsiNode;
-use crate::psi::ext::RsTraitTypeExt;
+use crate::psi::ext::{RsTraitItemBoundElementExt, RsTraitTypeExt};
 use crate::types::bound_element::BoundElement;
-use crate::types::ty::ty::TyAnon;
+use crate::types::ty::ty::{Ty, TyAnon};
 
 impl TyAnon {
     /// `definition`, if given, must be an `impl Trait` type.
@@ -26,6 +26,10 @@ impl TyAnon {
         &self,
         db: &RoverDb,
     ) -> Vec<BoundElement<PsiNode<RsTraitItem>>> {
-        todo!()
+        let self_ty = Ty::from(self.clone());
+        self.traits
+            .iter()
+            .flat_map(|it| it.get_flatten_hierarchy(db, Some(&self_ty)))
+            .collect()
     }
 }
