@@ -85,15 +85,50 @@ impl<K: Node, V: Clone + PartialEq + 'static> UnificationTable<K, V> {
     }
 
     fn get(&self, key: &K) -> Root<K, V> {
-        todo!()
+        let parent = self.parents.borrow().get(key).cloned();
+        match parent {
+            Some(NodeOrValue::Node(parent)) => {
+                let root = self.get(&parent);
+                if parent != root.key {
+                    self.log_node_state(key);
+                    self.parents
+                        .borrow_mut()
+                        .insert(key.clone(), NodeOrValue::Node(root.key.clone()));
+                }
+                root
+            }
+            Some(NodeOrValue::Value(var_value)) => Root {
+                key: key.clone(),
+                var_value,
+            },
+            None => Root {
+                key: key.clone(),
+                var_value: VarValue::default(),
+            },
+        }
     }
 
     fn set_value(&self, root: &Root<K, V>, value: V) {
-        todo!()
+        self.log_node_state(&root.key);
+        self.parents.borrow_mut().insert(
+            root.key.clone(),
+            NodeOrValue::Value(VarValue::new(Some(value), root.var_value.rank)),
+        );
     }
 
     fn unify(&self, root_a: Root<K, V>, root_b: Root<K, V>, new_value: Option<V>) -> K {
-        todo!()
+        let rank_a = root_a.var_value.rank;
+        let rank_b = root_b.var_value.rank;
+        if rank_a > rank_b {
+            // a has greater rank, so a should become b's parent, i.e., b should redirect to a.
+            self.redirect_root(rank_a, root_b, root_a, new_value)
+        } else if rank_a < rank_b {
+            // b has greater rank, so a should redirect to b.
+            self.redirect_root(rank_b, root_a, root_b, new_value)
+        } else {
+            // If equal, redirect one to the other and increment the other's rank.
+            self.redirect_root(rank_a + 1, root_a, root_b, new_value)
+        }
     }
 
     fn redirect_root(
@@ -103,7 +138,15 @@ impl<K: Node, V: Clone + PartialEq + 'static> UnificationTable<K, V> {
         new_root: Root<K, V>,
         new_value: Option<V>,
     ) -> K {
-        todo!()
+        self.log_node_state(&new_root.key);
+        self.log_node_state(&old_root.key);
+        let mut parents = self.parents.borrow_mut();
+        parents.insert(old_root.key, NodeOrValue::Node(new_root.key.clone()));
+        parents.insert(
+            new_root.key.clone(),
+            NodeOrValue::Value(VarValue::new(new_value, new_rank)),
+        );
+        new_root.key
     }
 
     pub fn find_root(&self, key: &K) -> K {
@@ -117,17 +160,46 @@ impl<K: Node, V: Clone + PartialEq + 'static> UnificationTable<K, V> {
     /// Unifies two keys. Unifying keys with distinct values is a bug of the caller, which must
     /// check the values first.
     pub fn unify_var_var(&self, key1: &K, key2: &K) -> K {
-        todo!()
+        let node1 = self.get(key1);
+        let node2 = self.get(key2);
+
+        if node1.key == node2.key {
+            return node1.key;
+        }
+
+        let new_value = match (&node1.var_value.value, &node2.var_value.value) {
+            (Some(value1), Some(value2)) => {
+                if value1 != value2 {
+                    tracing::error!("unification error");
+                }
+                Some(value1.clone())
+            }
+            (Some(value), None) | (None, Some(value)) => Some(value.clone()),
+            (None, None) => None,
+        };
+
+        self.unify(node1, node2, new_value)
     }
 
     /// Sets the value of the root of `key`. Overwriting a distinct value is a bug of the caller,
     /// which must check the values first.
     pub fn unify_var_value(&self, key: &K, value: V) {
-        todo!()
+        let node = self.get(key);
+        if node.var_value.value.as_ref().is_some_and(|old| *old != value) {
+            tracing::error!("unification error");
+            return;
+        }
+
+        self.set_value(&node, value);
     }
 
     fn log_node_state(&self, node: &K) {
-        todo!()
+        let old_parent = self.parents.borrow().get(node).cloned();
+        self.undo_log.log_change(SetParent {
+            parents: Rc::clone(&self.parents),
+            node: node.clone(),
+            old_parent,
+        });
     }
 
     pub fn start_snapshot(&self) -> Box<dyn Snapshot> {
