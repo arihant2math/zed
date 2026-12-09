@@ -10,11 +10,13 @@ use rover_base::openapiext::testmark::Testmark;
 use rover_cargo::cargo::CfgOptions;
 use rover_cargo::project::workspace::{FeatureState, PackageOrigin};
 use rover_db::RoverDb;
-use rover_db::cache::CacheNs;
+use rover_db::cache::{CacheKey, CacheNs, Deps};
 use rustc_hash::FxHashMap;
 
 use crate::crate_::Crate;
-use crate::stubs::common::RsMetaItemPsiOrStub;
+use crate::psi::ext::RsMetaItemRsMetaItemPsiOrStubExt;
+use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub};
+use crate::stubs::index::RsCfgNotTestIndex;
 
 /// Three-valued logic with the following rules:
 /// - `!Unknown = Unknown`
@@ -157,32 +159,121 @@ impl CfgEvaluator {
     }
 
     fn evaluate_cfg_predicate(&self, cfg_predicate: CfgPredicate) -> ThreeValuedLogic {
-        todo!()
+        let result = self.evaluate_predicate(&cfg_predicate);
+
+        match result {
+            ThreeValuedLogic::True => CfgTestmarks::EVALUATES_TRUE.hit(),
+            ThreeValuedLogic::False => CfgTestmarks::EVALUATES_FALSE.hit(),
+            ThreeValuedLogic::Unknown => {}
+        }
+
+        result
     }
 
     fn evaluate_predicate(&self, predicate: &CfgPredicate) -> ThreeValuedLogic {
-        todo!()
+        match predicate {
+            CfgPredicate::All(list) => list.iter().fold(ThreeValuedLogic::True, |acc, pred| {
+                acc.and(self.evaluate_predicate(pred))
+            }),
+            CfgPredicate::Any(list) => list.iter().fold(ThreeValuedLogic::False, |acc, pred| {
+                acc.or(self.evaluate_predicate(pred))
+            }),
+            CfgPredicate::Not(single) => !self.evaluate_predicate(single),
+            CfgPredicate::NameOption(name) => self.evaluate_name(name),
+            CfgPredicate::NameValueOption { name, value } => {
+                self.evaluate_name_value(name, value)
+            }
+            CfgPredicate::Error => ThreeValuedLogic::Unknown,
+        }
     }
 
     fn evaluate_name(&self, name: &str) -> ThreeValuedLogic {
-        todo!()
+        // https://doc.rust-lang.org/nightly/unstable-book/language-features/cfg-panic.html
+        if name == "cfg_panic" {
+            return ThreeValuedLogic::Unknown;
+        }
+
+        if name == "test" {
+            return self.cfg_test_value;
+        }
+
+        // BACKCOMPAT: rust 1.32 (there are standard macros under `cfg(rustdoc)`)
+        if name == "rustdoc" && self.origin == PackageOrigin::Stdlib {
+            return ThreeValuedLogic::Unknown;
+        }
+
+        if self.evaluate_unknown_cfg_to_false || SUPPORTED_NAME_OPTIONS.contains(&name) {
+            ThreeValuedLogic::from_boolean(self.options.is_name_enabled(name))
+        } else {
+            ThreeValuedLogic::Unknown
+        }
     }
 
     fn evaluate_name_value(&self, name: &str, value: &str) -> ThreeValuedLogic {
-        todo!()
+        if name == "feature" {
+            return self.evaluate_feature(value);
+        }
+
+        if self.evaluate_unknown_cfg_to_false || SUPPORTED_NAME_VALUE_OPTIONS.contains(&name) {
+            ThreeValuedLogic::from_boolean(self.options.is_name_value_enabled(name, value))
+        } else {
+            ThreeValuedLogic::Unknown
+        }
     }
 
     fn evaluate_feature(&self, name: &str) -> ThreeValuedLogic {
-        todo!()
+        if self.origin == PackageOrigin::Stdlib {
+            // We don't have info about std features
+            return ThreeValuedLogic::Unknown;
+        }
+
+        match self.features.get(name) {
+            Some(FeatureState::Enabled) => ThreeValuedLogic::True,
+            Some(FeatureState::Disabled) => ThreeValuedLogic::False,
+            None => {
+                if self.options.is_name_value_enabled("feature", name) {
+                    ThreeValuedLogic::True
+                } else if self.evaluate_unknown_cfg_to_false {
+                    ThreeValuedLogic::False
+                } else {
+                    ThreeValuedLogic::Unknown
+                }
+            }
+        }
     }
 
     /// The evaluator of the crate's own configuration, cached until the Rust structure changes.
     pub fn for_crate(db: &RoverDb, crate_: &dyn Crate) -> Arc<CfgEvaluator> {
-        todo!()
+        match crate_.id() {
+            Some(id) => db.cached(
+                CacheKey::new(CRATE_CFG_EVALUATOR_KEY, id),
+                Deps::RUST_STRUCTURE,
+                || Arc::new(CfgEvaluator::for_crate_inner(db, crate_)),
+            ),
+            None => Arc::new(CfgEvaluator::for_crate_inner(db, crate_)),
+        }
     }
 
     fn for_crate_inner(db: &RoverDb, crate_: &dyn Crate) -> CfgEvaluator {
-        todo!()
+        // `cfg(test)` evaluates to true only if there are no `cfg(not(test))` in the package
+        let cfg_test = match crate_.origin() {
+            PackageOrigin::Stdlib | PackageOrigin::StdlibDependency => ThreeValuedLogic::False,
+
+            PackageOrigin::Dependency => ThreeValuedLogic::from_boolean(
+                crate_
+                    .cargo_target()
+                    .is_some_and(|target| !RsCfgNotTestIndex::has_cfg_not_test(db, target.pkg())),
+            ),
+
+            // TODO Provide cfg(test) switching for workspace packages
+            PackageOrigin::Workspace => ThreeValuedLogic::Unknown,
+        };
+
+        CfgEvaluator::for_crate_with_evaluate_unknown_cfg_to_false(
+            crate_,
+            crate_.evaluate_unknown_cfg_to_false(),
+            cfg_test,
+        )
     }
 
     pub fn for_crate_with_evaluate_unknown_cfg_to_false(
@@ -216,11 +307,54 @@ impl CfgPredicate {
         db: &RoverDb,
         cfg_attributes: impl Iterator<Item = T>,
     ) -> CfgPredicate {
-        todo!()
+        // `unix` in `#[cfg(unix)]`
+        let mut cfg_predicates: Vec<CfgPredicate> = cfg_attributes
+            .filter_map(|it| it.meta_item_args_list(db).into_iter().next())
+            .map(|it| CfgPredicate::from_meta_item(db, &it))
+            .collect();
+
+        if cfg_predicates.len() == 1 {
+            cfg_predicates.remove(0)
+        } else {
+            CfgPredicate::All(cfg_predicates)
+        }
     }
 
     fn from_meta_item<T: RsMetaItemPsiOrStub>(db: &RoverDb, meta_item: &T) -> CfgPredicate {
-        todo!()
+        let args = meta_item.meta_item_args(db);
+        let name = meta_item.name(db);
+        let value = meta_item.value(db);
+
+        match (args, name, value) {
+            // e.g. `#[cfg(any(foo, bar))]`
+            (Some(args), name, _) => {
+                let mut predicates: Vec<CfgPredicate> = args
+                    .meta_item_list(db)
+                    .iter()
+                    .map(|it| CfgPredicate::from_meta_item(db, it))
+                    .collect();
+                match name.as_deref() {
+                    Some("all") => CfgPredicate::All(predicates),
+                    Some("any") => CfgPredicate::Any(predicates),
+                    Some("not") if predicates.len() == 1 => {
+                        CfgPredicate::Not(Box::new(predicates.remove(0)))
+                    }
+                    Some("not") => CfgPredicate::Not(Box::new(CfgPredicate::Error)),
+                    _ => CfgPredicate::Error,
+                }
+            }
+
+            // e.g. `#[cfg(target_os = "macos")]` or `#[cfg(feature = "my_feature")]`
+            (None, Some(name), Some(value)) => CfgPredicate::NameValueOption {
+                name: name.to_string(),
+                value,
+            },
+
+            // e.g. `#[cfg(unix)]`
+            (None, Some(name), None) => CfgPredicate::NameOption(name.to_string()),
+
+            (None, None, _) => CfgPredicate::Error,
+        }
     }
 }
 
