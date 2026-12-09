@@ -1,8 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/search/RsFunctionGroupingRuleProvider.kt
 
 use rover_core::psi::element::{PsiNode, RsNode};
+use rover_core::psi::ext::{PsiElementExt, RsNamedElement};
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsFunction;
+use rover_syntax::token_type::token_set_of;
 
 /// Groups usages by the function they are in.
 #[derive(Debug, Clone, Copy, Default)]
@@ -25,7 +28,11 @@ impl RsFunctionGroupingRule {
         db: &RoverDb,
         usage_element: Option<&PsiNode<RsNode>>,
     ) -> Option<RsFunctionUsageGroup> {
-        todo!()
+        let function = usage_element?.ancestor_or_self_with_stop_at::<PsiNode<RsFunction>>(
+            db,
+            token_set_of(&[SyntaxKind::IMPL_ITEM]),
+        )?;
+        Some(RsFunctionUsageGroup::new(function))
     }
 }
 
@@ -41,6 +48,9 @@ impl RsFunctionUsageGroup {
     }
 
     pub fn presentable_name(&self, db: &RoverDb) -> String {
-        todo!()
+        self.function
+            .name(db)
+            .map(|name| name.to_string())
+            .unwrap_or_default()
     }
 }
