@@ -2,8 +2,10 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::RsElementExt;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsPolybound;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -43,6 +45,10 @@ impl RsQuickFixBase for RemovePolyBoundFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, bound: &PsiNode<RsPolybound>) {
-        todo!()
+        let mut editor = SyntaxEditor::new(bound.syntax(ctx.db));
+        bound.delete_with_surrounding_plus(ctx.db, &mut editor);
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove bound: {error}");
+        }
     }
 }

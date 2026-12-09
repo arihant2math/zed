@@ -2,7 +2,9 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsParenExpr;
+use rover_syntax::syntax_editor::SyntaxEditor;
 
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
@@ -35,6 +37,14 @@ impl RsQuickFixBase for RemoveRedundantParenthesesFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsParenExpr>) {
-        todo!()
+        let paren = element.syntax_node(ctx.db);
+        let Some(wrapped) = paren.expr() else {
+            return;
+        };
+        let mut editor = SyntaxEditor::new(paren.syntax().clone());
+        editor.replace(paren.syntax().clone(), wrapped.syntax().clone());
+        if let Err(error) = ctx.add_syntax_edit(editor) {
+            tracing::error!("cannot remove parentheses: {error}");
+        }
     }
 }
