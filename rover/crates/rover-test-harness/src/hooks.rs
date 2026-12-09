@@ -823,6 +823,19 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("paste"))
     }
 
+    /// Whether the postfix template of class `template_class` (with the presentable name
+    /// `template_name`, if given) applies at the caret, `PostfixLiveTemplate.isApplicableTemplate`
+    /// with the key of the template.
+    fn is_postfix_template_applicable(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+        _template_class: &str,
+        _template_name: Option<&str>,
+    ) -> HookResult<bool> {
+        Err(HookError::Unwired("is_postfix_template_applicable"))
+    }
+
     /// The surround templates applicable to the selection, by description.
     fn surrounders(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<String>> {
         Err(HookError::Unwired("surrounders"))

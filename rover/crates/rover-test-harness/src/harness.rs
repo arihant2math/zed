@@ -1,4 +1,5 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/completion/RsAttributeCompletionTestBase.kt
+//! Ported from intellij-rust: src/test/kotlin/org/rust/ide/template/postfix/RsPostfixTemplateTest.kt
 //!
 //! Typed test bases mirroring the high-volume intellij-rust `*TestBase` classes. Each base
 //! carries an [`RsTestBase`] configuration (with the same builder methods) and provides the
@@ -2866,6 +2867,140 @@ impl RsSurrounderTestBase {
         self.base.run(|fixture| {
             fixture.configure_by_text_named("main.rs", before);
             self.check_applicability(fixture, false);
+        });
+    }
+}
+
+test_base!(
+    /// `RsPostfixTemplateTest(postfixTemplateClass, postfixTemplateName)`.
+    RsPostfixTemplateTestBase { template_class: String, template_name: Option<String> }
+);
+
+impl RsPostfixTemplateTestBase {
+    pub fn new(template_class: &str, template_name: Option<&str>) -> RsPostfixTemplateTestBase {
+        RsPostfixTemplateTestBase {
+            base: RsTestBase::new(),
+            template_class: template_class.to_owned(),
+            template_name: template_name.map(str::to_owned),
+        }
+    }
+
+    /// `InlineFile(code).withCaret()`.
+    #[track_caller]
+    fn inline_file_with_caret(fixture: &mut TestFixture, code: &str) {
+        assert!(
+            has_caret_marker(code),
+            "Please, add `/*caret*/` or `<caret>` marker to\n{code}"
+        );
+        fixture.inline_main(code);
+    }
+
+    #[track_caller]
+    fn check_applicability(&self, fixture: &mut TestFixture, test_case: &str, applicable: bool) {
+        fixture.commit_editor();
+        let hooks = fixture.hooks().clone();
+        let result = fixture.with_editor(|db, editor| {
+            expect_hook(hooks.is_postfix_template_applicable(
+                db,
+                editor,
+                &self.template_class,
+                self.template_name.as_deref(),
+            ))
+        });
+        assert!(
+            result == applicable,
+            "postfixTemplate {} be applicable to given case:\n\n{test_case}",
+            if applicable { "should" } else { "shouldn't" }
+        );
+    }
+
+    #[track_caller]
+    fn type_text(fixture: &mut TestFixture, text: &str) {
+        let hooks = fixture.hooks().clone();
+        fixture.with_editor(|db, editor| expect_hook(hooks.type_text(db, editor, text)));
+    }
+
+    /// `myFixture.checkHighlighting(false, false, false)`: the errors of the open file are the
+    /// ones of the highlighting markup in its text.
+    #[track_caller]
+    fn check_errors(fixture: &mut TestFixture) {
+        fixture.commit_editor();
+        let expected = parse_highlighting(
+            &fixture.file_text(),
+            crate::markers::STANDARD_HIGHLIGHT_TAGS,
+        );
+        let annotations = expect_hook(fixture.hooks().highlight(
+            fixture.db(),
+            fixture.file_id(),
+            &fixture.highlight_request(),
+        ));
+        let actual: Vec<HighlightMarker> = annotations.iter().map(annotation_to_marker).collect();
+        let check = HighlightCheck {
+            check_warnings: false,
+            check_infos: false,
+            check_weak_warnings: false,
+            ignore_extra_highlighting: false,
+            extra_tags: Vec::new(),
+        };
+        check.assert_matches(&expected, &actual);
+    }
+
+    #[track_caller]
+    fn do_test_with_action(
+        &self,
+        before: &str,
+        after: &str,
+        check_syntax_errors: bool,
+        action: impl Fn(&mut TestFixture),
+    ) {
+        let before = trim_indent(before);
+        let after = replace_caret_marker(&trim_indent(after));
+        self.base.run(|fixture| {
+            Self::inline_file_with_caret(fixture, &before);
+            self.check_applicability(fixture, &before, true);
+            Self::type_text(fixture, "\t");
+            action(fixture);
+            if check_syntax_errors {
+                Self::check_errors(fixture);
+            }
+            fixture.check_result(&after);
+        });
+    }
+
+    /// `doTest(before, after, checkSyntaxErrors)`.
+    #[track_caller]
+    pub fn do_test(&self, before: &str, after: &str, check_syntax_errors: bool) {
+        self.do_test_with_action(before, after, check_syntax_errors, |_| {});
+    }
+
+    /// `doTestWithLiveTemplate(before, toType, after, checkSyntaxErrors)`.
+    #[track_caller]
+    pub fn do_test_with_live_template(
+        &self,
+        before: &str,
+        to_type: &str,
+        after: &str,
+        check_syntax_errors: bool,
+    ) {
+        self.do_test_with_action(before, after, check_syntax_errors, |fixture| {
+            assert!(
+                fixture.editor().template_state().is_some(),
+                "a live template should be running"
+            );
+            Self::type_text(fixture, to_type);
+            assert!(
+                fixture.editor().template_state().is_none(),
+                "the live template should be finished"
+            );
+        });
+    }
+
+    /// `doTestNotApplicable(testCase)`.
+    #[track_caller]
+    pub fn do_test_not_applicable(&self, test_case: &str) {
+        self.base.run(|fixture| {
+            Self::inline_file_with_caret(fixture, test_case);
+            self.check_applicability(fixture, test_case, false);
         });
     }
 }

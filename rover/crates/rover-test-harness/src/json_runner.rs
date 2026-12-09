@@ -30,10 +30,10 @@ use crate::harness::{
     RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
     RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
     RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase,
-    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase, RsResolveLinkTestBase,
-    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
-    TestProcMacroAttribute,
+    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsPostfixTemplateTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    StructMemberSelection, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1067,6 +1067,59 @@ fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsPostfixTemplateTest(postfixTemplateClass, postfixTemplateName)`: the template class and
+/// name passed to the constructor.
+fn postfix_template_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let (template_class, template_name) = match ctx.file.base_class_args.as_slice() {
+        [class @ Arg::Symbol { .. }, rest @ ..] if rest.len() <= 1 => {
+            let class = class.symbol_name().expect("invariant: a symbol has a name");
+            let name = match rest.first() {
+                Some(name) => Some(name.as_str().ok_or_else(|| {
+                    Unsupported::new("postfix template name is not a string literal")
+                })?),
+                None => None,
+            };
+            (class, name)
+        }
+        _ => {
+            return Err(Unsupported::new(
+                "postfix template class is not a constructor argument",
+            ));
+        }
+    };
+    let check_syntax_errors = |index: usize| -> Result<bool, Unsupported> {
+        let arg = call
+            .named("checkSyntaxErrors")
+            .or_else(|| call.positional().get(index).copied());
+        match arg {
+            Some(arg) => arg
+                .as_bool()
+                .ok_or_else(|| Unsupported::new("`checkSyntaxErrors` is not a boolean literal")),
+            None => Ok(true),
+        }
+    };
+    let base = RsPostfixTemplateTestBase::new(template_class, template_name)
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "doTest" => base.do_test(call.string(0)?, call.string(1)?, check_syntax_errors(2)?),
+        "doTestWithLiveTemplate" => base.do_test_with_live_template(
+            call.string(0)?,
+            call.string(1)?,
+            call.string(2)?,
+            check_syntax_errors(3)?,
+        ),
+        "doTestNotApplicable" => base.do_test_not_applicable(call.string(0)?),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no postfix template driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn intention_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let intention = ctx
@@ -2011,6 +2064,9 @@ impl CorpusRunner {
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTestRaw", editing_driver);
         runner.register("RsSurrounderTestBase", "doTest", editing_driver);
+        for callee in ["doTest", "doTestWithLiveTemplate", "doTestNotApplicable"] {
+            runner.register("RsPostfixTemplateTest", callee, postfix_template_driver);
+        }
         runner.register("RsSmartEnterProcessorTest", "doTest", editing_driver);
         runner.register("RsTypingTestBase", "doTestByText", editing_driver);
         runner.register(

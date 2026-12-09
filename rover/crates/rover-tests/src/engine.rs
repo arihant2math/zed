@@ -11,6 +11,7 @@ mod join_lines;
 mod mir_pretty_printer;
 mod navigation;
 mod paste;
+mod postfix;
 mod presentation;
 mod project;
 mod rename;
@@ -351,6 +352,16 @@ impl TestEngineHooks for RoverEngine {
 
     fn paste(&self, db: &RoverDb, editor: &mut Editor, contents: &Transferable) -> HookResult<()> {
         paste::paste(db, editor, contents)
+    }
+
+    fn is_postfix_template_applicable(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+        template_class: &str,
+        template_name: Option<&str>,
+    ) -> HookResult<bool> {
+        postfix::is_template_applicable(db, editor, template_class, template_name)
     }
 
     fn surrounders(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {

@@ -144,7 +144,8 @@ fn insert_string_at_caret(editor: &mut Editor, text: &str) -> HookResult<()> {
 }
 
 /// `CodeInsightTestFixture.type`: types every char of `text` at the caret, Enter for a line
-/// break, Backspace for `\u{8}` and the next template variable for a tab in a live template.
+/// break, Backspace for `\u{8}`, the next template variable for a tab in a live template and
+/// the expansion of a postfix template for a tab after its key.
 pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()> {
     if RsFile::from_file_id(db, editor.file_id()).is_none() {
         return Err(HookError::Unsupported(
@@ -158,6 +159,7 @@ pub fn type_text(db: &RoverDb, editor: &mut Editor, text: &str) -> HookResult<()
                 editor.template_next_tab();
                 continue;
             }
+            '\t' if super::postfix::expand_by_tab(db, editor)? => continue,
             '\n' => enter(db, editor)?,
             '\u{8}' => backspace(db, editor)?,
             '\t' => {
