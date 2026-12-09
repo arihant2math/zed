@@ -27,6 +27,7 @@ use rover_syntax::generated::nodes::{
 };
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::framework::{ActionContext, LocalQuickFix};
 use crate::inspections::import::ui::show_items_to_import_chooser;
 use crate::intentions::util::macros::intention_in_macro_util::IntentionInMacroUtil;
@@ -106,12 +107,9 @@ impl AutoImportFix {
             candidate.import(db, &mut editors[index].1, context);
         }
         for (_, editor) in editors {
-            if let Err(error) = ctx.add_syntax_edit(editor) {
+            if let Err(error) = apply_and_reformat(ctx, editor) {
                 tracing::error!("cannot import items: {error}");
             }
-        }
-        if let Err(error) = ctx.commit() {
-            tracing::error!("cannot import items: {error}");
         }
     }
 
@@ -285,10 +283,7 @@ fn import_candidate(
     let db = ctx.db;
     let mut syntax_editor = SyntaxEditor::new(context.syntax(db).root());
     candidate.import(db, &mut syntax_editor, context);
-    if let Err(error) = ctx
-        .add_syntax_edit(syntax_editor)
-        .and_then(|()| ctx.commit())
-    {
+    if let Err(error) = apply_and_reformat(ctx, syntax_editor) {
         tracing::error!("cannot import {}: {error}", candidate.info.use_path());
         return;
     }
