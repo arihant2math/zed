@@ -7,6 +7,7 @@ use rover_syntax::generated::nodes::{
     RsTypeArgumentList, RsTypeParameterList, RsValueArgumentList, RsValueParameterList,
 };
 use rover_syntax::red::SyntaxElement;
+use rover_syntax::token_type::{RS_LIST_CLOSE_SYMBOLS, RS_LIST_OPEN_SYMBOLS};
 
 use crate::word_selection::ExtendWordSelectionHandler;
 
@@ -28,6 +29,18 @@ impl ExtendWordSelectionHandler for RsListSelectionHandler {
         editor_text: &str,
         cursor_offset: TextSize,
     ) -> Option<Vec<TextRange>> {
-        todo!()
+        let _ = (db, editor_text, cursor_offset);
+        let node = e.as_node()?;
+        let start_node = node
+            .children_with_tokens()
+            .find(|child| RS_LIST_OPEN_SYMBOLS.contains(child.kind()))?;
+        let end_node = node
+            .children_with_tokens()
+            .find(|child| RS_LIST_CLOSE_SYMBOLS.contains(child.kind()))?;
+        let range = TextRange::try_new(
+            start_node.text_range().start() + TextSize::from(1),
+            end_node.text_range().start(),
+        )?;
+        Some(vec![range])
     }
 }

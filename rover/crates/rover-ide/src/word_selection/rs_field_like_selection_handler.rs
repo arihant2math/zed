@@ -6,9 +6,11 @@ use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{
     RsEnumVariant, RsMatchArm, RsNamedFieldDecl, RsStructLiteralField,
 };
-use rover_syntax::red::SyntaxElement;
+use rover_syntax::generated::SyntaxKind::{COMMA, WHITE_SPACE};
+use rover_syntax::red::{Direction, SyntaxElement};
+use rover_syntax::token_type::RS_COMMENTS;
 
-use crate::word_selection::ExtendWordSelectionHandler;
+use crate::word_selection::{ExtendWordSelectionHandler, expand_to_whole_line};
 
 pub struct RsFieldLikeSelectionHandler;
 
@@ -34,6 +36,26 @@ impl ExtendWordSelectionHandler for RsFieldLikeSelectionHandler {
         editor_text: &str,
         cursor_offset: TextSize,
     ) -> Option<Vec<TextRange>> {
-        todo!()
+        let _ = (db, cursor_offset);
+        let range = e.text_range();
+        let start = range.start();
+        let mut end = range.end();
+
+        // expand the end to include the adjacent comma after the field:
+        if let Some(comma) = e
+            .siblings_with_tokens(Direction::Next)
+            .skip(1)
+            .find(|sibling| {
+                sibling.kind() != WHITE_SPACE.raw() && !RS_COMMENTS.contains(sibling.kind())
+            })
+            .filter(|sibling| sibling.kind() == COMMA.raw())
+        {
+            end = comma.text_range().end();
+        }
+
+        Some(expand_to_whole_line(
+            editor_text,
+            Some(TextRange::new(start, end)),
+        ))
     }
 }
