@@ -206,6 +206,46 @@ pub struct RefactoringRequest {
     pub options: serde_json::Value,
 }
 
+/// The procedural macro attribute of an `RsAttrProcMacroOwner`, `ProcMacroAttribute`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProcMacroAttributeKind {
+    Derive,
+    /// The attribute macro call with the text of its path and its index among the attributes.
+    Attr {
+        path: String,
+        index: usize,
+    },
+}
+
+/// The data an `RsAttrProcMacroOwner` or its stub keeps for proc macro expansion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcMacroStubbedText {
+    pub stubbed_text: Option<String>,
+    pub start_offset: TextSize,
+    pub end_of_attrs_offset: TextSize,
+}
+
+/// An `RsAttrProcMacroOwner` as seen by `ProcMacroAttributeTest`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttrProcMacroOwnerInfo {
+    /// `procMacroAttribute`.
+    pub attribute: Option<ProcMacroAttributeKind>,
+    /// `stubbedText`, `startOffset` and `endOfAttrsOffset` of the element.
+    pub item: ProcMacroStubbedText,
+    /// The same of a stub freshly created for the element, if it is an
+    /// `RsAttrProcMacroOwnerStub`.
+    pub stub: Option<ProcMacroStubbedText>,
+}
+
+/// The only `RsOuterAttributeOwner` of a file with attributes, `findItemWithAttrs`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemWithAttrs {
+    /// The element type, for messages.
+    pub kind: String,
+    /// `None` if the element is not an `RsAttrProcMacroOwner`.
+    pub proc_macro_owner: Option<AttrProcMacroOwnerInfo>,
+}
+
 /// The parts of the engine the harness drives. All hooks default to
 /// [`HookError::Unwired`].
 pub trait TestEngineHooks: Send + Sync {
@@ -263,6 +303,12 @@ pub trait TestEngineHooks: Send + Sync {
         _range: TextRange,
     ) -> HookResult<String> {
         Err(HookError::Unwired("expand_macro_recursively"))
+    }
+
+    /// The only `RsOuterAttributeOwner` of the file, or the only one with raw meta items if
+    /// there are several; fails if there is no such element.
+    fn item_with_attrs(&self, _db: &RoverDb, _file: FileId) -> HookResult<ItemWithAttrs> {
+        Err(HookError::Unwired("item_with_attrs"))
     }
 
     /// Resolves the reference element containing `offset`.

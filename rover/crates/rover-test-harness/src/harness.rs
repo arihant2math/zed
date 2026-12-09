@@ -23,8 +23,8 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CompletionOutcome, HighlightRequest,
-    InspectionOption, MacroExpansionScope, RefactoringRequest, ResolveOutcome, ResolvedElement,
-    TypeRenderMode, expect_hook,
+    InspectionOption, ItemWithAttrs, MacroExpansionScope, ProcMacroAttributeKind,
+    RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -666,6 +666,98 @@ fn render_adjustment(adjustment: &AdjustmentInfo) -> String {
         AdjustmentKind::UnsafeFnPointer => "unsafeFnPointer",
     };
     format!("{name}({})", adjustment.target)
+}
+
+test_base!(
+    /// `ProcMacroAttributeTest`: the procedural macro attribute detected on the only item with
+    /// attributes.
+    ProcMacroAttributeTestBase {}
+);
+
+/// `ProcMacroAttributeTest.TestProcMacroAttribute`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TestProcMacroAttribute {
+    None,
+    Derive,
+    Attr { attr: String, index: usize },
+}
+
+impl std::fmt::Display for TestProcMacroAttribute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TestProcMacroAttribute::None => f.write_str("None"),
+            TestProcMacroAttribute::Derive => f.write_str("Derive"),
+            TestProcMacroAttribute::Attr { attr, index } => {
+                write!(f, "Attr(attr={attr}, index={index})")
+            }
+        }
+    }
+}
+
+impl Default for ProcMacroAttributeTestBase {
+    fn default() -> Self {
+        ProcMacroAttributeTestBase::new()
+    }
+}
+
+impl ProcMacroAttributeTestBase {
+    pub fn new() -> ProcMacroAttributeTestBase {
+        ProcMacroAttributeTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expectedAttr)`: the item is an `RsAttrProcMacroOwner` with the expected
+    /// attribute, and a stub created for it keeps the text and offsets of the item.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected: &TestProcMacroAttribute) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let item = find_item_with_attrs(fixture);
+            let owner = item
+                .proc_macro_owner
+                .unwrap_or_else(|| panic!("{} must implement `RsAttrProcMacroOwner`", item.kind));
+            let actual = match owner.attribute {
+                None => TestProcMacroAttribute::None,
+                Some(ProcMacroAttributeKind::Derive) => TestProcMacroAttribute::Derive,
+                Some(ProcMacroAttributeKind::Attr { path, index }) => {
+                    TestProcMacroAttribute::Attr { attr: path, index }
+                }
+            };
+            assert!(
+                actual == *expected,
+                "expected: <{expected}> but was: <{actual}>"
+            );
+            if let (Some(stub), TestProcMacroAttribute::Attr { .. }) = (owner.stub, &actual) {
+                assert_eq!(owner.item.stubbed_text, stub.stubbed_text);
+                assert_eq!(owner.item.start_offset, stub.start_offset);
+                assert_eq!(owner.item.end_of_attrs_offset, stub.end_of_attrs_offset);
+            }
+        });
+    }
+
+    /// `checkNotAProcMacroOwner(code)`: the item is not an `RsAttrProcMacroOwner`.
+    #[track_caller]
+    pub fn check_not_a_proc_macro_owner(&self, code: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let item = find_item_with_attrs(fixture);
+            assert!(
+                item.proc_macro_owner.is_none(),
+                "{} must NOT implement `RsAttrProcMacroOwner`",
+                item.kind
+            );
+        });
+    }
+}
+
+#[track_caller]
+fn find_item_with_attrs(fixture: &TestFixture) -> ItemWithAttrs {
+    expect_hook(
+        fixture
+            .hooks()
+            .item_with_attrs(fixture.db(), fixture.file_id()),
+    )
 }
 
 test_base!(

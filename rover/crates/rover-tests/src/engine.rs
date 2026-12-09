@@ -1,6 +1,7 @@
 //! [`RoverEngine`]: the harness hooks implemented with the Rover engine, the way the
 //! intellij-rust test bases drive the IntelliJ platform.
 
+mod attributes;
 mod completion;
 mod dfa;
 mod editing;
@@ -24,8 +25,8 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, CompletionOutcome, HighlightRequest, HookResult,
-    MacroExpansionScope, RefactoringRequest, ResolveOutcome, TestEngineHooks, TypeReferenceTypes,
-    TypeRenderMode,
+    ItemWithAttrs, MacroExpansionScope, RefactoringRequest, ResolveOutcome, TestEngineHooks,
+    TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -82,6 +83,10 @@ impl TestEngineHooks for RoverEngine {
         range: TextRange,
     ) -> HookResult<String> {
         project::expand_macro_recursively(db, file, range)
+    }
+
+    fn item_with_attrs(&self, db: &RoverDb, file: FileId) -> HookResult<ItemWithAttrs> {
+        attributes::item_with_attrs(db, file)
     }
 
     fn resolve_at(

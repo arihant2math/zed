@@ -20,13 +20,14 @@ use crate::fixture::{RsTestBase, TestConfig, parse_sem_ver};
 use crate::golden::GoldenDir;
 use crate::harness::{
     AutoImportFixTestBase, ExtractFunctionAnswers, HighlightFlags, ImplementMemberSelection,
-    MirBuildTestBase, RsAdjustmentTestBase, RsAnnotationTestBase, RsCompletionTestBase,
-    RsControlFlowGraphTestBase, RsDocumentationTestBase, RsExtractFunctionTestBase,
-    RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase,
-    RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase,
-    RsLineMarkerProviderTestBase, RsMacroExpansionTestBase, RsMoveTopLevelItemsTestBase,
-    RsParsingTestBase, RsResolveTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase,
+    MirBuildTestBase, ProcMacroAttributeTestBase, RsAdjustmentTestBase, RsAnnotationTestBase,
+    RsCompletionTestBase, RsControlFlowGraphTestBase, RsDocumentationTestBase,
+    RsExtractFunctionTestBase, RsFoldingTestBase, RsFormatterTestBase, RsImplementMembersTestBase,
+    RsInlayHintsTestBase, RsInlineTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
+    RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
+    RsMoveTopLevelItemsTestBase, RsParsingTestBase, RsResolveTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    TestProcMacroAttribute,
 };
 use crate::hooks::{HookError, MacroExpansionScope, TestEngineHooks, TypeRenderMode, engine_hooks};
 use crate::test_wrapping::TestWrapping;
@@ -1123,6 +1124,51 @@ fn golden_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     )))
 }
 
+fn test_proc_macro_attribute(arg: &Arg) -> Result<TestProcMacroAttribute, Unsupported> {
+    match arg {
+        Arg::Call { callee, args } if callee == "Attr" => match args.as_slice() {
+            [Arg::String { value }, Arg::Literal { value: index }] => index
+                .as_u64()
+                .and_then(|it| usize::try_from(it).ok())
+                .map(|index| TestProcMacroAttribute::Attr {
+                    attr: value.clone(),
+                    index,
+                }),
+            _ => None,
+        },
+        _ => match arg.symbol_name() {
+            Some("None") => Some(TestProcMacroAttribute::None),
+            Some("Derive") => Some(TestProcMacroAttribute::Derive),
+            _ => None,
+        },
+    }
+    .ok_or_else(|| Unsupported::new(format!("unknown proc macro attribute {arg:?}")))
+}
+
+fn proc_macro_attribute_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = ProcMacroAttributeTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "doTest" => {
+            let expected = call
+                .positional()
+                .get(1)
+                .ok_or_else(|| Unsupported::new("`doTest` without an expected attribute"))
+                .and_then(|it| test_proc_macro_attribute(it))?;
+            base.do_test(call.string(0)?, &expected);
+        }
+        "checkNotAProcMacroOwner" => base.check_not_a_proc_macro_owner(call.string(0)?),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no proc macro attribute driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The outcome of one test method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -1287,6 +1333,16 @@ impl CorpusRunner {
         runner.register("RsParsingTestCaseBase", "doTest", golden_driver);
         runner.register("RsLexingTestCase", "doTest", golden_driver);
         runner.register("MirBuildTest", "doTest", golden_driver);
+        runner.register(
+            "ProcMacroAttributeTest",
+            "doTest",
+            proc_macro_attribute_driver,
+        );
+        runner.register(
+            "ProcMacroAttributeTest",
+            "checkNotAProcMacroOwner",
+            proc_macro_attribute_driver,
+        );
         runner
     }
 
