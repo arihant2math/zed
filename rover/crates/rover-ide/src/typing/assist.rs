@@ -1,0 +1,14 @@
+pub mod after_function_or_struct_enter_processor;
+pub use self::after_function_or_struct_enter_processor::*;
+pub mod after_semicolon_enter_processor;
+pub use self::after_semicolon_enter_processor::*;
+pub mod comma_fixer;
+pub use self::comma_fixer::*;
+pub mod function_or_struct_fixer;
+pub use self::function_or_struct_fixer::*;
+pub mod method_call_fixer;
+pub use self::method_call_fixer::*;
+pub mod rs_smart_enter_processor;
+pub use self::rs_smart_enter_processor::*;
+pub mod semicolon_fixer;
+pub use self::semicolon_fixer::*;
