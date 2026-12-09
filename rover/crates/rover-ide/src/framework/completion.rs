@@ -1,6 +1,7 @@
 //! Code completion, replacing IntelliJ's `CompletionContributor`, `CompletionProvider`,
 //! `CompletionResultSet`, `LookupElement`, `InsertionContext` and the completion sorter.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::fmt;
@@ -17,6 +18,7 @@ use rover_syntax::pattern::{ProcessingContext, PsiPattern};
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxElement, SyntaxNode, SyntaxToken};
 use rover_syntax::text_edit::TextEditError;
+use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
 use crate::framework::editor::{Editor, RangeMarker, RangeMarkerId};
@@ -172,13 +174,13 @@ impl CompletionParameters {
 }
 
 /// Modifies the document after an item is inserted, IntelliJ's `InsertHandler`.
-pub trait InsertHandler: Send + Sync {
+pub trait InsertHandler: Any + Send + Sync {
     fn handle_insert(&self, context: &mut InsertionContext<'_>, item: &LookupElement);
 }
 
 impl<F> InsertHandler for F
 where
-    F: Fn(&mut InsertionContext<'_>, &LookupElement) + Send + Sync,
+    F: Fn(&mut InsertionContext<'_>, &LookupElement) + Send + Sync + 'static,
 {
     fn handle_insert(&self, context: &mut InsertionContext<'_>, item: &LookupElement) {
         self(context, item)
@@ -345,6 +347,28 @@ impl LookupElement {
     /// Additional properties of the item, e.g. the ones IntelliJ-Rust's weighers sort by.
     pub fn user_data(&self) -> &UserDataMap {
         &self.user_data
+    }
+
+    /// Whether the lookup shows `self` and `other` as one item: IntelliJ keeps the arranged
+    /// items in a set, where a `LookupElementBuilder` equals another one with the same lookup
+    /// string, object and insert handler class. Items presented differently are kept apart.
+    fn is_same_item(&self, other: &LookupElement) -> bool {
+        let handler_type = |element: &LookupElement| {
+            element
+                .insert_handler
+                .as_deref()
+                .map(|handler| (handler as &dyn Any).type_id())
+        };
+        self.lookup_string == other.lookup_string
+            && self.additional_lookup_strings == other.additional_lookup_strings
+            && self.psi_element == other.psi_element
+            && handler_type(self) == handler_type(other)
+            && self.presentable_text == other.presentable_text
+            && self.tail_text == other.tail_text
+            && self.type_text == other.type_text
+            && self.bold == other.bold
+            && self.strikeout == other.strikeout
+            && self.priority == other.priority
     }
 }
 
@@ -824,7 +848,21 @@ impl CompletionResultSet {
         weighted.sort_by(|(a, a_name, _), (b, b_name, _)| {
             compare_weights(a, b).then_with(|| a_name.cmp(b_name))
         });
-        weighted.into_iter().map(|(_, _, result)| result).collect()
+        let mut items: Vec<CompletionResult> = Vec::with_capacity(weighted.len());
+        let mut by_lookup_string: FxHashMap<SmolStr, Vec<usize>> = FxHashMap::default();
+        for (_, _, result) in weighted {
+            let same = by_lookup_string
+                .entry(result.element.lookup_string.clone())
+                .or_default();
+            if !same
+                .iter()
+                .any(|&i| items[i].element.is_same_item(&result.element))
+            {
+                same.push(items.len());
+                items.push(result);
+            }
+        }
+        items
     }
 }
 

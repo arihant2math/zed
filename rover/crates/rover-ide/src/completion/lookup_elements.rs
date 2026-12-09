@@ -1131,7 +1131,7 @@ pub struct LookupElementsTestmarks;
 
 impl LookupElementsTestmarks {
     pub const DO_NOT_ADD_OPEN_PAREN_COMPLETION_CHAR: Testmark =
-        Testmark::new("LookupElementsTestmarks.DoNotAddOpenParenCompletionChar");
+        Testmark::new("DoNotAddOpenParenCompletionChar");
 }
 
 #[cfg(test)]

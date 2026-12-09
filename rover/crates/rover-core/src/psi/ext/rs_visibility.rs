@@ -14,7 +14,7 @@ use crate::psi::element::{
     AnyRsItemElement, AnyRsMod, FromPsiNode, PsiElement, PsiNode, RsElement,
 };
 use crate::psi::ext::{
-    PsiElementPsiNodeExt, RsElementExt, RsMod, RsModExt, RsQualifiedNamedElement,
+    PsiElementPsiNodeExt, RsElementExt, RsEnumVariantExt, RsMod, RsModExt, RsQualifiedNamedElement,
     RsReferenceElement, RsTraitRefExt, common_parent_mod,
 };
 use crate::psi::rs_file::{RsFile, RsFileBase};
@@ -130,10 +130,21 @@ visibility_owners!(
     RsTraitItem,
     RsTypeAlias,
     RsUseItem,
-    RsEnumVariant,
     RsNamedFieldDecl,
     RsTupleFieldDecl,
 );
+
+impl RsVisible for PsiNode<RsEnumVariant> {
+    fn visibility(&self, db: &RoverDb) -> RsVisibility {
+        self.parent_enum(db).visibility(db)
+    }
+
+    fn is_public(&self, db: &RoverDb) -> bool {
+        self.parent_enum(db).is_public(db)
+    }
+}
+
+impl RsVisibilityOwner for PsiNode<RsEnumVariant> {}
 
 impl RsVisible for AnyRsItemElement {
     fn visibility(&self, db: &RoverDb) -> RsVisibility {
