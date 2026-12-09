@@ -60,6 +60,9 @@ pub trait RsNamingInspection: RsLintInspection {
         let Some(parent) = id.parent().map(|parent| PsiNode::new(RsNode::from(parent))) else {
             return;
         };
+        if self.is_suppressed_for(db, &parent) {
+            return;
+        }
         let name = unescaped_text(&id.clone().into());
         let Some(suggested_name) = self.check_name(&name) else {
             return;
