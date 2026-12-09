@@ -414,5 +414,16 @@ fn containing_doc(db: &RoverDb, element: &impl PsiElement) -> PsiNode<RsDocComme
 }
 
 fn markdown_value(db: &RoverDb, element: &impl PsiElement) -> String {
-    todo!()
+    let skipped = [SyntaxKind::WHITE_SPACE.raw(), SyntaxKind::DOC_GAP.raw()];
+    let mut value = String::new();
+    for token in element
+        .syntax(db)
+        .descendants_with_tokens()
+        .filter_map(|element| element.into_token())
+    {
+        if !skipped.contains(&token.kind()) {
+            value.push_str(token.text());
+        }
+    }
+    value
 }
