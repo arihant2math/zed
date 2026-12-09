@@ -4,10 +4,15 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use rover_base::text::TextSize;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
+use rover_syntax::token_type::{RS_RAW_LITERALS, RS_STRING_LITERALS};
 
 use crate::framework::editor::Editor;
-use crate::typing::utils::EnterHandlerResult;
+use crate::typing::rs_quote_handler::RsQuoteHandler;
+use crate::typing::utils::{
+    EnterHandlerResult, HighlighterIterator, STRING_LITERAL_ESCAPES, is_valid_inner_offset,
+};
 
 static UNESCAPED_NEWLINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[^\\]\n").expect("invariant: valid regex"));
@@ -26,8 +31,60 @@ impl RsEnterInStringLiteralHandler {
         db: &RoverDb,
         editor: &mut Editor,
         caret_offset: &mut TextSize,
-        caret_advance: &mut TextSize,
+        _caret_advance: &mut TextSize,
     ) -> EnterHandlerResult {
-        todo!()
+        if RsFile::from_file_id(db, editor.file_id()).is_none() {
+            return EnterHandlerResult::Continue;
+        }
+
+        let offset = *caret_offset;
+        if !is_valid_inner_offset(i64::from(offset.raw()), editor.text()) {
+            return EnterHandlerResult::Continue;
+        }
+
+        let mut iterator = HighlighterIterator::new(editor.text(), offset);
+
+        // Return if we are not inside literal contents (i.e. in prefix, suffix or delimiters)
+        if !RsQuoteHandler.is_deep_inside_literal(&mut iterator, offset) {
+            return EnterHandlerResult::Continue;
+        }
+
+        // Return if we are inside escape sequence
+        if iterator
+            .token_type()
+            .is_some_and(|token_type| STRING_LITERAL_ESCAPES.contains(&token_type))
+        {
+            // If we are just at the beginning, we don't want to return, but
+            // we have to determine literal type. Retreating iterator will do.
+            if offset == iterator.start() {
+                iterator.retreat();
+            } else {
+                return EnterHandlerResult::Continue;
+            }
+        }
+
+        let Some(kind) = iterator.syntax_kind() else {
+            return EnterHandlerResult::Continue;
+        };
+        if RS_STRING_LITERALS.contains(kind.raw()) {
+            // In Rust, an unescaped newline inside a string literal is perfectly valid,
+            // and can be used to format multiline text. So if there is at least one such
+            // newline, don't try to be smart.
+            let token_text = &editor.text()[iterator.range()];
+            if UNESCAPED_NEWLINE.is_match(token_text) {
+                return EnterHandlerResult::Continue;
+            }
+
+            if let Err(error) = editor.insert_string(offset, "\\") {
+                tracing::error!("cannot insert a line continuation: {error}");
+                return EnterHandlerResult::Continue;
+            }
+            *caret_offset = offset + TextSize::new(1);
+            EnterHandlerResult::DefaultForceIndent
+        } else if RS_RAW_LITERALS.contains(kind.raw()) {
+            EnterHandlerResult::DefaultSkipIndent
+        } else {
+            EnterHandlerResult::Continue
+        }
     }
 }

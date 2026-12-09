@@ -1,12 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/typing/RsBraceHandlers.kt
 
 use rover_base::text::TextSize;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
 
 use crate::framework::editor::Editor;
 use crate::typing::rs_enableable_backspace_handler_delegate::RsEnableableBackspaceHandlerDelegate;
-use crate::typing::utils::{HighlighterIterator, TypedHandlerResult, is_valid_offset};
+use crate::typing::utils::{
+    HighlighterIterator, TypedHandlerResult, UtilsDocumentExt, is_valid_offset,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BraceKind {
@@ -63,12 +66,57 @@ impl<H: BraceHandler> RsBraceTypedHandler<H> {
         c: char,
         editor: &mut Editor,
     ) -> TypedHandlerResult {
-        todo!()
+        if RsFile::from_file_id(db, editor.file_id()).is_none() {
+            return TypedHandlerResult::Continue;
+        }
+
+        if self.autoinsert_pair_bracket {
+            let opening = self.handler.opening();
+            let closing = self.handler.closing();
+            if c == opening.char {
+                self.opening_typed = self.handler.should_complete(editor);
+            } else if c == closing.char {
+                let Some(lexer) = editor.create_lexer(editor.caret_offset()) else {
+                    return TypedHandlerResult::Continue;
+                };
+                let token_kind = lexer.syntax_kind();
+                if token_kind == Some(closing.token_type)
+                    && self.handler.calculate_balance(editor) == 0
+                {
+                    editor.move_caret_relatively(1);
+                    return TypedHandlerResult::Stop;
+                }
+            }
+        }
+
+        TypedHandlerResult::Continue
     }
 
     /// Called after `c` was inserted at the caret of `editor`.
-    pub fn char_typed(&mut self, db: &RoverDb, c: char, editor: &mut Editor) -> TypedHandlerResult {
-        todo!()
+    pub fn char_typed(
+        &mut self,
+        db: &RoverDb,
+        _c: char,
+        editor: &mut Editor,
+    ) -> TypedHandlerResult {
+        if RsFile::from_file_id(db, editor.file_id()).is_none() {
+            return TypedHandlerResult::Continue;
+        }
+
+        if self.opening_typed {
+            self.opening_typed = false;
+            let balance = self.handler.calculate_balance(editor);
+            if balance == 1 {
+                let offset = editor.caret_offset();
+                let mut closing = [0; 4];
+                let closing = self.handler.closing().char.encode_utf8(&mut closing);
+                if let Err(error) = editor.insert_string(offset, closing) {
+                    tracing::error!("cannot insert the closing brace: {error}");
+                }
+            }
+        }
+
+        TypedHandlerResult::Continue
     }
 }
 
@@ -114,11 +162,22 @@ impl<H: BraceHandler> RsEnableableBackspaceHandlerDelegate for RsBraceBackspaceH
     }
 
     fn deleting(&mut self, db: &RoverDb, c: char, editor: &mut Editor) -> bool {
-        todo!()
+        if c == self.handler.opening().char && RsFile::from_file_id(db, editor.file_id()).is_some()
+        {
+            let iterator = HighlighterIterator::new(editor.text(), editor.caret_offset());
+            return iterator.syntax_kind() == Some(self.handler.closing().token_type);
+        }
+        false
     }
 
-    fn deleted(&mut self, db: &RoverDb, c: char, editor: &mut Editor) -> bool {
-        todo!()
+    fn deleted(&mut self, _db: &RoverDb, _c: char, editor: &mut Editor) -> bool {
+        let balance = self.handler.calculate_balance(editor);
+        if balance < 0
+            && let Err(error) = editor.delete_char(editor.caret_offset())
+        {
+            tracing::error!("cannot delete the closing brace: {error}");
+        }
+        true
     }
 }
 
