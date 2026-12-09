@@ -10,7 +10,9 @@ use rover_syntax::red::SyntaxToken;
 use crate::fixes::add_remaining_arms_fix::AddWildcardArmFix;
 use crate::framework::action::ActionContext;
 use crate::framework::editor::Editor;
-use crate::intentions::{AddRemainingArmsIntentionContext, RsElementBaseIntentionAction};
+use crate::intentions::{
+    AddRemainingArmsIntention, AddRemainingArmsIntentionContext, RsElementBaseIntentionAction,
+};
 
 /// Like [`crate::intentions::AddRemainingArmsIntention`], but adds a single `_` arm and only to
 /// a `match` that already has arms.
@@ -34,11 +36,24 @@ impl RsElementBaseIntentionAction for AddWildcardArmIntention {
         editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<AddRemainingArmsIntentionContext> {
-        todo!()
+        AddRemainingArmsIntention
+            .find_applicable_context(db, editor, element)
+            .filter(|ctx| {
+                ctx.match_expr
+                    .syntax_node(db)
+                    .match_body()
+                    .is_some_and(|body| body.match_arm_list().next().is_some())
+            })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: AddRemainingArmsIntentionContext) {
-        todo!()
+        self.create_quick_fix(&applicable.match_expr, applicable.patterns)
+            .invoke_with_place(
+                ctx,
+                &applicable.match_expr,
+                &applicable.expr,
+                &applicable.place,
+            );
     }
 }
 
@@ -46,8 +61,8 @@ impl AddWildcardArmIntention {
     fn create_quick_fix(
         &self,
         match_expr: &PsiNode<RsMatchExpr>,
-        patterns: Vec<Pattern>,
+        _patterns: Vec<Pattern>,
     ) -> AddWildcardArmFix {
-        todo!()
+        AddWildcardArmFix::new(match_expr.clone())
     }
 }

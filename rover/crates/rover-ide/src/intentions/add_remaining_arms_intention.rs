@@ -1,10 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/AddRemainingArmsIntention.kt
 
 use rover_base::bundle::RsBundle;
-use rover_core::check_match::Pattern;
+use rover_core::check_match::{CheckMatchUtilsRsMatchExprExt, Pattern};
 use rover_core::psi::element::PsiNode;
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsExpr, RsMatchExpr};
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::{RsExpr, RsMatchBody, RsMatchExpr};
 use rover_syntax::red::SyntaxToken;
 
 use crate::fixes::add_remaining_arms_fix::{AddRemainingArmsFix, ArmsInsertionPlace};
@@ -39,11 +40,44 @@ impl RsElementBaseIntentionAction for AddRemainingArmsIntention {
         editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<AddRemainingArmsIntentionContext> {
-        todo!()
+        let parent = element.parent()?;
+        let match_expr = match RsMatchBody::cast(parent.clone()) {
+            Some(body) => RsMatchExpr::cast(body.syntax().parent()?)?,
+            None => RsMatchExpr::cast(parent)?,
+        };
+
+        // `RsNonExhaustiveMatchInspection` registers its quick fixes only for the `match` keyword.
+        // At the same time, the platform shows these quick fixes even when the caret is located
+        // just after the keyword, i.e. `match/*caret*/`.
+        // So the intention is disabled for such a range not to offer two identical actions.
+        if match_expr.match_().is_some_and(|keyword| {
+            keyword
+                .text_range()
+                .contains_inclusive(editor.caret_offset())
+        }) {
+            return None;
+        }
+
+        let match_expr = PsiNode::new(match_expr);
+        let expr = match_expr.expr(db)?;
+        let patterns = match_expr.check_exhaustive(db)?;
+        let place = AddRemainingArmsFix::find_arms_insertion_place_in(db, &match_expr)?;
+        Some(AddRemainingArmsIntentionContext {
+            match_expr,
+            expr,
+            patterns,
+            place,
+        })
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: AddRemainingArmsIntentionContext) {
-        todo!()
+        self.create_quick_fix(&applicable.match_expr, applicable.patterns)
+            .invoke_with_place(
+                ctx,
+                &applicable.match_expr,
+                &applicable.expr,
+                &applicable.place,
+            );
     }
 }
 
@@ -53,6 +87,6 @@ impl AddRemainingArmsIntention {
         match_expr: &PsiNode<RsMatchExpr>,
         patterns: Vec<Pattern>,
     ) -> AddRemainingArmsFix {
-        todo!()
+        AddRemainingArmsFix::new(match_expr.clone(), patterns)
     }
 }

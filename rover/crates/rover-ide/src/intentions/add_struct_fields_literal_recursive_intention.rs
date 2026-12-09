@@ -41,6 +41,10 @@ impl RsElementBaseIntentionAction for AddStructFieldsLiteralRecursiveIntention {
         ctx: &mut ActionContext<'_>,
         applicable: AddStructFieldsLiteralIntentionContext,
     ) {
-        todo!()
+        AddStructFieldsLiteralIntention::replace_dots_with_missing_fields(
+            ctx,
+            &applicable.struct_literal,
+            true,
+        );
     }
 }
