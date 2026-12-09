@@ -3,11 +3,21 @@
 use std::sync::LazyLock;
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsConstParameter, RsExpr, RsLitExpr};
+use rover_syntax::generated::nodes::{
+    RsBinaryExpr, RsBlockExpr, RsConstParameter, RsConstant, RsExpr, RsLitExpr, RsParenExpr,
+    RsPathExpr, RsPathType, RsUnaryExpr,
+};
 
 use crate::psi::element::PsiNode;
-use crate::types::consts::const_::{Const, ConstExpr, ConstExprValue, CtConstParameter};
-use crate::types::ty::{Mutability, Ty, TyKind, TyReference};
+use crate::psi::ext::{
+    RsBlockExt, RsConstantExt, RsExprRsBinaryExprExt, RsExprRsUnaryExprExt, RsLitExprExt,
+    RsTypeReferenceExt,
+};
+use crate::types::consts::const_::{
+    ArithmeticOp, BinaryOperator, BoolOp, Const, ConstExpr, ConstExprValue, CtConstParameter,
+    UnaryOperator,
+};
+use crate::types::ty::{Mutability, Ty, TyKind, TyPrimitive, TyReference};
 use crate::utils::evaluation::PathExprResolver;
 
 pub trait ConstExprBuilderExt {
@@ -28,7 +38,21 @@ impl ConstExprBuilderExt for PsiNode<RsExpr> {
         expected_ty: &Ty,
         resolver: Option<&PathExprResolver<'_>>,
     ) -> Option<ConstExpr> {
-        todo!()
+        let resolver = resolver.cloned();
+        match expected_ty.kind() {
+            TyKind::Integer(..) => {
+                IntegerConstExprBuilder::new(expected_ty.clone(), resolver).build(db, Some(self))
+            }
+            TyKind::Bool(_) => BoolConstExprBuilder::new(resolver).build(db, Some(self)),
+            TyKind::Float(..) => {
+                FloatConstExprBuilder::new(expected_ty.clone(), resolver).build(db, Some(self))
+            }
+            TyKind::Char(_) => CharConstExprBuilder::new(resolver).build(db, Some(self)),
+            _ if *expected_ty == *STR_REF_TYPE => {
+                StrConstExprBuilder::new(resolver).build(db, Some(self))
+            }
+            _ => None,
+        }
     }
 }
 
@@ -104,7 +128,57 @@ fn build_inner_common<B: ConstExprBuilder>(
     expr: Option<&PsiNode<RsExpr>>,
     depth: usize,
 ) -> Option<ConstExpr> {
-    todo!()
+    let expr = expr?;
+    if let Some(lit) = expr.cast::<RsLitExpr>() {
+        return builder.make_leaf_value(db, &lit);
+    }
+    if let Some(paren) = expr.cast::<RsParenExpr>() {
+        return builder.build_with_depth(db, paren.expr(db).as_ref(), depth + 1);
+    }
+    if let Some(block_expr) = expr.cast::<RsBlockExpr>() {
+        let tail = block_expr
+            .block(db)
+            .and_then(|block| block.expanded_tail_expr(db));
+        return builder.build_with_depth(db, tail.as_ref(), depth + 1);
+    }
+    let path_expr = expr.cast::<RsPathExpr>()?;
+
+    let element = builder
+        .resolver()
+        .and_then(|resolver| resolver.invoke(db, &path_expr));
+    let constant = element
+        .as_ref()
+        .and_then(|it| it.cast::<PsiNode<RsConstant>>());
+    let parameter = element
+        .as_ref()
+        .and_then(|it| it.cast::<PsiNode<RsConstParameter>>());
+
+    let type_reference = match (&constant, &parameter) {
+        (Some(constant), _) => constant
+            .type_reference(db)
+            .filter(|_| constant.is_const(db)),
+        (None, Some(parameter)) => parameter.type_reference(db),
+        (None, None) => None,
+    };
+
+    let path = type_reference?
+        .skip_parens(db)
+        .cast::<RsPathType>()?
+        .path(db)?;
+    let primitive = TyPrimitive::from_path(db, &path, true, None)?;
+    if primitive.to_ty() != *builder.expected_ty() {
+        return None;
+    }
+
+    if let Some(constant) = constant {
+        builder.copy_with_default_resolver().build_with_depth(
+            db,
+            constant.expr(db).as_ref(),
+            depth + 1,
+        )
+    } else {
+        parameter.map(|parameter| builder.make_leaf_parameter(db, &parameter))
+    }
 }
 
 struct IntegerConstExprBuilder<'a> {
@@ -133,7 +207,7 @@ impl ConstExprBuilder for IntegerConstExprBuilder<'_> {
     }
 
     fn value(&self, db: &RoverDb, expr: &PsiNode<RsLitExpr>) -> Option<i64> {
-        todo!()
+        expr.integer_value(db)
     }
 
     fn wrap(&self, value: i64) -> ConstExpr {
@@ -153,7 +227,32 @@ impl ConstExprBuilder for IntegerConstExprBuilder<'_> {
         expr: Option<&PsiNode<RsExpr>>,
         depth: usize,
     ) -> Option<ConstExpr> {
-        todo!()
+        let expr = expr?;
+        if let Some(unary) = expr.cast::<RsUnaryExpr>() {
+            if unary.operator_type(db) != UnaryOperator::Minus {
+                return None;
+            }
+            let value = self.build_with_depth(db, unary.expr(db).as_ref(), depth + 1)?;
+            return Some(ConstExpr::Unary {
+                operator: UnaryOperator::Minus,
+                expr: Box::new(value),
+                expected_ty: self.expected_ty.clone(),
+            });
+        }
+        if let Some(binary) = expr.cast::<RsBinaryExpr>() {
+            let BinaryOperator::Arithmetic(operator) = binary.operator_type(db) else {
+                return None;
+            };
+            let left = self.build_with_depth(db, binary.left(db).as_ref(), depth + 1)?;
+            let right = self.build_with_depth(db, binary.right(db).as_ref(), depth + 1)?;
+            return Some(ConstExpr::Binary {
+                left: Box::new(left),
+                operator: operator.into(),
+                right: Box::new(right),
+                expected_ty: self.expected_ty.clone(),
+            });
+        }
+        build_inner_common(self, db, Some(expr), depth)
     }
 }
 
@@ -183,7 +282,7 @@ impl ConstExprBuilder for BoolConstExprBuilder<'_> {
     }
 
     fn value(&self, db: &RoverDb, expr: &PsiNode<RsLitExpr>) -> Option<bool> {
-        todo!()
+        expr.boolean_value(db)
     }
 
     fn wrap(&self, value: bool) -> ConstExpr {
@@ -200,7 +299,47 @@ impl ConstExprBuilder for BoolConstExprBuilder<'_> {
         expr: Option<&PsiNode<RsExpr>>,
         depth: usize,
     ) -> Option<ConstExpr> {
-        todo!()
+        let expr = expr?;
+        if let Some(binary) = expr.cast::<RsBinaryExpr>() {
+            let operator = binary.operator_type(db);
+            return match operator {
+                BinaryOperator::Bool(BoolOp::Logic(op)) => {
+                    let left = self.build_with_depth(db, binary.left(db).as_ref(), depth + 1)?;
+                    let right = self
+                        .build_with_depth(db, binary.right(db).as_ref(), depth + 1)
+                        .unwrap_or(ConstExpr::Error);
+                    Some(ConstExpr::Binary {
+                        left: Box::new(left),
+                        operator: op.into(),
+                        right: Box::new(right),
+                        expected_ty: self.expected_ty.clone(),
+                    })
+                }
+                BinaryOperator::Arithmetic(ArithmeticOp::BitXor) => {
+                    let left = self.build_with_depth(db, binary.left(db).as_ref(), depth + 1)?;
+                    let right = self.build_with_depth(db, binary.right(db).as_ref(), depth + 1)?;
+                    Some(ConstExpr::Binary {
+                        left: Box::new(left),
+                        operator: ArithmeticOp::BitXor.into(),
+                        right: Box::new(right),
+                        expected_ty: self.expected_ty.clone(),
+                    })
+                }
+                _ => None,
+            };
+        }
+        if let Some(unary) = expr.cast::<RsUnaryExpr>() {
+            if unary.operator_type(db) != UnaryOperator::Not {
+                return None;
+            }
+            let value = self.build_with_depth(db, unary.expr(db).as_ref(), depth + 1)?;
+            return Some(ConstExpr::Unary {
+                operator: UnaryOperator::Not,
+                expr: Box::new(value),
+                expected_ty: self.expected_ty.clone(),
+            });
+        }
+        build_inner_common(self, db, Some(expr), depth)
     }
 }
 
@@ -230,7 +369,7 @@ impl ConstExprBuilder for FloatConstExprBuilder<'_> {
     }
 
     fn value(&self, db: &RoverDb, expr: &PsiNode<RsLitExpr>) -> Option<f64> {
-        todo!()
+        expr.float_value(db)
     }
 
     fn wrap(&self, value: f64) -> ConstExpr {
@@ -271,7 +410,7 @@ impl ConstExprBuilder for CharConstExprBuilder<'_> {
     }
 
     fn value(&self, db: &RoverDb, expr: &PsiNode<RsLitExpr>) -> Option<String> {
-        todo!()
+        expr.char_value(db)
     }
 
     fn wrap(&self, value: String) -> ConstExpr {
@@ -309,7 +448,7 @@ impl ConstExprBuilder for StrConstExprBuilder<'_> {
     }
 
     fn value(&self, db: &RoverDb, expr: &PsiNode<RsLitExpr>) -> Option<String> {
-        todo!()
+        expr.string_value(db)
     }
 
     fn wrap(&self, value: String) -> ConstExpr {
