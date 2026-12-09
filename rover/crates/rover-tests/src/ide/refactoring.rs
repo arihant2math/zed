@@ -6,6 +6,7 @@ mod rs_extract_enum_variant_test;
 mod rs_extract_struct_fields_test;
 mod rs_extract_trait_test;
 mod rs_import_optimizer_test;
+mod rs_introduce_constant_test;
 mod rs_introduce_parameter_test;
 mod rs_introduce_variable_handler_test;
 mod rs_move_file_test;
@@ -60,6 +61,7 @@ pub fn register(runner: &mut CorpusRunner) {
     rs_extract_struct_fields_test::register(runner);
     rs_extract_trait_test::register(runner);
     rs_import_optimizer_test::register(runner);
+    rs_introduce_constant_test::register(runner);
     rs_introduce_parameter_test::register(runner);
     rs_introduce_variable_handler_test::register(runner);
     rs_promote_module_to_directory_action_test::register(runner);

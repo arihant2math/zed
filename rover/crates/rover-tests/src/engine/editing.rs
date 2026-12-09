@@ -48,6 +48,7 @@ use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::{
     InlineValueMode, RsInlineValueHandler, with_mock_inline_value_mode,
 };
+use rover_ide::refactoring::introduce_constant::RsIntroduceConstantHandler;
 use rover_ide::refactoring::introduce_parameter::RsIntroduceParameterHandler;
 use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
 use rover_ide::refactoring::move_::{
@@ -987,7 +988,17 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         }
         _ => None,
     };
+    let constant_chooser = match request.kind.as_str() {
+        "introduce_constant" => Some(MockIntroduceConstantChooser::from_options(
+            &request.options,
+        )?),
+        _ => None,
+    };
     let mut ui = match (request.kind.as_str(), &chooser, &expression_chooser) {
+        ("introduce_constant", _, _) => constant_chooser
+            .as_ref()
+            .map(MockIntroduceConstantChooser::ui)
+            .unwrap_or_else(MockRefactoringUi::new),
         ("extract_function", _, _) => extract_function_ui(&request.options)?,
         ("change_signature", _, _) => change_signature_ui(&request.options)?,
         ("extract_struct_fields", _, _) => extract_struct_fields_ui(&request.options),
@@ -1017,6 +1028,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "implement_members" => implement_members(&mut ctx),
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
         "introduce_parameter" => RsIntroduceParameterHandler.invoke(&mut ctx),
+        "introduce_constant" => RsIntroduceConstantHandler.invoke(&mut ctx),
         "extract_struct_fields" => extract_struct_fields(&mut ctx),
         "generate" => generate(&mut ctx, &request.options)?,
         "rename" => super::rename::rename(&mut ctx, &request.options)?,
@@ -1033,6 +1045,9 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         chooser.check()?;
     }
     if let Some(chooser) = &struct_member_chooser {
+        chooser.check()?;
+    }
+    if let Some(chooser) = &constant_chooser {
         chooser.check()?;
     }
     ctx.commit()
@@ -1356,6 +1371,123 @@ impl MockTraitMemberChooser {
     }
 }
 
+/// The mocks of `RsIntroduceConstantTest.doTest`, with the options
+/// `{"expression": "5 + 5", "replaceAll": false, "candidates": ["fn foo", "file"], "target": 0}`:
+/// the target chooser answers with the expression whose text is `expression`, the first one if
+/// `expression` is null; the occurrences chooser replaces all occurrences if `replaceAll` is set
+/// and only the chosen expression otherwise; the insertion point chooser must offer exactly
+/// `candidates` and answers with the `target`-th one.
+struct MockIntroduceConstantChooser {
+    expression: Option<String>,
+    replace_all: bool,
+    candidates: Rc<Vec<String>>,
+    target: usize,
+    /// The first assertion of the mock that failed.
+    error: Rc<RefCell<Option<String>>>,
+}
+
+impl MockIntroduceConstantChooser {
+    fn from_options(options: &serde_json::Value) -> HookResult<MockIntroduceConstantChooser> {
+        let candidates = options
+            .get("candidates")
+            .cloned()
+            .ok_or_else(|| failed("no `candidates` option"))?;
+        let candidates: Vec<String> = serde_json::from_value(candidates)
+            .map_err(|error| failed(format!("malformed `candidates` option: {error}")))?;
+        let target = options
+            .get("target")
+            .and_then(|it| it.as_u64())
+            .ok_or_else(|| failed("no `target` option"))? as usize;
+        let expression = options
+            .get("expression")
+            .and_then(|it| it.as_str())
+            .map(str::to_owned);
+        let replace_all = options
+            .get("replaceAll")
+            .and_then(|it| it.as_bool())
+            .unwrap_or(false);
+        Ok(MockIntroduceConstantChooser {
+            expression,
+            replace_all,
+            candidates: Rc::new(candidates),
+            target,
+            error: Rc::default(),
+        })
+    }
+
+    fn ui(&self) -> MockRefactoringUi {
+        let expression = self.expression.clone();
+        let replace_all = self.replace_all;
+        let candidates = self.candidates.clone();
+        let target = self.target;
+        let error = self.error.clone();
+        MockRefactoringUi::new().with_responder(move |data| {
+            let fail = |message: String| {
+                error.borrow_mut().get_or_insert(message);
+                None
+            };
+            let RefactoringPrepareData::ExpressionChooser(data) = data else {
+                return fail(format!("unexpected `{}` refactoring step", data.kind_name()));
+            };
+            let selected = match data.step {
+                ExpressionChooserStep::TargetExpression => {
+                    let chosen = match &expression {
+                        Some(expression) => data
+                            .candidates
+                            .iter()
+                            .find(|it| it.label == *expression),
+                        None => data.candidates.first(),
+                    };
+                    match chosen {
+                        Some(candidate) => candidate.id,
+                        None => {
+                            return fail(format!(
+                                "Expression '{}' not found",
+                                expression.as_deref().unwrap_or_default()
+                            ));
+                        }
+                    }
+                }
+                ExpressionChooserStep::Occurrences => {
+                    let index = usize::from(replace_all);
+                    match data.candidates.get(index) {
+                        Some(candidate) => candidate.id,
+                        None => return fail("malformed occurrences chooser".to_owned()),
+                    }
+                }
+                ExpressionChooserStep::Scope => {
+                    let labels: Vec<&str> =
+                        data.candidates.iter().map(|it| it.label.as_str()).collect();
+                    if labels != *candidates {
+                        return fail(format!(
+                            "insertion candidates differ\nexpected: {candidates:?}\nactual:   {labels:?}"
+                        ));
+                    }
+                    match data.candidates.get(target) {
+                        Some(candidate) => candidate.id,
+                        None => {
+                            return fail(format!(
+                                "no insertion candidate #{target} among {labels:?}"
+                            ));
+                        }
+                    }
+                }
+                step => return fail(format!("unexpected expression chooser step {step:?}")),
+            };
+            Some(RefactoringUserInput::ExpressionChooser(
+                ExpressionChooserInput { selected },
+            ))
+        })
+    }
+
+    fn check(&self) -> HookResult<()> {
+        match self.error.borrow().clone() {
+            Some(error) => Err(failed(error)),
+            None => Ok(()),
+        }
+    }
+}
+
 /// `withMockTargetExpressionChooser` of `RsIntroduceVariableHandlerTest.doTest` and
 /// `RsIntroduceParameterTest.doTest`, with the options
 /// `{"expressions": ["10", "5 + 10"], "target": 1, "replaceAll": true, "method": 0}`: the target
@@ -1389,7 +1521,10 @@ impl MockExpressionChooser {
             .get("replaceAll")
             .and_then(|it| it.as_bool())
             .unwrap_or(false);
-        let method = options.get("method").and_then(|it| it.as_u64()).unwrap_or(0) as usize;
+        let method = options
+            .get("method")
+            .and_then(|it| it.as_u64())
+            .unwrap_or(0) as usize;
         Ok(MockExpressionChooser {
             expressions: Rc::new(expressions),
             target,
