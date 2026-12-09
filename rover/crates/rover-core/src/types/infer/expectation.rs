@@ -25,18 +25,37 @@ pub enum Expectation {
 
 impl Expectation {
     fn resolve(&self, ctx: &RsInferenceContext<'_>) -> Expectation {
-        todo!()
+        match self {
+            Expectation::ExpectHasType(ty) => {
+                Expectation::ExpectHasType(ctx.resolve_type_vars_if_possible(ty))
+            }
+            Expectation::ExpectCastableToType(ty) => {
+                Expectation::ExpectCastableToType(ctx.resolve_type_vars_if_possible(ty))
+            }
+            Expectation::ExpectRvalueLikeUnsized(ty) => {
+                Expectation::ExpectRvalueLikeUnsized(ctx.resolve_type_vars_if_possible(ty))
+            }
+            Expectation::NoExpectation => self.clone(),
+        }
     }
 
     pub fn ty_as_nullable(&self, ctx: &RsInferenceContext<'_>) -> Option<Ty> {
-        todo!()
+        match self.resolve(ctx) {
+            Expectation::ExpectHasType(ty)
+            | Expectation::ExpectCastableToType(ty)
+            | Expectation::ExpectRvalueLikeUnsized(ty) => Some(ty),
+            Expectation::NoExpectation => None,
+        }
     }
 
     /// It sometimes happens that we want to turn an expectation into a **hard constraint**
     /// (i.e., something that must be satisfied for the program to type-check). `only_has_ty`
     /// will return such a constraint, if it exists.
     pub fn only_has_ty(&self, ctx: &RsInferenceContext<'_>) -> Option<Ty> {
-        todo!()
+        match self {
+            Expectation::ExpectHasType(ty) => Some(ctx.resolve_type_vars_if_possible(ty)),
+            _ => None,
+        }
     }
 
     /// Provides an expectation for an rvalue expression given an *optional* hint, which is not
@@ -57,7 +76,14 @@ impl Expectation {
     /// `&[isize]`. Therefore, we propagate this more limited hint, which still is useful,
     /// because it informs integer literals and the like.
     pub fn rvalue_hint(db: &RoverDb, ty: Ty) -> Expectation {
-        todo!()
+        let tail = ty.struct_tail(db);
+        match tail.as_ref().unwrap_or(&ty).kind() {
+            TyKind::Unknown => Expectation::NoExpectation,
+            TyKind::Slice(_) | TyKind::TraitObject(_) | TyKind::Str(_) => {
+                Expectation::ExpectRvalueLikeUnsized(ty)
+            }
+            _ => Expectation::ExpectHasType(ty),
+        }
     }
 
     pub fn maybe_has_type(ty: Option<Ty>) -> Expectation {

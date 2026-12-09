@@ -30,11 +30,17 @@ impl ProjectionCache {
     /// function just returns the value from the cache. Otherwise it puts
     /// [`ProjectionCacheEntry::InProgress`] value to the cache and returns `None`.
     pub fn try_start(&self, key: &TyProjection) -> Option<ProjectionCacheEntry> {
-        todo!()
+        let entry = self.map.get(key);
+        if entry.is_none() {
+            self.map.put(key.clone(), ProjectionCacheEntry::InProgress);
+        }
+        entry
     }
 
     fn put(&self, key: &TyProjection, value: ProjectionCacheEntry) {
-        todo!()
+        if self.map.put(key.clone(), value).is_none() {
+            tracing::error!("never started projecting for `{key:?}`");
+        }
     }
 
     pub fn put_ty(&self, key: &TyProjection, value: TyWithObligations<Ty>) {
