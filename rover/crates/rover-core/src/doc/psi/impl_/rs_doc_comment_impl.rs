@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use rover_base::ids::TreeId;
 use rover_db::RoverDb;
+use rover_db::cache::{CacheKey, CacheNs, Deps};
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::green::RawSyntaxKind;
@@ -12,9 +13,11 @@ use rover_syntax::red::SyntaxNode;
 use rover_syntax::token_type::RS_DOC_COMMENTS;
 use rustc_hash::FxHashMap;
 
-use crate::doc::psi::impl_::psi::{RsDocCodeFenceImpl, RsDocLinkDefinitionImpl};
+use crate::doc::psi::impl_::psi::{RsDocCodeFenceImpl, RsDocElementImpl, RsDocLinkDefinitionImpl};
 use crate::psi::element::{PsiElement, PsiNode, RsElement, RsNode};
 use crate::psi::ext::AnyRsDocAndAttributeOwner;
+
+const LINK_REFERENCE_MAP_KEY: CacheNs = CacheNs::new("RsDocCommentImpl.linkReferenceMap");
 
 /// A doc comment token (one of `RS_DOC_COMMENTS`) whose contents are parsed as Markdown.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -81,7 +84,17 @@ impl RsDocCommentImpl {
         &self,
         db: &RoverDb,
     ) -> Arc<FxHashMap<String, RsDocLinkDefinitionImpl>> {
-        let _ = db;
-        todo!()
+        db.cached(
+            CacheKey::new(LINK_REFERENCE_MAP_KEY, self.0.node_key()),
+            Deps::NONE,
+            || {
+                Arc::new(
+                    self.link_definitions()
+                        .into_iter()
+                        .map(|definition| (definition.link_label().markdown_value(), definition))
+                        .collect(),
+                )
+            },
+        )
     }
 }
