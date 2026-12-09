@@ -5,6 +5,7 @@
 //! check methods of its Kotlin counterpart, implemented on top of [`TestFixture`] and the
 //! engine hooks.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
@@ -128,9 +129,8 @@ pub fn check_caret_move(base: &RsTestBase, code: &str, action: impl Fn(&mut Test
 #[track_caller]
 pub fn perform_editor_action(fixture: &mut TestFixture, action_id: &str) {
     let hooks = fixture.hooks().clone();
-    fixture.with_editor(|db, editor| {
-        expect_hook(hooks.perform_editor_action(db, editor, action_id))
-    });
+    fixture
+        .with_editor(|db, editor| expect_hook(hooks.perform_editor_action(db, editor, action_id)));
 }
 
 /// `checkEditorAction`: multi-file fixtures with `//-` are checked as directories.
@@ -1893,6 +1893,85 @@ impl RsRefactoringTestBase {
             }
         });
         message.into_inner()
+    }
+}
+
+test_base!(
+    /// `RenameTest`: `myFixture.renameElement(myFixture.elementAtCaret, newName)`, checked by
+    /// text or by directory.
+    RsRenameTestBase {}
+);
+
+impl Default for RsRenameTestBase {
+    fn default() -> Self {
+        RsRenameTestBase::new()
+    }
+}
+
+impl RsRenameTestBase {
+    pub fn new() -> RsRenameTestBase {
+        RsRenameTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// Renames the element at the caret, a `RenameProcessor` refusing to proceed on conflicts
+    /// with `BaseRefactoringProcessor.ConflictsInTestsException`.
+    fn rename(fixture: &mut TestFixture, new_name: &str) -> HookResult<()> {
+        let hooks = fixture.hooks().clone();
+        let request = RefactoringRequest {
+            kind: SmolStr::new_static("rename"),
+            options: serde_json::json!({ "new_name": new_name }),
+        };
+        fixture.with_editor(|db, editor| hooks.refactor(db, editor, &request))
+    }
+
+    /// `doTest(newName, before, after)`: `checkByText(before, after) { rename }`.
+    #[track_caller]
+    pub fn do_test(&self, new_name: &str, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            check_by_text(
+                fixture,
+                &trim_indent(before),
+                &trim_indent(after),
+                "main.rs",
+                |it| expect_hook(Self::rename(it, new_name)),
+            );
+        });
+    }
+
+    /// `doTestByFileTree(newName, before, after)`: `checkByDirectory(before, after)` renaming
+    /// at the caret of the file with the caret.
+    #[track_caller]
+    pub fn do_test_by_file_tree(&self, new_name: &str, before: &str, after: &str) {
+        self.base.run(|fixture| {
+            fixture.configure_by_file_tree(before);
+            expect_hook(Self::rename(fixture, new_name));
+            fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+        });
+    }
+
+    /// `doTestWithConflicts(newName, code, conflicts)`: the rename is refused with exactly
+    /// `conflicts`.
+    #[track_caller]
+    pub fn do_test_with_conflicts(&self, new_name: &str, code: &str, conflicts: &[&str]) {
+        self.base.run(|fixture| {
+            let code = trim_indent(code);
+            fixture.inline_main(&code);
+            match Self::rename(fixture, new_name) {
+                Ok(()) => {
+                    fixture.unwrap_test_wrapping();
+                    fixture.check_result(&replace_caret_marker(&code));
+                    panic!("Conflicts {conflicts:?} missing");
+                }
+                Err(HookError::Conflicts(actual)) => {
+                    let actual: BTreeSet<&str> = actual.iter().map(String::as_str).collect();
+                    let expected: BTreeSet<&str> = conflicts.iter().copied().collect();
+                    assert_eq!(actual, expected);
+                }
+                Err(error) => expect_hook(Err(error)),
+            }
+        });
     }
 }
 

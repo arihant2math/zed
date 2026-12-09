@@ -27,9 +27,10 @@ use crate::harness::{
     RsHighlightUsagesTestBase, RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlineTestBase,
     RsIntentionTestBase, RsJoinLinesHandlerTestBase, RsLexerTestBase, RsLineMarkerProviderTestBase,
     RsMacroExpansionTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
-    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsResolveLinkTestBase,
-    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
-    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, TestProcMacroAttribute,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase, RsRenameTestBase,
+    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
+    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
+    TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1132,6 +1133,30 @@ fn extract_function_answers(call: &Call) -> Result<ExtractFunctionAnswers, Unsup
     })
 }
 
+fn rename_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let base = RsRenameTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name);
+    let new_name = call.string(0)?;
+    match call.callee.as_str() {
+        "doTest" => base.do_test(new_name, call.string(1)?, call.string(2)?),
+        "doTestByFileTree" => base.do_test_by_file_tree(new_name, call.string(1)?, call.string(2)?),
+        "doTestWithConflicts" => {
+            let conflicts = call
+                .positional()
+                .get(2)
+                .and_then(|it| it.as_strings())
+                .ok_or_else(|| {
+                    Unsupported::new("`doTestWithConflicts` has non-literal conflicts")
+                })?;
+            base.do_test_with_conflicts(new_name, call.string(1)?, &conflicts)
+        }
+        other => return Err(Unsupported::new(format!("no rename driver for `{other}`"))),
+    }
+    Ok(())
+}
+
 fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let config = ctx.config.clone();
@@ -1764,6 +1789,9 @@ impl CorpusRunner {
             runner.register("RsAttributeCompletionTestBase", callee, completion_driver);
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
+        for callee in ["doTest", "doTestByFileTree", "doTestWithConflicts"] {
+            runner.register("RenameTest", callee, rename_driver);
+        }
         for callee in ["doTest", "doTestConflictsError", "doTestNoConflicts"] {
             runner.register("RsMoveTopLevelItemsTestBase", callee, editing_driver);
         }

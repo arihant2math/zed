@@ -3,7 +3,7 @@
 
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
-use rover_core::macros::rs_expanded_element::RsExpandedElementSyntaxTokenExt;
+use rover_core::macros::rs_expanded_element::{RsExpandedElementSyntaxTokenExt, name_identifier};
 use rover_core::psi::attr_cache::AttrCache;
 use rover_core::psi::element::{
     AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsNode,
@@ -11,6 +11,7 @@ use rover_core::psi::element::{
 use rover_core::psi::ext::{PsiElementExt, RsElementExt, RsReferenceElement};
 use rover_db::RoverDb;
 use rover_ide::framework::{Editor, find_element_at};
+use rover_ide::navigation::goto::rs_target_element_evaluator::RsTargetElementEvaluator;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::ptr::NodeKey;
 use rover_syntax::red::{SyntaxNode, SyntaxToken};
@@ -219,6 +220,52 @@ pub fn find_target_element(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement
     );
     let parent = PsiNode::new(RsNode::from(token.parent()?));
     (is_name && AnyRsNamedElement::can_cast(parent.raw_kind()))
+        .then(|| AnyRsElement::from_psi_node(parent))
+        .flatten()
+}
+
+/// `myFixture.elementAtCaret`: `TargetElementUtil.findTargetElement(editor,
+/// REFERENCED_ELEMENT_ACCEPTED | ELEMENT_NAME_ACCEPTED)` with `RsTargetElementEvaluator`. The
+/// target of the reference at the caret, else the named element whose name is at the caret.
+pub fn element_at_caret(db: &RoverDb, editor: &Editor) -> Option<AnyRsElement> {
+    let root = db.rust_syntax(editor.file_id())?;
+    let offset = adjust_offset(editor.text(), editor.caret_offset());
+    let token = find_element_at(&root, offset)?;
+    let evaluator = RsTargetElementEvaluator;
+    let reference = token.parent_ancestors().find_map(|node| {
+        let element = PsiNode::new(RsNode::from(node.clone()));
+        if !element.is_reference_element() {
+            return None;
+        }
+        let reference = element.reference(db)?;
+        let range = reference.range_in_element(db) + node.text_range().start();
+        range.contains_inclusive(offset).then_some(reference)
+    });
+    if let Some(reference) = reference {
+        let target = evaluator
+            .get_element_by_reference(
+                db,
+                reference.as_ref(),
+                RsTargetElementEvaluator::ELEMENT_NAME_ACCEPTED,
+            )
+            .or_else(|| reference.resolve(db));
+        if target.is_some() {
+            return target;
+        }
+    }
+    if let Some(named) = evaluator.get_named_element(db, &token) {
+        return Some(named);
+    }
+    let parent = token
+        .parent_ancestors()
+        .map(|node| PsiNode::new(RsNode::from(node)))
+        .find(|node| AnyRsNamedElement::can_cast(node.raw_kind()))?;
+    if parent.kind() == SyntaxKind::FILE {
+        return None;
+    }
+    let text_offset = name_identifier(db, &parent)
+        .map_or_else(|| parent.text_range().start(), |it| it.text_range().start());
+    (text_offset == token.text_range().start())
         .then(|| AnyRsElement::from_psi_node(parent))
         .flatten()
 }

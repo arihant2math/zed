@@ -713,6 +713,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         "implement_members" => implement_members(&mut ctx),
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
         "extract_struct_fields" => extract_struct_fields(&mut ctx),
+        "rename" => super::rename::rename(&mut ctx, &request.options)?,
         other => {
             return Err(HookError::Unsupported(format!(
                 "refactoring `{other}` is not supported"

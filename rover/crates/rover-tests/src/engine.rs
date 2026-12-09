@@ -13,6 +13,7 @@ mod navigation;
 mod paste;
 mod presentation;
 mod project;
+mod rename;
 pub(crate) mod resolve;
 mod run_configurations;
 mod runconfig;
