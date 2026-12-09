@@ -12,13 +12,19 @@ use rover_db::{AppliedChange, ChangeError, RoverDb};
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use crate::macros::macro_expansion_file_system::{
-    MacroExpansionFileSystem, MacroExpansionVfsBatch, macro_expansion_content_root,
+    MacroExpansionFileSystem, MacroExpansionVfsBatch, expansion_name_to_path,
+    macro_expansion_content_root,
 };
+use crate::macros::macro_expansion_task::MacroExpansionTask;
 use crate::macros::proc::ProcMacroExpansionError;
 use crate::macros::range_map::RangeMap;
 
 /// `$crate` in macro expansions is replaced with this identifier.
 const MACRO_DOLLAR_CRATE_IDENTIFIER: &str = "IntellijRustDollarCrate";
+
+/// `FileBasedIndexProjectHandler.ourMinFilesToStartDumbMode`: changing fewer files is applied
+/// without dumb mode.
+const MIN_FILES_TO_START_DUMB_MODE: usize = 20;
 
 /// A successful macro expansion.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -362,20 +368,27 @@ impl MacroExpansionFlushPlan {
         last_updated_macros_at: &mut FxHashMap<CratePersistentId, i64>,
     ) -> Result<AppliedChange, ChangeError> {
         let fs = MacroExpansionFileSystem::get_instance(db);
-        let mut batch = MacroExpansionVfsBatch::new(&fs, self.content_root);
+        let mut batch = MacroExpansionVfsBatch::new(&fs, self.content_root.clone());
         for dir in &self.stale_crate_dirs {
             batch.delete_file(dir);
         }
-        for creation in &self.creations {
-            batch.create_file_for_crate(
-                creation.crate_id,
-                &creation.expansion_name,
-                &creation.expansion.text,
-                Some(creation.expansion.ranges.clone()),
-            );
-        }
-        for path in &self.deletions {
-            batch.delete_file(path);
+        let try_fast_path = !batch.has_changes()
+            && self.creations.len() == self.deletions.len()
+            && self.creations.len() < MIN_FILES_TO_START_DUMB_MODE;
+        if try_fast_path {
+            self.move_deleted_files_to_created(&mut batch);
+        } else {
+            for creation in &self.creations {
+                batch.create_file_for_crate(
+                    creation.crate_id,
+                    &creation.expansion_name,
+                    &creation.expansion.text,
+                    Some(creation.expansion.ranges.clone()),
+                );
+            }
+            for path in &self.deletions {
+                batch.delete_file(path);
+            }
         }
         let applied = batch.apply_to_db(db)?;
 
@@ -383,6 +396,34 @@ impl MacroExpansionFlushPlan {
         last_updated_macros_at.extend(self.crate_timestamps);
         Ok(applied)
     }
+
+    /// An optimization for a small number of changed macros (e.g. typing in a macro call):
+    /// instead of deleting a stale file and creating a new one, the stale file is moved to the
+    /// path of the new one and rewritten.
+    fn move_deleted_files_to_created(&self, batch: &mut MacroExpansionVfsBatch<'_>) {
+        debug_assert_eq!(self.creations.len(), self.deletions.len());
+        for (old_path, creation) in self.deletions.iter().zip(&self.creations) {
+            let new_path = format!(
+                "{}/{}/{}",
+                self.content_root,
+                creation.crate_id.0,
+                expansion_name_to_path(&creation.expansion_name)
+            );
+            if parent_path(old_path) == parent_path(&new_path) {
+                MacroExpansionTask::MOVE_TO_THE_SAME_DIR.hit();
+            }
+            batch.move_file(
+                old_path,
+                &new_path,
+                &creation.expansion.text,
+                Some(creation.expansion.ranges.clone()),
+            );
+        }
+    }
+}
+
+fn parent_path(path: &str) -> &str {
+    path.rfind('/').map_or("", |index| &path[..index])
 }
 
 /// Synchronously materializes the expansions of `all_def_maps` in tests, where the macro
@@ -413,6 +454,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use rayon::prelude::*;
+    use rover_base::openapiext::TestmarkPred;
 
     use super::*;
     use crate::macros::macro_expansion_file_system::expansion_name_to_path;
@@ -676,5 +718,62 @@ mod tests {
         let mut expected = vec![name(foo, 1), name(baz, 1)];
         expected.sort();
         assert_eq!(names, expected);
+    }
+
+    #[test]
+    fn fast_path_moves_stale_files() {
+        let db = RoverDb::new();
+        let cache = MacroExpansionSharedCache::<TestError>::get_instance(&db);
+        let fs = MacroExpansionFileSystem::get_instance(&db);
+        let mut last_updated = FxHashMap::default();
+        let path = |hash: HashCode| {
+            format!(
+                "/rust_expanded_macros/proj/1/{}",
+                expansion_name_to_path(&name(hash, 1))
+            )
+        };
+        let update = |hash: HashCode, timestamp: i64, last_updated: &mut FxHashMap<_, _>| {
+            let crate_1 = CrateExpansionFiles {
+                crate_id: CratePersistentId(1),
+                timestamp,
+                expansion_names: [name(hash, 1)].into_iter().collect(),
+            };
+            update_in_unit_test_mode(&db, &cache, "proj", &[crate_1], last_updated).unwrap();
+        };
+
+        let old = HashCode::from_hex_string("ab000000000000000000000000000000").unwrap();
+        let same_dir = HashCode::from_hex_string("ab111111111111111111111111111111").unwrap();
+        let other_dir = HashCode::from_hex_string("cd000000000000000000000000000000").unwrap();
+        for (hash, text) in [
+            (old, "fn a() {}"),
+            (same_dir, "fn b() {}"),
+            (other_dir, "fn c() {}"),
+        ] {
+            cache.cached_expand(hash, || expansion(text)).unwrap();
+        }
+        update(old, 1, &mut last_updated);
+        let old_timestamp = fs.timestamp(&path(old)).unwrap();
+
+        MacroExpansionTask::MOVE_TO_THE_SAME_DIR
+            .check_hit(|| update(same_dir, 2, &mut last_updated));
+        assert!(!fs.exists(&path(old)));
+        assert!(fs.timestamp(&path(same_dir)).unwrap() > old_timestamp);
+        assert_eq!(fs.range_map(&path(same_dir)).as_deref(), Some(&ranges(9)));
+        let file = db
+            .macro_overlay()
+            .file_id(db.vfs(), &path(same_dir))
+            .unwrap();
+        assert_eq!(&*db.file_text(file).unwrap(), "fn b() {}");
+        assert_eq!(db.macro_overlay().len(), 1);
+
+        MacroExpansionTask::MOVE_TO_THE_SAME_DIR
+            .check_not_hit(|| update(other_dir, 3, &mut last_updated));
+        assert!(!fs.exists(&path(same_dir)));
+        let file = db
+            .macro_overlay()
+            .file_id(db.vfs(), &path(other_dir))
+            .unwrap();
+        assert_eq!(&*db.file_text(file).unwrap(), "fn c() {}");
+        assert_eq!(db.macro_overlay().len(), 1);
     }
 }

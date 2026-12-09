@@ -399,6 +399,34 @@ impl MacroExpansionFileSystem {
         parent.add_child(FsItem::Dir(dir), true, override_)
     }
 
+    /// Moves the file at `from` to `to`, creating the missing directories of `to`. The file
+    /// keeps its content, range map and timestamp.
+    pub fn move_file(&self, from: &str, to: &str) -> Result<(), FsException> {
+        let (from_parent, from_name) = split_filename_and_parent(from)?;
+        let (to_parent, to_name) = split_filename_and_parent(to)?;
+        if to_name.is_empty() {
+            return Err(FsException::IllegalPath(to.to_owned()));
+        }
+        let mut root = self.root.write();
+        let mut file = match root
+            .find_dir_mut(from_parent, false)?
+            .children
+            .get(from_name)
+        {
+            Some(FsItem::File(file)) => file.clone(),
+            Some(FsItem::Dir(_)) => return Err(FsException::ItemIsADirectory(from.to_owned())),
+            None => return Err(FsException::ItemNotFound(from.to_owned())),
+        };
+        if root.find(to).is_some() {
+            return Err(FsException::ItemAlreadyExists(to.to_owned()));
+        }
+        root.find_dir_mut(from_parent, false)?
+            .remove_child(from_name, true);
+        file.name = to_name.into();
+        root.find_dir_mut(to_parent, true)?
+            .add_child(FsItem::File(file), true, false)
+    }
+
     /// Deletes the file or directory at `path`. Does nothing if its parent does not exist.
     pub fn delete_file(&self, path: &str) -> Result<(), FsException> {
         let (parent_name, name) = split_filename_and_parent(path)?;
@@ -472,6 +500,10 @@ enum BatchOp {
     Delete {
         path: String,
     },
+    Move {
+        from: String,
+        to: String,
+    },
 }
 
 impl<'a> MacroExpansionVfsBatch<'a> {
@@ -532,6 +564,23 @@ impl<'a> MacroExpansionVfsBatch<'a> {
         });
     }
 
+    /// Moves the existing file at `from` to `to` (both in the content root) and replaces its
+    /// content and range map.
+    pub fn move_file(&mut self, from: &str, to: &str, content: &str, range_map: Option<RangeMap>) {
+        self.change.delete_macro_expansion(from);
+        self.change.write_macro_expansion(to, content);
+        self.ops.push(BatchOp::Move {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        });
+        self.ops.push(BatchOp::Write {
+            path: to.to_owned(),
+            length: content.len() as u32,
+            content_hash: HashCode::compute(content),
+            range_map: range_map.map(Arc::new),
+        });
+    }
+
     fn write(&mut self, path: String, content: &str, range_map: Option<Arc<RangeMap>>) {
         let content_hash = HashCode::compute(content);
         let existing = self.fs.file(&path);
@@ -582,6 +631,7 @@ impl<'a> MacroExpansionVfsBatch<'a> {
                     }
                 },
                 BatchOp::Delete { path } => self.fs.delete_file(&path),
+                BatchOp::Move { from, to } => self.fs.move_file(&from, &to),
             };
             if let Err(error) = result {
                 tracing::error!("Failed to update the macro expansion file system: {error}");
