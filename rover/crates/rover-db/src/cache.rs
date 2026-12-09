@@ -1,0 +1,606 @@
+//! Ported from intellij-rust: src/main/kotlin/org/rust/openapiext/ProjectCache.kt
+
+use std::any::{Any, type_name};
+use std::fmt;
+use std::hash::Hash;
+use std::marker::PhantomData;
+use std::ops::BitOr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
+
+use dashmap::DashMap;
+use parking_lot::{Mutex, RwLock};
+use rover_base::ids::{CratePersistentId, FileId, TreeId};
+use rover_base::stdext::{mark_stack, recursion_guard};
+use rover_syntax::ptr::NodeKey;
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+
+use crate::db::RoverDb;
+use crate::revision::DbRevisions;
+
+/// The namespace of a cached value, the equivalent of the `Key` a `CachedValue` is stored
+/// under. Namespaces are compared by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CacheNs(&'static str);
+
+impl CacheNs {
+    pub const fn new(name: &'static str) -> CacheNs {
+        CacheNs(name)
+    }
+
+    pub const fn name(self) -> &'static str {
+        self.0
+    }
+}
+
+/// What a cached value is computed for. Node and tree owned values live in the partition of
+/// their tree and are dropped together with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CacheOwner {
+    Node(NodeKey),
+    Tree(TreeId),
+    Crate(CratePersistentId),
+    Project,
+}
+
+impl CacheOwner {
+    pub fn tree_id(self) -> Option<TreeId> {
+        match self {
+            CacheOwner::Node(key) => Some(key.tree_id),
+            CacheOwner::Tree(tree_id) => Some(tree_id),
+            CacheOwner::Crate(_) | CacheOwner::Project => None,
+        }
+    }
+}
+
+impl From<NodeKey> for CacheOwner {
+    fn from(key: NodeKey) -> CacheOwner {
+        CacheOwner::Node(key)
+    }
+}
+
+impl From<TreeId> for CacheOwner {
+    fn from(tree_id: TreeId) -> CacheOwner {
+        CacheOwner::Tree(tree_id)
+    }
+}
+
+impl From<FileId> for CacheOwner {
+    fn from(file_id: FileId) -> CacheOwner {
+        CacheOwner::Tree(TreeId::from_file(file_id))
+    }
+}
+
+impl From<CratePersistentId> for CacheOwner {
+    fn from(crate_id: CratePersistentId) -> CacheOwner {
+        CacheOwner::Crate(crate_id)
+    }
+}
+
+/// Identifies a cached value. Values of different namespaces, owners or discriminators never
+/// collide, and every node scoped key carries the tree of its node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CacheKey {
+    pub ns: CacheNs,
+    pub owner: CacheOwner,
+    /// Distinguishes several values of one namespace and owner, e.g. computed for different
+    /// arguments.
+    pub discriminator: u64,
+}
+
+impl CacheKey {
+    pub fn new(ns: CacheNs, owner: impl Into<CacheOwner>) -> CacheKey {
+        CacheKey {
+            ns,
+            owner: owner.into(),
+            discriminator: 0,
+        }
+    }
+
+    /// A key of a project-wide value.
+    pub fn project(ns: CacheNs) -> CacheKey {
+        CacheKey::new(ns, CacheOwner::Project)
+    }
+
+    pub fn with_discriminator(self, discriminator: u64) -> CacheKey {
+        CacheKey {
+            discriminator,
+            ..self
+        }
+    }
+}
+
+bitflags::bitflags! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub struct DepsFlags: u8 {
+        const GLOBAL = 1;
+        const RUST_STRUCTURE = 1 << 1;
+        const DEPS_STRUCTURE = 1 << 2;
+        const PSI_ANY = 1 << 3;
+        const CARGO = 1 << 4;
+    }
+}
+
+/// The modification trackers a cached value depends on, the equivalent of the dependencies
+/// of a `CachedValueProvider.Result`. A value is recomputed once any of them changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Deps {
+    pub flags: DepsFlags,
+    /// A tree whose contents the value depends on.
+    pub tree: Option<TreeId>,
+}
+
+impl Deps {
+    /// Only the tree of the cache key, if any: the value lives as long as its partition.
+    pub const NONE: Deps = Deps::from_flags(DepsFlags::empty());
+    pub const GLOBAL: Deps = Deps::from_flags(DepsFlags::GLOBAL);
+    pub const RUST_STRUCTURE: Deps = Deps::from_flags(DepsFlags::RUST_STRUCTURE);
+    pub const DEPS_STRUCTURE: Deps = Deps::from_flags(DepsFlags::DEPS_STRUCTURE);
+    pub const PSI_ANY: Deps = Deps::from_flags(DepsFlags::PSI_ANY);
+    pub const CARGO: Deps = Deps::from_flags(DepsFlags::CARGO);
+
+    pub const fn from_flags(flags: DepsFlags) -> Deps {
+        Deps { flags, tree: None }
+    }
+
+    pub const fn with_tree(self, tree: TreeId) -> Deps {
+        Deps {
+            flags: self.flags,
+            tree: Some(tree),
+        }
+    }
+
+    pub const fn union(self, other: Deps) -> Deps {
+        Deps {
+            flags: self.flags.union(other.flags),
+            tree: match self.tree {
+                Some(tree) => Some(tree),
+                None => other.tree,
+            },
+        }
+    }
+}
+
+impl BitOr for Deps {
+    type Output = Deps;
+
+    fn bitor(self, rhs: Deps) -> Deps {
+        self.union(rhs)
+    }
+}
+
+/// Bounds the number of cached values; once a bound is exceeded, the least recently used
+/// quarter of the values is dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CacheConfig {
+    pub max_global_entries: usize,
+    pub max_entries_per_tree: usize,
+}
+
+impl Default for CacheConfig {
+    fn default() -> CacheConfig {
+        CacheConfig {
+            max_global_entries: 100_000,
+            max_entries_per_tree: 50_000,
+        }
+    }
+}
+
+struct CacheEntry {
+    value: Box<dyn Any + Send + Sync>,
+    deps: Deps,
+    stamp: u64,
+    last_access: AtomicU64,
+}
+
+#[derive(Default)]
+struct FileCaches {
+    entries: FxHashMap<CacheKey, CacheEntry>,
+}
+
+/// `CachedValue` storage: one partition per tree for node and tree scoped keys, so that a
+/// changed file or a dropped ephemeral tree frees its values at once, and a global map for
+/// crate and project scoped keys.
+#[derive(Default)]
+pub struct CacheStorage {
+    trees: DashMap<TreeId, FileCaches, FxBuildHasher>,
+    global: DashMap<CacheKey, CacheEntry, FxBuildHasher>,
+    clock: AtomicU64,
+    config: RwLock<CacheConfig>,
+}
+
+impl CacheStorage {
+    pub fn new() -> CacheStorage {
+        CacheStorage::default()
+    }
+
+    pub fn config(&self) -> CacheConfig {
+        *self.config.read()
+    }
+
+    pub fn set_config(&self, config: CacheConfig) {
+        *self.config.write() = config;
+    }
+
+    /// The cached value of `key` if it is still valid, otherwise the result of `compute`,
+    /// which is cached unless it observed a prevented recursion. `compute` runs without any
+    /// cache lock held, so it may query other cached values.
+    pub fn get_or_compute<T>(
+        &self,
+        revisions: &DbRevisions,
+        key: CacheKey,
+        deps: Deps,
+        compute: impl FnOnce() -> T,
+    ) -> T
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        if let Some(value) = self.get(revisions, &key) {
+            return value;
+        }
+        let stamp = stamp(revisions, &key, deps);
+        let stack = mark_stack();
+        let value = compute();
+        if stack.may_cache_now() {
+            self.insert(key, deps, stamp, value.clone());
+        }
+        value
+    }
+
+    /// Like [`CacheStorage::get_or_compute`], but returns `None` instead of recursing into
+    /// the computation of `key` while it is already running on this thread.
+    pub fn get_or_compute_preventing_recursion<T>(
+        &self,
+        revisions: &DbRevisions,
+        key: CacheKey,
+        deps: Deps,
+        compute: impl FnOnce() -> T,
+    ) -> Option<T>
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        if let Some(value) = self.get(revisions, &key) {
+            return Some(value);
+        }
+        recursion_guard(key, || self.get_or_compute(revisions, key, deps, compute))
+    }
+
+    /// The cached value of `key` if it is still valid.
+    pub fn get<T>(&self, revisions: &DbRevisions, key: &CacheKey) -> Option<T>
+    where
+        T: Clone + Send + Sync + 'static,
+    {
+        let read = |entry: &CacheEntry| -> Option<T> {
+            if entry.stamp != stamp(revisions, key, entry.deps) {
+                return None;
+            }
+            let Some(value) = entry.value.downcast_ref::<T>() else {
+                tracing::error!("cached value {:?} is read as {}", key.ns, type_name::<T>());
+                return None;
+            };
+            entry.last_access.store(self.tick(), Ordering::Relaxed);
+            Some(value.clone())
+        };
+        match key.owner.tree_id() {
+            Some(tree_id) => read(self.trees.get(&tree_id)?.entries.get(key)?),
+            None => read(&*self.global.get(key)?),
+        }
+    }
+
+    fn insert<T: Send + Sync + 'static>(&self, key: CacheKey, deps: Deps, stamp: u64, value: T) {
+        let entry = CacheEntry {
+            value: Box::new(value),
+            deps,
+            stamp,
+            last_access: AtomicU64::new(self.tick()),
+        };
+        let config = self.config();
+        match key.owner.tree_id() {
+            Some(tree_id) => {
+                let mut caches = self.trees.entry(tree_id).or_default();
+                caches.entries.insert(key, entry);
+                if caches.entries.len() > config.max_entries_per_tree {
+                    evict_least_recently_used(&mut caches.entries, config.max_entries_per_tree);
+                }
+            }
+            None => {
+                self.global.insert(key, entry);
+                if self.global.len() > config.max_global_entries {
+                    self.evict_global(config.max_global_entries);
+                }
+            }
+        }
+    }
+
+    fn evict_global(&self, max_entries: usize) {
+        let mut accesses: Vec<(u64, CacheKey)> = self
+            .global
+            .iter()
+            .map(|entry| (entry.last_access.load(Ordering::Relaxed), *entry.key()))
+            .collect();
+        let excess = accesses.len().saturating_sub(eviction_target(max_entries));
+        if excess == 0 {
+            return;
+        }
+        accesses.select_nth_unstable_by_key(excess - 1, |(access, _)| *access);
+        for (_, key) in &accesses[..excess] {
+            self.global.remove(key);
+        }
+    }
+
+    fn tick(&self) -> u64 {
+        self.clock.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Drops all values owned by nodes of `tree_id` or by the tree itself.
+    pub fn drop_tree(&self, tree_id: TreeId) {
+        self.trees.remove(&tree_id);
+    }
+
+    pub fn clear(&self) {
+        self.trees.clear();
+        self.global.clear();
+    }
+
+    pub fn tree_entry_count(&self, tree_id: TreeId) -> usize {
+        self.trees
+            .get(&tree_id)
+            .map_or(0, |caches| caches.entries.len())
+    }
+
+    pub fn tree_count(&self) -> usize {
+        self.trees.len()
+    }
+
+    pub fn global_entry_count(&self) -> usize {
+        self.global.len()
+    }
+}
+
+impl fmt::Debug for CacheStorage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CacheStorage")
+            .field("trees", &self.trees.len())
+            .field("global", &self.global.len())
+            .finish()
+    }
+}
+
+fn eviction_target(max_entries: usize) -> usize {
+    max_entries - max_entries / 4
+}
+
+fn evict_least_recently_used(entries: &mut FxHashMap<CacheKey, CacheEntry>, max_entries: usize) {
+    let excess = entries.len().saturating_sub(eviction_target(max_entries));
+    if excess == 0 {
+        return;
+    }
+    let mut accesses: Vec<(u64, CacheKey)> = entries
+        .iter()
+        .map(|(key, entry)| (entry.last_access.load(Ordering::Relaxed), *key))
+        .collect();
+    accesses.select_nth_unstable_by_key(excess - 1, |(access, _)| *access);
+    for (_, key) in &accesses[..excess] {
+        entries.remove(key);
+    }
+}
+
+/// A number that grows whenever any tracker in `deps` or the content of a tree the value
+/// depends on changes. All trackers are monotonic, so a sum of them is too.
+fn stamp(revisions: &DbRevisions, key: &CacheKey, deps: Deps) -> u64 {
+    let flags = deps.flags;
+    let mut stamp = 0u64;
+    let mut add = |flag: DepsFlags, rev: u64| {
+        if flags.contains(flag) {
+            stamp = stamp.wrapping_add(rev);
+        }
+    };
+    add(DepsFlags::GLOBAL, revisions.global_rev().0);
+    add(DepsFlags::RUST_STRUCTURE, revisions.rust_structure_rev().0);
+    add(DepsFlags::DEPS_STRUCTURE, revisions.deps_structure_rev().0);
+    add(DepsFlags::PSI_ANY, revisions.psi_rev().0);
+    add(DepsFlags::CARGO, revisions.cargo_rev().0);
+    let owner_tree = key.owner.tree_id();
+    for tree in [owner_tree, deps.tree.filter(|it| Some(*it) != owner_tree)]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(file_id) = tree.file_id() {
+            stamp = stamp.wrapping_add(revisions.file_content_rev(file_id).0);
+        }
+    }
+    stamp
+}
+
+static REGISTERED_PROJECT_CACHES: LazyLock<Mutex<FxHashSet<&'static str>>> =
+    LazyLock::new(Default::default);
+
+/// A per-database concurrent map that is dropped whenever its dependency changes, by default
+/// the Rust structure. Keep instances in statics: every cache name may only be registered
+/// once.
+pub struct ProjectCache<T, R> {
+    ns: CacheNs,
+    dependency: Deps,
+    _marker: PhantomData<fn(T) -> R>,
+}
+
+impl<T, R> ProjectCache<T, R>
+where
+    T: Eq + Hash + Send + Sync + 'static,
+    R: Clone + Send + Sync + 'static,
+{
+    pub fn new(cache_name: &'static str) -> ProjectCache<T, R> {
+        ProjectCache::with_dependency(cache_name, Deps::RUST_STRUCTURE)
+    }
+
+    pub fn with_dependency(cache_name: &'static str, dependency: Deps) -> ProjectCache<T, R> {
+        if !REGISTERED_PROJECT_CACHES.lock().insert(cache_name) {
+            tracing::error!(
+                "ProjectCache `{cache_name}` is already registered. Make sure ProjectCache is static."
+            );
+        }
+        ProjectCache {
+            ns: CacheNs::new(cache_name),
+            dependency,
+            _marker: PhantomData,
+        }
+    }
+
+    pub fn get_or_put(&self, db: &RoverDb, key: T, default_value: impl FnOnce() -> R) -> R {
+        let cache: Arc<DashMap<T, R, FxBuildHasher>> =
+            db.cached(CacheKey::project(self.ns), self.dependency, || {
+                Arc::new(DashMap::default())
+            });
+        if let Some(value) = cache.get(&key) {
+            return value.clone();
+        }
+        let value = default_value();
+        cache.entry(key).or_insert(value).clone()
+    }
+}
+
+impl<T, R> fmt::Debug for ProjectCache<T, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProjectCache")
+            .field("name", &self.ns.name())
+            .field("dependency", &self.dependency)
+            .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use rover_base::text::{TextRange, TextSize};
+    use rover_syntax::green::RawSyntaxKind;
+    use rover_syntax::ptr::SyntaxNodePtr;
+
+    use super::*;
+
+    const NS: CacheNs = CacheNs::new("test");
+
+    fn node(file: u32, start: u32) -> NodeKey {
+        NodeKey::new(
+            TreeId::from_file(FileId(file)),
+            SyntaxNodePtr {
+                raw_kind: RawSyntaxKind(1),
+                range: TextRange::new(TextSize::new(start), TextSize::new(start + 5)),
+            },
+        )
+    }
+
+    #[test]
+    fn values_are_partitioned_by_tree() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let a = CacheKey::new(NS, node(1, 0));
+        let b = CacheKey::new(NS, node(2, 0));
+        assert_eq!(storage.get_or_compute(&revisions, a, Deps::NONE, || 1), 1);
+        assert_eq!(storage.get_or_compute(&revisions, b, Deps::NONE, || 2), 2);
+        assert_eq!(storage.get_or_compute(&revisions, a, Deps::NONE, || 3), 1);
+        assert_eq!(storage.tree_count(), 2);
+        storage.drop_tree(TreeId::from_file(FileId(1)));
+        assert_eq!(storage.get_or_compute(&revisions, a, Deps::NONE, || 4), 4);
+        assert_eq!(storage.get_or_compute(&revisions, b, Deps::NONE, || 5), 2);
+    }
+
+    #[test]
+    fn deps_invalidate_values() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let structural = CacheKey::project(NS);
+        let psi = CacheKey::project(NS).with_discriminator(1);
+        let tree = CacheKey::project(NS).with_discriminator(2);
+        let file = FileId(9);
+        let compute = |key, deps, value| storage.get_or_compute(&revisions, key, deps, || value);
+        compute(structural, Deps::RUST_STRUCTURE, 1);
+        compute(psi, Deps::PSI_ANY, 1);
+        compute(tree, Deps::NONE.with_tree(TreeId::from_file(file)), 1);
+
+        revisions.bump_psi();
+        assert_eq!(compute(structural, Deps::RUST_STRUCTURE, 2), 1);
+        assert_eq!(compute(psi, Deps::PSI_ANY, 2), 2);
+        assert_eq!(
+            compute(tree, Deps::NONE.with_tree(TreeId::from_file(file)), 2),
+            1
+        );
+
+        revisions.bump_rust_structure(true);
+        assert_eq!(compute(structural, Deps::RUST_STRUCTURE, 3), 3);
+
+        let rev = revisions.bump_global();
+        revisions.record_file_change(file, rev, false);
+        assert_eq!(
+            compute(tree, Deps::NONE.with_tree(TreeId::from_file(file)), 3),
+            3
+        );
+    }
+
+    #[test]
+    fn values_computed_during_prevented_recursion_are_not_cached() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let outer = CacheKey::project(NS);
+        let inner = CacheKey::project(NS).with_discriminator(1);
+        let calls = Cell::new(0);
+        let result =
+            storage.get_or_compute_preventing_recursion(&revisions, outer, Deps::NONE, || {
+                storage.get_or_compute(&revisions, inner, Deps::NONE, || {
+                    calls.set(calls.get() + 1);
+                    storage
+                        .get_or_compute_preventing_recursion(&revisions, outer, Deps::NONE, || 0)
+                        .unwrap_or(-1)
+                })
+            });
+        assert_eq!(result, Some(-1));
+        assert_eq!(storage.global_entry_count(), 0);
+        storage.get_or_compute(&revisions, inner, Deps::NONE, || {
+            calls.set(calls.get() + 1);
+            7
+        });
+        assert_eq!(calls.get(), 2);
+        assert_eq!(storage.get(&revisions, &inner), Some(7));
+    }
+
+    #[test]
+    fn soft_eviction() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        storage.set_config(CacheConfig {
+            max_global_entries: 8,
+            max_entries_per_tree: 4,
+        });
+        let hot = CacheKey::project(NS);
+        storage.get_or_compute(&revisions, hot, Deps::NONE, || 0u64);
+        for discriminator in 1..=8 {
+            storage.get::<u64>(&revisions, &hot).unwrap();
+            let key = CacheKey::project(NS).with_discriminator(discriminator);
+            storage.get_or_compute(&revisions, key, Deps::NONE, || discriminator);
+        }
+        assert_eq!(storage.global_entry_count(), 6);
+        assert_eq!(storage.get::<u64>(&revisions, &hot), Some(0));
+
+        for start in 0..5 {
+            storage.get_or_compute(
+                &revisions,
+                CacheKey::new(NS, node(1, start)),
+                Deps::NONE,
+                || 0,
+            );
+        }
+        assert_eq!(storage.tree_entry_count(TreeId::from_file(FileId(1))), 3);
+    }
+
+    #[test]
+    fn mismatched_types_are_recomputed() {
+        let revisions = DbRevisions::new();
+        let storage = CacheStorage::new();
+        let key = CacheKey::project(NS);
+        storage.get_or_compute(&revisions, key, Deps::NONE, || 1u32);
+        assert_eq!(
+            storage.get_or_compute(&revisions, key, Deps::NONE, || "text"),
+            "text"
+        );
+    }
+}
