@@ -73,7 +73,7 @@ impl RemoveGenericArguments {
 
 /// Commits the edit built by `editor` and reformats the whitespace around the changes, like
 /// IntelliJ's postponed reformatting after a PSI modification.
-fn apply_and_reformat_changes(
+pub(crate) fn apply_and_reformat_changes(
     ctx: &mut ActionContext<'_>,
     editor: SyntaxEditor,
 ) -> Result<(), PsiTransactionError> {
