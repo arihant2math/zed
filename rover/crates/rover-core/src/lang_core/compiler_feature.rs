@@ -12,8 +12,17 @@ use semver::Version;
 use serde::Deserialize;
 use smol_str::SmolStr;
 
-use crate::psi::element::{PsiElement, PsiNode, RsNode};
-use crate::utils::rs_diagnostic::{FixDescriptor, RsDiagnostic, RsDiagnosticKind};
+use crate::crate_::CrateExt;
+use crate::psi::element::{AnyRsElement, PsiElement, PsiNode, RsNode};
+use crate::psi::ext::{
+    RsAttr, RsDocAndAttributeOwnerCfgEvaluatorExt, RsElementExt, RsMetaItemRsMetaItemPsiOrStubExt,
+};
+use crate::stubs::common::RsMetaItemPsiOrStub;
+use crate::stubs::index::RsFeatureIndex;
+use crate::utils::evaluation::CfgEvaluator;
+use crate::utils::rs_diagnostic::{
+    FixDescriptor, RsDiagnostic, RsDiagnosticKind, RsDiagnosticRsElementExt,
+};
 
 /// A language feature of the compiler together with its stability state, as listed in
 /// `compiler-info/compiler-features.json`.
@@ -149,7 +158,57 @@ impl CompilerFeature {
     /// Whether the feature can be used at `element`: available since the rustc version of the
     /// project, enabled by a `#![feature]` attribute of the crate, or neither.
     pub fn availability(&self, db: &RoverDb, element: &impl PsiElement) -> FeatureAvailability {
-        todo!()
+        let Some(rs_element) = element.ancestor_or_self::<AnyRsElement>(db) else {
+            return FeatureAvailability::Unknown;
+        };
+        let Some(version) = rs_element
+            .cargo_project(db)
+            .and_then(|project| project.rustc_info().and_then(|info| info.version.clone()))
+        else {
+            return FeatureAvailability::Unknown;
+        };
+
+        let is_since_reached = self.since.as_ref().is_none_or(|since| {
+            let current = &version.semver;
+            (current.major, current.minor, current.patch)
+                >= (since.major, since.minor, since.patch)
+        });
+        if is_since_reached {
+            match self.state {
+                FeatureState::Accepted => return FeatureAvailability::Available,
+                FeatureState::Removed => return FeatureAvailability::Removed,
+                _ => {}
+            }
+        }
+
+        if !rs_element.are_unstable_features_available(db, &version) {
+            return FeatureAvailability::NotAvailable;
+        }
+
+        let Some(crate_) = rs_element.containing_crate(db).as_not_fake() else {
+            return FeatureAvailability::Unknown;
+        };
+        let cfg_evaluator = CfgEvaluator::for_crate(db, &*crate_);
+        let attrs = RsFeatureIndex::get_feature_attributes(db, &self.name)
+            .into_iter()
+            .filter(|attr| *attr.containing_crate(db) == *crate_)
+            .filter_map(|attr| attr.meta_item(db))
+            .collect();
+        let possible_feature_attrs = cfg_evaluator.expand_cfg_attrs(db, attrs);
+
+        for feature_attr in possible_feature_attrs {
+            if feature_attr.name(db).as_deref() != Some("feature") {
+                continue;
+            }
+            let has_feature = feature_attr
+                .meta_item_args_list(db)
+                .iter()
+                .any(|feature| feature.name(db).as_deref() == Some(&*self.name));
+            if has_feature {
+                return FeatureAvailability::Available;
+            }
+        }
+        FeatureAvailability::CanBeAdded
     }
 
     /// Reports `element` if the feature is experimental or removed at its position.
