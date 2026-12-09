@@ -1,12 +1,19 @@
 //! Ported from intellij-rust: src/test/kotlin/org/rust/lang/core/completion/RsOutOfScopeItemsCompletionTest.kt
 
+use std::sync::Arc;
+
 use parking_lot::RwLock;
 use rover_base::settings::RsCodeInsightSettings;
 use rover_test_harness::file_tree::file_tree_from_text;
 use rover_test_harness::fixture::TestFixture;
+use rover_test_harness::harness::RsCompletionTestBase;
 use rover_test_harness::hooks::{CompletionOutcome, CompletionVariant, expect_hook};
-use rover_test_harness::json_runner::{CorpusRunner, MethodContext};
+use rover_test_harness::json_runner::{
+    Call, CorpusRunner, DriverContext, MethodContext, Unsupported,
+};
 use rover_test_harness::register_ported;
+
+const CLASS: &str = "RsOutOfScopeItemsCompletionTest";
 
 pub fn register(runner: &mut CorpusRunner) {
     register_ported!(
@@ -14,6 +21,74 @@ pub fn register(runner: &mut CorpusRunner) {
         "RsOutOfScopeItemsCompletionTest",
         [test_show_all_re_exports_of_single_item]
     );
+    for callee in [
+        "doTestByText",
+        "doTestByFileTree",
+        "doTestContainsCompletion",
+        "doTestNoCompletion",
+    ] {
+        runner.register(CLASS, callee, do_test_driver);
+    }
+}
+
+/// The `suggestOutOfScopeItems` and `importOutOfScopeItems` arguments of the test helpers,
+/// `true` by default, following the `index` positional arguments before them.
+fn out_of_scope_settings(call: &Call, index: usize) -> Result<(bool, bool), Unsupported> {
+    let positional = call.positional();
+    let flag = |name: &str, position: usize| match call
+        .named(name)
+        .or_else(|| positional.get(position).copied())
+    {
+        Some(arg) => arg.as_bool().ok_or_else(|| {
+            Unsupported::new(format!("`{}` has a non-literal `{name}`", call.callee))
+        }),
+        None => Ok(true),
+    };
+    Ok((
+        flag("suggestOutOfScopeItems", index)?,
+        flag("importOutOfScopeItems", index + 1)?,
+    ))
+}
+
+/// `doTestByText`, `doTestByFileTree`, `doTestContainsCompletion` and `doTestNoCompletion`:
+/// the completion checks of `RsCompletionTestBase` run `withOutOfScopeSettings`.
+fn do_test_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let settings_index = match call.callee.as_str() {
+        "doTestNoCompletion" => 1,
+        _ => 2,
+    };
+    let (suggest_out_of_scope_items, import_out_of_scope_items) =
+        out_of_scope_settings(call, settings_index)?;
+    let mut config = ctx.config.clone();
+    config
+        .set_up
+        .push(Arc::new(move |fixture: &mut TestFixture| {
+            let mut settings = fixture.code_insight_settings().write();
+            settings.suggest_out_of_scope_items = suggest_out_of_scope_items;
+            settings.import_out_of_scope_items = import_out_of_scope_items;
+        }));
+    let base = RsCompletionTestBase::new()
+        .with_config(config)
+        .named(&ctx.method.name);
+    match call.callee.as_str() {
+        "doTestByText" => base.do_single_completion(call.string(0)?, call.string(1)?),
+        "doTestByFileTree" => base.do_single_completion_by_tree(
+            &file_tree_from_text(call.string(0)?),
+            call.string(1)?,
+            true,
+        ),
+        "doTestContainsCompletion" => {
+            base.check_contains_completion(&[call.string(0)?], call.string(1)?)
+        }
+        "doTestNoCompletion" => base.check_no_completion(call.string(0)?),
+        other => {
+            return Err(Unsupported::new(format!(
+                "no out of scope completion driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// `withOutOfScopeSettings(suggestOutOfScopeItems, importOutOfScopeItems) { ... }`.
