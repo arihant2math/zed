@@ -277,16 +277,43 @@ fn problem_to_annotation(
     annotation
 }
 
+/// A highlight with the inspection reporting it, `HighlightInfo.inspectionToolId`.
+pub struct HighlightInfo {
+    pub annotation: Annotation,
+    /// The short name of the inspection, `None` for parse errors, annotators and the external
+    /// linter.
+    pub inspection_tool_id: Option<&'static str>,
+}
+
 /// All highlighting of a file: parse errors, the enabled annotators and inspections.
 pub fn highlight(
     db: &RoverDb,
     file: FileId,
     request: &HighlightRequest,
 ) -> HookResult<Vec<Annotation>> {
+    Ok(highlight_infos(db, file, request)?
+        .into_iter()
+        .map(|it| it.annotation)
+        .collect())
+}
+
+/// Like [`highlight`], with the inspection of every highlight.
+pub fn highlight_infos(
+    db: &RoverDb,
+    file: FileId,
+    request: &HighlightRequest,
+) -> HookResult<Vec<HighlightInfo>> {
+    let without_tool = |annotation| HighlightInfo {
+        annotation,
+        inspection_tool_id: None,
+    };
     let passes = passes(request)?;
     let root = file_root(db, file)?;
     let text = db.file_text(file).unwrap_or_default();
-    let mut annotations = parse_error_annotations(&root, &text);
+    let mut infos: Vec<HighlightInfo> = parse_error_annotations(&root, &text)
+        .into_iter()
+        .map(without_tool)
+        .collect();
 
     if !passes.annotators.is_empty() && !is_toml(db, file) {
         let enabled = EnabledAnnotators::get(db);
@@ -300,22 +327,26 @@ pub fn highlight(
         let mut holder = AnnotationHolder::new(session);
         let annotators: Vec<_> = ALL_ANNOTATORS.iter().map(|(_, it)| *it).collect();
         annotate_tree(db, &root, &annotators, &mut holder);
-        annotations.extend(holder.into_annotations());
+        infos.extend(holder.into_annotations().into_iter().map(without_tool));
     }
 
     for inspection in &passes.inspections {
         let inspection = inspection.get();
+        let tool_id = inspection.short_name();
         let mut session = rs_annotation_session(file);
         if request.batch_mode {
             session = session.batch_mode();
         }
         let mut holder = ProblemsHolder::new(session);
         inspect_tree(db, &root, inspection, &mut holder);
-        annotations.extend(
+        infos.extend(
             holder
                 .into_problems()
                 .into_iter()
-                .map(|problem| problem_to_annotation(problem, inspection, &text)),
+                .map(|problem| HighlightInfo {
+                    annotation: problem_to_annotation(problem, inspection, &text),
+                    inspection_tool_id: Some(tool_id),
+                }),
         );
     }
 
@@ -325,9 +356,9 @@ pub fn highlight(
         let highlights = pass.do_apply_information_to_editor(db).ok_or_else(|| {
             HookError::Failed("the external linter result is outdated".to_owned())
         })?;
-        annotations.extend(highlights);
+        infos.extend(highlights.into_iter().map(without_tool));
     }
-    Ok(annotations)
+    Ok(infos)
 }
 
 /// All intentions, of Rust and of `Cargo.toml` files.

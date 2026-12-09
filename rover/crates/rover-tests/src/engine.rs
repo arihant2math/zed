@@ -5,7 +5,7 @@ mod attributes;
 mod completion;
 mod dfa;
 pub(crate) mod editing;
-mod highlight;
+pub(crate) mod highlight;
 mod highlight_usages;
 mod join_lines;
 mod mir_pretty_printer;

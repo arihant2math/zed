@@ -44,7 +44,7 @@ use rover_core::psi::rs_psi_manager::RsPsiManager;
 use rover_core::stubs::stub_indexing::register_stub_indexing;
 use rover_db::index::SourceRootKind;
 use rover_db::{Change, RoverDb};
-use rover_ide::framework::Editor;
+use rover_ide::framework::{Editor, RangeMarkerId};
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
@@ -546,6 +546,8 @@ pub struct TestFixture {
     code_insight_settings: Arc<RwLock<RsCodeInsightSettings>>,
     project_dir: VfsPath,
     editor: Option<Editor>,
+    /// The carets of the editor but the primary one, as range markers of the editor.
+    secondary_carets: Vec<RangeMarkerId>,
     unwrapper: Option<TestUnwrapper>,
     _restore: Vec<RestoreOnDrop>,
     _features: Vec<FeatureOverrideGuard>,
@@ -628,6 +630,7 @@ impl TestFixture {
             code_insight_settings,
             project_dir,
             editor: None,
+            secondary_carets: Vec::new(),
             unwrapper: None,
             _restore: Vec::new(),
             _features: Vec::new(),
@@ -943,7 +946,39 @@ impl TestFixture {
                 editor.move_caret_to_offset(offset);
             }
         }
+        self.secondary_carets = carets
+            .iter()
+            .skip(1)
+            .filter_map(CaretState::offset)
+            .map(|offset| editor.create_range_marker(TextRange::empty(offset)))
+            .collect();
         self.editor = Some(editor);
+    }
+
+    /// The offsets of all carets of the editor in document order, `caretModel.allCarets`.
+    #[track_caller]
+    pub fn all_caret_offsets(&self) -> Vec<TextSize> {
+        let editor = self.editor();
+        let mut offsets: Vec<TextSize> = std::iter::once(editor.caret_offset())
+            .chain(
+                self.secondary_carets
+                    .iter()
+                    .filter_map(|it| editor.marker_range(*it))
+                    .map(|it| it.start()),
+            )
+            .collect();
+        offsets.sort_unstable();
+        offsets
+    }
+
+    /// `caretModel.removeSecondaryCarets()`.
+    pub fn remove_secondary_carets(&mut self) {
+        let carets = std::mem::take(&mut self.secondary_carets);
+        if let Some(editor) = self.editor.as_mut() {
+            for caret in carets {
+                editor.dispose_range_marker(caret);
+            }
+        }
     }
 
     /// Whether a file is open in the editor.

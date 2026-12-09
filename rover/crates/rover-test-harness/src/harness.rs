@@ -1036,6 +1036,32 @@ impl RsCompletionTestBase {
         }
     }
 
+    /// `myFixture.completeBasicAllCarets(charToTypeAfterCompletion)`: basic completion at
+    /// every caret, from the last one so that completions do not shift the carets still to
+    /// complete; the lookup strings of all lookups.
+    #[track_caller]
+    pub fn complete_basic_all_carets(
+        fixture: &mut TestFixture,
+        char_to_type_after_completion: Option<char>,
+    ) -> Vec<String> {
+        let mut offsets = fixture.all_caret_offsets();
+        fixture.remove_secondary_carets();
+        offsets.reverse();
+        let hooks = fixture.hooks().clone();
+        let mut result = Vec::new();
+        for offset in offsets {
+            fixture.editor_mut().move_caret_to_offset(offset);
+            let lookup_elements = Self::complete_basic(fixture);
+            if let Some(c) = char_to_type_after_completion {
+                fixture.with_editor(|db, editor| {
+                    expect_hook(hooks.type_text(db, editor, c.encode_utf8(&mut [0; 4])))
+                });
+            }
+            result.extend(lookup_elements.into_iter().flatten());
+        }
+        result
+    }
+
     /// `executeSoloCompletion`.
     #[track_caller]
     pub fn execute_solo_completion(fixture: &mut TestFixture) {

@@ -6,6 +6,7 @@ mod cargo;
 mod core;
 pub mod engine;
 mod ide;
+mod performance_tests;
 mod psi_util;
 mod runconfig;
 mod slow_tests;
@@ -60,6 +61,7 @@ pub fn register_ported(runner: &mut CorpusRunner) {
     toml::register(runner);
     runconfig::register(runner);
     slow_tests::register(runner);
+    performance_tests::register(runner);
 }
 
 /// The `main` of the test binary `binary`.
