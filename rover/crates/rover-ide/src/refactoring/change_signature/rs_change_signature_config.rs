@@ -1,7 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/refactoring/changeSignature/RsChangeSignatureConfig.kt
 
-use rover_core::psi::element::PsiNode;
+use rover_core::macros::rs_expanded_element::RsExpandedElement;
+use rover_core::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
+use rover_core::psi::ext::{
+    RsAbstractableExt, RsAbstractableOwner, RsFunctionExt, RsGenericDeclarationExt,
+    RsNamedElement, RsUnsafetyOwner, RsVisibilityOwner,
+};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::types::ExtensionsRsTypeReferenceExt;
 use rover_core::types::ty::Ty;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
@@ -53,7 +59,17 @@ impl RsSignatureChangeInfo {
     }
 
     pub fn is_return_type_changed(&self, db: &RoverDb) -> bool {
-        todo!()
+        let original = self
+            .config
+            .function
+            .ret_type(db)
+            .and_then(|ret_type| ret_type.type_reference(db))
+            .map(|type_reference| type_reference.text(db));
+        self.config
+            .return_type_display
+            .as_ref()
+            .map(|type_reference| type_reference.text(db))
+            == original
     }
 
     pub fn new_name(&self) -> &str {
@@ -192,7 +208,52 @@ pub struct RsChangeFunctionSignatureConfig {
 
 impl RsChangeFunctionSignatureConfig {
     pub fn create(db: &RoverDb, function: &PsiNode<RsFunction>) -> RsChangeFunctionSignatureConfig {
-        todo!()
+        let factory = RsPsiFactory::new();
+        let parameters: Vec<Parameter> = function
+            .raw_value_parameters(db)
+            .iter()
+            .enumerate()
+            .map(|(index, parameter)| {
+                let pat_text = parameter
+                    .syntax_node(db)
+                    .pat()
+                    .map_or_else(|| "_".to_owned(), |pat| pat.syntax().text().to_string());
+                // The element has to be copied, otherwise suggested refactoring API
+                // would revert the PSI item to its previous state
+                let type_copy = parameter.type_reference(db).map(|type_reference| {
+                    let copy = PsiNode::new(type_reference.syntax_node(db).clone_subtree());
+                    let context = type_reference
+                        .parent(db)
+                        .and_then(|parent| parent.context(db))
+                        .and_then(AnyRsElement::from_psi_node);
+                    if let Some(context) = context {
+                        copy.set_context(db, &context);
+                    }
+                    copy
+                });
+                Parameter::new(
+                    factory,
+                    pat_text,
+                    ParameterProperty::from_item(type_copy),
+                    Some(index),
+                    ParameterProperty::Empty,
+                )
+            })
+            .collect();
+        RsChangeFunctionSignatureConfig {
+            function: function.clone(),
+            name: function.name(db).map(String::from).unwrap_or_default(),
+            original_parameters: parameters.clone(),
+            return_type_display: function
+                .ret_type(db)
+                .and_then(|ret_type| ret_type.type_reference(db)),
+            visibility: function.vis(db),
+            is_async: function.is_async(db),
+            is_unsafe: function.is_unsafe(db),
+            additional_types_to_import: Vec::new(),
+            parameters,
+            original_name: function.name(db).map(String::from).unwrap_or_default(),
+        }
     }
 
     /// The return type, `()` if there is none.
@@ -203,20 +264,59 @@ impl RsChangeFunctionSignatureConfig {
     }
 
     pub fn allows_visibility_change(&self, db: &RoverDb) -> bool {
-        todo!()
+        let owner = self.function.owner(db);
+        !(matches!(owner, RsAbstractableOwner::Trait(_)) || owner.is_trait_impl())
     }
 
     pub fn return_type(&self, db: &RoverDb) -> Ty {
-        todo!()
+        self.return_type_display
+            .as_ref()
+            .map_or_else(Ty::unit, |type_reference| type_reference.raw_type(db))
     }
 
     fn parameters_text(&self, db: &RoverDb) -> String {
-        todo!()
+        let self_text = self
+            .function
+            .self_parameter(db)
+            .map(|self_parameter| self_parameter.text(db));
+        let parameters = self.parameters.iter().map(|parameter| {
+            format!(
+                "{}: {}",
+                parameter.pat().syntax().text(),
+                parameter.type_reference().text(db)
+            )
+        });
+        self_text
+            .into_iter()
+            .chain(parameters)
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// The text of the new signature, e.g. `pub async fn foo<T>(a: T) -> i32 where T: Copy`.
     pub fn signature(&self, db: &RoverDb) -> String {
-        todo!()
+        let mut result = String::new();
+        if let Some(visibility) = &self.visibility {
+            result.push_str(&visibility.text(db));
+            result.push(' ');
+        }
+        if self.is_async {
+            result.push_str("async ");
+        }
+        if self.is_unsafe {
+            result.push_str("unsafe ");
+        }
+        result.push_str(&format!(
+            "fn {}{}({})",
+            self.name,
+            self.type_parameters_text(db),
+            self.parameters_text(db)
+        ));
+        if !self.return_type(db).is_unit() {
+            result.push_str(&format!(" -> {}", self.return_type_reference().text(db)));
+        }
+        result.push_str(&self.where_clauses_text(db));
+        result
     }
 
     pub fn create_change_info(self, change_signature: bool) -> RsSignatureChangeInfo {
@@ -243,6 +343,6 @@ impl RsFunctionSignatureConfig for RsChangeFunctionSignatureConfig {
     }
 
     fn type_parameters(&self, db: &RoverDb) -> Vec<PsiNode<RsTypeParameter>> {
-        todo!()
+        self.function.type_parameters(db)
     }
 }
