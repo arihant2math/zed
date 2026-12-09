@@ -5,7 +5,7 @@ use rover_syntax::generated::nodes::RsBindingMode;
 use rover_syntax::red::SyntaxToken;
 
 use crate::mir::mir_builder::MirBuildError;
-use crate::mir::schemas::{MirCastTy, MirOperand, MirRvalue, MirSpan};
+use crate::mir::schemas::{CastKind, MirCastTy, MirOperand, MirRvalue, MirSpan};
 use crate::psi::element::{PsiElement, PsiNode};
 use crate::psi::ext::ArithmeticOp;
 use crate::thir::LocalVar;
@@ -147,7 +147,10 @@ pub trait UtilsScopeTreeExt {
 
 impl UtilsScopeTreeExt for ScopeTree {
     fn get_variable_scope(&self, variable: &LocalVar) -> Option<Scope> {
-        todo!()
+        match variable {
+            LocalVar::FromPatBinding(pat) => self.get_variable_scope_rs_pat_binding(pat),
+            LocalVar::FromSelfParameter(self_) => self.get_variable_scope_rs_self_parameter(self_),
+        }
     }
 }
 
@@ -159,6 +162,15 @@ impl MirRvalue {
         operand: MirOperand,
         ty: Ty,
     ) -> Result<MirRvalue, MirBuildError> {
-        todo!()
+        match (from_ty, cast_ty) {
+            (Some(MirCastTy::Int(_)), Some(MirCastTy::Int(_))) => Ok(MirRvalue::Cast {
+                operand,
+                ty,
+                kind: CastKind::IntToInt,
+            }),
+            _ => Err(MirBuildError::NotImplemented(
+                "casts other than integer to integer",
+            )),
+        }
     }
 }
