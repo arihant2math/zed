@@ -904,6 +904,13 @@ fn remove_dbg_fixes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RsDocHighlightingAnnotatorTest.checkHighlightingStrict`:
+/// `annotationFixture.checkHighlighting(text, ignoreExtraHighlighting = false)`.
+fn highlighting_strict_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    annotation_base(ctx).check_by_text_with(ctx.call.string(0)?, HighlightFlags::ERRORS);
+    Ok(())
+}
+
 /// `RsNeedlessLifetimesInspectionTest.doTest`: `checkFixIsUnavailable` with only the text,
 /// `checkFixByText` with before and after, both of the "Elide lifetimes" fix with weak warnings.
 fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2267,6 +2274,11 @@ impl CorpusRunner {
         for callee in ["checkFixByText", "checkFixIsUnavailable"] {
             runner.register("RemoveDbgFixesTest", callee, remove_dbg_fixes_driver);
         }
+        runner.register(
+            "RsDocHighlightingAnnotatorTest",
+            "checkHighlightingStrict",
+            highlighting_strict_driver,
+        );
         runner.register(
             "RsNeedlessLifetimesInspectionTest",
             "doTest",
