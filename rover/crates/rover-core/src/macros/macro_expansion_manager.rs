@@ -56,6 +56,7 @@ use crate::macros::macro_expansion_file_system::{
     expansion_name_to_path,
 };
 use crate::macros::macro_expansion_task::MacroExpansionTask;
+use crate::macros::macro_expansion_task_listener::MacroExpansionTaskFinished;
 use crate::macros::range_map::RangeMap;
 use crate::macros::rs_expanded_element::{
     AnyRsExpandedElement, RsExpandedElement, RsExpandedElementRsFileExt,
@@ -889,21 +890,27 @@ impl MacroExpansionServiceImplInner {
         if is_unit_test_mode() && db.is_dumb_mode() {
             return;
         }
-        let Some(handle) = db_handle(db) else {
-            tracing::warn!(
-                target: MACRO_LOG,
-                "No `Weak<RoverDb>` service is registered; macros are not expanded"
-            );
-            return;
-        };
+        let handle = db_handle(db);
         let task = MacroExpansionTask::new(
-            handle,
+            handle.clone().unwrap_or_default(),
             self.modification_tracker.clone(),
             self.last_updated_macros_at.clone(),
             self.dirs.project_dir_name.clone(),
             task_type,
         );
-        task_queue(db).run(Box::new(task));
+        match handle {
+            Some(_) => task_queue(db).run(Box::new(task)),
+            // The task queue runs macro expansion tasks synchronously in unit tests, so the
+            // borrowed database can be used directly.
+            None if is_unit_test_mode() => {
+                task.expand_macros(db);
+                MacroExpansionTaskFinished::emit(db);
+            }
+            None => tracing::warn!(
+                target: MACRO_LOG,
+                "No `Weak<RoverDb>` service is registered; macros are not expanded"
+            ),
+        }
     }
 
     fn get_expansion_for(

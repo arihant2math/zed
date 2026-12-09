@@ -72,6 +72,28 @@ impl MacroExpansionTask {
         }
     }
 
+    /// The body of the task: builds the `DefMap`s of all crates and brings the expansion files
+    /// in sync with them.
+    pub fn expand_macros(&self, db: &RoverDb) {
+        let start = Instant::now();
+        let all_def_maps = db
+            .def_map_service()
+            .update_def_map_for_all_crates_with_write_action_priority(db, true);
+        tracing::debug!(
+            target: MACRO_LOG,
+            "Finished building DefMaps for all crates in {} ms",
+            start.elapsed().as_millis()
+        );
+
+        let start = Instant::now();
+        self.update_macros_files(db, &all_def_maps);
+        tracing::debug!(
+            target: MACRO_LOG,
+            "Finished macro expansion task in {} ms",
+            start.elapsed().as_millis()
+        );
+    }
+
     /// Creates the expansion files required by the `DefMap`s that changed since the last update
     /// and deletes stale ones, including the directories of crates that no longer exist.
     fn update_macros_files(&self, db: &RoverDb, all_def_maps: &[Arc<CrateDefMap>]) {
@@ -139,27 +161,9 @@ impl RsTask for MacroExpansionTask {
 
     fn run(&mut self, indicator: &CancellationToken) {
         check_canceled(indicator);
-        let Some(db) = self.db.upgrade() else {
-            return;
-        };
-
-        let start = Instant::now();
-        let all_def_maps = db
-            .def_map_service()
-            .update_def_map_for_all_crates_with_write_action_priority(&db, true);
-        tracing::debug!(
-            target: MACRO_LOG,
-            "Finished building DefMaps for all crates in {} ms",
-            start.elapsed().as_millis()
-        );
-
-        let start = Instant::now();
-        self.update_macros_files(&db, &all_def_maps);
-        tracing::debug!(
-            target: MACRO_LOG,
-            "Finished macro expansion task in {} ms",
-            start.elapsed().as_millis()
-        );
+        if let Some(db) = self.db.upgrade() {
+            self.expand_macros(&db);
+        }
     }
 
     fn on_finished(&mut self) {
