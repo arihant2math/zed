@@ -38,6 +38,7 @@ use rover_ide::framework::{
 use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
 use rover_ide::refactoring::extract_struct_fields::RsExtractStructFieldsAction;
+use rover_ide::refactoring::extract_trait::RsExtractTraitHandler;
 use rover_ide::refactoring::implement_members::ImplementMembersHandler;
 use rover_ide::refactoring::inline_function::RsInlineFunctionHandler;
 use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
@@ -227,6 +228,7 @@ fn refactoring_action(action_id: &str) -> Option<&'static dyn RefactoringHandler
     match action_id {
         "Rust.RsExtractEnumVariant" => Some(&RsExtractEnumVariantAction),
         "Rust.RsExtractStructFields" => Some(&RsExtractStructFieldsAction),
+        "Rust.RsExtractTrait" => Some(&RsExtractTraitHandler),
         _ => None,
     }
 }
