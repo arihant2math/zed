@@ -284,7 +284,7 @@ impl CorpusFile {
 
     /// The source of the constant the class overrides the property `name` with, after the
     /// last `=` of `override val name: T = value` or `override val name: T get() = value`.
-    fn overridden_property_value(&self, name: &str) -> Option<String> {
+    pub fn overridden_property_value(&self, name: &str) -> Option<String> {
         self.properties.iter().find_map(|property| {
             let property = property.split_whitespace().collect::<Vec<_>>().join(" ");
             let rest = property.strip_prefix("override val ")?.strip_prefix(name)?;
