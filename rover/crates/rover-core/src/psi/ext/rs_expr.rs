@@ -1,13 +1,20 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsExpr.kt
 
+use rover_cargo::util::AutoInjectedCrates;
 use rover_db::RoverDb;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsBinaryExpr, RsBinaryOp, RsConstant, RsEnumVariant, RsExpr, RsFunction, RsTraitItem,
-    RsUnaryExpr,
+    RsArrayExpr, RsArrayType, RsBinaryExpr, RsBinaryOp, RsBlockExpr, RsCastExpr, RsConstant,
+    RsDotExpr, RsEnumVariant, RsExpr, RsExprStmt, RsFunction, RsParenExpr, RsStructLiteral,
+    RsTraitItem, RsTupleExpr, RsTypeArgumentList, RsUnaryExpr, RsVariantDiscriminant,
 };
 use rover_syntax::red::SyntaxToken;
 
-use crate::psi::element::PsiNode;
+use crate::psi::element::{AnyRsItemElement, FromPsiNode, PsiElement, PsiNode};
+use crate::psi::ext::{
+    PsiElementPsiNodeExt, RsArrayExprExt, RsBinaryOpExt, RsBlockExprExt, RsConstantExt,
+    RsFunctionExt, RsStmtRsExprStmtExt, RsUnaryExprExt,
+};
 use crate::resolve::KnownItems;
 pub use crate::types::consts::const_::{
     ArithmeticAssignmentOp, ArithmeticOp, AssignmentOp, BinaryOperator, BoolOp, ComparisonOp,
@@ -20,8 +27,39 @@ pub trait RsExprRsUnaryExprExt {
 
 impl RsExprRsUnaryExprExt for PsiNode<RsUnaryExpr> {
     fn operator_type(&self, db: &RoverDb) -> UnaryOperator {
-        todo!()
+        if let Some(stub) = self.green_stub(db) {
+            return stub.operator_type;
+        }
+        let node = self.syntax_node(db);
+        if self.raw(db).is_some() {
+            if node.const_().is_some() {
+                UnaryOperator::RawRefConst
+            } else if node.mut_().is_some() {
+                UnaryOperator::RawRefMut
+            } else {
+                unknown_unary_operator(&self.text(db))
+            }
+        } else if node.mut_().is_some() {
+            UnaryOperator::RefMut
+        } else if node.and().is_some() {
+            UnaryOperator::Ref
+        } else if node.mul().is_some() {
+            UnaryOperator::Deref
+        } else if node.minus().is_some() {
+            UnaryOperator::Minus
+        } else if node.excl().is_some() {
+            UnaryOperator::Not
+        } else if node.box_().is_some() {
+            UnaryOperator::Box
+        } else {
+            unknown_unary_operator(&self.text(db))
+        }
     }
+}
+
+fn unknown_unary_operator(text: &str) -> UnaryOperator {
+    tracing::error!("Unknown unary operator type: `{text}`");
+    UnaryOperator::Ref
 }
 
 /// A binary operator that can be overloaded by implementing a trait.
@@ -178,7 +216,7 @@ impl OverloadableBinaryOperator for ArithmeticOp {
     }
 
     fn find_trait(&self, db: &RoverDb, items: &KnownItems) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        items.find_lang_item(db, self.item_name(), AutoInjectedCrates::CORE)
     }
 }
 
@@ -209,7 +247,7 @@ impl OverloadableBinaryOperator for EqualityOp {
     }
 
     fn find_trait(&self, db: &RoverDb, items: &KnownItems) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        items.partial_eq(db)
     }
 }
 
@@ -247,7 +285,7 @@ impl OverloadableBinaryOperator for ComparisonOp {
     }
 
     fn find_trait(&self, db: &RoverDb, items: &KnownItems) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        items.partial_ord(db)
     }
 }
 
@@ -335,7 +373,7 @@ impl OverloadableBinaryOperator for ArithmeticAssignmentOp {
     }
 
     fn find_trait(&self, db: &RoverDb, items: &KnownItems) -> Option<PsiNode<RsTraitItem>> {
-        todo!()
+        items.find_lang_item(db, self.item_name(), AutoInjectedCrates::CORE)
     }
 }
 
@@ -431,7 +469,11 @@ pub trait RsExprRsBinaryOpExt {
 
 impl RsExprRsBinaryOpExt for PsiNode<RsBinaryOp> {
     fn operator_type(&self, db: &RoverDb) -> BinaryOperator {
-        todo!()
+        let op = self.op(db);
+        binary_operator_from_sign(&op).unwrap_or_else(|| {
+            tracing::error!("Unknown binary operator type: `{op}`");
+            AssignmentOp::Eq.into()
+        })
     }
 }
 
@@ -444,12 +486,17 @@ pub trait RsExprRsBinaryExprExt {
 
 impl RsExprRsBinaryExprExt for PsiNode<RsBinaryExpr> {
     fn operator(&self, db: &RoverDb) -> SyntaxToken {
-        todo!()
+        binary_op(self, db).operator(db)
     }
 
     fn operator_type(&self, db: &RoverDb) -> BinaryOperator {
-        todo!()
+        binary_op(self, db).operator_type(db)
     }
+}
+
+fn binary_op(expr: &PsiNode<RsBinaryExpr>, db: &RoverDb) -> PsiNode<RsBinaryOp> {
+    expr.binary_op(db)
+        .expect("invariant: a binary expression has an operator")
 }
 
 /// The kind of a const context an expression is in.
@@ -489,31 +536,127 @@ pub trait RsExprExt {
 
 impl RsExprExt for PsiNode<RsExpr> {
     fn unwrap_reference(&self, db: &RoverDb) -> PsiNode<RsExpr> {
-        todo!()
+        self.cast::<RsUnaryExpr>()
+            .filter(|unary| {
+                matches!(
+                    unary.operator_type(db),
+                    UnaryOperator::Ref | UnaryOperator::RefMut
+                )
+            })
+            .and_then(|unary| unary.expr(db))
+            .unwrap_or_else(|| self.clone())
     }
 
     fn classify_const_context(&self, db: &RoverDb) -> Option<RsConstContextKind> {
-        todo!()
+        for context in self.contexts(db) {
+            if let Some(constant) = context.cast::<RsConstant>() {
+                return constant
+                    .is_const(db)
+                    .then_some(RsConstContextKind::Constant(constant));
+            }
+            if let Some(function) = context.cast::<RsFunction>() {
+                return function
+                    .is_const(db)
+                    .then_some(RsConstContextKind::ConstFn(function));
+            }
+            if context.cast::<RsVariantDiscriminant>().is_some() {
+                let variant = context.parent(db)?.cast::<RsEnumVariant>()?;
+                return Some(RsConstContextKind::EnumVariantDiscriminant(variant));
+            }
+            if let Some(expr) = context.cast::<RsExpr>() {
+                let Some(parent) = expr.parent(db) else {
+                    continue;
+                };
+                if let Some(array_type) = parent.cast::<RsArrayType>() {
+                    if array_type.expr(db).as_ref() == Some(&expr) {
+                        return Some(RsConstContextKind::ArraySize);
+                    }
+                } else if let Some(array_expr) = parent.cast::<RsArrayExpr>() {
+                    if array_expr.size_expr(db).as_ref() == Some(&expr) {
+                        return Some(RsConstContextKind::ArraySize);
+                    }
+                } else if parent.cast::<RsTypeArgumentList>().is_some() {
+                    return Some(RsConstContextKind::ConstGenericArgument);
+                }
+            } else if AnyRsItemElement::from_psi_node(context).is_some() {
+                return None;
+            }
+        }
+        None
     }
 
     fn is_in_unsafe_context(&self, db: &RoverDb) -> bool {
-        todo!()
+        for context in self.contexts(db) {
+            if let Some(block) = context.cast::<RsBlockExpr>() {
+                if block.is_unsafe(db) {
+                    return true;
+                }
+            } else if let Some(function) = context.cast::<RsFunction>() {
+                return function.is_actually_unsafe(db);
+            }
+        }
+        false
     }
 
     fn is_assign_binary_expr(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.cast::<RsBinaryExpr>()
+            .is_some_and(|binary| matches!(binary.operator_type(db), BinaryOperator::Assignment(_)))
     }
 
     fn is_tail_expr(&self, db: &RoverDb) -> bool {
-        todo!()
+        self.parent(db)
+            .and_then(|parent| parent.cast::<RsExprStmt>())
+            .is_some_and(|stmt| stmt.is_tail_stmt(db))
     }
 
     fn has_side_effects(&self, db: &RoverDb) -> bool {
-        todo!()
+        let Some(kind) = SyntaxKind::from_raw(self.raw_kind()) else {
+            return true;
+        };
+        let any_side_effects =
+            |exprs: Vec<PsiNode<RsExpr>>| exprs.iter().any(|expr| expr.has_side_effects(db));
+        let operand_side_effects =
+            |expr: Option<PsiNode<RsExpr>>| expr.is_some_and(|expr| expr.has_side_effects(db));
+        match kind {
+            SyntaxKind::UNIT_EXPR | SyntaxKind::LIT_EXPR | SyntaxKind::PATH_EXPR => false,
+            SyntaxKind::PAREN_EXPR => {
+                operand_side_effects(self.cast::<RsParenExpr>().and_then(|e| e.expr(db)))
+            }
+            SyntaxKind::CAST_EXPR => {
+                operand_side_effects(self.cast::<RsCastExpr>().and_then(|e| e.expr(db)))
+            }
+            SyntaxKind::DOT_EXPR => self.cast::<RsDotExpr>().is_some_and(|dot| {
+                dot.syntax_node(db).method_call().is_some() || operand_side_effects(dot.expr(db))
+            }),
+            SyntaxKind::TUPLE_EXPR => self
+                .cast::<RsTupleExpr>()
+                .is_some_and(|tuple| any_side_effects(tuple.expr_list(db))),
+            SyntaxKind::STRUCT_LITERAL => self.cast::<RsStructLiteral>().is_some_and(|literal| {
+                literal
+                    .syntax_node(db)
+                    .struct_literal_body()
+                    .is_some_and(|body| {
+                        body.struct_literal_field_list()
+                            .filter_map(|field| field.expr())
+                            .any(|expr| PsiNode::new(expr).has_side_effects(db))
+                    })
+            }),
+            SyntaxKind::BINARY_EXPR => self
+                .cast::<RsBinaryExpr>()
+                .is_some_and(|binary| any_side_effects(binary.expr_list(db))),
+            SyntaxKind::UNARY_EXPR => {
+                operand_side_effects(self.cast::<RsUnaryExpr>().and_then(|e| e.expr(db)))
+            }
+            _ => true,
+        }
     }
 }
 
 /// The expression inside any number of parentheses.
 pub fn unwrap_paren_exprs(db: &RoverDb, expr: &PsiNode<RsExpr>) -> PsiNode<RsExpr> {
-    todo!()
+    let mut expr = expr.clone();
+    while let Some(wrapped) = expr.cast::<RsParenExpr>().and_then(|paren| paren.expr(db)) {
+        expr = wrapped;
+    }
+    expr
 }
