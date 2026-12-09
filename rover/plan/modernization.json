@@ -1,0 +1,1228 @@
+[
+  {
+    "id": "R-001",
+    "title": "Sync compiler-features.json and builtin-attributes.json through Rust 1.99+",
+    "area": "language-support",
+    "crate": "rover-base",
+    "size": "S",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Update embedded `compiler-info/compiler-features.json` and `compiler-info/builtin-attributes.json` (ported from `intellij-rust`'s Rust 1.71 snapshot) so all features stabilized in Rust 1.72–1.99+ have `state: \"accepted\"` and accurate `since` versions, and newly added builtin attributes (`diagnostic`, `expect`, `coverage`, `rustc_deprecated_safe_2024`, `unsafe(...)` wrappers) are registered. Removes `platform-intrinsic` ABI (`RUST-13667`) and updates stable ABI list (`RUST-13303`).\n\nSubsystems: `org.rust.lang.core.CompilerFeature` -> `rover-base::compiler_info`, `rover-core::lang_core::compiler_feature`.\n\nExample:\n```rust\nlet s = c\"hello\"; // c_str_literals (1.77)\nconst X: usize = const { 1 + 2 }; // inline_const (1.79)\n#[diagnostic::on_unimplemented(message = \"custom\")]\ntrait MyTrait {}\n```\n\nAcceptance criteria:\n- Zero false-positive `E0658` errors on stable toolchains for features stabilized in 1.72–1.99 (`c_str_literals`, `async_fn_in_trait`, `return_position_impl_trait_in_trait`, `inline_const`, `offset_of`, `diagnostic_namespace`, `associated_type_bounds`, `lint_reasons`, `raw_ref_op`, `precise_capturing`, `min_exhaustive_patterns`, `const_refs_to_static`, `const_mut_refs`, `expr_fragment_specifier_2024`, `unsafe_extern_blocks`, `unsafe_attributes`, `async_closure`, `trait_upcasting`, `let_chains`, `cfg_boolean_literals`, `generic_arg_infer`, `c_variadic`).\n- `E0658` still fires when `--MockRustcVersion` is below the feature's `since` version.\n- Stable ABIs (e.g. `\"C-unwind\"`, `\"efiapi\"`, `\"system-unwind\"`) do not trigger `E0658`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13798",
+      "https://youtrack.jetbrains.com/issue/RUST-14007",
+      "https://youtrack.jetbrains.com/issue/RUST-13303",
+      "https://youtrack.jetbrains.com/issue/RUST-13667",
+      "https://youtrack.jetbrains.com/issue/RUST-17700"
+    ]
+  },
+  {
+    "id": "R-002",
+    "title": "Rust Edition 2024 core model, prelude, resolver = \"3\", and edition diagnostics",
+    "area": "language-support",
+    "crate": "rover-cargo",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Add `Edition::Edition2024` across `rover-cargo`, `rover-syntax`, `rover-core`, and `rover-toml` (`intellij-rust` stops at `EDITION_2021`). Support `edition = \"2024\"` and `resolver = \"3\"` in `Cargo.toml` parsing and schema validation. Add Edition 2024 prelude (`core::prelude::rust_2024`, bringing `Future` and `IntoFuture` into scope). Respect `#[rustc_deprecated_safe_2024]` so functions like `std::env::set_var` require `unsafe` only in Edition 2024+ (never in 2021). Flag Edition 2024 reserved syntax (`#` string/ident prefixes like `foo#\"bar\"`) and shared references to `static mut` (`&STATIC_MUT` / `&mut STATIC_MUT`) as errors in Edition 2024.\n\nSubsystems: `org.rust.cargo.project.workspace.CargoWorkspace.Edition`, `org.rust.lang.core.resolve2`, `org.rust.ide.annotator`, `org.rust.toml` -> `rover-cargo`, `rover-core`, `rover-ide`, `rover-toml`.\n\nExample:\n```toml\n[package]\nname = \"app\"\nedition = \"2024\"\nresolver = \"3\"\n```\n```rust\nfn f() {\n    // Future and IntoFuture are in prelude in Edition 2024 without imports\n    let _: fn() -> _;\n    unsafe { std::env::set_var(\"K\", \"V\"); } // unsafe required in 2024, not in 2021\n}\n```\n\nAcceptance criteria:\n- `cargo metadata` with `\"edition\": \"2024\"` maps to `Edition::Edition2024`; `resolver = \"3\"` validates cleanly in `Cargo.toml`.\n- `Future` and `IntoFuture` resolve without imports in Edition 2024 crates and remain unimported in Edition 2021.\n- Calling `std::env::set_var` emits `E0133` in Edition 2024 and emits no error in Edition 2021.\n- Taking `&STATIC_MUT` emits an error in Edition 2024 (while `&raw const STATIC_MUT` is accepted).",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-14723",
+      "https://youtrack.jetbrains.com/issue/RUST-16908",
+      "https://youtrack.jetbrains.com/issue/RUST-14610",
+      "https://youtrack.jetbrains.com/issue/RUST-14714",
+      "https://youtrack.jetbrains.com/issue/RUST-17189",
+      "https://youtrack.jetbrains.com/issue/RUST-17192"
+    ]
+  },
+  {
+    "id": "R-003",
+    "title": "Support unsafe extern blocks and safe/unsafe foreign items",
+    "area": "language-support",
+    "crate": "rover-syntax",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Update `RustParser.bnf`, `rover-syntax`, stubs, and safety checking for `unsafe_extern_blocks` (stabilized in Rust 1.82, required in Edition 2024). Remove `intellij-rust`'s hardcoded error on `unsafe extern \"C\" { ... }`. Parse contextual `safe` and `unsafe` qualifiers on foreign `fn` and `static` items inside `unsafe extern` blocks. Emit an error on bare `extern { ... }` (without `unsafe`) in Edition 2024. Do NOT emit `E0133` when calling a `safe fn` or reading a `safe static` declared inside an `unsafe extern` block.\n\nSubsystems: `RustParser.bnf`, `RsErrorAnnotator`, `RsUnsafeExpressionInspection` -> `rover-syntax`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\nunsafe extern \"C\" {\n    pub safe fn sqrt(x: f64) -> f64;\n    pub safe static MAGIC: u32;\n    pub unsafe fn raw_op();\n}\nfn caller() -> f64 {\n    let _ = MAGIC; // OK, no E0133\n    sqrt(4.0)      // OK, no E0133\n}\n```\n\nAcceptance criteria:\n- `unsafe extern \"C\" { safe fn f(); safe static S: i32; unsafe fn g(); }` parses cleanly into AST and stubs.\n- Calling `f()` or reading `S` outside an `unsafe` block emits no `E0133`; calling `g()` outside `unsafe` emits `E0133`.\n- Bare `extern \"C\" { fn f(); }` emits an Edition 2024 error when `edition = 2024` and remains valid in Edition 2021.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-14586",
+      "https://youtrack.jetbrains.com/issue/RUST-16099",
+      "https://youtrack.jetbrains.com/issue/RUST-17190",
+      "https://youtrack.jetbrains.com/issue/RUST-19194",
+      "https://youtrack.jetbrains.com/issue/RUST-21168"
+    ]
+  },
+  {
+    "id": "R-004",
+    "title": "Support #[unsafe(...)] attributes (unsafe_attributes)",
+    "area": "language-support",
+    "crate": "rover-syntax",
+    "size": "S",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Extend `MetaItem` parsing, stub representation, and attribute resolution to accept `#[unsafe(attr)]` and `#![unsafe(attr)]` (stabilized in Rust 1.82, required in Edition 2024 for `no_mangle`, `export_name`, `link_section`, `naked`). Unwrap `unsafe(...)` when checking builtin attribute semantics (e.g., suppressing snake_case lint for `#[unsafe(no_mangle)]`). Emit an Edition 2024 diagnostic with quick-fix when `#[no_mangle]`, `#[export_name = ...]`, or `#[link_section = ...]` lacks `unsafe(...)`.\n\nSubsystems: `RustParser.bnf`, `RsMetaItem`, `RsAttrAnnotator` -> `rover-syntax`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\n#[unsafe(no_mangle)]\npub extern \"C\" fn MyExport() {}\n\n#[unsafe(link_section = \".init\")]\nstatic INIT: u32 = 1;\n```\n\nAcceptance criteria:\n- `#[unsafe(no_mangle)]`, `#[unsafe(export_name = \"foo\")]`, `#[unsafe(link_section = \".text\")]` parse without syntax errors and do not emit unknown-attribute warnings.\n- In Edition 2024, bare `#[no_mangle]` emits an error with a quick-fix wrapping it as `#[unsafe(no_mangle)]`.\n- Naming lints respect `#[unsafe(no_mangle)]` identically to `#[no_mangle]`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17191",
+      "https://youtrack.jetbrains.com/issue/RUST-14723"
+    ]
+  },
+  {
+    "id": "R-005",
+    "title": "Support RPITIT (impl Trait in traits) and AFIT (async fn in traits)",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support `return_position_impl_trait_in_trait` and `async_fn_in_trait` (stabilized in Rust 1.75.0). Remove `E0706` (`async fn` in traits) and `E0562` (`impl Trait` in trait return position) errors on Rust >= 1.75. Model `async fn foo(&self) -> T` in a trait as returning an opaque `impl Future<Output = T>` (so `.await` resolves to `T` on generic `T: MyTrait` bounds). Allow implementing a trait's `async fn` using either `async fn` or `fn(...) -> impl Future<Output = T>`, and vice versa. Update `Implement Members` quick-fix and completion inside `impl Trait for Type` to generate clean `async fn` signatures.\n\nSubsystems: `RsErrorAnnotator`, `RsTypeInferenceWalker`, `TyAnon`, `ImplementMembersFix` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\ntrait Fetcher {\n    async fn fetch(&self, url: &str) -> String;\n    fn items(&self) -> impl Iterator<Item = u32>;\n}\nasync fn run<F: Fetcher>(f: &F) -> usize {\n    let body: String = f.fetch(\"https://example.com\").await;\n    body.len() + f.items().count()\n}\n```\n\nAcceptance criteria:\n- No `E0706` or `E0562` on `async fn` or `-> impl Trait` inside `trait` and `impl Trait for Type` on Rust >= 1.75.\n- Calling `f.fetch(...).await` on a generic `F: Fetcher` infers type `String`; calling `f.items().next()` infers `Option<u32>`.\n- Implementing an `async fn` trait method via `fn fetch(&self, url: &str) -> impl Future<Output = String>` produces no `E0053` signature mismatch.\n- `Implement Members` generates `async fn fetch(...)` directly without spurious `Pin<Box<...>>` boilerplate.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13141",
+      "https://youtrack.jetbrains.com/issue/RUST-10630",
+      "https://youtrack.jetbrains.com/issue/RUST-17427"
+    ]
+  },
+  {
+    "id": "R-006",
+    "title": "Precise capturing (use<...>) and Edition 2024 RPIT lifetime capture rules",
+    "area": "language-support",
+    "crate": "rover-syntax",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support `precise_capturing` (`use<'a, T, Self>` in `impl Trait` bounds, stabilized in Rust 1.82.0) and `precise_capturing_in_traits` (stabilized in Rust 1.87.0). Extend `Polybound` in `RustParser.bnf` and stub representations to parse `use<...>` containing lifetime, type, `Self`, and const parameter references. Resolve names inside `use<...>` to enclosing generic parameters (enabling goto-definition, find-usages, rename, and unused-lifetime checks). Update RPIT lifetime-capture defaults in Edition 2024 where `impl Trait` captures all in-scope lifetimes unless narrowed by `use<...>`.\n\nSubsystems: `RustParser.bnf`, `RsStubs`, `RsResolve`, `TyAnon`, `RsErrorAnnotator` -> `rover-syntax`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\nfn process<'a, T>(x: &'a T) -> impl Iterator<Item = &'a T> + use<'a, T> {\n    std::iter::once(x)\n}\ntrait Service {\n    fn handle<'a>(&self, req: &'a str) -> impl Sized + use<'_, Self>;\n}\n```\n\nAcceptance criteria:\n- `impl Trait + use<>`, `impl Trait + use<'a, T>`, and `impl Trait + use<'_, Self>` parse cleanly in free functions, inherent impls, and trait definitions.\n- Lifetimes and type parameters referenced inside `use<...>` resolve to their declarations and participate in Rename.\n- No false-positive `E0191`, `E0261`, or syntax errors on `use<...>` bounds.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-14755",
+      "https://youtrack.jetbrains.com/issue/RUST-16036",
+      "https://youtrack.jetbrains.com/issue/RUST-16079"
+    ]
+  },
+  {
+    "id": "R-007",
+    "title": "Async closures (async || {}) and AsyncFn / AsyncFnMut / AsyncFnOnce traits",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support stabilized async closures and the `AsyncFn`, `AsyncFnMut`, and `AsyncFnOnce` trait hierarchy (Rust 1.85.0 / Edition 2024). Remove obsolete `E0708` on non-`move` async closures (`RUST-13992`). Recognize `AsyncFn`, `AsyncFnMut`, and `AsyncFnOnce` alongside `Fn`/`FnMut`/`FnOnce` for parenthetical trait bound syntax `F: AsyncFn(i32) -> String` without false `E0658` (`RUST-16902`). Infer closure parameter types from expected `AsyncFn*` bounds (`RUST-18759`), treat `f(x)` on `F: AsyncFn*` as returning a `Future<Output = R>` (eliminating `E0618` and `E0277` false positives, `RUST-17732`, `RUST-18184`), and fix MIR borrow-checker false-positive `E0382` on `AsyncFn` captures (`RUST-19184`).\n\nSubsystems: `RsErrorAnnotator`, `RsTypeInferenceWalker`, `ImplLookup`, `MirBorrowCheck` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\nasync fn call_twice<F: AsyncFn(i32) -> i32>(f: F) -> i32 {\n    f(1).await + f(2).await\n}\nasync fn demo(offset: i32) -> i32 {\n    call_twice(async |x| x + offset).await\n}\n```\n\nAcceptance criteria:\n- `async |x| x + offset` (without `move`) emits no `E0708`, infers `x: i32`, and returns a future whose `.await` yields `i32`.\n- `F: AsyncFn(i32) -> i32` emits no `E0658` parenthetical-notation error.\n- Calling `f(1).await` on `F: AsyncFn*` emits no `E0618`, `E0277`, or `E0382`.\n- `async move || {}` appears in sticky lines / folding (`RUST-14926`).",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13992",
+      "https://youtrack.jetbrains.com/issue/RUST-16902",
+      "https://youtrack.jetbrains.com/issue/RUST-17732",
+      "https://youtrack.jetbrains.com/issue/RUST-18184",
+      "https://youtrack.jetbrains.com/issue/RUST-18759",
+      "https://youtrack.jetbrains.com/issue/RUST-19184"
+    ]
+  },
+  {
+    "id": "R-008",
+    "title": "let chains stabilization, type inference, and MIR borrow-checker support",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support `let_chains` stabilized in Rust 1.88.0 (Edition 2024). Remove false-positive `E0658` on `if let ... && let ...` and `while let ... && cond` when edition >= 2024 and rustc >= 1.88 (`RUST-17700`). Fix MIR CFG construction and move analysis for `let` chains inside loops so bindings moved on one iteration do not trigger false-positive `E0382` (`RUST-18118`). Fix diverging expressions inside `if let ... = return ...` (`RUST-18401`).\n\nSubsystems: `CompilerFeature`, `RsTypeInferenceWalker`, `MirBuilder`, `MirBorrowCheck` -> `rover-core`.\n\nExample:\n```rust\nfn find(items: Vec<Option<String>>) -> Option<String> {\n    for item in items {\n        if let Some(s) = item && s.starts_with(\"ok\") {\n            return Some(s);\n        }\n    }\n    None\n}\n```\n\nAcceptance criteria:\n- Zero `E0658` errors on `if let ... && let ...` in Edition 2024 with rustc >= 1.88.\n- Variable `s` bound in an earlier `let` clause is in scope and correctly typed in subsequent `&&` clauses and the `if`/`while` body.\n- Zero false-positive `E0382` move errors for `if let` chains inside `for`/`while`/`loop`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17700",
+      "https://youtrack.jetbrains.com/issue/RUST-18118",
+      "https://youtrack.jetbrains.com/issue/RUST-18401"
+    ]
+  },
+  {
+    "id": "R-009",
+    "title": "Trait object upcasting coercion (trait_upcasting)",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support `trait_upcasting` coercion stabilized in Rust 1.86.0. In `TypeCoercion` / `RsTypeInferenceWalker` (`coerce_unsized` and pointer/reference coercions), allow coercing `dyn SubTrait` (behind `&`, `&mut`, `Box`, `Arc`, `Rc`, `*const`, `*mut`, or any `CoerceUnsized` smart pointer) to `dyn SuperTrait` whenever `SuperTrait` is a transitive supertrait of `SubTrait` (with matching generic arguments and compatible auto-trait/lifetime bounds).\n\nSubsystems: `org.rust.lang.core.types.infer.TypeCoercion`, `ImplLookup` -> `rover-core::types::infer`.\n\nExample:\n```rust\ntrait Base { fn id(&self) -> u32; }\ntrait Sub: Base { fn extra(&self); }\nfn take_base(b: &dyn Base) -> u32 { b.id() }\nfn call(s: &dyn Sub, boxed: Box<dyn Sub>) -> Box<dyn Base> {\n    let _ = take_base(s); // upcast &dyn Sub -> &dyn Base\n    boxed                 // upcast Box<dyn Sub> -> Box<dyn Base>\n}\n```\n\nAcceptance criteria:\n- Passing `&dyn Sub` to `&dyn Base`, `&mut dyn Sub` to `&mut dyn Base`, and `Box<dyn Sub>` / `Arc<dyn Sub>` to `Box<dyn Base>` / `Arc<dyn Base>` produces zero `E0308` errors.\n- Upcasting across multi-level supertrait chains (`Sub2: Sub1`, `Sub1: Base`) succeeds.\n- Casting to an unrelated `dyn Other` still emits `E0308`.",
+    "sources": [
+      "https://blog.rust-lang.org/2025/04/03/Rust-1.86.0/",
+      "https://github.com/rust-lang/rust/issues/65991"
+    ]
+  },
+  {
+    "id": "R-010",
+    "title": "Inline const { ... } expressions (MIR + const-eval) and inline const patterns",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Complete support for `inline_const` (stabilized in Rust 1.79.0) and `inline_const_pat`. Replace the `is ThirExpr.ConstBlock -> TODO()` stub in `MirBuilder` with proper MIR lowering (avoiding panics during borrow/move analysis of functions containing `const { ... }`). Evaluate `const { ... }` expressions during const-generic inference (e.g., `[const { None }; N]`). Extend pattern parsing in `RustParser.bnf` (`Pat`) to accept `const { ... }` in match arms and check exhaustiveness/types against the scrutinee.\n\nSubsystems: `RustParser.bnf`, `MirBuilder.kt:2077`, `ConstValue`, `checkMatch` -> `rover-syntax`, `rover-core`.\n\nExample:\n```rust\nfn make_array<const N: usize>() -> [Option<String>; N] {\n    [const { None }; N]\n}\nfn classify(x: u32) -> &'static str {\n    match x {\n        const { 1 + 1 } => \"two\",\n        _ => \"other\",\n    }\n}\n```\n\nAcceptance criteria:\n- Functions containing `const { ... }` never panic in MIR building or borrow checking.\n- `[const { None }; N]` infers `[Option<T>; N]` with zero `E0277` (`Copy` not required for inline const repeat operand) and zero `E0658`.\n- `const { 1 + 1 }` in match arm pattern parses cleanly and type-checks against `u32`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-7028",
+      "https://blog.rust-lang.org/2024/06/13/Rust-1.79.0/"
+    ]
+  },
+  {
+    "id": "R-011",
+    "title": "Raw borrow operators (&raw const / &raw mut), const_refs_to_static, const_mut_refs, and generic_arg_infer",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "S",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Support four widely used Rust 1.82–1.89 const/pointer stabilizations:\n1. `raw_ref_op` (1.82): allow `&raw const expr` and `&raw mut expr` without `E0658`, and do NOT emit `E0133` when taking `&raw const STATIC_MUT` or `&raw mut STATIC_MUT` outside an `unsafe` block (`RUST-17326`).\n2. `const_refs_to_static` (1.83): remove `E0013` diagnostic when a `const` item references a `static` (`RUST-14335`).\n3. `const_mut_refs` (1.83): allow `&mut` references and mutable dereferences inside `const fn` and `const` bodies without false-positive `E0658`/const-context diagnostics.\n4. `generic_arg_infer` (1.89): allow `_` as a const generic argument in array lengths (`let x: [u8; _] = [1, 2, 3];`) and turbofish (`foo::<_>()`) without parse/type errors (`RUST-18067`).\n\nSubsystems: `RsErrorAnnotator`, `RsUnsafeExpressionInspection`, `RsTypeInferenceWalker` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\nstatic mut COUNTER: u32 = 0;\nconst PTR: *const u32 = &raw const COUNTER;\nconst fn inc(x: &mut i32) { *x += 1; }\nfn infer_len() {\n    let bytes: [u8; _] = [1, 2, 3, 4];\n    let _ = bytes.len();\n}\n```\n\nAcceptance criteria:\n- `&raw const COUNTER` and `&raw mut COUNTER` infer `*const u32` / `*mut u32` with zero `E0133` and zero `E0658`.\n- `const S: &i32 = &MY_STATIC;` emits no `E0013` and `const fn inc(x: &mut i32)` emits no errors on Rust >= 1.83.\n- `let bytes: [u8; _] = [1, 2, 3, 4];` infers `[u8; 4]` with zero errors.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17326",
+      "https://youtrack.jetbrains.com/issue/RUST-14335",
+      "https://youtrack.jetbrains.com/issue/RUST-18067"
+    ]
+  },
+  {
+    "id": "R-012",
+    "title": "gen / async gen blocks, gen fn, and Edition 2024 gen keyword",
+    "area": "language-support",
+    "crate": "rover-syntax",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Support `gen` as a reserved keyword in Edition 2024 (contextual in Edition 2015–2021 so `let gen = 1;` stays valid pre-2024) and parse `gen {}`, `gen move {}`, `async gen {}`, `async gen move {}`, `gen fn`, and `async gen fn` (`gen_blocks`). Infer `gen { yield x; }` as `impl Iterator<Item = T>` and `async gen { yield x; }` as `impl AsyncIterator<Item = T>`. Ensure `yield` marks its operand variable as used (preventing false unused-variable warnings) and does not emit false `E0308`.\n\nSubsystems: `RustLexer.flex`, `RustParser.bnf`, `RsTypeInferenceWalker`, `RsEditionKeywordsAnnotator` -> `rover-syntax`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\n#![feature(gen_blocks)]\ngen fn count_up(n: u32) -> u32 {\n    for i in 0..n { yield i; }\n}\nfn stream() {\n    let _it = async gen move { yield 42; };\n}\n```\n\nAcceptance criteria:\n- `gen` is flagged as a reserved keyword error when used as an unescaped identifier in Edition 2024, and allowed in Edition 2021.\n- `gen {}`, `gen move {}`, `async gen {}`, `gen fn`, and `async gen fn` parse cleanly without syntax errors.\n- `yield x;` marks `x` as used and checks `x`'s type against the generator's yielded item type.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12991",
+      "https://youtrack.jetbrains.com/issue/RUST-13334",
+      "https://youtrack.jetbrains.com/issue/RUST-13354",
+      "https://youtrack.jetbrains.com/issue/RUST-14264",
+      "https://youtrack.jetbrains.com/issue/RUST-16762"
+    ]
+  },
+  {
+    "id": "R-013",
+    "title": "Support #[expect(...)] lint suppression and #[diagnostic::on_unimplemented]",
+    "area": "language-support",
+    "crate": "rover-core",
+    "size": "S",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Update lint-level resolution (`RsLintLevel` / `RsLintAttrs`) so `#[expect(lint_name)]` and `#[expect(lint_name, reason = \"...\")]` (`lint_reasons`, stabilized in Rust 1.81.0) suppress IDE and compiler lint warnings identically to `#[allow(...)]` (including `deprecated`, `unused_variables`, `dead_code`, `non_camel_case_types`, `clippy::*`). Recognize `#[diagnostic::on_unimplemented(...)]` and `#[diagnostic::do_not_recommend]` (`diagnostic_namespace`, 1.78.0) as valid builtin attributes without unknown-attribute or `E0658` diagnostics.\n\nSubsystems: `RsLintLevel`, `RsAttrAnnotator`, `RsDeprecatedInspection` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\n#[expect(non_camel_case_types, reason = \"FFI name\")]\nstruct foo_bar;\n\n#[expect(deprecated)]\nfn legacy_caller() { old_api(); }\n```\n\nAcceptance criteria:\n- `#[expect(non_camel_case_types)]`, `#[expect(unused_variables)]`, and `#[expect(deprecated)]` suppress their corresponding Rover inspections.\n- `#[diagnostic::on_unimplemented(message = \"...\", label = \"...\", note = \"...\")]` emits zero warnings on Rust >= 1.78.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17143",
+      "https://youtrack.jetbrains.com/issue/RUST-20190",
+      "https://youtrack.jetbrains.com/issue/RUST-13798"
+    ]
+  },
+  {
+    "id": "R-014",
+    "title": "Post-1.79 syntax & exhaustiveness updates (cfg(true/false), associated_type_bounds, min_exhaustive_patterns, c_variadic, super let, postfix_match, [const], final)",
+    "area": "language-support",
+    "crate": "rover-syntax",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Close remaining Rust 1.79–1.99 syntax and stdlib-parsing gaps:\n1. `cfg_boolean_literals` (1.88): evaluate `#[cfg(true)]` as always active and `#[cfg(false)]` as always disabled (`RUST-16009`).\n2. `associated_type_bounds` (1.79): accept `impl Iterator<Item: Debug>` without `E0658` or false `E0191` (`RUST-13969`, `RUST-17328`).\n3. `min_exhaustive_patterns` (1.82): treat arms with uninhabited types (`!`, `std::convert::Infallible`, empty enums) as vacuously covered in `check_match` (`RUST-15403`).\n4. `c_variadic` (1.99): accept `pub unsafe extern \"C\" fn f(a: i32, mut args: ...)` without `E0658` (`RUST-20781`).\n5. Nightly/stdlib syntax: parse `super let x = ...;` (`RUST-17539`), `expr.match { ... }` (`RUST-13965`), `final fn` in traits (`RUST-19789`), `for<'a> [const] Trait` bounds (`RUST-20443`), `#[attr]` on `where` predicates (`RUST-17267`), and `#![attr]` inside block expressions (`RUST-18980`) so modern Rust standard libraries parse with zero syntax errors.\n\nSubsystems: `RustParser.bnf`, `CfgEvaluator`, `checkMatch`, `RsErrorAnnotator` -> `rover-syntax`, `rover-cargo`, `rover-core`.\n\nExample:\n```rust\n#[cfg(false)] fn dead() {}\nfn unwrap_infallible(r: Result<i32, std::convert::Infallible>) -> i32 {\n    match r { Ok(v) => v }\n}\nfn takes_iter(it: impl Iterator<Item: std::fmt::Debug>) { let _ = it; }\n```\n\nAcceptance criteria:\n- `#[cfg(false)]` dims the item and excludes it from name resolution; `#[cfg(true)]` includes it.\n- `match r { Ok(v) => v }` on `Result<i32, Infallible>` emits no `E0004`.\n- Parsing the entire Rust 1.85–1.99 `library/{core,alloc,std}` source tree produces zero syntax errors.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-16009",
+      "https://youtrack.jetbrains.com/issue/RUST-13969",
+      "https://youtrack.jetbrains.com/issue/RUST-17328",
+      "https://youtrack.jetbrains.com/issue/RUST-15403",
+      "https://youtrack.jetbrains.com/issue/RUST-20781",
+      "https://youtrack.jetbrains.com/issue/RUST-17539",
+      "https://youtrack.jetbrains.com/issue/RUST-13965",
+      "https://youtrack.jetbrains.com/issue/RUST-19789",
+      "https://youtrack.jetbrains.com/issue/RUST-20443",
+      "https://youtrack.jetbrains.com/issue/RUST-17267",
+      "https://youtrack.jetbrains.com/issue/RUST-18980"
+    ]
+  },
+  {
+    "id": "R-015",
+    "title": "Move trait and inherent impl lookup from RsImplIndex stub index into CrateDefMap",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Record inherent and trait `impl` blocks inside `CrateDefMap` (mirroring RustRover's `RUST-15811` architecture change) instead of querying the project-wide `RsImplIndex` stub index during `ImplLookup`. Because `CrateDefMap` is built per-crate after `cfg` filtering and macro expansion, impl lookup automatically respects crate dependency boundaries, active Cargo features, macro-generated impls, and orphan-rule scoping without leaking impls from unrelated workspace crates or disabled `cfg` branches.\n\nSubsystems: `org.rust.lang.core.resolve2.CrateDefMap`, `org.rust.lang.core.resolve.ImplLookup`, `RsImplIndex` -> `rover-core::resolve2`, `rover-core::resolve`.\n\nExample:\n```rust\n// Crate A defines `impl MyTrait for Foo` under #[cfg(feature = \"a\")]\n// Crate B does not depend on feature \"a\"; CrateDefMap lookup sees only active impls.\n```\n\nAcceptance criteria:\n- `ImplLookup::find_impls_for_ty` and `find_impls_for_trait` consult `CrateDefMap` of the current crate and its transitive dependencies rather than global `RsImplIndex`.\n- Impls inside `#[cfg(false)]` modules or unrelated sibling crates never pollute method resolution or trait obligation checks.\n- Macro-generated impls (including `error_chain`'s `chain_err`, `RUST-16899`) are discovered reliably.\n- `stubOnlyResolve` / `stubOnlyTypeInfer` tests continue to pass without loading ASTs of other files.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-15811",
+      "https://youtrack.jetbrains.com/issue/RUST-16899"
+    ]
+  },
+  {
+    "id": "R-016",
+    "title": "Expanded E0277 trait-bound diagnostics and std derive field checks",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Expand `E0277` (`trait bound is not satisfied`) reporting to cover primitive types, tuples, arrays, raw pointers, closures, and non-ignored generic instantiations (`RUST-13383`, `RUST-13447`, `RUST-13496`–`13499`). Validate field trait bounds when deriving standard traits (`Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, `Default`, `PartialOrd`, `Ord`, `RUST-11316`, `RUST-13754`) and validate `Debug`/`Display` obligations for `{var:?}` / `{var}` in `format!`/`println!`/`panic!` (`RUST-15502`). Suppress `E0277` whenever the concrete type still contains `TyUnknown` or unresolved inference variables to prevent false positives.\n\nSubsystems: `RsTypeCheckInspection`, `ObligationForest`, `RsFormatMacroAnnotator` -> `rover-core::types`, `rover-ide::inspections`.\n\nExample:\n```rust\nstruct NoDebug;\n#[derive(Debug)]\nstruct Bad(NoDebug); // E0277: NoDebug doesn't implement Debug\nfn f(x: NoDebug) {\n    println!(\"{x:?}\"); // E0277\n}\n```\n\nAcceptance criteria:\n- Passing a non-`Copy` tuple/array/closure/primitive to a `T: Copy` bound emits `E0277`.\n- `#[derive(Eq)]` on a struct missing `PartialEq` or containing a non-`Eq` field emits `E0277`.\n- `{x:?}` in `format!`/`panic!` emits `E0277` when `x`'s concrete type lacks `Debug`, and emits nothing when `x`'s type is unknown.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13383",
+      "https://youtrack.jetbrains.com/issue/RUST-13447",
+      "https://youtrack.jetbrains.com/issue/RUST-13496",
+      "https://youtrack.jetbrains.com/issue/RUST-13497",
+      "https://youtrack.jetbrains.com/issue/RUST-13498",
+      "https://youtrack.jetbrains.com/issue/RUST-13499",
+      "https://youtrack.jetbrains.com/issue/RUST-11316",
+      "https://youtrack.jetbrains.com/issue/RUST-13754",
+      "https://youtrack.jetbrains.com/issue/RUST-15502"
+    ]
+  },
+  {
+    "id": "R-017",
+    "title": "Expanded E0308/E0599 diagnostics and structured compound type-mismatch diff",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": true,
+    "spec": "Close false-negative gaps in `E0308` (`if`/`else` incompatible branch types `RUST-13054`, `loop` break-type mismatches `RUST-14672`, logical operator operand mismatches `RUST-5656`) and `E0599` (unresolved associated functions `Type::missing()` `RUST-15023`, unresolved methods inside `format!` arguments). For compound/nested `E0308` mismatches (e.g., `Result<Vec<i32>, io::Error>` vs `Result<Vec<u32>, anyhow::Error>`), compute a structured expected-vs-found diff tree (highlighting only the diverging inner type arguments) exposed in LSP diagnostic messages and optional table-like hover rendering (`RUST-17099`, RustRover 2025.2).\n\nSubsystems: `RsTypeInferenceWalker`, `RsDiagnostic`, `presentation` -> `rover-core::types`, `rover-core::presentation`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nfn branch(cond: bool) -> i32 {\n    if cond { 1i32 } else { \"nope\" } // E0308\n}\nfn assoc() { String::nonexistent(); } // E0599\n```\n\nAcceptance criteria:\n- Incompatible `if`/`else` branches and `loop { break 1; break \"a\"; }` emit `E0308`.\n- `Type::nonexistent()` emits `E0599` when `Type` is resolved.\n- Nested `E0308` diagnostics include aligned expected/found formatting isolating the mismatching type parameter.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-17099",
+      "https://youtrack.jetbrains.com/issue/RUST-13054",
+      "https://youtrack.jetbrains.com/issue/RUST-14672",
+      "https://youtrack.jetbrains.com/issue/RUST-15023",
+      "https://youtrack.jetbrains.com/issue/RUST-5656"
+    ]
+  },
+  {
+    "id": "R-018",
+    "title": "cfg-disabled symbol & macro resolution, cfg on generic params, and stdlib cfg(feature)",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Improve conditional compilation fidelity across name resolution and diagnostics:\n1. Resolve `cfg`-disabled macros, imports, and modules as secondary candidates so diagnostics report 'disabled by cfg(feature = ...)' and offer an 'Enable Cargo feature' quick-fix (`RUST-11907`, `RUST-12741`).\n2. Filter `#[cfg(...)]` attributes on generic parameters (`struct S<#[cfg(feature = \"a\")] T>`) and method call arguments (`RUST-17855`, `RUST-17531`).\n3. Exclude `#[cfg]`-disabled enum variants from `E0004` exhaustiveness checks and `#[cfg]`-disabled struct fields from `E0063` missing-field checks (`RUST-17131`, `RUST-17408`).\n4. Evaluate `cfg(feature = \"...\")` inside Rust stdlib crates accurately (`RUST-20251`).\n\nSubsystems: `CrateDefMap`, `RsResolve`, `checkMatch`, `RsErrorAnnotator` -> `rover-core`.\n\nExample:\n```rust\nenum Mode {\n    Fast,\n    #[cfg(feature = \"slow\")]\n    Slow,\n}\nfn run(m: Mode) {\n    match m { Mode::Fast => {} } // No E0004 when feature \"slow\" is off\n}\n```\n\nAcceptance criteria:\n- Matching `Mode` when `slow` is disabled emits zero `E0004` errors.\n- Calling a function with `#[cfg(false)]` parameter or constructing a struct with a `#[cfg(false)]` field emits zero `E0061`/`E0063` errors.\n- Referencing a `#[cfg(feature = \"foo\")]` macro/import offers a quick-fix to enable `foo`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-11907",
+      "https://youtrack.jetbrains.com/issue/RUST-12741",
+      "https://youtrack.jetbrains.com/issue/RUST-17855",
+      "https://youtrack.jetbrains.com/issue/RUST-17531",
+      "https://youtrack.jetbrains.com/issue/RUST-17131",
+      "https://youtrack.jetbrains.com/issue/RUST-17408",
+      "https://youtrack.jetbrains.com/issue/RUST-20251"
+    ]
+  },
+  {
+    "id": "R-019",
+    "title": "Resolve extern types, rustc_* compiler crates, imported_main, and fully-qualified primitives",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Support four missing name-resolution targets:\n1. `extern { type Opaque; }` (`extern_types`) resolves as a valid nominal type instead of unresolved (`RUST-4908`).\n2. `extern crate rustc_*;` resolves against the toolchain's `rustc-dev` component when present (or suppresses false `E0463` when `#![feature(rustc_private)]` is set, `RUST-11921`, RustRover 2026.1).\n3. `use other::main;` is recognized as a valid crate entry point (`imported_main`, stabilized in 1.79.0, `RUST-13964`).\n4. Fully qualified primitive paths (`::core::primitive::u32`, `std::primitive::str`) resolve to their primitive types (`RUST-14038`).\n\nSubsystems: `CrateGraphService`, `CrateDefMap`, `RsResolve`, `RsMainFunctionNotFoundInspection` -> `rover-cargo`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\n#![feature(rustc_private)]\nextern crate rustc_middle; // No false E0463\n\nfn prim(x: ::core::primitive::u32) -> u32 { x }\n```\n\nAcceptance criteria:\n- `extern { type Foo; }` resolves in type positions and pointers (`*const Foo`).\n- `#![feature(rustc_private)] extern crate rustc_ast;` produces zero false-positive `E0463`.\n- `use sub::main;` in `main.rs` suppresses `E0601` (`main` function not found) and provides a run gutter icon.\n- `::core::primitive::u32` resolves to `TyInteger::U32`.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/03/30/whats-new-in-rustrover-2026-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-11921",
+      "https://youtrack.jetbrains.com/issue/RUST-4908",
+      "https://youtrack.jetbrains.com/issue/RUST-13964",
+      "https://youtrack.jetbrains.com/issue/RUST-14038"
+    ]
+  },
+  {
+    "id": "R-020",
+    "title": "Fix E0603 private import detection, multi-resolve associated types, and unstable stdlib method shadowing",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Address key name-resolution accuracy fixes from RustRover 2024–2026:\n1. Emit `E0603` when a `use` statement imports a private item/function (`RUST-8500`).\n2. Deduplicate associated type resolution when a trait inherits or re-exports an associated type from a supertrait (`RUST-16198`, `RUST-14616`) or when two bounds reference the same trait with different type args (`RUST-13860`).\n3. Resolve re-exported items from modules declared inside function bodies (`RUST-14508`) and re-exported workspace dependencies (`RUST-16446`).\n4. When a stable toolchain is active, prefer in-scope trait methods (e.g. `Itertools::intersperse`, custom extension traits) over unstable nightly-only inherent stdlib methods (preventing false `E0658` like `bool_to_result` / `intersperse`, `RUST-19928`, `RUST-12402`).\n\nSubsystems: `RsResolve`, `MethodResolve`, `RsVisibilityAnnotator` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\nmod m { fn secret() {} }\nuse m::secret; // E0603: function `secret` is private\n```\n\nAcceptance criteria:\n- `use m::secret;` emits `E0603` with a quick-fix to make `secret` `pub` or `pub(crate)`.\n- Calling `.intersperse(...)` with `itertools::Itertools` in scope on stable Rust resolves to `Itertools::intersperse`, not `std::iter::Iterator::intersperse`.\n- Inherited associated types resolve uniquely without triggering unresolved method calls.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-8500",
+      "https://youtrack.jetbrains.com/issue/RUST-16198",
+      "https://youtrack.jetbrains.com/issue/RUST-14616",
+      "https://youtrack.jetbrains.com/issue/RUST-13860",
+      "https://youtrack.jetbrains.com/issue/RUST-14508",
+      "https://youtrack.jetbrains.com/issue/RUST-16446",
+      "https://youtrack.jetbrains.com/issue/RUST-19928",
+      "https://youtrack.jetbrains.com/issue/RUST-12402"
+    ]
+  },
+  {
+    "id": "R-021",
+    "title": "Fix E0070 invalid assignment LHS and Deref supertrait field/method lookup",
+    "area": "type-inference-and-resolve",
+    "crate": "rover-core",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Emit `E0070` (`invalid left-hand side of assignment`) on non-place expressions (`1 = 2`, `foo() = 3`, const items) while treating `static mut` items as valid mutable places (`RUST-15031`, `RUST-15794`, `RUST-16270`). When computing auto-deref chains for field access (`E0609`) and method lookup, follow `Deref` bounds inherited through supertraits (`trait MyTrait: Deref<Target = Inner>`, `RUST-18281`).\n\nSubsystems: `RsErrorAnnotator`, `AutoDeref`, `TypeInferenceWalker` -> `rover-core`, `rover-ide`.\n\nExample:\n```rust\ntrait Wrapper: std::ops::Deref<Target = Inner> {}\nstruct Inner { pub value: i32 }\nfn read<W: Wrapper>(w: &W) -> i32 { w.value } // resolves via Deref supertrait\n```\n\nAcceptance criteria:\n- `1 = 2;` and `const C: i32 = 0; C = 1;` emit `E0070`; `unsafe { STATIC_MUT = 1; }` emits no `E0070`.\n- `w.value` on `W: Wrapper` where `Wrapper: Deref<Target = Inner>` resolves `value: i32` with zero `E0609`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-15031",
+      "https://youtrack.jetbrains.com/issue/RUST-15794",
+      "https://youtrack.jetbrains.com/issue/RUST-16270",
+      "https://youtrack.jetbrains.com/issue/RUST-18281"
+    ]
+  },
+  {
+    "id": "R-022",
+    "title": "Enable MIR move analysis and borrow checker by default with destructuring assignment",
+    "area": "borrow-checker-and-mir",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Graduate `MIR_MOVE_ANALYSIS` and `MIR_BORROW_CHECK` from `0%` experimental (their state in archived `intellij-rust`) to enabled by default. Support MIR lowering and borrow/move analysis for destructuring assignments (`(a, b) = (b, a);`, `Struct { x, y } = val;`, `RUST-11926`, `RUST-11373`). Track moves occurring inside `println!`/`format!` macro arguments (`RUST-15262`, `#5152`). Fix key MIR false positives: moves out of distinct array indices in `match` (`RUST-13728`, `RUST-13729`), `@` pattern bindings (`RUST-15194`, `RUST-18018`), closures capturing references (`RUST-15065`, `RUST-15663`), or-patterns in loops (`RUST-16065`), and mutually exclusive `#[cfg(feature)]`/`#[cfg(not(feature))]` branches (`RUST-15305`).\n\nSubsystems: `org.rust.lang.core.mir.*`, `RsExperiments` -> `rover-base`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\nfn swap_and_use(mut a: String, mut b: String) -> String {\n    (a, b) = (b, a);\n    drop(a);\n    b // valid; using `a` here must emit E0382\n}\n```\n\nAcceptance criteria:\n- `MIR_MOVE_ANALYSIS` and `MIR_BORROW_CHECK` default to enabled.\n- Destructuring assignment updates initialized/moved state of LHS bindings accurately.\n- `println!(\"{}\", moved_val)` highlights `E0382` on `moved_val`.\n- Zero false-positive `E0382` on `[a @ ..]` match loops, `#[cfg(feature)]`/`#[cfg(not(feature))]` branches, and reference-capturing closures.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-11926",
+      "https://youtrack.jetbrains.com/issue/RUST-11373",
+      "https://youtrack.jetbrains.com/issue/RUST-15262",
+      "https://youtrack.jetbrains.com/issue/RUST-13728",
+      "https://youtrack.jetbrains.com/issue/RUST-13729",
+      "https://youtrack.jetbrains.com/issue/RUST-15194",
+      "https://youtrack.jetbrains.com/issue/RUST-18018",
+      "https://youtrack.jetbrains.com/issue/RUST-15065",
+      "https://youtrack.jetbrains.com/issue/RUST-15305",
+      "https://github.com/intellij-rust/intellij-rust/issues/5152"
+    ]
+  },
+  {
+    "id": "R-023",
+    "title": "Multispot borrow-checker diagnostics, Explain E0382, and Navigate to Cause",
+    "area": "borrow-checker-and-mir",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": true,
+    "spec": "Attach structured secondary diagnostic spans (`DiagnosticRelatedInformation` in LSP, plus cause metadata) to `E0382` move errors (pointing to the exact prior move site, including closure captures `RUST-14058`, and variable declaration) and to borrow-checker errors reported by the external linter (`RUST-15986`). Provide `Explain E0382` / `Navigate to Cause` quick-fixes on the primary error and `Navigate to Error` on secondary spots (`RUST-13959`, `RUST-15745`, `RUST-16295`–`16297`). Avoid reading every highlight in the file on every caret move (`RUST-21403`).\n\nSubsystems: `MirBorrowCheck`, `RsExternalLinterPass`, `RsDiagnostic` -> `rover-core`, `rover-ide`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nfn demo() {\n    let s = String::from(\"hi\"); // secondary spot: move occurs because `s` is not Copy\n    let f = move || println!(\"{s}\"); // secondary spot: value moved into closure here\n    println!(\"{s}\"); // primary E0382: value borrowed here after move\n    f();\n}\n```\n\nAcceptance criteria:\n- `E0382` LSP diagnostic includes `relatedInformation` pointing to the move site (including `move ||` closure capture) and type declaration.\n- Code action on `E0382` provides `Navigate to cause` jumping to the move span.\n- Secondary spans do not intersect the primary error range (`RUST-16300`).",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13959",
+      "https://youtrack.jetbrains.com/issue/RUST-14058",
+      "https://youtrack.jetbrains.com/issue/RUST-15294",
+      "https://youtrack.jetbrains.com/issue/RUST-15745",
+      "https://youtrack.jetbrains.com/issue/RUST-15986",
+      "https://youtrack.jetbrains.com/issue/RUST-16295",
+      "https://youtrack.jetbrains.com/issue/RUST-16297",
+      "https://youtrack.jetbrains.com/issue/RUST-21403"
+    ]
+  },
+  {
+    "id": "R-024",
+    "title": "Variable lifetime visualization for borrow-checker errors",
+    "area": "borrow-checker-and-mir",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P2",
+    "needs_ui": true,
+    "spec": "Compute borrow-lifetime intervals (start line/offset of borrow, conflicting borrow/move site, and later-use site) from MIR borrowck and external linter borrow-checker spans (`E0502`, `E0505`, `E0506`, `E0597`, `E0499`), and expose them via a `rover/borrowLifetimes` LSP request so `crates/rover_ui` can render vertical lifetime gutter stripes when the caret rests on a borrow-checker error (RustRover 2024.3, `RUST-15815`). Account for folded ranges so stripes do not extend past folded regions (`RUST-16303`).\n\nSubsystems: `MirBorrowCheck`, `RsExternalLinterPass` -> `rover-ide`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nfn conflict(v: &mut Vec<i32>) {\n    let r = &v[0]; // immutable borrow starts\n    v.push(1);     // mutable borrow conflicts here\n    println!(\"{r}\"); // immutable borrow later used here\n}\n```\n\nAcceptance criteria:\n- `rover/borrowLifetimes` at `v.push(1)` returns the interval from `let r = &v[0]` through `println!(\"{r}\")` and the conflicting span `v.push(1)`.\n- Returns empty when caret is not on a borrow-checker error or after ESC dismissal.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://youtrack.jetbrains.com/issue/RUST-15815",
+      "https://youtrack.jetbrains.com/issue/RUST-16303"
+    ]
+  },
+  {
+    "id": "R-025",
+    "title": "Inlay hints for implicit mutable borrows and reborrows",
+    "area": "borrow-checker-and-mir",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Emit optional LSP inlay hints marking implicit mutable borrows and reborrows performed by Rust's auto-ref and coercion rules (RustRover 2025.2, `RUST-17714`): e.g. displaying `&mut ` before receivers of `&mut self` method calls (`vec.push(1)` -> `(&mut vec).push(1)` hint) and before arguments undergoing implicit reborrow (`fn f(x: &mut i32)` called with `r: &mut i32`). Configurable in Rover inlay-hint settings.\n\nSubsystems: `org.rust.ide.hints`, `RsTypeInferenceWalker` -> `rover-core::types`, `rover-ide::hints`, `rover-lsp`.\n\nExample:\n```rust\nfn bump(x: &mut i32) { *x += 1; }\nfn caller(mut v: Vec<i32>, r: &mut i32) {\n    v.push(1); // inlay hint: &mut on implicit mutable receiver borrow\n    bump(r);   // inlay hint: &mut on implicit reborrow of r\n}\n```\n\nAcceptance criteria:\n- Implicit mutable auto-ref receivers (`v.push(1)`) and implicit `&mut` reborrows (`bump(r)`) emit `InlayHint`s when enabled.\n- Explicit `&mut x` expressions do NOT receive duplicate hints.\n- Immutable borrows (`v.len()`) do NOT emit mutable-borrow hints.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-17714"
+    ]
+  },
+  {
+    "id": "R-026",
+    "title": "Upgrade ProcMacroServerPool to proc-macro-srv API versions 3-6+ and pass OUT_DIR",
+    "area": "macros",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Upgrade `ProcMacroServerPool` and `ProMacroExpanderVersion` (`intellij-rust` only supports protocol versions 0–2, breaking on Rust >= 1.78!) to support `rust-analyzer-proc-macro-srv` API versions 3 (`HAS_GLOBAL_SPANS`, `RUST-12976`), 4 (`RUST_ANALYZER_SPAN_SUPPORT`), 5 (`EXTENDED_LEAF_DATA`, `RUST-15059`), and 6+ (modern `FlatTree` with `SpanData` tables and bidirectional hygiene/span fidelity). Inject `OUT_DIR` and build-script `cargo:rustc-env=` variables into every proc-macro expansion request (`RUST-13238`). Emit a clear user notification when the active toolchain's `proc-macro-srv` reports an unsupported newer protocol version (`RUST-15295`).\n\nSubsystems: `org.rust.lang.core.macros.proc.*` -> `rover-core::macros::proc`.\n\nExample:\n```rust\n// Proc macro reading std::env::var(\"OUT_DIR\") on Rust 1.85+ (API v5+)\n#[derive(serde::Serialize, serde::Deserialize)]\nstruct Config { port: u16 }\n```\n\nAcceptance criteria:\n- `ProcMacroServerPool` negotiates API versions 2, 3, 4, 5, and 6 cleanly against `rust-analyzer-proc-macro-srv` from Rust 1.75–1.99 toolchains.\n- `#[derive(serde::Serialize)]`, `#[tokio::main]`, and `OUT_DIR`-reading proc macros expand cleanly with accurate bidirectional `RangeMap`.\n- An unknown future protocol version returns a structured `UnsupportedExpanderVersion(v)` diagnostic/notification instead of silent failure.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12976",
+      "https://youtrack.jetbrains.com/issue/RUST-15059",
+      "https://youtrack.jetbrains.com/issue/RUST-13238",
+      "https://youtrack.jetbrains.com/issue/RUST-15295"
+    ]
+  },
+  {
+    "id": "R-027",
+    "title": "Enable all proc macros by default, expand optional workspace deps, and pre-strip cfg/cfg_attr for derives",
+    "area": "macros",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Enable `PROC_MACROS` (function-like, derive, and attribute proc macros) by default (`org.rust.macros.proc` was `0%` in archived `intellij-rust`). Compile and load proc-macro dylibs and build scripts for optional workspace dependencies needed for code analysis (`RUST-13176`, RustRover 2024.2). Before passing a struct/enum AST to a derive proc macro, evaluate and strip inactive `#[cfg(...)]` fields/variants and expand `#[cfg_attr(...)]` attributes (`RUST-13318`). Fix proc-macro expansion when imported locally inside a function body (`RUST-12704`) and fix derive macro name-resolution priority (`RUST-9732`).\n\nSubsystems: `RsExperiments`, `CargoBuildScripts`, `ProcMacroExpander`, `DefCollector` -> `rover-base`, `rover-cargo`, `rover-core::macros`.\n\nExample:\n```rust\n#[derive(serde::Serialize)]\nstruct User {\n    id: u64,\n    #[cfg(feature = \"extra\")]\n    #[cfg_attr(feature = \"extra\", serde(rename = \"fullName\"))]\n    name: String,\n}\n```\n\nAcceptance criteria:\n- Function-like, derive, and attribute proc macros expand out-of-the-box without toggling experimental flags.\n- Disabled `#[cfg(...)]` fields are omitted from the token tree sent to derive proc macros.\n- Locally imported proc macros inside `fn` bodies expand and resolve cleanly.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-13176",
+      "https://youtrack.jetbrains.com/issue/RUST-13318",
+      "https://youtrack.jetbrains.com/issue/RUST-12704",
+      "https://youtrack.jetbrains.com/issue/RUST-9732"
+    ]
+  },
+  {
+    "id": "R-028",
+    "title": "Builtin offset_of!, cfg_select!, and stdlib cfg! macro expansion",
+    "area": "macros",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Add builtin macro support in `BuiltinMacroExpander` and name resolution/typing for:\n1. `core::mem::offset_of!(Type, field.nested)` (stabilized 1.77 / nested 1.82) and `offset_of_slice` (`RUST-13941`, `RUST-14648`, `RUST-21486`): resolve `Type` and chained struct/tuple fields, support goto-definition/find-usages/rename on field identifiers, and infer expression type `usize`.\n2. `core::cfg_select! { cfg_pred => { ... }, _ => { ... } }` (`RUST-18215`, `RUST-18781`): evaluate predicates in order, expand the first matching arm, and emit inactive-code dimming ranges for non-selected arms.\n3. `core::cfg!(...)` (`RUST-18898`): evaluate against crate `CfgOptions` to `true` or `false` so const-eval and dead-code/always-true inspections work accurately.\n\nSubsystems: `org.rust.lang.core.macros.builtin.*`, `RsTypeInferenceWalker` -> `rover-core::macros::builtin`, `rover-core::types`.\n\nExample:\n```rust\nstruct Header { magic: u32, payload: Inner }\nstruct Inner { len: usize }\nconst OFF: usize = core::mem::offset_of!(Header, payload.len);\n\ncfg_select! {\n    unix => { fn platform() -> u8 { 1 } }\n    _ => { fn platform() -> u8 { 0 } }\n}\n```\n\nAcceptance criteria:\n- `offset_of!(Header, payload.len)` resolves `Header`, `payload`, and `len`, infers `usize`, and produces zero unresolved-reference errors.\n- `cfg_select!` expands only the first matching branch and dims all inactive branches.\n- `cfg!(target_os = \"linux\")` evaluates to a boolean constant matching crate `CfgOptions`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13941",
+      "https://youtrack.jetbrains.com/issue/RUST-14648",
+      "https://youtrack.jetbrains.com/issue/RUST-21486",
+      "https://youtrack.jetbrains.com/issue/RUST-18215",
+      "https://youtrack.jetbrains.com/issue/RUST-18781",
+      "https://youtrack.jetbrains.com/issue/RUST-18898"
+    ]
+  },
+  {
+    "id": "R-029",
+    "title": "Declarative macro 2024 expr/expr_2021 specifiers, macro_metavar_expr (${count}, $$), and ${concat}",
+    "area": "macros",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Upgrade `MacroExpander` (declarative `macro_rules!` engine) to match Rust 1.81–1.85+ semantics:\n1. `expr_fragment_specifier_2024` (1.83 / Edition 2024): recognize `$x:expr_2021` (legacy matching) and update Edition 2024 `$x:expr` to also match `const { ... }` and `_` expressions (`RUST-16008`).\n2. `macro_metavar_expr` (RFC 3086): support `${count($t)}`, `${count($t, depth)}`, `${index()}`, `${len()}`, `${ignore($t)}`, and `$$` literal dollar escaping (`RUST-15817`).\n3. `macro_metavar_expr_concat`: support `${concat(prefix_, $ident)}` identifier concatenation (`RUST-14647`).\n\nSubsystems: `org.rust.lang.core.macros.decl.*`, `RustParser.bnf` -> `rover-syntax`, `rover-core::macros::decl`.\n\nExample:\n```rust\nmacro_rules! make_fn {\n    ($name:ident, $($arg:ident),*) => {\n        fn ${concat(run_, $name)}() -> usize {\n            ${count($arg)}\n        }\n    };\n}\nmake_fn!(alpha, a, b, c); // expands to: fn run_alpha() -> usize { 3 }\n```\n\nAcceptance criteria:\n- `$e:expr_2021` parses and expands in all editions; Edition 2024 `$e:expr` matches `const { 1 }` and `_`.\n- `$$`, `${count(...)}`, `${index()}`, `${len()}`, `${ignore(...)}`, and `${concat(...)}` expand accurately in `MacroExpander`.\n- Calling `run_alpha()` in the example resolves to the generated function and infers `usize`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-16008",
+      "https://youtrack.jetbrains.com/issue/RUST-15817",
+      "https://youtrack.jetbrains.com/issue/RUST-14647"
+    ]
+  },
+  {
+    "id": "R-030",
+    "title": "Full-text indexing of macro expansions, clean expansion output, and one-step macro preview",
+    "area": "macros",
+    "crate": "rover-db",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Index materialized macro-expansion overlay files into `rover-db`'s word/trigram full-text index (`RUST-16580`) so Find Usages, Unused Dependency detection, and Rename discover references inside macro-generated code. Strip internal `$crate` hygiene sentinel strings (`IntellijRustDollarCrate`, `RUST-15116`) before returning expanded text to users via `rust-analyzer/expandMacro` / `rover/expandMacro` and Quick Documentation. Expose a code action (`Expand macro recursively` / `Expand macro single step`) and optional code lens / gutter runnable on macro calls (RustRover 2026.1).\n\nSubsystems: `MacroExpansionOverlay`, `MacroExpansionTask`, `RsShowMacroExpansionGroup` -> `rover-db`, `rover-core::macros`, `rover-ide`, `rover-lsp`.\n\nExample:\n```rust\nmacro_rules! mk { () => { $crate::helper() }; }\nfn f() { mk!(); } // Expand macro shows `crate::helper()`, never `IntellijRustDollarCrate::helper()`\n```\n\nAcceptance criteria:\n- Find Usages on `helper` finds the invocation via `mk!()` using the macro expansion full-text index.\n- `rover/expandMacro` output never contains `IntellijRustDollarCrate`.\n- Placing caret on a macro call exposes `Expand macro` in LSP code actions.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/03/30/whats-new-in-rustrover-2026-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-16580",
+      "https://youtrack.jetbrains.com/issue/RUST-15116"
+    ]
+  },
+  {
+    "id": "R-031",
+    "title": "Intentions, quick-fixes, lints, and highlighting inside function-like and attribute proc-macro calls",
+    "area": "macros",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Enable `INTENTIONS_IN_FN_LIKE_MACROS` by default (RustRover 2024.2, `RUST-14850`) whenever the target token maps 1-to-1 into the macro expansion via `RangeMap`. Enable quick-fixes inside attribute proc macros (`RUST-10950`, including `Implement Members` `RUST-13009` and `Add format string` `RUST-13021`). Propagate `#[deny(...)]` / `#[allow(...)]` lint attributes onto items expanded by attribute proc macros (`RUST-10945`), fix broken variable highlighting inside `#[tokio::main]` / attribute-macro functions (`RUST-14054`), and suppress false-positive `unused import` / `unused label` warnings in attribute proc macros (`RUST-10942`, `RUST-10943`).\n\nSubsystems: `org.rust.ide.intentions`, `org.rust.ide.fixes`, `RsSyntaxHighlighter` -> `rover-ide`, `rover-core::macros`.\n\nExample:\n```rust\n#[tokio::main]\nasync fn main() {\n    let x = 1; // highlights cleanly as local variable, supports intentions/QFs\n    println!(\"{x}\");\n}\n```\n\nAcceptance criteria:\n- Intentions and quick-fixes (e.g., `Add type annotation`, `Implement Members`, `Import`) appear and apply cleanly via mapped `TextEdit`s inside `tokio::main`, `cfg_if!`, and function-like macros when token mapping is unambiguous.\n- Local variables inside attribute-proc-macro functions receive proper semantic tokens and no false unused-import warnings.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-14850",
+      "https://youtrack.jetbrains.com/issue/RUST-10950",
+      "https://youtrack.jetbrains.com/issue/RUST-13009",
+      "https://youtrack.jetbrains.com/issue/RUST-13021",
+      "https://youtrack.jetbrains.com/issue/RUST-10945",
+      "https://youtrack.jetbrains.com/issue/RUST-14054",
+      "https://youtrack.jetbrains.com/issue/RUST-10942"
+    ]
+  },
+  {
+    "id": "R-032",
+    "title": "Interactive declarative macro (macro_rules!) tester",
+    "area": "macros",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P2",
+    "needs_ui": true,
+    "spec": "Provide a headless macro-testing service (`rover/testMacro` LSP request) and GPUI side-panel (`crates/rover_ui`) modeled on RustRover 2026.2's Interactive Declarative Macro Tester (`RUST-19833`). Given a `macro_rules!` definition and arbitrary user-entered invocation tokens, evaluate `MacroExpander` live without modifying project files and return: (1) the matched arm index (or exact arm-by-arm failure reason/token offset if matching failed), (2) the expanded Rust code (formatted), and (3) bidirectional input-token <-> output-token span correspondences so hovering/selecting in either pane highlights the corresponding tokens.\n\nSubsystems: `org.rust.lang.core.macros.decl.MacroExpander` -> `rover-core::macros::decl`, `rover-ide`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nmacro_rules! pair {\n    ($a:ident, $b:expr) => { let $a = ($b, $b); };\n}\n// User types `x, 1 + 2` in tester -> shows arm #0 matched, output `let x = (1 + 2, 1 + 2);`,\n// and highlights `x` <-> `x` and `1 + 2` <-> both `1 + 2` occurrences.\n```\n\nAcceptance criteria:\n- `rover/testMacro` returns matched arm, formatted expansion, and token correspondence pairs for valid invocations.\n- For non-matching input, returns the exact furthest token offset and expected fragment specifier per arm.\n- Never mutates `Vfs` or bumps `rust_structure_rev`.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-19833"
+    ]
+  },
+  {
+    "id": "R-033",
+    "title": "Convert error annotators into configurable inspections",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Migrate non-syntax error checks from monolithic `RsErrorAnnotator` into discrete `LocalInspection` rules (mirroring RustRover 2024.1–2024.3 batches 4–14, `RUST-13854`–`RUST-15024`), each carrying a stable inspection ID and Rust error code (e.g. `E0308`, `E0277`, `E0599`, `E0425`, `E0603`). Enables per-rule user configuration, batch analysis filtering, and deterministic deduplication against `cargo check` / `clippy` diagnostics.\n\nSubsystems: `org.rust.ide.annotator.RsErrorAnnotator`, `org.rust.ide.inspections` -> `rover-ide::annotator`, `rover-ide::inspections`.\n\nExample:\n```json\n// User settings can disable or downgrade a specific inspection by ID/code\n{ \"rover\": { \"disabled_inspections\": [\"RsTypeCheck\"] } }\n```\n\nAcceptance criteria:\n- Every compiler-error check previously inside `RsErrorAnnotator` has a stable inspection ID and rustc error code.\n- Disabling an inspection ID suppresses only that diagnostic without affecting other diagnostics in the same file.\n- Diagnostics emitted via LSP carry stable `code` fields usable for external-linter deduplication.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-13854",
+      "https://youtrack.jetbrains.com/issue/RUST-14147",
+      "https://youtrack.jetbrains.com/issue/RUST-14277",
+      "https://youtrack.jetbrains.com/issue/RUST-14507",
+      "https://youtrack.jetbrains.com/issue/RUST-15024"
+    ]
+  },
+  {
+    "id": "R-034",
+    "title": "New inspections: Unnecessary return, unwrap() to ?, condition always true/false, duplicated macro_rules! branch, circular #[path], proc-macro exports",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Implement high-value inspections added in RustRover 2024.1–2024.3:\n1. `RsUnnecessaryReturnInspection` (`RUST-14969`, `RUST-15599`): highlight only the `return` keyword on tail returns with quick-fix removing `return` and `;`.\n2. `RsUnwrapToTryInspection` (RustRover 2024.2, `RUST-16028`): warn when `.unwrap()` on `Result`/`Option` inside a compatible function can be replaced with `?`, with quick-fix.\n3. `RsConstantConditionInspection` (`RUST-10426`): warn on conditions statically always `true` or `false`.\n4. `RsDuplicatedMacroBranchInspection` (`RUST-11397`): warn on identical matcher arms in `macro_rules!`.\n5. `RsCircularModPathInspection` (`RUST-14426`): error on circular `#[path = \"...\"] mod` declarations.\n6. `RsProcMacroCrateInspection` (`RUST-9479`, `RUST-9665`): error when `#[proc_macro*]` is used outside a `proc-macro = true` crate or when a `proc-macro` crate exports non-macro `pub` items.\n\nSubsystems: `org.rust.ide.inspections.*` -> `rover-ide::inspections`.\n\nExample:\n```rust\nfn load() -> Result<String, std::io::Error> {\n    let s = std::fs::read_to_string(\"a\").unwrap(); // Suggest `?`\n    return Ok(s); // Highlight `return`: unnecessary return\n}\n```\n\nAcceptance criteria:\n- Each of the 6 inspections produces accurate warnings/errors and clean quick-fixes.\n- `unwrap()` -> `?` does NOT trigger when error types are incompatible (`From` not implemented) or inside non-`Result`/`Option` functions.\n- `RsUnnecessaryReturnInspection` highlights only the `return` token, not the entire expression.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-14969",
+      "https://youtrack.jetbrains.com/issue/RUST-15599",
+      "https://youtrack.jetbrains.com/issue/RUST-16028",
+      "https://youtrack.jetbrains.com/issue/RUST-10426",
+      "https://youtrack.jetbrains.com/issue/RUST-11397",
+      "https://youtrack.jetbrains.com/issue/RUST-14426",
+      "https://youtrack.jetbrains.com/issue/RUST-9479",
+      "https://youtrack.jetbrains.com/issue/RUST-9665"
+    ]
+  },
+  {
+    "id": "R-035",
+    "title": "New quick-fixes and intentions for everyday Rust idioms",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Add the everyday quick-fixes and intentions shipped in RustRover 2024.1–2026.2:\n- E0308 quick-fixes: wrap expression in `Some(...)` (RustRover 2024.2), convert via `.into()` when `Into` is satisfied (`RUST-13779`), insert trailing `;` when function returns `()` (`RUST-11210`).\n- E0277 quick-fixes: add `.to_bits()` for float arguments where `Eq`/`Hash`/`Ord` is required (`RUST-11601`), wrap expression in `|| expr` when `Fn*` is expected (`RUST-12605`).\n- Struct/pattern quick-fixes: suggest constructor methods (`new()`, `default()`) on missing struct fields (`RUST-13076`), remove extra struct pattern field on `E0026` (`RUST-12084`).\n- Macro/attribute quick-fixes: add `#[proc_macro]`, `#[proc_macro_derive]`, or `#[proc_macro_attribute]` to `pub fn` in `proc-macro` crates (`RUST-14592`), add required Cargo features for `#[tokio::main]` (`RUST-11966`).\n- Intentions: convert `.for_each(...)` <-> `for` loop (`RUST-16025`), implement trait similarly to sibling impls (`RUST-18391`), and prioritize rename QFs using `#[doc(alias = \"...\")]` (`RUST-12300`).\n\nSubsystems: `org.rust.ide.fixes.*`, `org.rust.ide.intentions.*` -> `rover-ide::fixes`, `rover-ide::intentions`.\n\nExample:\n```rust\nfn get_name() -> Option<String> {\n    String::from(\"rover\") // E0308 QF: Wrap in `Some(...)`\n}\nfn sum(v: Vec<i32>) {\n    v.into_iter().for_each(|x| println!(\"{x}\")); // Intention: Convert to `for` loop\n}\n```\n\nAcceptance criteria:\n- Every listed quick-fix / intention activates in its exact diagnostic/AST context and produces valid formatted Rust code.\n- `.into()` QF only appears when `From`/`Into` holds between actual and expected types.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-13779",
+      "https://youtrack.jetbrains.com/issue/RUST-11210",
+      "https://youtrack.jetbrains.com/issue/RUST-11601",
+      "https://youtrack.jetbrains.com/issue/RUST-12605",
+      "https://youtrack.jetbrains.com/issue/RUST-13076",
+      "https://youtrack.jetbrains.com/issue/RUST-12084",
+      "https://youtrack.jetbrains.com/issue/RUST-14592",
+      "https://youtrack.jetbrains.com/issue/RUST-11966",
+      "https://youtrack.jetbrains.com/issue/RUST-16025",
+      "https://youtrack.jetbrains.com/issue/RUST-18391",
+      "https://youtrack.jetbrains.com/issue/RUST-12300"
+    ]
+  },
+  {
+    "id": "R-036",
+    "title": "Color-coded inline error descriptions at caret with typing debounce",
+    "area": "inspections-and-fixes",
+    "crate": "rover-lsp",
+    "size": "S",
+    "priority": "P2",
+    "needs_ui": true,
+    "spec": "Support RustRover 2025.1's caret-scoped inline diagnostic descriptions (`RUST-16395`, `RUST-16667`, `RUST-16668`): render a compact, severity-color-coded inline annotation at the end of the line when the caret enters a diagnostic's range (debounced after typing so it does not flicker while editing). Exclude noisy whole-file diagnostics such as `E0601` (`no main()`) from inline display (`RUST-16586`). In Zed, wire severity metadata from `rover-lsp` diagnostics into Zed's inline diagnostic display in `crates/rover_ui`.\n\nSubsystems: `org.rust.ide.highlight` -> `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nlet x: i32 = \"hello\"; // Inline error at line end when caret is on \"hello\": expected `i32`, found `&str`\n```\n\nAcceptance criteria:\n- Moving caret into a diagnostic range displays a concise single-line severity-colored description after debounce.\n- `E0601` (`main` function not found) is excluded from inline caret descriptions.\n- Typing continuously suppresses flicker until the debounce interval elapses.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-16395",
+      "https://youtrack.jetbrains.com/issue/RUST-16667",
+      "https://youtrack.jetbrains.com/issue/RUST-16668",
+      "https://youtrack.jetbrains.com/issue/RUST-16586"
+    ]
+  },
+  {
+    "id": "R-037",
+    "title": "Inlay hints for async method chains and ? operator chains",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Extend method-chaining type inlay hints (`RsChainMethodTypeHintsProvider`) to continue across `.await` expressions and `?` try-operator suffixes (RustRover 2024.2, `RUST-15181`, `RUST-15182`, `RUST-11585`), showing the unwrapped `Output` / `Ok` / `Some` intermediate type at each line break of a multi-line chain.\n\nSubsystems: `org.rust.ide.hints.type.RsChainMethodTypeHintsProvider` -> `rover-ide::hints`.\n\nExample:\n```rust\nlet body = client\n    .get(url)\n    .send()\n    .await?     // inlay hint: Response\n    .text()\n    .await?;    // inlay hint: String\n```\n\nAcceptance criteria:\n- Multi-line chains containing `.await`, `?`, or `.await?` emit intermediate type hints after each chained line.\n- Hints display the resolved `Future::Output` / `Try::Output` type rather than opaque `impl Future` or `Result<T, E>` after `?`.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-15181",
+      "https://youtrack.jetbrains.com/issue/RUST-15182",
+      "https://youtrack.jetbrains.com/issue/RUST-11585"
+    ]
+  },
+  {
+    "id": "R-038",
+    "title": "Target loop highlighting on continue/break and overloaded-operator semantic tokens",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P2",
+    "needs_ui": false,
+    "spec": "Extend `textDocument/documentHighlight` so placing the caret on `continue` or `break` (labeled or unlabeled) highlights the target `loop`/`while`/`for` keyword and all sibling `break`/`continue` statements targeting the same loop (`RUST-17987`). Emit a distinct semantic token type/modifier (`operator` + `overloaded` or `RsColor::OVERLOADED_OPERATOR`) for binary/unary/index operators resolved to trait impls (`Add`, `Index`, `Deref`, etc., `RUST-17720`).\n\nSubsystems: `org.rust.ide.highlight.*`, `RsColors` -> `rover-base::colors`, `rover-ide::highlight`, `rover-lsp`.\n\nExample:\n```rust\n'outer: loop {\n    for i in 0..10 {\n        if i == 5 { continue 'outer; } // highlights `'outer: loop` and all `'outer` jumps\n    }\n}\n```\n\nAcceptance criteria:\n- Document highlight on `continue` highlights the immediately enclosing loop; on `continue 'outer` highlights `'outer: loop`.\n- Overloaded `+` on a custom struct emits the overloaded-operator semantic token modifier; primitive `1 + 2` does not.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17987",
+      "https://youtrack.jetbrains.com/issue/RUST-17720"
+    ]
+  },
+  {
+    "id": "R-039",
+    "title": "Format-macro (format!/println!/panic!/column!) argument resolution, rename, and unused warnings",
+    "area": "inspections-and-fixes",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Unify format-string identifier capture analysis (`{var}`, `{var:?}`, `{var:width$}`) across all stdlib and third-party format macros (`format!`, `println!`, `eprintln!`, `write!`, `writeln!`, `panic!`, `assert!`, `debug_assert!`, `format_args!`, `log::*`, `tracing::*`) and `column!`/`line!`-style macros (`RUST-12032`, `RUST-13110`, `RUST-15516`). Ensure captured identifiers resolve to local variables/constants, participate in Rename refactoring (`RUST-14253`), suppress false `unused variable` and `unused import` warnings (`RUST-9853`), and do not trigger false typo warnings inside `println!` (`RUST-13714`).\n\nSubsystems: `format_parser`, `RsFormatMacroAnnotator`, `RsLivenessAnalysis`, `RsRenameProcessor` -> `rover-core::macros::builtin::format_parser`, `rover-ide`.\n\nExample:\n```rust\nfn check(count: usize) {\n    if count == 0 { panic!(\"empty: {count:?}\"); } // `count` is used & renamed together\n}\n```\n\nAcceptance criteria:\n- Renaming `count` in the example renames `{count:?}` inside `panic!`.\n- `count` emits zero `unused variable` warnings; imported traits/consts used only inside `{...}` emit zero `unused import` warnings.\n- Goto-definition and Find Usages work on `{count:?}`.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12032",
+      "https://youtrack.jetbrains.com/issue/RUST-13110",
+      "https://youtrack.jetbrains.com/issue/RUST-15516",
+      "https://youtrack.jetbrains.com/issue/RUST-14253",
+      "https://youtrack.jetbrains.com/issue/RUST-9853",
+      "https://youtrack.jetbrains.com/issue/RUST-13714"
+    ]
+  },
+  {
+    "id": "R-040",
+    "title": "Highlight moved local variables (E0382) in completion suggestions",
+    "area": "completion",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": true,
+    "spec": "Query MIR move analysis during local-variable completion (RustRover 2025.1, `RUST-15293`). When a local variable in scope has already been moved at the caret's MIR location, keep it in completion at reduced sort priority and annotate it with a diagnostic/moved marker (`detail: \"E0382: value moved\"` and `CompletionItemTag::DEPRECATED` or custom `rover` completion metadata for Zed rendering).\n\nSubsystems: `org.rust.lang.core.completion`, `MirBorrowCheck` -> `rover-core::mir`, `rover-ide::completion`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nfn f(s: String) {\n    drop(s);\n    let _ = /*caret*/; // `s` appears marked as moved (E0382), ranked below live locals\n}\n```\n\nAcceptance criteria:\n- Moved non-`Copy` locals are tagged as moved (`E0382`) and sorted after live locals of matching type.\n- `Copy` locals and live non-moved locals are never tagged as moved.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-15293"
+    ]
+  },
+  {
+    "id": "R-041",
+    "title": "? operator completion, local variables in struct literals with Create field, and unresolved-reference item name completion",
+    "area": "completion",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Implement three productivity completion providers added in RustRover 2024.2 and 2026.2:\n1. `?` operator completion (RustRover 2024.2): suggest appending `?` on expressions/method calls returning `Result`/`Option` when the enclosing function/closure returns a compatible `Try` type, including in chained method calls (`foo()?.bar()`).\n2. Local variables in struct literals (`RUST-18765`, RustRover 2026.2): inside `MyStruct { /*caret*/ }`, suggest in-scope local variable names even if no matching field exists yet, paired with a `Create field` quick-fix when the struct is in the current workspace.\n3. Unresolved reference name completion (`RUST-14780`, RustRover 2024.2): when typing the name of a new `fn`, `struct`, `enum`, `const`, or `let` binding, suggest unresolved identifier names already referenced in the current scope/file.\n\nSubsystems: `org.rust.lang.core.completion.*` -> `rover-ide::completion`.\n\nExample:\n```rust\nstruct Config { host: String }\nfn build(host: String, port: u16) -> Config {\n    Config { host, po/*caret*/ } // suggests `port` + Create field QF\n}\nfn caller() { helper_fn(); }\nfn he/*caret*/ // suggests `helper_fn` from unresolved usage above\n```\n\nAcceptance criteria:\n- Completing after `std::fs::read_to_string(p)` inside `fn() -> io::Result<()>` offers `?`.\n- Completing inside `Config { /*caret*/ }` offers in-scope local `port` alongside existing struct fields.\n- Completing at `fn he/*caret*/` offers `helper_fn` extracted from unresolved calls in the same module.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-18765",
+      "https://youtrack.jetbrains.com/issue/RUST-14780"
+    ]
+  },
+  {
+    "id": "R-042",
+    "title": "Implicit self/Self completion, cfg-disabled completion, ABI names, and substituted generic type presentation",
+    "area": "completion",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Upgrade completion providers and presentation to match RustRover 2024–2025:\n1. Suggest fields/methods accessible via `self.` and associated items accessible via `Self::` inside `impl` methods without requiring the user to type `self.`/`Self::` first, auto-inserting the prefix on acceptance (`RUST-12932`).\n2. Suggest `cfg`-disabled declarations in completion with feature metadata (`RUST-12139`).\n3. Complete valid ABI string literals (`\"C\"`, `\"C-unwind\"`, `\"system\"`, `\"Rust\"`, etc.) immediately after `extern` (`RUST-7738`, `RUST-13303`).\n4. Complete `move` after `async` (`RUST-11507`), prioritize `|| {}` after `|` (`RUST-12623`), improve `ref` and `true`/`false` keyword completion (`RUST-11547`, `RUST-11494`).\n5. Substitute known concrete type arguments into parameter/return type presentation in completion items (`RUST-13210`).\n\nSubsystems: `org.rust.lang.core.completion.*` -> `rover-ide::completion`.\n\nExample:\n```rust\nimpl Counter {\n    fn inc(&mut self) {\n        cou/*caret*/ // completes `self.count`\n    }\n}\nextern /*caret*/ // completes `\"C\"`, `\"C-unwind\"`, etc.\n```\n\nAcceptance criteria:\n- Accepting `count` inside `Counter::inc` inserts `self.count`.\n- Completion on `Vec<String>::push` displays `value: String` rather than `value: T`.\n- Completion after `extern ` offers valid stable ABI strings.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12932",
+      "https://youtrack.jetbrains.com/issue/RUST-12139",
+      "https://youtrack.jetbrains.com/issue/RUST-7738",
+      "https://youtrack.jetbrains.com/issue/RUST-11507",
+      "https://youtrack.jetbrains.com/issue/RUST-12623",
+      "https://youtrack.jetbrains.com/issue/RUST-13210"
+    ]
+  },
+  {
+    "id": "R-043",
+    "title": "Fix noisy completion regressions (extern crate core, into_string on &str, unwrap chains, renamed packages)",
+    "area": "completion",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Eliminate high-friction completion bugs reported across `intellij-rust` and RustRover:\n1. Never auto-import `extern crate core;` when completing stdlib items (`RUST-15692`).\n2. Filter unstable/invalid `into_string()` from `&str` dot-completion (`RUST-14879`).\n3. Do not force `.unwrap()` insertion in chained method completion (`RUST-14847`).\n4. Respect `package = \"...\"` dependency renaming in `Cargo.toml` during path/import completion (`RUST-12835`).\n5. Avoid suggesting conflicting macros/items from `log` or other crates when an item of the same name is already in scope (`RUST-13143`) and never suggest invalid syntax as full function parameters (`RUST-13676`).\n\nSubsystems: `org.rust.lang.core.completion.*`, `RsImportHelper` -> `rover-core::import`, `rover-ide::completion`, `rover-toml`.\n\nExample:\n```toml\n[dependencies]\nmy_json = { package = \"serde_json\", version = \"1\" }\n```\n```rust\nuse my_j/*caret*/ // completes `my_json`, NOT `serde_json`\n```\n\nAcceptance criteria:\n- Auto-importing `core::mem::swap` inserts `use core::mem::swap;`, never `extern crate core;`.\n- `\"abc\".into_s/*caret*/` does not suggest unstable `into_string()` on stable toolchains.\n- Renamed dependencies in `Cargo.toml` complete under their alias name.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-15692",
+      "https://youtrack.jetbrains.com/issue/RUST-14879",
+      "https://youtrack.jetbrains.com/issue/RUST-14847",
+      "https://youtrack.jetbrains.com/issue/RUST-12835",
+      "https://youtrack.jetbrains.com/issue/RUST-13143",
+      "https://youtrack.jetbrains.com/issue/RUST-13676"
+    ]
+  },
+  {
+    "id": "R-044",
+    "title": "Rust-aware Call Hierarchy (incoming & outgoing calls, trait vs concrete impls)",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Implement full Rust-aware Call Hierarchy (`callHierarchy/prepare`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` in LSP 3.17, RustRover 2026.1, `RUST-7323`). Support functions, inherent methods, trait methods, trait-impl methods, and closures. Distinguish between dynamic/generic calls through a trait method (`T: Foo` / `&dyn Foo`) and direct calls to concrete implementations, allowing callers of a trait method to surface when inspecting either the trait declaration or a concrete `impl Trait for Type` method (using `rdeps`-scoped search for speed).\n\nSubsystems: new `rover-ide::hierarchy` module + `rover-lsp` call hierarchy handlers.\n\nExample:\n```rust\ntrait Storage { fn save(&self); }\nstruct Disk;\nimpl Storage for Disk { fn save(&self) {} }\nfn persist<S: Storage>(s: &S) { s.save(); }\nfn direct(d: &Disk) { d.save(); }\n// Incoming calls on Disk::save shows `direct` (concrete) and `persist` (via Storage::save)\n```\n\nAcceptance criteria:\n- `callHierarchy/prepare` succeeds on `fn`, method, and trait method declarations and call sites.\n- `incomingCalls` finds direct callers and trait-dispatch callers, annotating trait-dispatched entries distinctly.\n- `outgoingCalls` lists all functions/methods invoked inside the target body (including inside closures and expanded macros).",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/03/30/whats-new-in-rustrover-2026-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-7323"
+    ]
+  },
+  {
+    "id": "R-045",
+    "title": "Smarter Optimize Imports (external linter integration, macro-aware, rustfmt-aware, conservative large-file mode)",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Upgrade `RsImportOptimizer` to match RustRover 2026.2 (`RUST-15140`, `RUST-12960`, `RUST-18774`, `RUST-12349`, `RUST-13504`):\n1. Incorporate unused-import diagnostics reported by the external linter (`cargo check`/`clippy`) so compiler-verified unused imports are removed reliably.\n2. Detect and remove unused imports inside macro calls (`RUST-12960`) without deleting imports needed by macros like Slint (`RUST-20744`).\n3. Use a conservative strategy in large files (> configurable threshold) that removes only imports explicitly marked unused.\n4. Respect `rustfmt` import-grouping and blank-line preservation rules (`RUST-18774`, `RUST-15977`, `RUST-15858`).\n5. Provide an `Optimize Imports` quick-fix (`RUST-13504`) and run asynchronously off the UI thread (`RUST-12349`).\n\nSubsystems: `org.rust.ide.refactoring.RsImportOptimizer` -> `rover-ide::refactoring`, `rover-lsp` (`source.organizeImports`).\n\nExample:\n```rust\nuse std::collections::HashMap; // unused -> removed\nuse std::io::Result;\nuse crate::App; // blank line group preserved per rustfmt\n```\n\nAcceptance criteria:\n- `source.organizeImports` removes unused imports confirmed by Rover or external linter without deleting imports referenced inside macro expansions.\n- Preserves blank lines between import groups and matches `rustfmt`'s `group_imports` style when configured.\n- Never corrupts files containing Slint or procedural macro calls.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-15140",
+      "https://youtrack.jetbrains.com/issue/RUST-12960",
+      "https://youtrack.jetbrains.com/issue/RUST-18774",
+      "https://youtrack.jetbrains.com/issue/RUST-15977",
+      "https://youtrack.jetbrains.com/issue/RUST-20744",
+      "https://youtrack.jetbrains.com/issue/RUST-13504",
+      "https://youtrack.jetbrains.com/issue/RUST-12349"
+    ]
+  },
+  {
+    "id": "R-046",
+    "title": "Rename Cargo Package refactoring and Copy Qualified Rust Path (a::b::c)",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": true,
+    "spec": "Add two workspace navigation/refactoring actions from RustRover 2025.2 and 2026.2:\n1. `Rename Cargo Package` (`RUST-18150`, RustRover 2025.2): given a package and new valid crate name, produce a `WorkspaceEdit` updating `[package].name` in its `Cargo.toml`, any workspace sibling `Cargo.toml` dependency entries referencing it (preserving `package = ...` aliases if present), and all Rust `use old_crate::...` / `extern crate old_crate;` paths (converting `-` to `_`).\n2. `Copy Qualified Rust Path` (`RUST-20094`, RustRover 2026.2): compute the canonical `::`-delimited path (`crate_name::mod_a::Struct::method`) for the Rust item under the caret, exposed via `rover/copyQualifiedPath` LSP request.\n\nSubsystems: `rover-ide::refactoring`, `rover-toml`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\n// Caret on `parse` inside `mod http { impl Request { fn parse() {} } }` in crate `net`\n// Copy Qualified Path -> `net::http::Request::parse`\n```\n\nAcceptance criteria:\n- Renaming package `foo-bar` to `baz-qux` updates `[package].name`, dependent workspace `Cargo.toml` keys, and Rust imports `foo_bar::` -> `baz_qux::`.\n- `rover/copyQualifiedPath` returns accurate `::`-delimited paths for functions, structs, enums, variants, traits, impl methods, consts, and modules.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-2/",
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-18150",
+      "https://youtrack.jetbrains.com/issue/RUST-20094"
+    ]
+  },
+  {
+    "id": "R-047",
+    "title": "Simplified New Rust Module creation with configurable visibility and auto-attachment",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": true,
+    "spec": "Add a headless `create_rust_module` operation (`rover/newModule` LSP endpoint + GPUI dialog in `crates/rover_ui`) matching RustRover 2025.2 & 2026.1 (`RUST-12697`, `RUST-14404`, `RUST-16051`). Supports file (`foo.rs`) or directory (`foo/mod.rs`) module creation, selectable visibility (`private`, `pub`, `pub(crate)`, `pub(super)`), automatic `mod foo;` insertion into the parent module file (`lib.rs`/`main.rs`/`mod.rs`/`parent.rs`), automatic stripping of trailing `.rs` from user input, and validation warning/snake_case suggestion when a dash (`-`) is typed in a module name.\n\nSubsystems: `org.rust.ide.actions.RsCreateFileAction` -> `rover-ide::actions`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\n// Creating module `auth` with visibility `pub(crate)` under `src/`\n// Creates `src/auth.rs` and inserts `pub(crate) mod auth;` into `src/lib.rs`.\n```\n\nAcceptance criteria:\n- Automatically strips `.rs` if entered (`auth.rs` -> `auth`).\n- Warns and offers `my_mod` replacement if `my-mod` is entered.\n- Inserts `<vis> mod <name>;` in sorted/adjacent position in the parent module.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-2/",
+      "https://blog.jetbrains.com/rust/2026/03/30/whats-new-in-rustrover-2026-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-12697",
+      "https://youtrack.jetbrains.com/issue/RUST-14404",
+      "https://youtrack.jetbrains.com/issue/RUST-16051"
+    ]
+  },
+  {
+    "id": "R-048",
+    "title": "Automatic SQLx language injection and .env file cross-references",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P2",
+    "needs_ui": false,
+    "spec": "Implement two ecosystem integrations from RustRover 2025.1 and 2026.2:\n1. SQLx injection metadata (`RUST-11599`, `RUST-18167`): recognize SQL query string arguments in `sqlx::query!`, `query_as!`, `query_scalar!`, and `query_as_unchecked!`; infer SQL dialect from Rover settings -> `DATABASE_URL` env var / `.env` -> `.cargo/config.toml` -> generic SQL.\n2. `.env` file support (`RUST-18706`, RustRover 2026.2): parse workspace `.env` files into an indexed key-value table; provide completion for env variable names inside `std::env::var(\"...\")`, `std::env::var_os(\"...\")`, `env!(\"...\")`, and `option_env!(\"...\")`; support goto-definition from Rust string literals to `.env` keys, Find Usages from `.env` keys into Rust code, and cross-file Rename.\n\nSubsystems: `org.rust.ide.injected`, `org.rust.lang.core.completion`, `RsResolve` -> `rover-core::injected`, `rover-ide`, `rover-lsp`.\n\nExample:\n```rust\n// .env contains `API_TOKEN=secret`\nlet tok = std::env::var(\"API_/*caret*/\"); // completes `API_TOKEN`; goto-def jumps to `.env`\n```\n\nAcceptance criteria:\n- Completion inside `std::env::var(\"...\")` suggests keys defined in workspace `.env`.\n- Goto-definition on `\"API_TOKEN\"` navigates to the `API_TOKEN=...` line in `.env`; Rename updates both `.env` and Rust usages.\n- SQLx macro query string spans and resolved dialect are reported accurately.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-1/",
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-11599",
+      "https://youtrack.jetbrains.com/issue/RUST-18167",
+      "https://youtrack.jetbrains.com/issue/RUST-18706"
+    ]
+  },
+  {
+    "id": "R-049",
+    "title": "Web backend route discovery, navigation, and inlays for axum and reqwest",
+    "area": "navigation-and-refactoring",
+    "crate": "rover-ide",
+    "size": "L",
+    "priority": "P2",
+    "needs_ui": true,
+    "spec": "Support RustRover 2026.2's web backend navigation for `axum` and `reqwest` (`RUST-20142`–`20145`, `RUST-20404`): statically analyze `axum::Router::route(\"/path\", get(handler))` and `.nest(\"/prefix\", sub_router)` chains to build an endpoint index mapping HTTP methods + composed URL paths to handler `PsiNode<RsFunction>` targets. Emit inlay hints showing composed paths/HTTP methods on nested routes and handlers, resolve URL string literals in `reqwest` calls (`client.get(\"http://.../users/:id\")`) to matching `axum` handlers, and expose endpoints via `rover/endpoints` LSP request for an optional Zed picker/panel.\n\nSubsystems: new `rover-ide::endpoints` module + `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\nlet api = Router::new().route(\"/users/{id}\", get(get_user));\nlet app = Router::new().nest(\"/v1\", api); // endpoint: GET /v1/users/{id} -> get_user\n```\n\nAcceptance criteria:\n- Endpoint discovery resolves nested `.nest(\"/v1\", ...)` + `.route(\"/users/{id}\", get(get_user))` to `GET /v1/users/{id}`.\n- Goto-definition from a matching `reqwest` path string navigates to `get_user`.\n- Route/handler inlay hints display full resolved route paths.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-20142",
+      "https://youtrack.jetbrains.com/issue/RUST-20143",
+      "https://youtrack.jetbrains.com/issue/RUST-20144",
+      "https://youtrack.jetbrains.com/issue/RUST-20145",
+      "https://youtrack.jetbrains.com/issue/RUST-20404"
+    ]
+  },
+  {
+    "id": "R-050",
+    "title": "Enable only default Cargo features by default, non-cumulative features, Cargo features UI reset, and auto-sync on Cargo.toml edit",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-cargo",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": true,
+    "spec": "Align Cargo feature activation with Cargo and RustRover 2025.1 (`RUST-15572`): change `CargoWorkspace` initial feature state from `FeatureState::Enabled` for all features (`intellij-rust` default, which caused conflicting-feature false positives) to enabling only Cargo's default features (`default` + transitive deps), while keeping manual feature overrides in `Cargo.toml` / workspace settings. Support mutually exclusive / non-cumulative feature sets per crate (`RUST-16775`, `RUST-15495`). Extend the Cargo Workspace & Features Panel (`crates/rover_ui/src/cargo_panel.rs`, see `ZED_INTEGRATION.md` §3.2) with a \"Reset to Default Features\" context action and clear indication of transitively implied vs explicitly enabled features. Trigger debounced automatic project sync when `Cargo.toml` is edited (`RUST-12629`, configurable), and list excluded workspace crates in the Attach Cargo Project model (`RUST-13448`, `RUST-13895`, RustRover 2024.3). Avoid reloading unrelated packages when adding a package in a multi-package directory (`RUST-13237`) and fix `extern location for crate does not exist` on sync (`RUST-9833`).\n\nSubsystems: `CargoWorkspace`, `FeatureGraph`, `CargoProjectsService` -> `rover-cargo`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```toml\n[features]\ndefault = [\"tls-rustls\"]\ntls-rustls = []\ntls-openssl = [] # disabled by default, avoiding compile_error! on mutually exclusive TLS backends\n```\n\nAcceptance criteria:\n- Loading a workspace enables `default` and its transitive features; optional features like `tls-openssl` start disabled.\n- Toggling a feature (or invoking Reset to Default Features in `cargo_panel.rs`) updates `FeatureGraph` and bumps `cargo_rev` without requiring a restart.\n- Editing `[dependencies]` in `Cargo.toml` schedules a debounced workspace refresh automatically.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-1/",
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://www.jetbrains.com/help/rust/rust-cfg-support.html",
+      "https://youtrack.jetbrains.com/issue/RUST-15572",
+      "https://youtrack.jetbrains.com/issue/RUST-16775",
+      "https://youtrack.jetbrains.com/issue/RUST-15495",
+      "https://youtrack.jetbrains.com/issue/RUST-12629",
+      "https://youtrack.jetbrains.com/issue/RUST-13448",
+      "https://youtrack.jetbrains.com/issue/RUST-9833"
+    ]
+  },
+  {
+    "id": "R-051",
+    "title": "Cargo.toml JSON-schema completion/validation and Workspace Inheritance support",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-toml",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Upgrade `rover-toml` with RustRover 2024.1–2025.2 Cargo manifest intelligence:\n1. Drive `Cargo.toml` completion and validation from the bundled Cargo JSON schema (`RUST-13389`, `RUST-13687`), covering `[lints]`, `[workspace.lints]`, `[target]`, `[patch]`, `[replace]`, and `resolver = \"3\"` (`RUST-13287`, `RUST-16908`). Automatically wrap completed top-level tables in `[]` and array-of-tables in `[[]]`, prevent declaring arrays as array-of-tables (`RUST-13979`), and fix false `Duplicate table header` errors (`RUST-20988`).\n2. Full Workspace Inheritance (`RUST-9425`, `RUST-13273`, `RUST-14361`): complete `*.workspace = true` in `[package]`, `[dependencies]`, and `[lints]` (`RUST-14011`); display resolved version inlay hints for inherited dependencies; support goto-definition to the root `[workspace.dependencies]` entry; avoid false incompatible-type warnings on `[lints] workspace = true`.\n3. Warn on redundant `package = \"...\"` when it equals the dependency key (`RUST-17534`).\n\nSubsystems: `org.rust.toml.*` -> `rover-toml`.\n\nExample:\n```toml\n[dependencies]\nserde.workspace = true # inlay hint: \"1.0.210\", goto-def -> root Cargo.toml\n\n[lints]\nworkspace = true       # valid, no type error\n```\n\nAcceptance criteria:\n- `serde.workspace = true` shows resolved version inlay hint and navigates to `[workspace.dependencies].serde`.\n- `[lints]\nworkspace = true` validates with zero errors.\n- Declaring `[[features]]` emits an invalid array-of-tables error.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-13389",
+      "https://youtrack.jetbrains.com/issue/RUST-13687",
+      "https://youtrack.jetbrains.com/issue/RUST-13979",
+      "https://youtrack.jetbrains.com/issue/RUST-9425",
+      "https://youtrack.jetbrains.com/issue/RUST-13273",
+      "https://youtrack.jetbrains.com/issue/RUST-14361",
+      "https://youtrack.jetbrains.com/issue/RUST-17534",
+      "https://youtrack.jetbrains.com/issue/RUST-20988"
+    ]
+  },
+  {
+    "id": "R-052",
+    "title": "Cargo.toml Unused Dependencies inspection and removal quick-fix",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-toml",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Implement `CargoTomlUnusedDependencyInspection` (RustRover 2024.3, `RUST-15557`) detecting crates declared in `[dependencies]`, `[dev-dependencies]`, or `[build-dependencies]` that have zero references across the package's source files, expanded macros (`RUST-16402`, `RUST-16437`), attribute paths such as `#[serde(with = \"...\")]` (`RUST-16344`), and `[features]` forwarding (`dep:foo`, `foo/bar`, `RUST-16240`, `RUST-16354`). Provide a quick-fix removing the unused dependency entry cleanly via `toml_edit` / `SyntaxEditor`.\n\nSubsystems: `org.rust.toml.inspections` -> `rover-toml::inspections`.\n\nExample:\n```toml\n[dependencies]\nserde = \"1\"\nunused_crate = \"0.1\" # Warning: Unused dependency -> QF: Remove dependency\n```\n\nAcceptance criteria:\n- Flags genuinely unused dependencies with a quick-fix that deletes the line/table cleanly.\n- Does NOT flag dependencies referenced inside macro expansions, `#[serde(with = ...)]`, proc-macro attributes, or `[features]` activation lists.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://youtrack.jetbrains.com/issue/RUST-15557",
+      "https://youtrack.jetbrains.com/issue/RUST-16402",
+      "https://youtrack.jetbrains.com/issue/RUST-16437",
+      "https://youtrack.jetbrains.com/issue/RUST-16344",
+      "https://youtrack.jetbrains.com/issue/RUST-16240",
+      "https://youtrack.jetbrains.com/issue/RUST-16354"
+    ]
+  },
+  {
+    "id": "R-053",
+    "title": "Modern toolchain discovery: rustup 1.28+, rust-toolchain.toml, read-only/Nix stdlib, build-std, and Ferrocene",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-cargo",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Modernize toolchain discovery and stdlib loading in `rover-cargo`:\n1. Parse `rustup 1.28+` output format (`active because: it's the default toolchain` / `active because: overridden by ...`, `RUST-17221`, `RUST-17235`) rather than failing toolchain detection.\n2. Respect custom toolchains configured via `rust-toolchain.toml` during sync (`RUST-12538`) and never silently fall back to bundled stdlib when an explicit toolchain is configured (`RUST-18563`).\n3. Handle read-only stdlib directories (Nix store, `/usr/lib/rustlib/src/rust`) by running stdlib metadata with `--offline`/temp manifest or vendored lockfile without attempting to write `Cargo.lock` into the sysroot (`RUST-7912`, `RUST-11946`, `RUST-16842`).\n4. Support Ferrocene qualified Rust toolchains managed by `criticalup` and linked to `rustup` (`RUST-19392`, `RUST-19639`, `RUST-20316`, RustRover 2026.2).\n5. Fix Cargo sync for `build-std` projects (`RUST-14468`), drop unnecessary `RUSTC_BOOTSTRAP=1` on Rust >= 1.74 (`RUST-14470`), surface clear build.rs failure messages (`RUST-12091`), and avoid hanging when no Rust toolchain is installed (`RUST-14267`).\n\nSubsystems: `org.rust.cargo.toolchain.*`, `StandardLibrary` -> `rover-cargo`.\n\nExample:\n```text\n$ rustup show active-toolchain\nstable-x86_64-unknown-linux-gnu (active, default)\n// rustup 1.28+: stable-x86_64-unknown-linux-gnu active because: it's the default toolchain\n```\n\nAcceptance criteria:\n- Toolchain parser handles both pre-1.28 and 1.28+ `rustup` output formats.\n- Loading a project whose sysroot is read-only (`chmod -R a-w`) succeeds with full stdlib completion and resolution.\n- Ferrocene toolchains registered via `criticalup` / `rustup` load stdlib and produce accurate code insight.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-17221",
+      "https://youtrack.jetbrains.com/issue/RUST-17235",
+      "https://youtrack.jetbrains.com/issue/RUST-12538",
+      "https://youtrack.jetbrains.com/issue/RUST-7912",
+      "https://youtrack.jetbrains.com/issue/RUST-11946",
+      "https://youtrack.jetbrains.com/issue/RUST-16842",
+      "https://youtrack.jetbrains.com/issue/RUST-19392",
+      "https://youtrack.jetbrains.com/issue/RUST-14468",
+      "https://youtrack.jetbrains.com/issue/RUST-14470",
+      "https://youtrack.jetbrains.com/issue/RUST-14267"
+    ]
+  },
+  {
+    "id": "R-054",
+    "title": "Enable rustfmt by default, respect #[rustfmt::skip], and support non-rustup rustfmt",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Switch `RustfmtProjectSettings::use_rustfmt` default to `true` for whole-file formatting (`textDocument/formatting`, matching RustRover 2024.3, `RUST-6121`), while keeping the built-in formatter for range/fragment formatting (`textDocument/rangeFormatting`). Ensure `rustfmt` and the built-in formatter never run simultaneously (`RUST-13604`, `RUST-13140`). Teach the built-in formatter to skip items annotated with `#[rustfmt::skip]` (`RUST-14326`) and not alter macro body syntax (`RUST-14638`). Resolve standalone `rustfmt` binaries even when `rustup` is absent (`RUST-14013`), make project-wide reformat cancellable (`RUST-15150`), and trigger format-on-save even when Rover reports false-positive semantic diagnostics (`RUST-19500`).\n\nSubsystems: `RustfmtProjectSettingsService`, `Rustfmt`, `RsFormattingModelBuilder` -> `rover-cargo`, `rover-ide::formatter`, `rover-lsp`.\n\nExample:\n```rust\n#[rustfmt::skip]\nconst MATRIX: [i32; 4] = [\n    1, 0,\n    0, 1,\n]; // built-in formatter leaves MATRIX untouched\n```\n\nAcceptance criteria:\n- Whole-file formatting invokes `rustfmt` by default when available; range formatting uses built-in formatter.\n- Built-in formatter preserves exact whitespace inside `#[rustfmt::skip]` items.\n- Standalone `rustfmt` on `PATH` (e.g. Nix/distro package without `rustup`) works with zero error notifications.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://www.jetbrains.com/help/rust/rustfmt.html",
+      "https://youtrack.jetbrains.com/issue/RUST-6121",
+      "https://youtrack.jetbrains.com/issue/RUST-13604",
+      "https://youtrack.jetbrains.com/issue/RUST-14326",
+      "https://youtrack.jetbrains.com/issue/RUST-14013",
+      "https://youtrack.jetbrains.com/issue/RUST-15150",
+      "https://youtrack.jetbrains.com/issue/RUST-19500"
+    ]
+  },
+  {
+    "id": "R-055",
+    "title": "External linter (cargo check / clippy) on-the-fly by default, deduplication, and multi-step compiler fixes",
+    "area": "cargo-and-toolchains",
+    "crate": "rover-cargo",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": true,
+    "spec": "Enable on-the-fly external linting (`cargo check` by default, switchable to `cargo clippy`) via `rust-analyzer/{run,cancel,clear}Flycheck` (RustRover 2025.1, `RUST-16120`). Remove the artificial pre-run delay (`RUST-15352`) and stop passing `RUST_BACKTRACE=short` (`RUST-15525`). Deduplicate external-linter diagnostics that match an already-reported Rover built-in diagnostic on the same span & error code (`RUST-15354`, `RUST-16314`). Support applying all machine-applicable multi-span / multi-step suggestions from a single `rustc` JSON diagnostic (`RUST-13055`, `RUST-17389`) and merging `#[derive(...)]` fixes into existing derive attributes (`RUST-19893`). Pass consistent Cargo feature flags (`RUST-16278`), support non-`rustup` `clippy` (`RUST-16352`, `RUST-14794`), handle `no_std`/custom targets without `--all-targets` test-harness failures (`RUST-20589`), never force unexpected buffer saves (`RUST-8079`), and publish workspace-wide diagnostics (`Project Errors`, `RUST-15285`).\n\nSubsystems: `RsExternalLinterProjectSettingsService`, `RsExternalLinterPass`, `RustcMessage` -> `rover-cargo`, `rover-ide`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\n#[derive(Debug)]\nstruct Pt { x: i32 }\n// rustc suggests adding Clone -> merges into `#[derive(Debug, Clone)]` instead of duplicating #[derive(Clone)]\n```\n\nAcceptance criteria:\n- `cargo check` runs on save / flycheck trigger by default without duplicating Rover's own `E0308`/`E0425` diagnostics.\n- Multi-span rustc suggestions apply every replacement span atomically in one `WorkspaceEdit`.\n- `clippy` works on toolchains installed without `rustup`.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2025-1/",
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://www.jetbrains.com/help/rust/rust-external-linters.html",
+      "https://youtrack.jetbrains.com/issue/RUST-16120",
+      "https://youtrack.jetbrains.com/issue/RUST-15354",
+      "https://youtrack.jetbrains.com/issue/RUST-15352",
+      "https://youtrack.jetbrains.com/issue/RUST-15525",
+      "https://youtrack.jetbrains.com/issue/RUST-13055",
+      "https://youtrack.jetbrains.com/issue/RUST-17389",
+      "https://youtrack.jetbrains.com/issue/RUST-19893",
+      "https://youtrack.jetbrains.com/issue/RUST-15285",
+      "https://youtrack.jetbrains.com/issue/RUST-16352",
+      "https://youtrack.jetbrains.com/issue/RUST-20589"
+    ]
+  },
+  {
+    "id": "R-056",
+    "title": "Native cargo-nextest test runner integration",
+    "area": "testing-and-runnables",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": true,
+    "spec": "Add native `cargo-nextest` support to `rover-ide::runconfig` and `rover-lsp` `experimental/runnables` (RustRover 2026.1, `RUST-12459`, `RUST-19506`–`19508`, `RUST-19798`). When `cargo-nextest` is enabled in settings (or selected per runnable), emit `cargo nextest run -p <pkg> -E 'test(=<full_path>)'` commands instead of `cargo test`, parse nextest's `libtest-json-plus` output stream into structured pass/fail/ignored/stdout/stderr events, support re-running only failed tests via nextest filter expressions, and expose debuggable binary discovery for Zed's task/debug runner.\n\nSubsystems: `org.rust.cargo.runconfig.test.*` -> `rover-ide::runconfig`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```text\n// Gutter runnable on `#[test] fn parses_header()` in crate `http`:\ncargo nextest run --package http --lib -- parses_header\n```\n\nAcceptance criteria:\n- `experimental/runnables` emits `cargo nextest` tasks when nextest runner mode is configured.\n- Nextest JSON event parser handles passed, failed, ignored, slow, and panicked test events cleanly.\n- Rerun-failed-tests builds a valid nextest filter selecting only previously failing tests.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/03/30/whats-new-in-rustrover-2026-1/",
+      "https://youtrack.jetbrains.com/issue/RUST-12459",
+      "https://youtrack.jetbrains.com/issue/RUST-19506",
+      "https://youtrack.jetbrains.com/issue/RUST-19507",
+      "https://youtrack.jetbrains.com/issue/RUST-19508",
+      "https://youtrack.jetbrains.com/issue/RUST-19798"
+    ]
+  },
+  {
+    "id": "R-057",
+    "title": "Criterion.rs benchmark runnables and harness = false target handling",
+    "area": "testing-and-runnables",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Add runnable producer support for Criterion.rs benchmarks and custom-harness targets (RustRover 2026.2, `RUST-12355`, `RUST-20298`, `RUST-20299`). Emit a `cargo bench --bench <target>` runnable on `criterion_main!(...)` invocations. Whenever a `[[bench]]` or `[[test]]` target has `harness = false` in `Cargo.toml` / `cargo metadata`, omit libtest-only flags (`--exact`, `--nocapture`, `--format=json`, `-Z unstable-options`) that cause custom harnesses like Criterion or `libtest-mimic` to reject the command (`RUST-7891`).\n\nSubsystems: `org.rust.cargo.runconfig.test`, `CargoWorkspace` -> `rover-cargo`, `rover-ide::runconfig`, `rover-lsp`.\n\nExample:\n```rust\ncriterion_group!(benches, bench_sort);\ncriterion_main!(benches); // Gutter runnable: `cargo bench --bench my_bench`\n```\n\nAcceptance criteria:\n- `criterion_main!(...)` emits a `cargo bench` runnable in `experimental/runnables`.\n- Targets with `harness = false` never receive `--exact`, `--nocapture`, or `-Z unstable-options`.",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/07/22/whats-new-in-rustrover-2026-2/",
+      "https://youtrack.jetbrains.com/issue/RUST-12355",
+      "https://youtrack.jetbrains.com/issue/RUST-20298",
+      "https://youtrack.jetbrains.com/issue/RUST-20299",
+      "https://youtrack.jetbrains.com/issue/RUST-7891"
+    ]
+  },
+  {
+    "id": "R-058",
+    "title": "Cargo --profile selector, no double-compilation on tests, and rstest/test_case/doctest fixes",
+    "area": "testing-and-runnables",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": true,
+    "spec": "Fix critical test/run-configuration bugs and add Cargo profile support:\n1. Support `--profile <name>` (including custom workspace profiles, `RUST-12732`, `RUST-15597`, RustRover 2024.2), omitting `--profile` for custom/unknown cargo subcommands (`RUST-15566`, `RUST-16551`).\n2. Eliminate double compilation when running tests by ensuring build and test invocations use identical Cargo flags/env (`RUST-13368`, `RUST-17453`).\n3. Always place test filter names after `--` (`RUST-19638`); omit `--exact` for tests annotated with `#[rstest]` or `#[test_case]` (which expand into submodules/multiple tests, `RUST-13399`, `RUST-18984`) and discover macro-expanded `#[test]` functions (`RUST-8040`).\n4. Fix doctest execution across Rust 1.84+ (properly quoting module/line filters and handling switched profiles, `RUST-16484`, `RUST-16847`, `RUST-17515`).\n5. Tag test vs production occurrences in Find Usages (`RUST-4436`).\n\nSubsystems: `org.rust.cargo.runconfig.*`, `org.rust.ide.search` -> `rover-ide::runconfig`, `rover-ide::search`, `rover-lsp`, `crates/rover_ui`.\n\nExample:\n```rust\n#[rstest::rstest]\n#[case(1, 2)]\nfn adds(#[case] a: i32, #[case] b: i32) { assert!(a < b); }\n// Runnable omits `--exact` so all parameterized subtests execute\n```\n\nAcceptance criteria:\n- Running a single test invokes one Cargo compilation step, never two.\n- `#[rstest]` and `#[test_case]` test runnables omit `--exact`.\n- Doctest runnables work on Rust 1.84–1.99 stable and nightly without `-Z unstable-options` errors.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-2/",
+      "https://www.jetbrains.com/rust/whatsnew/2025-3/",
+      "https://youtrack.jetbrains.com/issue/RUST-12732",
+      "https://youtrack.jetbrains.com/issue/RUST-15597",
+      "https://youtrack.jetbrains.com/issue/RUST-15566",
+      "https://youtrack.jetbrains.com/issue/RUST-13368",
+      "https://youtrack.jetbrains.com/issue/RUST-17453",
+      "https://youtrack.jetbrains.com/issue/RUST-19638",
+      "https://youtrack.jetbrains.com/issue/RUST-13399",
+      "https://youtrack.jetbrains.com/issue/RUST-8040",
+      "https://youtrack.jetbrains.com/issue/RUST-16484",
+      "https://youtrack.jetbrains.com/issue/RUST-17515",
+      "https://youtrack.jetbrains.com/issue/RUST-4436"
+    ]
+  },
+  {
+    "id": "R-059",
+    "title": "Terminal cargo test target completion and clickable subcrate compiler paths",
+    "area": "testing-and-runnables",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P2",
+    "needs_ui": true,
+    "spec": "Extend `rover-ide::runconfig::cli` completion to suggest workspace test function names and modules containing tests after `cargo test ` (RustRover 2024.3, `RUST-15753`). Improve console/backtrace link filter parsing (`RsConsoleFilter`) so relative paths, workspace subcrate paths, and all `rustc` diagnostic span formats resolve to exact `FileId` + line/column (`RUST-11550`, `RUST-15424`, `RUST-9487`).\n\nSubsystems: `org.rust.cargo.runconfig.filters`, CLI completion -> `rover-ide::runconfig`, `crates/rover_ui`.\n\nExample:\n```text\nerror[E0308]: mismatched types\n --> crates/core/src/lib.rs:42:13\n// Resolves to `<workspace>/crates/core/src/lib.rs` line 42 col 13\n```\n\nAcceptance criteria:\n- `cargo test ` completion returns matching test function and module names from the current workspace.\n- Console link filter resolves relative subcrate paths in compiler errors and panic backtraces.",
+    "sources": [
+      "https://www.jetbrains.com/rust/whatsnew/2024-3/",
+      "https://youtrack.jetbrains.com/issue/RUST-15753",
+      "https://youtrack.jetbrains.com/issue/RUST-11550",
+      "https://youtrack.jetbrains.com/issue/RUST-15424",
+      "https://youtrack.jetbrains.com/issue/RUST-9487"
+    ]
+  },
+  {
+    "id": "R-060",
+    "title": "Quick Documentation macro expansion preview, intra-doc link fixes, and doctest return type inference",
+    "area": "documentation",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Modernize documentation rendering and rustdoc intelligence:\n1. Include a recursive macro expansion preview section inside `textDocument/hover` / Quick Documentation when hovering a macro invocation (documented in RustRover Reference Info).\n2. Fix intra-doc link resolution and URL generation when links use rustdoc namespace disambiguators (`[struct@Foo]`, `[fn@bar]`, `[macro@baz]`, `RUST-17614`) or reserved keywords (`RUST-10099`).\n3. Fix escaped/quoted backslash rendering in doc comments (`RUST-13152`).\n4. Infer return types in doctest code blocks (supporting `?` inside implicit `fn main() -> Result<(), Box<dyn Error>>`, `RUST-14700`).\n5. Update intra-doc comment links during Rename refactoring (`RUST-20212`).\n\nSubsystems: `org.rust.ide.docs.*`, `org.rust.lang.doc.*`, `org.rust.ide.injected` -> `rover-core::doc`, `rover-core::injected`, `rover-ide::docs`, `rover-ide::refactoring`.\n\nExample:\n```rust\n/// See [`struct@Config`] and [`fn@load`].\n/// ```\n/// let c = load()?; // doctest supports `?` without explicit fn main\n/// # Ok::<(), std::io::Error>(())\n/// ```\npub struct Config;\n```\n\nAcceptance criteria:\n- Hovering a macro call includes a clean (hygiene-marker-free) recursive expansion preview.\n- `[struct@Config]` resolves to the struct `Config` (not a function `Config`) and generates a valid docs.rs URL.\n- Renaming `Config` updates `[`struct@Config`]` in doc comments.",
+    "sources": [
+      "https://www.jetbrains.com/help/rust/viewing-reference-information.html",
+      "https://youtrack.jetbrains.com/issue/RUST-17614",
+      "https://youtrack.jetbrains.com/issue/RUST-10099",
+      "https://youtrack.jetbrains.com/issue/RUST-13152",
+      "https://youtrack.jetbrains.com/issue/RUST-14700",
+      "https://youtrack.jetbrains.com/issue/RUST-20212"
+    ]
+  },
+  {
+    "id": "R-061",
+    "title": "Avoid double type inference in file copy during completion",
+    "area": "performance",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Implement RustRover's completion fast path (`RUST-18040`): when completing inside a function body, reuse the already-cached `RsInferenceResult` from the original `RsFile` instead of running `RsInferenceContext` a second time on the synthetic completion copy with dummy identifier whenever the completion position maps cleanly to an existing expression/receiver/path in the original tree. Fall back to copy-file inference only when the dummy token changes parsing structure (e.g., incomplete syntax).\n\nSubsystems: `org.rust.lang.core.completion.Utils`, `RsCompletionContext` -> `rover-core::psi::completion_utils`, `rover-ide::completion`.\n\nExample:\n```rust\nfn big_fn(v: Vec<String>) {\n    // 500 lines of expressions above...\n    v./*caret*/ // reuses cached inference of `big_fn` without re-inferring a copy\n}\n```\n\nAcceptance criteria:\n- Dot-completion and path-completion inside a valid function body invoke `infer_types_for_fn` at most once (cache hit on original file).\n- Completion accuracy tests (`rover-tests`) pass with zero regressions.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-18040",
+      "https://youtrack.jetbrains.com/issue/RUST-18325"
+    ]
+  },
+  {
+    "id": "R-062",
+    "title": "Preserve local macro expansions and optimize incremental local-item & function-body analysis",
+    "area": "performance",
+    "crate": "rover-db",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Optimize interactive editing latency inside large files and macro-heavy functions (RustRover 2025.2–2026.3, `RUST-18350`, `RUST-18359`, `RUST-21620`, `RUST-14155`, `RUST-21429`):\n1. Key local function-body macro expansion caches by macro-call content hash rather than file-level offset so top-level edits outside the function do not re-parse or re-expand unaffected local macros (`RUST-18350`).\n2. Keep edits inside functions containing local items (`fn`, `struct`, `use`) scoped to that function's local `DefMap`/inference cache instead of bumping `rust_structure_rev` (`RUST-18359`).\n3. Avoid re-running all macro expansions in a function when typing in a single statement (`RUST-21620`).\n4. Check cheap syntactic conditions before querying crate edition in `RsEditionKeywordsAnnotator` (`RUST-21429`) and support incremental per-item highlighting (`RUST-14155`).\n\nSubsystems: `StructureChangeClassifier`, `MacroExpansionSharedCache`, `RsLocalDefMap`, `RoverDb` -> `rover-db`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\nfn many_macros() {\n    println!(\"a\"); // 100 macro calls...\n    let x = 1 + /*typing here does not re-expand unrelated println! calls*/;\n}\n```\n\nAcceptance criteria:\n- Typing inside a function body with local `struct` / `fn` items does NOT bump `rust_structure_rev`.\n- Top-level edits outside `many_macros` achieve 100% cache hit on local macro expansions inside `many_macros`.\n- Typing latency in a 100-macro function stays under 20 ms for syntax + local type inference.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-18350",
+      "https://youtrack.jetbrains.com/issue/RUST-18359",
+      "https://youtrack.jetbrains.com/issue/RUST-21620",
+      "https://youtrack.jetbrains.com/issue/RUST-14155",
+      "https://youtrack.jetbrains.com/issue/RUST-21429"
+    ]
+  },
+  {
+    "id": "R-063",
+    "title": "Scope Find Usages to reverse dependencies (rdeps) and optimize trait-member & self search",
+    "area": "performance",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Optimize `Find Usages` (`textDocument/references`) and Rename search scopes (RustRover 2026.1–2026.3, `RUST-19894`, `RUST-18963`, `RUST-21041`):\n1. Compute the transitive reverse-dependency closure (`rdeps`) in `CrateGraph` for the target item's defining crate and restrict `GlobalSearchScope` strictly to those crates (and within the defining module/file for private/`pub(crate)` items) (`RUST-19894`).\n2. Fast-path `Find Usages` on `self` parameters strictly to the enclosing function/method body without invoking index searches (`RUST-21041`).\n3. Optimize trait-member usage search by filtering candidate call sites using `CrateDefMap` impl information instead of resolving every same-named method in the workspace (`RUST-18963`).\n\nSubsystems: `CrateGraphService`, `RsFindUsagesHandler` -> `rover-core::crate_`, `rover-ide::search`.\n\nExample:\n```rust\n// In a 50-crate workspace, finding usages of a pub item in leaf crate `cli`\n// searches ONLY crate `cli`, skipping the other 49 crates.\n```\n\nAcceptance criteria:\n- `Find Usages` on an item in a leaf crate visits zero files from non-dependent sibling crates.\n- `Find Usages` on `self` inspects only the enclosing method AST.\n- `Find Usages` on `pub(crate)` items searches only the defining crate.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-19894",
+      "https://youtrack.jetbrains.com/issue/RUST-18963",
+      "https://youtrack.jetbrains.com/issue/RUST-21041"
+    ]
+  },
+  {
+    "id": "R-064",
+    "title": "Skip macro expansion in dependency tests, compact CrateDefMap memory, and persistent stdlib/macro cache",
+    "area": "performance",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Reduce cold-start indexing time and steady-state RAM usage on large workspaces:\n1. Skip expanding macros inside `#[cfg(test)]` modules and test targets of non-workspace registry/stdlib dependencies (`RUST-14270`).\n2. Compact `CrateDefMap` data structures (interned `SmolStr`/symbol IDs, small-vec buckets, deduplicated import maps, `RUST-21201`, `RUST-13228`).\n3. Persist parsed stdlib stub indices and macro expansion caches on disk keyed by rustc version + cargo lock/macro hash so reopening a workspace skips full stdlib/dependency re-expansion (`RUST-15333`, `RUST-15336`, `RUST-12851`).\n\nSubsystems: `DefCollector`, `CrateDefMap`, `MacroExpansionSharedCache` -> `rover-db`, `rover-core::resolve2`, `rover-core::macros`.\n\nExample:\n```rust\n// Registry crate `serde` has `#[cfg(test)] mod tests { big_macro!(); }`\n// Rover skips expanding `big_macro!()` when `serde` is a dependency.\n```\n\nAcceptance criteria:\n- Zero macros inside dependency `#[cfg(test)]` blocks are expanded during workspace load.\n- Reopening an unchanged workspace hits the persistent stdlib & macro cache with < 10% of cold-start wall time.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-14270",
+      "https://youtrack.jetbrains.com/issue/RUST-21201",
+      "https://youtrack.jetbrains.com/issue/RUST-13228",
+      "https://youtrack.jetbrains.com/issue/RUST-15333",
+      "https://youtrack.jetbrains.com/issue/RUST-15336",
+      "https://youtrack.jetbrains.com/issue/RUST-12851"
+    ]
+  },
+  {
+    "id": "R-065",
+    "title": "Eliminate exponential hangs and lock deadlocks (const-generic impl filtering, nested vec![] MIR, DefMap cancellation, regex/quote freezes)",
+    "area": "performance",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Prevent the major known freeze/hang classes from `intellij-rust` and RustRover:\n1. Enforce bounded recursion/step limits and aggressive impl pre-filtering when evaluating const-generic / `typenum` impl signatures (fixing `p256` crate analysis hangs, `RUST-11763`).\n2. Avoid quadratic/exponential MIR temporary allocation on deeply nested `vec![]` / array literal macros (`RUST-19302`).\n3. Guarantee `DefMap` update tasks release read locks immediately on cancellation (`RUST-20908`, already aligned with `RoverDb`'s cancel-before-write epoch design).\n4. Use linear-time scanning instead of backtracking regexes in the formatter (`RUST-15508`), string-escape typing (`RUST-21325`), and unclosed-quote recovery before large `lazy_static!` blocks (`RUST-19643`, `RUST-10298`, `RUST-13691`).\n\nSubsystems: `ImplLookup`, `MirBuilder`, `DefMapService`, `RsFormatter`, `RustLexer` -> `rover-syntax`, `rover-db`, `rover-core`, `rover-ide`.\n\nExample:\n```rust\n// Deeply nested vec![vec![vec![...]]] or typenum::U32 arithmetic completes in < 100ms\n// and unwinds immediately if check_canceled_current() fires.\n```\n\nAcceptance criteria:\n- Stress tests with `p256`/`typenum`-style const generics, 10-level nested `vec![]`, and unclosed quotes before a 1000-line `lazy_static!` finish in < 200 ms with cancellation checks.\n- Writing to `RoverDb` while a `DefMap` update is running cancels the reader cleanly with zero deadlock.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-11763",
+      "https://youtrack.jetbrains.com/issue/RUST-19302",
+      "https://youtrack.jetbrains.com/issue/RUST-20908",
+      "https://youtrack.jetbrains.com/issue/RUST-15508",
+      "https://youtrack.jetbrains.com/issue/RUST-19643",
+      "https://youtrack.jetbrains.com/issue/RUST-21325",
+      "https://youtrack.jetbrains.com/issue/RUST-10298"
+    ]
+  },
+  {
+    "id": "R-066",
+    "title": "Fix high-impact intellij-rust false positives (Collection::join, Arc<Mutex<T>> Debug, u8 exhaustive match, tokio::select!, nalgebra Copy, Box<dyn Fn + Send>)",
+    "area": "known-bugs",
+    "crate": "rover-core",
+    "size": "M",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Proactively fix the top long-standing false-positive diagnostic bugs carried over from `intellij-rust`:\n1. `E0277` on `[&str]::join` / `Vec<String>::join` (`Join` trait impl resolution, `RUST-19863`) and `Arc<Mutex<T>>: Debug` (`RUST-20770`).\n2. `E0004` (`match must be exhaustive`) on complete `u8` / integer range coverage (`0..=127 | 128..=255`, `RUST-4311`).\n3. `E0382` (`value used after move`) in `tokio::select!` branches (`RUST-12871`) and `.map_err(...)` chains (`RUST-11677`).\n4. `Copy` trait resolution for macro-generated generic wrapper structs (`nalgebra` `Unit<Vec3>` / `Point3`, `#5318`, `RUST-13762`).\n5. `E0618` / broken closure inference when `Box<dyn Fn(...) + Send>` carries an auto-trait bound (`RUST-17302`) and `E0308` on `Vec<fn()>` function-pointer coercions (`RUST-18212`).\n\nSubsystems: `ImplLookup`, `checkMatch`, `MirBorrowCheck`, `RsTypeInferenceWalker` -> `rover-core`.\n\nExample:\n```rust\nfn demo(b: u8, parts: &[&str]) -> String {\n    let _ = match b { 0..=127 => true, 128..=255 => false }; // No E0004\n    parts.join(\", \") // No E0277\n}\n```\n\nAcceptance criteria:\n- Regression tests for all 7 patterns pass with zero false-positive errors (`E0277`, `E0004`, `E0382`, `E0618`, `E0308`).",
+    "sources": [
+      "https://blog.jetbrains.com/rust/2026/06/09/fewer-false-positives-rustrover/",
+      "https://youtrack.jetbrains.com/issue/RUST-19863",
+      "https://youtrack.jetbrains.com/issue/RUST-20770",
+      "https://youtrack.jetbrains.com/issue/RUST-4311",
+      "https://youtrack.jetbrains.com/issue/RUST-12871",
+      "https://youtrack.jetbrains.com/issue/RUST-11677",
+      "https://youtrack.jetbrains.com/issue/RUST-13762",
+      "https://youtrack.jetbrains.com/issue/RUST-17302",
+      "https://youtrack.jetbrains.com/issue/RUST-18212",
+      "https://github.com/intellij-rust/intellij-rust/issues/5318"
+    ]
+  },
+  {
+    "id": "R-067",
+    "title": "Fix macro resolution & caching bugs (multi-use include!, enum_dispatch/napi/anchor attr macros, external-file invalidation, Span::local_file)",
+    "area": "known-bugs",
+    "crate": "rover-core",
+    "size": "L",
+    "priority": "P0",
+    "needs_ui": false,
+    "spec": "Fix well-known `intellij-rust` macro engine bugs during the port:\n1. Allow `include!(\"shared.rs\")` to be invoked from multiple modules without dropping resolutions in all but one site (`RUST-12626`).\n2. Fix attribute proc-macro expansion ordering and item visibility when multiple macros or struct/impl pairs interact (`#[napi]` `RUST-11565`, `#[enum_dispatch]` `RUST-8813`, Anchor `#[program]` `RUST-15662`, `#[automock]` `RUST-15233`, reused `#[proc_macro_attribute]` `RUST-19201`).\n3. Invalidate proc-macro and build-script expansion caches when tracked external files (`.proto`, `.slint`, `include_str!`, `cargo:rerun-if-changed` inputs) change (`RUST-13614`, `RUST-15762`, `RUST-18217`) and evict stale entries to prevent unbounded disk cache bloat (`RUST-10332`).\n4. Preserve `Span::local_file()`, `line()`, and `column()` metadata in `proc-macro-srv` requests (`RUST-19891`) and fix `sqlx` macro workspace-root resolution (`RUST-12814`).\n\nSubsystems: `DefCollector`, `MacroExpansionManager`, `ProcMacroServerPool`, `BuiltinMacroExpander` -> `rover-core::macros`, `rover-core::resolve2`.\n\nExample:\n```rust\nmod a { include!(\"generated.rs\"); }\nmod b { include!(\"generated.rs\"); }\n// Both `a::GENERATED_FN` and `b::GENERATED_FN` resolve cleanly.\n```\n\nAcceptance criteria:\n- Calling `include!()` on the same file in two modules resolves symbols in both modules.\n- Editing a file listed in `cargo:rerun-if-changed` invalidates affected proc-macro/build-script caches.\n- `Span::local_file()` returns the source file path inside proc-macro expansions on API v4+.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12626",
+      "https://youtrack.jetbrains.com/issue/RUST-11565",
+      "https://youtrack.jetbrains.com/issue/RUST-8813",
+      "https://youtrack.jetbrains.com/issue/RUST-15662",
+      "https://youtrack.jetbrains.com/issue/RUST-15233",
+      "https://youtrack.jetbrains.com/issue/RUST-19201",
+      "https://youtrack.jetbrains.com/issue/RUST-13614",
+      "https://youtrack.jetbrains.com/issue/RUST-15762",
+      "https://youtrack.jetbrains.com/issue/RUST-18217",
+      "https://youtrack.jetbrains.com/issue/RUST-10332",
+      "https://youtrack.jetbrains.com/issue/RUST-19891",
+      "https://youtrack.jetbrains.com/issue/RUST-12814"
+    ]
+  },
+  {
+    "id": "R-068",
+    "title": "Fix false-positive unused-import, unused-binding, unreachable-pattern, and lint warnings",
+    "area": "known-bugs",
+    "crate": "rover-ide",
+    "size": "M",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Fix recurring noise warnings inherited from `intellij-rust`:\n1. Unused imports: never warn on `use trait_or_mod as _;` (`RUST-12956`), imports inside files attached via `include!` (`RUST-17406`), or re-exported modules (`RUST-17717`); properly resolve self-shadowing `use A::B as A;` (`RUST-13567`).\n2. Unused bindings: fix false warnings on struct destructuring patterns in function parameters (`RUST-7742`), unqualified enum fields in `match` (`RUST-16283`), `Option` match arms (`RUST-10112`), and variables used inside local function-body macros (`RUST-7087`).\n3. Unreachable patterns: do not flag arms gated by complementary `#[cfg(feature = \"a\")]` / `#[cfg(not(feature = \"a\"))]` (`RUST-16128`).\n4. Naming/cast/convention lints: do not warn `wrong self convention` on `is_*(&mut self)` (`RUST-20863`) or `unnecessary cast` on `None as Option<*const T>` (`RUST-12587`).\n\nSubsystems: `RsUnusedImportInspection`, `RsLivenessAnalysis`, `RsUnreachablePatternInspection`, `RsWrongSelfConventionInspection` -> `rover-ide::inspections`.\n\nExample:\n```rust\nuse std::io::Write as _; // NOT unused\nfn f(Point { x, y }: Point) -> i32 { x + y } // `x` and `y` NOT unused\n```\n\nAcceptance criteria:\n- Zero false-positive warnings on all 9 patterns listed above, while genuinely unused imports and variables remain flagged.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-12956",
+      "https://youtrack.jetbrains.com/issue/RUST-17406",
+      "https://youtrack.jetbrains.com/issue/RUST-17717",
+      "https://youtrack.jetbrains.com/issue/RUST-13567",
+      "https://youtrack.jetbrains.com/issue/RUST-7742",
+      "https://youtrack.jetbrains.com/issue/RUST-16283",
+      "https://youtrack.jetbrains.com/issue/RUST-10112",
+      "https://youtrack.jetbrains.com/issue/RUST-7087",
+      "https://youtrack.jetbrains.com/issue/RUST-16128",
+      "https://youtrack.jetbrains.com/issue/RUST-20863",
+      "https://youtrack.jetbrains.com/issue/RUST-12587"
+    ]
+  },
+  {
+    "id": "R-069",
+    "title": "Fix Implement Members generic order, rust_analyzer attributes, raw-string whitespace, and const assert! suggestion",
+    "area": "known-bugs",
+    "crate": "rover-ide",
+    "size": "S",
+    "priority": "P1",
+    "needs_ui": false,
+    "spec": "Fix five well-known `intellij-rust` editing/code-generation bugs:\n1. `Implement Members` quick-fix must emit lifetime parameters before type/const generic parameters (`fn f<'a, T>()` not `fn f<T, 'a>()`, `RUST-17402`).\n2. Recognize `#[rust_analyzer::completions(...)]` and `#[rust_analyzer::skip]` tool attributes without false `E0432` unresolved imports (`RUST-20491`).\n3. Never strip trailing whitespace inside multi-line raw string literals (`r#\"...\"#`) on save/format (`RUST-10995`).\n4. Preserve `/// ` or `//! ` line prefixes properly when pasting multi-line text into doc comments (`RUST-3649`).\n5. Do not suggest converting `assert!(a == b)` to `assert_eq!(a, b)` inside `const fn` / `const` blocks where `assert_eq!` is not const-compatible (`RUST-10079`).\n\nSubsystems: `ImplementMembersFix`, `RsAttrAnnotator`, `RsPasteHandler`, `RsAssertEqualInspection` -> `rover-ide`.\n\nExample:\n```rust\nconst fn check(a: usize, b: usize) {\n    assert!(a == b); // Must NOT suggest assert_eq! inside const fn\n}\n```\n\nAcceptance criteria:\n- `Implement Members` orders `<'a, T, const N: usize>` validly.\n- `#[rust_analyzer::completions(ignore_flyimport)]` emits zero `E0432` errors.\n- `assert!(a == b)` inside `const fn` emits no `assert_eq!` inspection warning.",
+    "sources": [
+      "https://youtrack.jetbrains.com/issue/RUST-17402",
+      "https://youtrack.jetbrains.com/issue/RUST-20491",
+      "https://youtrack.jetbrains.com/issue/RUST-10995",
+      "https://youtrack.jetbrains.com/issue/RUST-3649",
+      "https://youtrack.jetbrains.com/issue/RUST-10079"
+    ]
+  }
+]
