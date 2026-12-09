@@ -146,7 +146,15 @@ impl RsBraceMatcher {
         iterator: &HighlighterIterator<'_>,
         file_text: &str,
     ) -> Option<BracePair> {
-        todo!()
+        let token_type = iterator.syntax_kind()?;
+        self.pairs().iter().copied().find(|pair| {
+            token_type
+                == if left {
+                    pair.left_brace_type
+                } else {
+                    pair.right_brace_type
+                }
+        })
     }
 
     pub fn is_l_brace_token(
@@ -166,15 +174,32 @@ impl RsBraceMatcher {
     }
 
     pub fn is_structural_brace(&self, iterator: &HighlighterIterator<'_>, file_text: &str) -> bool {
-        todo!()
+        let Some(token_type) = iterator.syntax_kind() else {
+            return false;
+        };
+        self.pairs()
+            .iter()
+            .find(|pair| token_type == pair.right_brace_type || token_type == pair.left_brace_type)
+            .is_some_and(|pair| pair.is_structural)
     }
 
     pub fn is_pair_braces(&self, token_type: SyntaxKind, token_type2: SyntaxKind) -> bool {
-        todo!()
+        self.pairs().iter().any(|pair| {
+            (token_type == pair.left_brace_type && token_type2 == pair.right_brace_type)
+                || (token_type == pair.right_brace_type && token_type2 == pair.left_brace_type)
+        })
     }
 
     pub fn get_opposite_brace_token_type(&self, type_: SyntaxKind) -> Option<SyntaxKind> {
-        todo!()
+        self.pairs().iter().find_map(|pair| {
+            if type_ == pair.right_brace_type {
+                Some(pair.left_brace_type)
+            } else if type_ == pair.left_brace_type {
+                Some(pair.right_brace_type)
+            } else {
+                None
+            }
+        })
     }
 
     /// Whether the token at `iterator` is a left (or right) brace. The iterator is restored to
@@ -185,7 +210,84 @@ impl RsBraceMatcher {
         file_text: &str,
         left: bool,
     ) -> bool {
-        todo!()
+        let Some(pair) = self.find_pair(left, iterator, file_text) else {
+            return false;
+        };
+        let brace = pair.left_brace_type;
+        // Non angle bracket handled by `RsBaseBraceMatcher`
+        if !(brace == LT || brace == GT) {
+            return true;
+        }
+
+        // Unlike `{}`, `()` and `[]`, `<>` does not always form a brace pair because of
+        // comparison operators, and only the lexical structure is available here. Chained
+        // comparisons are forbidden in Rust, so run a stack-based brace matching with an early
+        // bail out on tokens that are unlikely to appear between a pair of `<>`.
+        let mut count = 0;
+        let result = Self::match_angle_brackets(iterator, brace, left, &mut count);
+        for _ in 0..count {
+            if left {
+                iterator.retreat();
+            } else {
+                iterator.advance();
+            }
+        }
+        result
+    }
+
+    fn match_angle_brackets(
+        iterator: &mut HighlighterIterator<'_>,
+        brace: SyntaxKind,
+        left: bool,
+        count: &mut usize,
+    ) -> bool {
+        let mut brace_stack = vec![brace];
+        let mut prev_is_and = false;
+        loop {
+            *count += 1;
+            if left {
+                iterator.advance();
+            } else {
+                iterator.retreat();
+            }
+            if iterator.at_end() {
+                return false;
+            }
+            let Some(kind) = iterator.syntax_kind() else {
+                if brace_stack.len() == 1 {
+                    return false;
+                }
+                continue;
+            };
+            let current = Self::mirror_if_reverse(kind, !left);
+            if UNPAIRED_TYPE_TOKENS.contains(current.raw()) {
+                // `&` `&` is glued to `&&` only in the parser, need to handle them specially
+                if prev_is_and && current == AND {
+                    return false;
+                }
+                prev_is_and = current == AND;
+                continue;
+            }
+            // Bail out only on the first nesting level because deeper nesting can be related to
+            // a macro call.
+            let Some(co) = Self::co_brace(current) else {
+                if brace_stack.len() == 1 {
+                    return false;
+                }
+                continue;
+            };
+
+            if OPEN_BRACES.contains(current.raw()) {
+                brace_stack.push(current);
+            } else {
+                if brace_stack.pop() != Some(co) {
+                    return false;
+                }
+                if brace_stack.is_empty() {
+                    return true;
+                }
+            }
+        }
     }
 
     fn mirror_if_reverse(b: SyntaxKind, reverse: bool) -> SyntaxKind {
@@ -211,5 +313,48 @@ impl RsBraceMatcher {
 
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is_l_brace(text: &str, offset: u32) -> bool {
+        let mut iterator = HighlighterIterator::new(text, TextSize::new(offset));
+        let start = iterator.start();
+        let result = RsBraceMatcher::new().is_l_brace_token(&mut iterator, text);
+        assert_eq!(iterator.start(), start);
+        result
+    }
+
+    fn is_r_brace(text: &str, offset: u32) -> bool {
+        let mut iterator = HighlighterIterator::new(text, TextSize::new(offset));
+        let start = iterator.start();
+        let result = RsBraceMatcher::new().is_r_brace_token(&mut iterator, text);
+        assert_eq!(iterator.start(), start);
+        result
+    }
+
+    #[test]
+    fn angle_brackets_pair() {
+        let text = "let a: Vec<Vec<u8>> = x;";
+        assert!(is_l_brace(text, 10));
+        assert!(is_l_brace(text, 14));
+        assert!(is_r_brace(text, 17));
+        assert!(is_r_brace(text, 18));
+    }
+
+    #[test]
+    fn comparison_is_not_a_brace() {
+        let text = "if a < b && c > d {}";
+        assert!(!is_l_brace(text, 5));
+        assert!(!is_r_brace(text, 14));
+    }
+
+    #[test]
+    fn other_braces_pair_unconditionally() {
+        assert!(is_l_brace("fn f() {", 7));
+        assert!(is_r_brace("}", 0));
     }
 }
