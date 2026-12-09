@@ -13,15 +13,15 @@ impl VfsInternals {
     /// The flag of files whose content must be reloaded from their file system.
     pub const MUST_RELOAD_CONTENT: i32 = 0x08;
 
-    /// The VFS reads local files from disk on every access and never keeps stale content, so no
-    /// file is ever marked for reload.
-    pub fn is_marked_for_content_reload(_db: &RoverDb, _file: FileId) -> bool {
-        false
+    /// Whether the content of `file` was rewritten and the stored copy must be reloaded.
+    pub fn is_marked_for_content_reload(db: &RoverDb, file: FileId) -> bool {
+        db.macro_overlay().is_marked_for_content_reload(file)
     }
 
     pub fn reload_file_if_needed(db: &RoverDb, file: FileId) -> Result<(), VfsError> {
         if VfsInternals::is_marked_for_content_reload(db, file) {
             db.vfs().read_text(file)?;
+            db.macro_overlay().content_reloaded(file);
         }
         Ok(())
     }

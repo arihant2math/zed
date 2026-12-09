@@ -597,6 +597,7 @@ impl RoverDb {
                     self.files.insert(data.clone());
                     self.index.update_file(file_id, update.entries.clone());
                     self.macro_overlay.file_written(file_id, data.path());
+                    self.macro_overlay.content_written(file_id);
                     applied.changed_files.push(file_id);
                 }
                 None => {

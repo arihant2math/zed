@@ -1,6 +1,6 @@
 use std::fmt;
 
-use dashmap::DashMap;
+use dashmap::{DashMap, DashSet};
 use rover_base::ids::FileId;
 use rover_base::vfs::{Vfs, VfsPath};
 use rustc_hash::FxBuildHasher;
@@ -12,6 +12,7 @@ use rustc_hash::FxBuildHasher;
 #[derive(Default)]
 pub struct MacroExpansionOverlay {
     files: DashMap<FileId, VfsPath, FxBuildHasher>,
+    must_reload_content: DashSet<FileId, FxBuildHasher>,
 }
 
 impl MacroExpansionOverlay {
@@ -57,6 +58,22 @@ impl MacroExpansionOverlay {
         self.files.is_empty()
     }
 
+    /// Whether the content of the expansion file was rewritten and not yet reloaded.
+    pub fn is_marked_for_content_reload(&self, file_id: FileId) -> bool {
+        self.must_reload_content.contains(&file_id)
+    }
+
+    /// Clears the mark set by a rewrite of the file; returns whether it was set.
+    pub fn content_reloaded(&self, file_id: FileId) -> bool {
+        self.must_reload_content.remove(&file_id).is_some()
+    }
+
+    pub(crate) fn content_written(&self, file_id: FileId) {
+        if self.contains(file_id) {
+            self.must_reload_content.insert(file_id);
+        }
+    }
+
     pub(crate) fn file_written(&self, file_id: FileId, path: &VfsPath) {
         if MacroExpansionOverlay::is_expansion_path(path) {
             self.files.insert(file_id, path.clone());
@@ -65,6 +82,7 @@ impl MacroExpansionOverlay {
 
     pub(crate) fn file_deleted(&self, file_id: FileId) {
         self.files.remove(&file_id);
+        self.must_reload_content.remove(&file_id);
     }
 }
 
