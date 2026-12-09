@@ -781,7 +781,7 @@ impl Checker<'_, '_> {
     /// The range of the file corresponding to `range`, a range of the tree of `anchor`.
     fn map_range(&self, anchor: &PsiNode<RsNode>, range: TextRange) -> Option<TextRange> {
         let session = self.holder.current_annotation_session();
-        if anchor.tree_id().file_id() == Some(session.file_id) {
+        if session.is_in_annotated_tree(anchor) {
             return Some(range);
         }
         let range_in_anchor = range.checked_sub(anchor.text_range().start())?;
@@ -790,7 +790,8 @@ impl Checker<'_, '_> {
             anchor,
             range_in_anchor,
         )?;
-        (source.tree_id().file_id() == Some(session.file_id))
+        session
+            .is_in_annotated_tree(&source)
             .then(|| mapped + source.text_range().start())
     }
 

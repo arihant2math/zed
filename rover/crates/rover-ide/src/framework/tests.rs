@@ -5,6 +5,7 @@ use rover_base::ids::FileId;
 use rover_base::text::{TextRange, TextSize};
 use rover_base::vfs::VfsPath;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
+use rover_core::psi::rs_code_fragment::RsCodeFragment;
 use rover_core::psi::rs_file::RsFileBase;
 use rover_db::{Change, RoverDb};
 use rover_syntax::ast_traits::AstNode;
@@ -273,6 +274,42 @@ fn annotators_visit_every_token() {
     );
     let ranges: Vec<TextRange> = holder.annotations().iter().map(|it| it.range).collect();
     assert_eq!(ranges, [range(3, 6), range(11, 14)]);
+}
+
+struct FunctionNameErrorAnnotator;
+
+impl Annotator for FunctionNameErrorAnnotator {
+    fn annotate(
+        &self,
+        db: &RoverDb,
+        element: &rover_syntax::red::SyntaxElement,
+        holder: &mut AnnotationHolder,
+    ) {
+        if let Some(node) = element.as_node()
+            && node.text() == "foo"
+        {
+            let element = PsiNode::new(RsNode::from(node.clone()));
+            RsAnnotationHolder::new(holder).create_error_annotation(db, &element, None, Vec::new());
+        }
+    }
+}
+
+#[test]
+fn annotations_of_code_fragment_are_in_fragment() {
+    let db = RoverDb::new();
+    let file_id = add_file(&db, "/main.rs", "fn foo() { foo(); }\n");
+    let context = functions(&db, file_id).remove(0);
+    let fragment = RsCodeFragment::new_expression("1 + foo()", context.into(), None);
+    let mut holder = AnnotationHolder::new(AnnotationSession::new(file_id));
+    annotate_tree(
+        &db,
+        fragment.root(),
+        &[&FunctionNameErrorAnnotator],
+        &mut holder,
+    );
+    let ranges: Vec<TextRange> = holder.annotations().iter().map(|it| it.range).collect();
+    assert!(!ranges.is_empty());
+    assert!(ranges.iter().all(|it| *it == range(4, 7)));
 }
 
 fn lookup_strings(results: &[CompletionResult]) -> Vec<&str> {

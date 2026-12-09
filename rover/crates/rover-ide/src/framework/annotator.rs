@@ -7,7 +7,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use rover_base::colors::RsColor;
-use rover_base::ids::FileId;
+use rover_base::ids::{FileId, TreeId};
 use rover_base::text::TextRange;
 use rover_base::user_data::UserDataMap;
 use rover_core::psi::element::{PsiElement, PsiNode, RsNode};
@@ -147,6 +147,9 @@ pub trait MacroExpansionMapper: Send + Sync {
 /// The context of one annotation or inspection run over a file, IntelliJ's `AnnotationSession`.
 pub struct AnnotationSession {
     pub file_id: FileId,
+    /// The annotated tree: the tree of the file, or of a code fragment in the context of the
+    /// file.
+    pub tree_id: TreeId,
     pub is_on_the_fly: bool,
     pub user_data: UserDataMap,
     pub expansion_mapper: Option<Arc<dyn MacroExpansionMapper>>,
@@ -156,6 +159,7 @@ impl AnnotationSession {
     pub fn new(file_id: FileId) -> AnnotationSession {
         AnnotationSession {
             file_id,
+            tree_id: TreeId::from_file(file_id),
             is_on_the_fly: true,
             user_data: UserDataMap::new(),
             expansion_mapper: None,
@@ -181,8 +185,9 @@ impl AnnotationSession {
             .is_none_or(|mapper| mapper.exists_after_expansion(db, element))
     }
 
-    fn is_in_file(&self, element: &impl PsiElement) -> bool {
-        element.tree_id().file_id() == Some(self.file_id)
+    /// Whether `element` belongs to the annotated tree rather than to a macro expansion.
+    pub fn is_in_annotated_tree(&self, element: &impl PsiElement) -> bool {
+        element.tree_id() == self.tree_id
     }
 
     /// The range of the file corresponding to `range_in_element` of `element`, mapping elements
@@ -194,14 +199,14 @@ impl AnnotationSession {
         range_in_element: TextRange,
     ) -> Option<TextRange> {
         let element_start = element.text_range().start();
-        if self.is_in_file(element) {
+        if self.is_in_annotated_tree(element) {
             return Some(range_in_element + element_start);
         }
         let (source, range) =
             self.expansion_mapper
                 .as_ref()?
                 .map_to_macro_call(db, element, range_in_element)?;
-        self.is_in_file(&source)
+        self.is_in_annotated_tree(&source)
             .then(|| range + source.text_range().start())
     }
 }
@@ -725,7 +730,7 @@ impl<'h> RsProblemsHolder<'h> {
         element: &PsiNode<RsNode>,
         fixes: Vec<Box<dyn LocalQuickFix>>,
     ) -> Vec<Box<dyn LocalQuickFix>> {
-        if self.holder.session().is_in_file(element) {
+        if self.holder.session().is_in_annotated_tree(element) {
             return fixes;
         }
         if !self.holder.is_on_the_fly() {
@@ -802,6 +807,7 @@ pub fn annotate_tree(
     annotators: &[&dyn Annotator],
     holder: &mut AnnotationHolder,
 ) {
+    holder.session.tree_id = root.tree_id();
     for element in root.descendants_with_tokens() {
         holder.set_current_element(element.text_range());
         for annotator in annotators {
@@ -817,6 +823,7 @@ pub fn inspect_tree(
     inspection: &dyn LocalInspection,
     holder: &mut ProblemsHolder,
 ) {
+    holder.session.tree_id = root.tree_id();
     let mut holder = RsProblemsHolder::new(holder);
     for element in root.descendants_with_tokens() {
         inspection.visit(db, &element, &mut holder);

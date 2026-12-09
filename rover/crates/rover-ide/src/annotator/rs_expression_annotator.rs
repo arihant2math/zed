@@ -181,13 +181,13 @@ fn new_error_annotation_for_token<'h>(
     if mapper.is_some_and(|mapper| !mapper.exists_after_expansion(db, &parent)) {
         return None;
     }
-    let range = if parent.tree_id().file_id() == Some(session.file_id) {
+    let range = if session.is_in_annotated_tree(&parent) {
         token.text_range()
     } else {
         let parent_start = parent.text_range().start();
         let (source, range) =
             mapper?.map_to_macro_call(db, &parent, token.text_range() - parent_start)?;
-        if source.tree_id().file_id() != Some(session.file_id) {
+        if !session.is_in_annotated_tree(&source) {
             return None;
         }
         range + source.text_range().start()
