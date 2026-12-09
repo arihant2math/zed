@@ -877,6 +877,30 @@ fn annotation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
+/// `RemoveDbgFixesTest`: `checkFixByText(before, after)` checks the "Remove dbg!" fix by file
+/// tree without highlighting, `checkFixIsUnavailable(text)` checks that the fix is unavailable.
+fn remove_dbg_fixes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    const FIX_NAME: &str = "Remove dbg!";
+    let call = ctx.call;
+    let base = annotation_base(ctx);
+    match call.callee.as_str() {
+        "checkFixByText" => base.check_fix_by_file_tree_without_highlighting(
+            FIX_NAME,
+            call.string(0)?,
+            call.string(1)?,
+        ),
+        "checkFixIsUnavailable" => {
+            base.check_fix_is_unavailable_with(FIX_NAME, call.string(0)?, HighlightFlags::default())
+        }
+        other => {
+            return Err(Unsupported::new(format!(
+                "no `RemoveDbgFixesTest` driver for `{other}`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `RsNeedlessLifetimesInspectionTest.doTest`: `checkFixIsUnavailable` with only the text,
 /// `checkFixByText` with before and after, both of the "Elide lifetimes" fix with weak warnings.
 fn needless_lifetimes_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2205,6 +2229,9 @@ impl CorpusRunner {
             "checkFixAvailableInSelectionOnly",
         ] {
             runner.register("RsAnnotationTestBase", callee, annotation_driver);
+        }
+        for callee in ["checkFixByText", "checkFixIsUnavailable"] {
+            runner.register("RemoveDbgFixesTest", callee, remove_dbg_fixes_driver);
         }
         runner.register(
             "RsNeedlessLifetimesInspectionTest",
