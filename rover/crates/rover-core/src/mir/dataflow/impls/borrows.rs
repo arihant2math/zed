@@ -1,14 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/impls/Borrows.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use std::sync::Arc;
 
-use rover_base::stdext::BitSet;
 use rustc_hash::FxHashMap;
 
 use crate::mir::dataflow::framework::{
-    Analysis, BorrowData, BorrowSet, Direction, GenKillAnalysis, LocalsStateAtExit,
+    BitSet, BorrowData, BorrowSet, Direction, GenKillAnalysis, LocalsStateAtExit,
 };
-use crate::mir::schemas::{MirBasicBlock, MirBody, MirLocation, MirPlace, MirStatement, MirTerminator};
+use crate::mir::schemas::impls::MirBasicBlockImpl;
+use crate::mir::schemas::{MirLocation, MirPlace, MirStatement, MirTerminator};
 
 pub struct Borrows {
     borrow_set: Arc<BorrowSet>,
@@ -20,7 +21,10 @@ impl Borrows {
         borrow_set: Arc<BorrowSet>,
         borrows_out_of_scope_at_location: FxHashMap<MirLocation, Vec<BorrowData>>,
     ) -> Self {
-        Self { borrow_set, borrows_out_of_scope_at_location }
+        Self {
+            borrow_set,
+            borrows_out_of_scope_at_location,
+        }
     }
 
     /// Adds all borrows to the kill set, if those borrows are out of scope at `location`.
@@ -30,7 +34,7 @@ impl Borrows {
             return;
         };
         for borrow in borrows {
-            state.set(borrow.index, false);
+            state.set_to(borrow.index, false);
         }
     }
 
@@ -40,40 +44,40 @@ impl Borrows {
     }
 }
 
-impl Analysis<BitSet> for Borrows {
+impl GenKillAnalysis for Borrows {
     fn direction(&self) -> Direction {
         Direction::Forward
     }
 
     /// bottom = nothing is reserved or activated yet
-    fn bottom_value(&self, _body: &MirBody) -> BitSet {
+    fn bottom_value(&self, _body: &MirBodyImpl) -> BitSet {
         BitSet::new(self.borrow_set.size())
     }
 
-    fn initialize_start_block(&self, _body: &MirBody, _state: &mut BitSet) {}
+    fn initialize_start_block(&self, _body: &MirBodyImpl, _state: &mut BitSet) {}
 
-    fn join(&self, state1: &mut BitSet, state2: &BitSet) -> bool {
-        let old = state1.clone();
-        state1.or(state2);
-        *state1 != old
-    }
-
-    fn copy_state(&self, state: &BitSet) -> BitSet {
-        state.clone()
-    }
-
-    fn apply_before_statement_effect(&self, state: &mut BitSet, _statement: &MirStatement, location: &MirLocation) {
+    fn apply_before_statement_effect(
+        &self,
+        state: &mut BitSet,
+        _statement: &MirStatement,
+        location: &MirLocation,
+    ) {
         self.kill_loans_out_of_scope_at_location(state, location);
     }
 
-    fn apply_statement_effect(&self, state: &mut BitSet, statement: &MirStatement, location: &MirLocation) {
+    fn apply_statement_effect(
+        &self,
+        state: &mut BitSet,
+        statement: &MirStatement,
+        location: &MirLocation,
+    ) {
         todo!()
     }
 
     fn apply_before_terminator_effect(
         &self,
         state: &mut BitSet,
-        _terminator: &MirTerminator<MirBasicBlock>,
+        _terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
         self.kill_loans_out_of_scope_at_location(state, location);
@@ -82,13 +86,11 @@ impl Analysis<BitSet> for Borrows {
     fn apply_terminator_effect(
         &self,
         _state: &mut BitSet,
-        _terminator: &MirTerminator<MirBasicBlock>,
+        _terminator: &MirTerminator<MirBasicBlockImpl>,
         _location: &MirLocation,
     ) {
     }
 }
-
-impl GenKillAnalysis for Borrows {}
 
 pub trait BorrowsExt {
     fn ignore_borrow(&self, locals_state_at_exit: &LocalsStateAtExit) -> bool;

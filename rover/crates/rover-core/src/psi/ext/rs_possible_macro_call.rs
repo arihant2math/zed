@@ -6,10 +6,8 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsMacroCall, RsMetaItem, RsPath};
 
 use crate::crate_::CrateRef;
-use crate::macros::{
-    GetMacroExpansionError, MacroCallBody, MacroExpansion, ResolveMacroWithoutPsiError,
-    RsMacroDataWithHash,
-};
+use crate::macros::errors::{GetMacroExpansionError, ResolveMacroWithoutPsiError};
+use crate::macros::{MacroCallBody, MacroExpansion, RsMacroData, RsMacroDataWithHash};
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
 use crate::psi::ext::{AnyRsDocAndAttributeOwner, RsAttrProcMacroOwner};
 use crate::psi::proc_macro_attribute::ProcMacroAttribute;
@@ -73,7 +71,10 @@ pub trait RsPossibleMacroCallExt: RsPossibleMacroCall {
     /// A syntax-based check: `false` if the element cannot be a macro call.
     fn can_be_macro_call(&self, db: &RoverDb) -> bool;
 
-    fn resolve_to_macro_without_psi(&self, db: &RoverDb) -> Option<RsMacroDataWithHash> {
+    fn resolve_to_macro_without_psi(
+        &self,
+        db: &RoverDb,
+    ) -> Option<RsMacroDataWithHash<RsMacroData>> {
         self.resolve_to_macro_without_psi_with_err(db, false).ok()
     }
 
@@ -81,7 +82,7 @@ pub trait RsPossibleMacroCallExt: RsPossibleMacroCall {
         &self,
         db: &RoverDb,
         error_if_identity: bool,
-    ) -> Result<RsMacroDataWithHash, ResolveMacroWithoutPsiError>;
+    ) -> Result<RsMacroDataWithHash<RsMacroData>, ResolveMacroWithoutPsiError>;
 
     fn expansion(&self, db: &RoverDb) -> Option<MacroExpansion> {
         self.expansion_result(db).ok()
@@ -119,7 +120,7 @@ impl<T: RsPossibleMacroCall + ?Sized> RsPossibleMacroCallExt for T {
         &self,
         db: &RoverDb,
         error_if_identity: bool,
-    ) -> Result<RsMacroDataWithHash, ResolveMacroWithoutPsiError> {
+    ) -> Result<RsMacroDataWithHash<RsMacroData>, ResolveMacroWithoutPsiError> {
         todo!()
     }
 

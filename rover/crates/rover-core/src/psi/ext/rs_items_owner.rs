@@ -33,6 +33,15 @@ impl RsItemsOwner for AnyRsMod {}
 
 impl RsItemsOwner for AnyRsItemsOwner {}
 
+impl From<AnyRsMod> for AnyRsItemsOwner {
+    fn from(mod_: AnyRsMod) -> AnyRsItemsOwner {
+        match mod_ {
+            AnyRsMod::File(file) => AnyRsItemsOwner::File(file),
+            AnyRsMod::ModItem(mod_item) => AnyRsItemsOwner::ModItem(mod_item),
+        }
+    }
+}
+
 pub trait RsItemsOwnerExt: RsItemsOwner {
     /// The direct child items, macros and macro calls, taken from stubs when available.
     fn items_and_macros(&self, db: &RoverDb) -> Vec<AnyRsElement>;

@@ -44,15 +44,15 @@ impl LocalsBuilder {
         ty: Ty,
         source: MirSourceInfo,
     ) -> MirLocal {
-        let local = MirLocal {
-            index: self.locals.len(),
+        let local = MirLocal::new(
+            self.locals.len(),
             mutability,
             internal,
             local_info,
             block_tail,
             ty,
             source,
-        };
+        );
         self.locals.push(local.clone());
         local
     }

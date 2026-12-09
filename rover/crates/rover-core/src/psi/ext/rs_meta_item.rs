@@ -1,13 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/psi/ext/RsMetaItem.kt
 
 use rover_db::RoverDb;
-use rover_syntax::generated::nodes::{RsMetaItem, RsTraitItem};
+use rover_syntax::generated::nodes::{RsMetaItem, RsMetaItemArgs, RsPath, RsTraitItem};
 use rover_syntax::pattern::ProcessingContext;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::AnyRsDocAndAttributeOwner;
-use crate::stubs::common::RsMetaItemPsiOrStub;
+use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub};
 
 pub trait RsMetaItemRsMetaItemPsiOrStubExt: RsMetaItemPsiOrStub {
     /// The identifier if the path of the meta item is a single identifier.
@@ -47,12 +47,6 @@ pub trait RsMetaItemExt {
     /// expansion), but not `bar`. Puts the attribute into `context` under `META_ITEM_ATTR`.
     fn is_root_meta_item(&self, db: &RoverDb, context: Option<&mut ProcessingContext>) -> bool;
 
-    /// `name = ...`
-    fn has_eq(&self, db: &RoverDb) -> bool;
-
-    /// The string value of `name = "value"`.
-    fn value(&self, db: &RoverDb) -> Option<String>;
-
     fn template_type(&self, db: &RoverDb) -> AttributeTemplateType;
 }
 
@@ -70,14 +64,6 @@ impl RsMetaItemExt for PsiNode<RsMetaItem> {
     }
 
     fn is_root_meta_item(&self, db: &RoverDb, context: Option<&mut ProcessingContext>) -> bool {
-        todo!()
-    }
-
-    fn has_eq(&self, db: &RoverDb) -> bool {
-        todo!()
-    }
-
-    fn value(&self, db: &RoverDb) -> Option<String> {
         todo!()
     }
 
@@ -102,4 +88,33 @@ fn is_cfg_attr_meta_item(
     context: Option<&mut ProcessingContext>,
 ) -> bool {
     todo!()
+}
+
+impl RsMetaItemPsiOrStub for PsiNode<RsMetaItem> {
+    type Path = PsiNode<RsPath>;
+    type Args = PsiNode<RsMetaItemArgs>;
+
+    fn path(&self, db: &RoverDb) -> Option<PsiNode<RsPath>> {
+        PsiNode::<RsMetaItem>::path(self, db)
+    }
+
+    fn meta_item_args(&self, db: &RoverDb) -> Option<PsiNode<RsMetaItemArgs>> {
+        PsiNode::<RsMetaItem>::meta_item_args(self, db)
+    }
+
+    fn has_eq(&self, db: &RoverDb) -> bool {
+        todo!()
+    }
+
+    fn value(&self, db: &RoverDb) -> Option<String> {
+        todo!()
+    }
+}
+
+impl RsMetaItemArgsPsiOrStub for PsiNode<RsMetaItemArgs> {
+    type MetaItem = PsiNode<RsMetaItem>;
+
+    fn meta_item_list(&self, db: &RoverDb) -> Vec<PsiNode<RsMetaItem>> {
+        PsiNode::<RsMetaItemArgs>::meta_item_list(self, db)
+    }
 }

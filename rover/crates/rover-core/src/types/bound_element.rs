@@ -9,7 +9,7 @@ use rover_syntax::generated::nodes::RsTypeAlias;
 use triomphe::Arc;
 
 use crate::psi::element::{FromPsiNode, PsiElement, PsiNode};
-use crate::psi::ext::RsGenericDeclaration;
+use crate::psi::ext::{RsGenericDeclaration, RsGenericDeclarationExt};
 use crate::types::consts::const_::{Const, CtConstParameter};
 use crate::types::substitution::{FxIndexMap, Substitution, unordered_map_hash};
 use crate::types::ty::ty::{

@@ -129,3 +129,9 @@ impl fmt::Debug for MirLocal {
         write!(f, "_{}: {:?}", self.0.index, self.0.ty)
     }
 }
+
+impl fmt::Display for MirLocal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}

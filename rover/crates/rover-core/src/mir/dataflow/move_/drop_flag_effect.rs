@@ -1,10 +1,9 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/move/DropFlagEffect.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use rover_db::RoverDb;
 
-use crate::mir::dataflow::move_::move_paths::{
-    InitKind, LookupResult, MoveData, MovePath,
-};
+use crate::mir::dataflow::move_::move_paths::{InitKind, LookupResult, MoveData, MovePath};
 use crate::mir::schemas::{MirBody, MirLocation, MirPlace};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,7 +25,9 @@ pub fn drop_flag_effects_for_location(
         on_all_children_bits(db, &mi.path, |mpi| callback(mpi, DropFlagState::Absent));
     }
 
-    for_location_inits(db, move_data, loc, |it| callback(it, DropFlagState::Present));
+    for_location_inits(db, move_data, loc, |it| {
+        callback(it, DropFlagState::Present)
+    });
 }
 
 pub fn for_location_inits(
@@ -72,13 +73,17 @@ fn on_all_children_bits_dyn(
 
 pub fn drop_flag_effects_for_function_entry(
     db: &RoverDb,
-    body: &MirBody,
+    body: &MirBodyImpl,
     move_data: &MoveData,
     mut callback: impl FnMut(&MovePath, DropFlagState),
 ) {
     for arg in body.args() {
-        let lookup_result = move_data.rev_lookup.find_mir_place(&MirPlace::new(arg.clone(), Vec::new()));
-        on_lookup_result_bits(db, &lookup_result, |it| callback(it, DropFlagState::Present));
+        let lookup_result = move_data
+            .rev_lookup
+            .find_mir_place(&MirPlace::new(arg.clone(), Vec::new()));
+        on_lookup_result_bits(db, &lookup_result, |it| {
+            callback(it, DropFlagState::Present)
+        });
     }
 }
 

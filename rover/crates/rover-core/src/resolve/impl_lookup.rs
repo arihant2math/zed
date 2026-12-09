@@ -13,7 +13,8 @@ use rustc_hash::FxHashMap;
 use crate::crate_::CrateRef;
 use crate::psi::element::{AnyRsElement, AnyRsItemElement, PsiNode, RsElement};
 use crate::psi::ext::{
-    AnyRsGenericDeclaration, AnyRsPossibleMacroCall, AnyRsTraitOrImpl, OverloadableBinaryOperator,
+    AnyOverloadableBinaryOperator, AnyRsGenericDeclaration, AnyRsPossibleMacroCall,
+    AnyRsTraitOrImpl,
 };
 use crate::resolve::known_items::KnownItems;
 use crate::resolve::rs_cached_impl_item::{MembersByName, RsCachedImplItem};
@@ -675,7 +676,7 @@ impl<'db> ImplLookup<'db> {
     }
 
     /// The autoderef sequence of `base_ty`.
-    pub fn coercion_sequence(&self, base_ty: Ty) -> Autoderef<'db> {
+    pub fn coercion_sequence(&self, base_ty: Ty) -> Autoderef<'_, 'db> {
         todo!()
     }
 
@@ -799,7 +800,7 @@ impl<'db> ImplLookup<'db> {
         &self,
         lhs_type: &Ty,
         rhs_type: &Ty,
-        op: OverloadableBinaryOperator,
+        op: AnyOverloadableBinaryOperator,
     ) -> SelectionResult<Selection> {
         todo!()
     }
@@ -808,7 +809,7 @@ impl<'db> ImplLookup<'db> {
         &self,
         lhs_type: &Ty,
         rhs_type: &Ty,
-        op: OverloadableBinaryOperator,
+        op: AnyOverloadableBinaryOperator,
     ) -> Option<AnyRsTraitOrImpl> {
         self.select_overloaded_op(lhs_type, rhs_type, op)
             .ok()

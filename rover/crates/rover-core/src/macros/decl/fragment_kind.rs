@@ -142,3 +142,20 @@ fn parse_literal(b: &mut PsiBuilder) -> bool {
         }
     })
 }
+
+impl From<FragmentKind> for u8 {
+    fn from(kind: FragmentKind) -> u8 {
+        kind as u8
+    }
+}
+
+impl TryFrom<u8> for FragmentKind {
+    type Error = u8;
+
+    fn try_from(ordinal: u8) -> Result<FragmentKind, u8> {
+        FragmentKind::ALL
+            .get(ordinal as usize)
+            .copied()
+            .ok_or(ordinal)
+    }
+}

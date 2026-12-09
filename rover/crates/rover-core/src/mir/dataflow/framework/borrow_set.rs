@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/BorrowSet.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -44,13 +45,16 @@ impl BorrowSet {
     }
 
     pub fn activations_at_location(&self, location: &MirLocation) -> &[Arc<BorrowData>] {
-        self.activation_map.get(location).map(Vec::as_slice).unwrap_or_default()
+        self.activation_map
+            .get(location)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
     pub fn build(
-        body: &dyn MirBody,
+        body: &MirBodyImpl,
         locals_are_invalidated_at_exit: bool,
-        move_data: &dyn MoveData,
+        move_data: &MoveData,
     ) -> BorrowSet {
         todo!()
     }
@@ -145,15 +149,15 @@ pub enum LocalsStateAtExit {
 impl LocalsStateAtExit {
     pub fn build(
         locals_are_invalidated_at_exit: bool,
-        body: &dyn MirBody,
-        move_data: &dyn MoveData,
+        body: &MirBodyImpl,
+        move_data: &MoveData,
     ) -> LocalsStateAtExit {
         todo!()
     }
 }
 
 pub struct GatherBorrows<'a> {
-    pub body: &'a dyn MirBody,
+    pub body: &'a MirBodyImpl,
     pub location_map: IndexMap<MirLocation, Arc<BorrowData>>,
     pub activation_map: FxHashMap<MirLocation, Vec<Arc<BorrowData>>>,
     pub local_map: IndexKeyMap<MirLocal, IndexSet<Arc<BorrowData>>>,
@@ -172,7 +176,7 @@ pub struct GatherBorrows<'a> {
 
 impl<'a> GatherBorrows<'a> {
     pub fn new(
-        body: &'a dyn MirBody,
+        body: &'a MirBodyImpl,
         location_map: IndexMap<MirLocation, Arc<BorrowData>>,
         activation_map: FxHashMap<MirLocation, Vec<Arc<BorrowData>>>,
         local_map: IndexKeyMap<MirLocal, IndexSet<Arc<BorrowData>>>,
@@ -203,7 +207,7 @@ impl<'a> GatherBorrows<'a> {
 
 impl MirVisitor for GatherBorrows<'_> {
     fn return_place(&self) -> MirLocal {
-        self.body.return_place()
+        self.body.return_place().clone()
     }
 
     fn visit_assign(&mut self, place: &MirPlace, rvalue: &MirRvalue, location: &MirLocation) {

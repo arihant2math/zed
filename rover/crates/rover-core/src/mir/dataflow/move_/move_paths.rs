@@ -1,5 +1,6 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/move/MovePaths.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
@@ -9,8 +10,8 @@ use rover_db::RoverDb;
 use rustc_hash::FxHashMap;
 
 use crate::mir::schemas::{
-    MirAbstractElem, MirBody, MirLocal, MirLocation, MirOperand, MirPlace, MirProjectionElem,
-    MirRvalue, MirStatement, MirTerminator,
+    MirAbstractElem, MirLocal, MirLocation, MirOperand, MirPlace, MirProjectionElem, MirRvalue,
+    MirStatement, MirTerminator,
 };
 use crate::mir::util::{IndexAlloc, IndexKeyMap, LocationMap};
 use crate::mir::with_index::WithIndex;
@@ -223,7 +224,7 @@ impl MoveData {
         Some(init_path.place().local.clone())
     }
 
-    pub fn gather_moves(db: &RoverDb, body: &MirBody) -> MoveData {
+    pub fn gather_moves(db: &RoverDb, body: &MirBodyImpl) -> MoveData {
         todo!()
     }
 }
@@ -255,13 +256,13 @@ pub enum MoveError {}
 
 struct MoveDataBuilder<'db, 'a> {
     db: &'db RoverDb,
-    body: &'a MirBody,
+    body: &'a MirBodyImpl,
     data: MoveData,
     loc: Option<MirLocation>,
 }
 
 impl<'db, 'a> MoveDataBuilder<'db, 'a> {
-    fn new(db: &'db RoverDb, body: &'a MirBody) -> MoveDataBuilder<'db, 'a> {
+    fn new(db: &'db RoverDb, body: &'a MirBodyImpl) -> MoveDataBuilder<'db, 'a> {
         todo!()
     }
 

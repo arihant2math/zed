@@ -248,7 +248,7 @@ pub struct MoveDataFlowOperator;
 
 impl BitwiseOperator for MoveDataFlowOperator {
     /// Moves from both preds are in scope.
-    fn join(&self, succ: u32, pred: u32) -> u32 {
+    fn join(&self, succ: i32, pred: i32) -> i32 {
         succ | pred
     }
 }
@@ -265,7 +265,7 @@ pub struct AssignDataFlowOperator;
 
 impl BitwiseOperator for AssignDataFlowOperator {
     /// Assignments from both preds are in scope.
-    fn join(&self, succ: u32, pred: u32) -> u32 {
+    fn join(&self, succ: i32, pred: i32) -> i32 {
         succ | pred
     }
 }
@@ -302,8 +302,7 @@ impl MoveDataExt for LoanPath {
                 ..
             } => match lp_element {
                 LoanPathElement::Interior(interior) => {
-                    matches!(interior.kind, InteriorKind::Field { .. })
-                        && loan_path.is_precise()
+                    matches!(interior.kind, InteriorKind::Field { .. }) && loan_path.is_precise()
                 }
                 LoanPathElement::Deref { .. } => loan_path.is_precise(),
             },

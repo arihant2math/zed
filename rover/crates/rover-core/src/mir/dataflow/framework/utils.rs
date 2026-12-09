@@ -1,10 +1,10 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/Utils.kt
 
+use crate::mir::schemas::impls::MirBasicBlockImpl;
 use std::collections::VecDeque;
-use std::sync::Arc;
 
 use crate::mir::WithIndex;
-use crate::mir::schemas::{MirBasicBlock, MirBody};
+use crate::mir::schemas::MirBody;
 
 const WORD_BITS: usize = u64::BITS as usize;
 
@@ -16,7 +16,9 @@ pub struct BitSet {
 
 impl BitSet {
     pub fn new(size: usize) -> Self {
-        Self { words: vec![0; size.div_ceil(WORD_BITS)] }
+        Self {
+            words: vec![0; size.div_ceil(WORD_BITS)],
+        }
     }
 
     pub fn get(&self, index: usize) -> bool {
@@ -35,6 +37,13 @@ impl BitSet {
             self.set(index);
         } else {
             self.clear(index);
+        }
+    }
+
+    /// Sets the bits from `from` (inclusive) to `to` (exclusive).
+    pub fn set_range(&mut self, from: usize, to: usize) {
+        for index in from..to {
+            self.set(index);
         }
     }
 
@@ -78,7 +87,10 @@ impl BitSet {
     }
 
     pub fn cardinality(&self) -> usize {
-        self.words.iter().map(|word| word.count_ones() as usize).sum()
+        self.words
+            .iter()
+            .map(|word| word.count_ones() as usize)
+            .sum()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -100,7 +112,11 @@ impl BitSet {
     }
 
     fn significant_words(&self) -> &[u64] {
-        let len = self.words.iter().rposition(|&word| word != 0).map_or(0, |i| i + 1);
+        let len = self
+            .words
+            .iter()
+            .rposition(|&word| word != 0)
+            .map_or(0, |i| i + 1);
         &self.words[..len]
     }
 }
@@ -126,7 +142,10 @@ pub struct WorkQueue<T: WithIndex> {
 
 impl<T: WithIndex> WorkQueue<T> {
     pub fn new(size: usize) -> Self {
-        Self { deque: VecDeque::with_capacity(size), set: BitSet::new(size) }
+        Self {
+            deque: VecDeque::with_capacity(size),
+            set: BitSet::new(size),
+        }
     }
 
     pub fn insert(&mut self, element: T) {
@@ -147,28 +166,25 @@ impl<T: WithIndex> WorkQueue<T> {
 }
 
 pub trait UtilsMirBodyExt {
-    fn get_basic_blocks_in_post_order(&self) -> Vec<Arc<dyn MirBasicBlock>>;
-    fn get_basic_blocks_in_pre_order(&self) -> Vec<Arc<dyn MirBasicBlock>>;
+    fn get_basic_blocks_in_post_order(&self) -> Vec<MirBasicBlockImpl>;
+    fn get_basic_blocks_in_pre_order(&self) -> Vec<MirBasicBlockImpl>;
 }
 
 impl<T: MirBody + ?Sized> UtilsMirBodyExt for T {
-    fn get_basic_blocks_in_post_order(&self) -> Vec<Arc<dyn MirBasicBlock>> {
+    fn get_basic_blocks_in_post_order(&self) -> Vec<MirBasicBlockImpl> {
         get_basic_blocks_in_order(self, |queue| queue.pop_front())
     }
 
-    fn get_basic_blocks_in_pre_order(&self) -> Vec<Arc<dyn MirBasicBlock>> {
+    fn get_basic_blocks_in_pre_order(&self) -> Vec<MirBasicBlockImpl> {
         get_basic_blocks_in_order(self, |queue| queue.pop_back())
     }
 }
 
-type Element = (
-    Arc<dyn MirBasicBlock>,
-    std::vec::IntoIter<Arc<dyn MirBasicBlock>>,
-);
+type Element = (MirBasicBlockImpl, std::vec::IntoIter<MirBasicBlockImpl>);
 
 fn get_basic_blocks_in_order<B: MirBody + ?Sized>(
     body: &B,
     remove_next: fn(&mut VecDeque<Element>) -> Option<Element>,
-) -> Vec<Arc<dyn MirBasicBlock>> {
+) -> Vec<MirBasicBlockImpl> {
     todo!()
 }

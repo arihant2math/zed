@@ -1,9 +1,8 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/Direction.kt
 
-use std::sync::Arc;
+use crate::mir::schemas::impls::MirBasicBlockImpl;
 
 use crate::mir::dataflow::framework::{Analysis, ResultsVisitable, ResultsVisitor};
-use crate::mir::schemas::MirBasicBlock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Direction {
@@ -15,7 +14,7 @@ impl Direction {
         &self,
         analysis: &dyn Analysis<Domain>,
         state: &mut Domain,
-        block: &Arc<dyn MirBasicBlock>,
+        block: &MirBasicBlockImpl,
     ) {
         match self {
             Direction::Forward => Forward.apply_effects_in_block(analysis, state, block),
@@ -26,8 +25,8 @@ impl Direction {
         &self,
         analysis: &dyn Analysis<Domain>,
         exit_state: &mut Domain,
-        block: &Arc<dyn MirBasicBlock>,
-        propagate: &mut dyn FnMut(&Arc<dyn MirBasicBlock>, &Domain),
+        block: &MirBasicBlockImpl,
+        propagate: &mut dyn FnMut(&MirBasicBlockImpl, &Domain),
     ) {
         match self {
             Direction::Forward => {
@@ -38,7 +37,7 @@ impl Direction {
 
     pub fn visit_results_in_block<FlowState>(
         &self,
-        block: &Arc<dyn MirBasicBlock>,
+        block: &MirBasicBlockImpl,
         results: &dyn ResultsVisitable<FlowState>,
         visitor: &mut dyn ResultsVisitor<FlowState>,
     ) {
@@ -56,7 +55,7 @@ impl Forward {
         &self,
         analysis: &dyn Analysis<Domain>,
         state: &mut Domain,
-        block: &Arc<dyn MirBasicBlock>,
+        block: &MirBasicBlockImpl,
     ) {
         todo!()
     }
@@ -65,15 +64,15 @@ impl Forward {
         &self,
         analysis: &dyn Analysis<Domain>,
         exit_state: &mut Domain,
-        block: &Arc<dyn MirBasicBlock>,
-        propagate: &mut dyn FnMut(&Arc<dyn MirBasicBlock>, &Domain),
+        block: &MirBasicBlockImpl,
+        propagate: &mut dyn FnMut(&MirBasicBlockImpl, &Domain),
     ) {
         todo!()
     }
 
     pub fn visit_results_in_block<FlowState>(
         &self,
-        block: &Arc<dyn MirBasicBlock>,
+        block: &MirBasicBlockImpl,
         results: &dyn ResultsVisitable<FlowState>,
         visitor: &mut dyn ResultsVisitor<FlowState>,
     ) {

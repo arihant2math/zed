@@ -1,14 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/ResultsVisitor.kt
 
-use std::sync::Arc;
+use crate::mir::schemas::impls::MirBasicBlockImpl;
 
-use crate::mir::WithIndex;
 use crate::mir::dataflow::framework::{Analysis, BitSet, Direction};
-use crate::mir::schemas::{MirBasicBlock, MirLocation, MirStatement, MirTerminator};
+use crate::mir::schemas::{MirLocation, MirStatement, MirTerminator};
 
 pub trait ResultsVisitor<FlowState> {
-    fn visit_block_start(&mut self, _state: &FlowState, _block: &Arc<dyn MirBasicBlock>) {}
-    fn visit_block_end(&mut self, _state: &FlowState, _block: &Arc<dyn MirBasicBlock>) {}
+    fn visit_block_start(&mut self, _state: &FlowState, _block: &MirBasicBlockImpl) {}
+    fn visit_block_end(&mut self, _state: &FlowState, _block: &MirBasicBlockImpl) {}
 
     fn visit_statement_before_primary_effect(
         &mut self,
@@ -29,7 +28,7 @@ pub trait ResultsVisitor<FlowState> {
     fn visit_terminator_before_primary_effect(
         &mut self,
         _state: &FlowState,
-        _terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        _terminator: &MirTerminator<MirBasicBlockImpl>,
         _location: &MirLocation,
     ) {
     }
@@ -37,7 +36,7 @@ pub trait ResultsVisitor<FlowState> {
     fn visit_terminator_after_primary_effect(
         &mut self,
         _state: &FlowState,
-        _terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        _terminator: &MirTerminator<MirBasicBlockImpl>,
         _location: &MirLocation,
     ) {
     }
@@ -47,7 +46,7 @@ pub trait ResultsVisitor<FlowState> {
 /// It exists so that we can visit the results of multiple dataflow analyses simultaneously.
 pub trait ResultsVisitable<FlowState> {
     fn direction(&self) -> Direction;
-    fn get_copy_of_block_state(&self, block: &Arc<dyn MirBasicBlock>) -> FlowState;
+    fn get_copy_of_block_state(&self, block: &MirBasicBlockImpl) -> FlowState;
     fn reconstruct_before_statement_effect(
         &self,
         state: &mut FlowState,
@@ -63,13 +62,13 @@ pub trait ResultsVisitable<FlowState> {
     fn reconstruct_before_terminator_effect(
         &self,
         state: &mut FlowState,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     );
     fn reconstruct_terminator_effect(
         &self,
         state: &mut FlowState,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     );
 }
@@ -82,7 +81,10 @@ pub struct Results<'a, Domain> {
 
 impl<'a, Domain> Results<'a, Domain> {
     pub fn new(analysis: &'a dyn Analysis<Domain>, block_states: Vec<Domain>) -> Self {
-        Self { analysis, block_states }
+        Self {
+            analysis,
+            block_states,
+        }
     }
 }
 
@@ -91,7 +93,7 @@ impl<Domain> ResultsVisitable<Domain> for Results<'_, Domain> {
         self.analysis.direction()
     }
 
-    fn get_copy_of_block_state(&self, block: &Arc<dyn MirBasicBlock>) -> Domain {
+    fn get_copy_of_block_state(&self, block: &MirBasicBlockImpl) -> Domain {
         self.analysis.copy_state(&self.block_states[block.index()])
     }
 
@@ -101,7 +103,8 @@ impl<Domain> ResultsVisitable<Domain> for Results<'_, Domain> {
         statement: &MirStatement,
         location: &MirLocation,
     ) {
-        self.analysis.apply_before_statement_effect(state, statement, location)
+        self.analysis
+            .apply_before_statement_effect(state, statement, location)
     }
 
     fn reconstruct_statement_effect(
@@ -110,25 +113,28 @@ impl<Domain> ResultsVisitable<Domain> for Results<'_, Domain> {
         statement: &MirStatement,
         location: &MirLocation,
     ) {
-        self.analysis.apply_statement_effect(state, statement, location)
+        self.analysis
+            .apply_statement_effect(state, statement, location)
     }
 
     fn reconstruct_before_terminator_effect(
         &self,
         state: &mut Domain,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
-        self.analysis.apply_before_terminator_effect(state, terminator, location)
+        self.analysis
+            .apply_before_terminator_effect(state, terminator, location)
     }
 
     fn reconstruct_terminator_effect(
         &self,
         state: &mut Domain,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
-        self.analysis.apply_terminator_effect(state, terminator, location)
+        self.analysis
+            .apply_terminator_effect(state, terminator, location)
     }
 }
 
@@ -154,7 +160,7 @@ impl ResultsVisitable<State> for BorrowCheckResults<'_> {
         Direction::Forward
     }
 
-    fn get_copy_of_block_state(&self, block: &Arc<dyn MirBasicBlock>) -> State {
+    fn get_copy_of_block_state(&self, block: &MirBasicBlockImpl) -> State {
         State {
             uninits: self.uninits.get_copy_of_block_state(block),
             borrows: self.borrows.get_copy_of_block_state(block),
@@ -167,8 +173,10 @@ impl ResultsVisitable<State> for BorrowCheckResults<'_> {
         statement: &MirStatement,
         location: &MirLocation,
     ) {
-        self.uninits.reconstruct_before_statement_effect(&mut state.uninits, statement, location);
-        self.borrows.reconstruct_before_statement_effect(&mut state.borrows, statement, location);
+        self.uninits
+            .reconstruct_before_statement_effect(&mut state.uninits, statement, location);
+        self.borrows
+            .reconstruct_before_statement_effect(&mut state.borrows, statement, location);
     }
 
     fn reconstruct_statement_effect(
@@ -177,28 +185,34 @@ impl ResultsVisitable<State> for BorrowCheckResults<'_> {
         statement: &MirStatement,
         location: &MirLocation,
     ) {
-        self.uninits.reconstruct_statement_effect(&mut state.uninits, statement, location);
-        self.borrows.reconstruct_statement_effect(&mut state.borrows, statement, location);
+        self.uninits
+            .reconstruct_statement_effect(&mut state.uninits, statement, location);
+        self.borrows
+            .reconstruct_statement_effect(&mut state.borrows, statement, location);
     }
 
     fn reconstruct_before_terminator_effect(
         &self,
         state: &mut State,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
-        self.uninits.reconstruct_before_terminator_effect(&mut state.uninits, terminator, location);
-        self.borrows.reconstruct_before_terminator_effect(&mut state.borrows, terminator, location);
+        self.uninits
+            .reconstruct_before_terminator_effect(&mut state.uninits, terminator, location);
+        self.borrows
+            .reconstruct_before_terminator_effect(&mut state.borrows, terminator, location);
     }
 
     fn reconstruct_terminator_effect(
         &self,
         state: &mut State,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
-        self.uninits.reconstruct_terminator_effect(&mut state.uninits, terminator, location);
-        self.borrows.reconstruct_terminator_effect(&mut state.borrows, terminator, location);
+        self.uninits
+            .reconstruct_terminator_effect(&mut state.uninits, terminator, location);
+        self.borrows
+            .reconstruct_terminator_effect(&mut state.borrows, terminator, location);
     }
 }
 
@@ -206,10 +220,12 @@ impl ResultsVisitable<State> for BorrowCheckResults<'_> {
 /// with the dataflow state at that location.
 pub fn visit_results(
     results: &BorrowCheckResults<'_>,
-    blocks: &[Arc<dyn MirBasicBlock>],
+    blocks: &[MirBasicBlockImpl],
     visitor: &mut dyn ResultsVisitor<State>,
 ) {
     for block in blocks {
-        results.direction().visit_results_in_block(block, results, visitor);
+        results
+            .direction()
+            .visit_results_in_block(block, results, visitor);
     }
 }

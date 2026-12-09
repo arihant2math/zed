@@ -214,3 +214,62 @@ impl AssocItemScopeEntryBase for MethodResolveVariant {
         &self.source
     }
 }
+
+/// Any [`DotExprResolveVariant`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AnyDotExprResolveVariant {
+    Field(FieldResolveVariant),
+    Method(MethodResolveVariant),
+}
+
+impl ScopeEntry for AnyDotExprResolveVariant {
+    fn name(&self) -> &str {
+        match self {
+            AnyDotExprResolveVariant::Field(variant) => variant.name(),
+            AnyDotExprResolveVariant::Method(variant) => variant.name(),
+        }
+    }
+
+    fn element(&self) -> AnyRsElement {
+        match self {
+            AnyDotExprResolveVariant::Field(variant) => variant.element(),
+            AnyDotExprResolveVariant::Method(variant) => ScopeEntry::element(variant),
+        }
+    }
+
+    fn namespaces(&self) -> Namespaces {
+        Namespaces::VALUES
+    }
+
+    fn do_copy_with_ns(&self, _namespaces: Namespaces) -> AnyDotExprResolveVariant {
+        self.clone()
+    }
+}
+
+impl DotExprResolveVariant for AnyDotExprResolveVariant {
+    fn self_ty(&self) -> &Ty {
+        match self {
+            AnyDotExprResolveVariant::Field(variant) => &variant.self_ty,
+            AnyDotExprResolveVariant::Method(variant) => &variant.self_ty,
+        }
+    }
+
+    fn deref_count(&self) -> usize {
+        match self {
+            AnyDotExprResolveVariant::Field(variant) => variant.deref_count(),
+            AnyDotExprResolveVariant::Method(variant) => variant.deref_count,
+        }
+    }
+}
+
+impl From<FieldResolveVariant> for AnyDotExprResolveVariant {
+    fn from(variant: FieldResolveVariant) -> AnyDotExprResolveVariant {
+        AnyDotExprResolveVariant::Field(variant)
+    }
+}
+
+impl From<MethodResolveVariant> for AnyDotExprResolveVariant {
+    fn from(variant: MethodResolveVariant) -> AnyDotExprResolveVariant {
+        AnyDotExprResolveVariant::Method(variant)
+    }
+}

@@ -6,6 +6,7 @@ use std::io::{self, Read, Write};
 use rover_base::stdext::{IoDataInputExt, IoDataOutputExt};
 
 use crate::macros::decl::fragment_kind::FragmentKind;
+pub use crate::macros::proc::ProcMacroExpansionError;
 
 /// An error type for `MacroExpander`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -223,57 +224,6 @@ impl fmt::Display for MacroMatchingError {
             }
             MacroMatchingErrorKind::Nesting { variable_name } => {
                 write!(f, "MacroMatchingError.Nesting({variable_name})")
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum ProcMacroExpansionError {
-    /// An error occurred on the proc macro expander side. This usually means a panic from a
-    /// proc-macro.
-    ServerSideError(String),
-    /// The proc macro expander process exited before answering the request.
-    /// This can indicate an issue with the procedural macro (a segfault or
-    /// `std::process::exit()` call) or an issue with the proc macro expander process, for
-    /// example it was killed by a user or OOM-killed.
-    ProcessAborted(i32),
-    /// An I/O error thrown during communicating with the proc macro expander (this includes
-    /// possible OS errors and JSON serialization/deserialization errors).
-    /// The error is logged.
-    IoExceptionThrown,
-    Timeout(u64),
-    UnsupportedExpanderVersion(i32),
-    CantRunExpander,
-    ExecutableNotFound,
-    ProcMacroExpansionIsDisabled,
-}
-
-impl fmt::Display for ProcMacroExpansionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ProcMacroExpansionError::ServerSideError(message) => write!(
-                f,
-                "ProcMacroExpansionError.ServerSideError(message = \"{message}\")"
-            ),
-            ProcMacroExpansionError::ProcessAborted(exit_code) => {
-                write!(f, "ProcessAborted(exitCode={exit_code})")
-            }
-            ProcMacroExpansionError::IoExceptionThrown => {
-                f.write_str("ProcMacroExpansionError.IOExceptionThrown")
-            }
-            ProcMacroExpansionError::Timeout(timeout) => write!(f, "Timeout(timeout={timeout})"),
-            ProcMacroExpansionError::UnsupportedExpanderVersion(version) => {
-                write!(f, "UnsupportedExpanderVersion(version={version})")
-            }
-            ProcMacroExpansionError::CantRunExpander => {
-                f.write_str("ProcMacroExpansionError.CantRunExpander")
-            }
-            ProcMacroExpansionError::ExecutableNotFound => {
-                f.write_str("ProcMacroExpansionError.ExecutableNotFound")
-            }
-            ProcMacroExpansionError::ProcMacroExpansionIsDisabled => {
-                f.write_str("ProcMacroExpansionError.ProcMacroExpansionIsDisabled")
             }
         }
     }

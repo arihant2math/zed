@@ -8,15 +8,16 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 use crate::crate_::{CratePersistentId, CrateRef};
-use crate::macros::RsMacroDataWithHash;
 use crate::macros::errors::ResolveMacroWithoutPsiError;
+use crate::macros::{RsMacroData, RsMacroDataWithHash};
 use crate::psi::element::{
     AnyRsElement, AnyRsMod, AnyRsNamedElement, FromPsiNode, PsiNode, RsNode,
 };
 use crate::psi::ext::{AnyRsItemsOwner, AnyRsPossibleMacroCall};
 use crate::psi::rs_file::RsFile;
+use crate::resolve::AnyScopeEntry;
 use crate::resolve::RsResolveProcessorBase;
-use crate::resolve::scope_entry::{Namespace, Namespaces, ScopeEntry, VisibilityFilter};
+use crate::resolve::scope_entry::{Namespace, Namespaces, VisibilityFilter};
 use crate::resolve2::crate_def_map::{
     CrateDefMap, MacroIndex, ModData, ModPath, VisItem, Visibility,
 };
@@ -26,7 +27,7 @@ pub fn process_item_declarations_in_mod(
     db: &RoverDb,
     scope: &AnyRsMod,
     ns: Namespaces,
-    processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+    processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     with_private_imports: bool,
 ) -> bool {
     todo!()
@@ -54,7 +55,7 @@ pub fn process_item_declarations(
     db: &RoverDb,
     scope: &AnyRsItemsOwner,
     ns: Namespaces,
-    processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+    processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     ipm: ItemProcessingMode,
 ) -> bool {
     todo!()
@@ -65,7 +66,7 @@ pub fn process_item_declarations_using_mod_info(
     scope_is_mod: bool,
     info: &RsModInfo,
     ns: Namespaces,
-    processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+    processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     ipm: ItemProcessingMode,
 ) -> bool {
     todo!()
@@ -75,7 +76,7 @@ pub fn process_item_declarations_using_mod_info(
 pub fn process_macros(
     db: &RoverDb,
     scope: &AnyRsItemsOwner,
-    processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+    processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     macro_path: &PsiNode<RsPath>,
 ) -> bool {
     todo!()
@@ -86,7 +87,7 @@ impl ModData {
         &self,
         db: &RoverDb,
         macro_path: &PsiNode<RsPath>,
-        processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+        processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
         info: &RsModInfo,
     ) -> bool {
         todo!()
@@ -95,7 +96,7 @@ impl ModData {
     fn process_scoped_macros(
         &self,
         db: &RoverDb,
-        processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+        processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
         info: &RsModInfo,
         filter: &dyn Fn(&str) -> bool,
     ) -> bool {
@@ -134,7 +135,7 @@ pub trait FacadeResolveRsMacroCallExt {
     fn resolve_to_macro_without_psi(
         &self,
         db: &RoverDb,
-    ) -> Result<RsMacroDataWithHash, ResolveMacroWithoutPsiError>;
+    ) -> Result<RsMacroDataWithHash<RsMacroData>, ResolveMacroWithoutPsiError>;
 
     /// See [`FacadeResolveRsMacroCallExt::resolve_to_macro_without_psi`].
     fn resolve_to_macro_and_get_containing_crate(&self, db: &RoverDb) -> Option<CrateRef>;
@@ -143,7 +144,7 @@ pub trait FacadeResolveRsMacroCallExt {
     fn resolve_to_macro_and_process_local_inner_macros(
         &self,
         db: &RoverDb,
-        processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+        processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     ) -> Option<bool>;
 }
 
@@ -151,7 +152,7 @@ impl FacadeResolveRsMacroCallExt for PsiNode<RsMacroCall> {
     fn resolve_to_macro_without_psi(
         &self,
         db: &RoverDb,
-    ) -> Result<RsMacroDataWithHash, ResolveMacroWithoutPsiError> {
+    ) -> Result<RsMacroDataWithHash<RsMacroData>, ResolveMacroWithoutPsiError> {
         todo!()
     }
 
@@ -162,7 +163,7 @@ impl FacadeResolveRsMacroCallExt for PsiNode<RsMacroCall> {
     fn resolve_to_macro_and_process_local_inner_macros(
         &self,
         db: &RoverDb,
-        processor: &mut dyn RsResolveProcessorBase<dyn ScopeEntry>,
+        processor: &mut dyn RsResolveProcessorBase<AnyScopeEntry>,
     ) -> Option<bool> {
         todo!()
     }

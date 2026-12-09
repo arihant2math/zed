@@ -1,11 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/borrowck/FacadeBorrowck.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use rover_db::RoverDb;
 
-use crate::mir::schemas::MirBody;
 use crate::psi::element::AnyRsElement;
 
-pub fn do_mir_borrow_check(db: &RoverDb, body: &MirBody) -> MirBorrowCheckResult {
+pub fn do_mir_borrow_check(db: &RoverDb, body: &MirBodyImpl) -> MirBorrowCheckResult {
     todo!()
 }
 

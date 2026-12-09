@@ -8,11 +8,10 @@ use rover_syntax::generated::nodes::{RsBlock, RsPat, RsPatBinding};
 use rustc_hash::FxHashMap;
 
 use crate::dfa::{
-    BitwiseOperator, Categorization, Cmt, ConsumeMode, ControlFlowGraph, DataFlowContext,
-    DataFlowOperator, Delegate, ExprUseWalker, FlowDirection, KillFrom,
-    MemoryCategorizationContext, MatchMode, MutateMode,
+    BitwiseOperator, Cmt, ConsumeMode, ControlFlowGraph, DataFlowContext, DataFlowOperator,
+    Delegate, MatchMode, MutateMode,
 };
-use crate::psi::element::{AnyRsElement, AnyRsInferenceContextOwner, PsiElement, PsiNode};
+use crate::psi::element::{AnyRsElement, AnyRsInferenceContextOwner, PsiNode};
 use crate::resolve::ImplLookup;
 use crate::types::infer::RsInferenceResult;
 
@@ -70,7 +69,8 @@ impl<'db> LivenessContext<'db> {
         binding: PsiNode<RsPatBinding>,
         kind: DeclarationKind,
     ) {
-        self.dead_declarations.push(DeadDeclaration { binding, kind });
+        self.dead_declarations
+            .push(DeadDeclaration { binding, kind });
     }
 
     pub fn register_last_usage(

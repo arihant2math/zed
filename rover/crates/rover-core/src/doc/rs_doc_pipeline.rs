@@ -40,11 +40,8 @@ pub trait RsDocPipelineRsDocAndAttributeOwnerExt {
 
     /// The elements that contribute to the documentation of the element: its doc attributes and
     /// doc comments, in the order `rustdoc` concatenates them.
-    fn doc_elements(
-        &self,
-        db: &RoverDb,
-        with_inner: bool,
-    ) -> impl Iterator<Item = PsiNode<RsNode>>;
+    fn doc_elements(&self, db: &RoverDb, with_inner: bool)
+    -> impl Iterator<Item = PsiNode<RsNode>>;
 }
 
 impl<T: RsDocAndAttributeOwner + ?Sized> RsDocPipelineRsDocAndAttributeOwnerExt for T {
@@ -76,7 +73,7 @@ pub trait RsDocPipelineRsDocCommentExt {
     fn documentation_as_html(&self, db: &RoverDb, render_mode: RsDocRenderMode) -> Option<String>;
 }
 
-impl<T: RsDocComment + ?Sized> RsDocPipelineRsDocCommentExt for T {
+impl RsDocPipelineRsDocCommentExt for PsiNode<RsDocComment> {
     fn documentation_as_html(&self, db: &RoverDb, render_mode: RsDocRenderMode) -> Option<String> {
         todo!()
     }
@@ -169,9 +166,7 @@ pub enum RsDocRenderMode {
 }
 
 fn link_is_probably_valid_rust_path(link: &str) -> bool {
-    !link
-        .chars()
-        .any(|c| "/.#".contains(c) || c.is_whitespace())
+    !link.chars().any(|c| "/.#".contains(c) || c.is_whitespace())
 }
 
 fn mark_link_as_language_item_if_it_is_rust_path(link: &str) -> String {

@@ -22,6 +22,7 @@ use rover_syntax::red::{SyntaxElement, SyntaxNode};
 use rover_syntax::token_type::RS_BINARY_OPS;
 use smol_str::SmolStr;
 
+use crate::stubs::common::{RsMetaItemArgsPsiOrStub, RsMetaItemPsiOrStub, RsPathPsiOrStub};
 use crate::stubs::stub_interfaces::{
     CommonStubAttrFlags, FileStubAttrFlags, FunctionStubAttrFlags, ImplStubAttrFlags,
     Macro2StubAttrFlags, MacroStubAttrFlags, ModStubAttrFlags, RsAttrProcMacroOwnerStub,
@@ -31,6 +32,7 @@ use crate::stubs::stub_interfaces::{
     path_reference_name, raw_outer_meta_items, set, token_text, traversed_raw_attributes,
     unescape_identifier,
 };
+use rover_db::RoverDb;
 
 /// When a stub is created for a node of a stubbed element type, IntelliJ's
 /// `IStubElementType.shouldCreateStub`.
@@ -1311,26 +1313,7 @@ fn literal_suffix_type(literal: &RsLiteralKind, types: &[&'static str]) -> Optio
     types.iter().copied().find(|ty| *ty == suffix)
 }
 
-/// The operator of a unary expression.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum UnaryOperator {
-    /// `&a`
-    Ref,
-    /// `&mut a`
-    RefMut,
-    /// `*a`
-    Deref,
-    /// `-a`
-    Minus,
-    /// `!a`
-    Not,
-    /// `box a`
-    Box,
-    /// `&raw const a`
-    RawRefConst,
-    /// `&raw mut a`
-    RawRefMut,
-}
+pub use crate::types::consts::const_::UnaryOperator;
 
 /// `RsUnaryExpr.operatorType`
 fn unary_operator(node: &SyntaxNode) -> Option<UnaryOperator> {
@@ -1791,4 +1774,55 @@ impl Eq for RsStubNode<'_> {}
 /// Whether `kind` is a type reference element type (a successor of `RsTypeReference`).
 pub fn is_type_reference_kind(kind: SyntaxKind) -> bool {
     rover_syntax::token_type::RS_TYPES.contains(kind.raw())
+}
+
+impl<'a> RsPathPsiOrStub for RsStubNode<'a> {
+    fn path(&self, _db: &RoverDb) -> Option<RsStubNode<'a>> {
+        RsStubNode::path(self)
+    }
+
+    fn reference_name(&self, _db: &RoverDb) -> Option<SmolStr> {
+        self.path_stub()?.reference_name.clone()
+    }
+
+    fn has_colon_colon(&self, _db: &RoverDb) -> bool {
+        self.path_stub().is_some_and(|stub| stub.has_colon_colon)
+    }
+
+    fn kind(&self, _db: &RoverDb) -> PathKind {
+        self.path_stub()
+            .map_or(PathKind::Malformed, |stub| stub.kind)
+    }
+}
+
+impl<'a> RsMetaItemPsiOrStub for RsStubNode<'a> {
+    type Path = RsStubNode<'a>;
+    type Args = RsStubNode<'a>;
+
+    fn path(&self, _db: &RoverDb) -> Option<RsStubNode<'a>> {
+        RsStubNode::path(self)
+    }
+
+    fn meta_item_args(&self, _db: &RoverDb) -> Option<RsStubNode<'a>> {
+        RsStubNode::meta_item_args(self)
+    }
+
+    fn has_eq(&self, _db: &RoverDb) -> bool {
+        matches!(
+            self.payload(),
+            RsStubPayload::MetaItem(RsMetaItemStub { has_eq: true })
+        )
+    }
+
+    fn value(&self, _db: &RoverDb) -> Option<String> {
+        self.meta_item_value().map(String::from)
+    }
+}
+
+impl<'a> RsMetaItemArgsPsiOrStub for RsStubNode<'a> {
+    type MetaItem = RsStubNode<'a>;
+
+    fn meta_item_list(&self, _db: &RoverDb) -> Vec<RsStubNode<'a>> {
+        RsStubNode::meta_item_list(self)
+    }
 }

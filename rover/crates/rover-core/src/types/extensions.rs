@@ -55,7 +55,12 @@ pub trait ExtensionsRsTypeReferenceExt {
 
     fn norm_type_impl_lookup(&self, db: &RoverDb, impl_lookup: &ImplLookup<'_>) -> Ty;
 
-    fn norm_type_rs_inference_context(&self, db: &RoverDb, ctx: &mut RsInferenceContext<'_>) -> Ty;
+    fn norm_type_rs_inference_context<'db>(
+        &self,
+        db: &RoverDb,
+        ctx: &RsInferenceContext<'db>,
+        lookup: &ImplLookup<'db>,
+    ) -> Ty;
 
     fn lifetime_elidable(&self, db: &RoverDb) -> bool;
 }
@@ -73,8 +78,13 @@ impl ExtensionsRsTypeReferenceExt for PsiNode<RsTypeReference> {
         todo!()
     }
 
-    fn norm_type_rs_inference_context(&self, db: &RoverDb, ctx: &mut RsInferenceContext<'_>) -> Ty {
-        ctx.fully_normalize_associated_types_in(&self.raw_type(db))
+    fn norm_type_rs_inference_context<'db>(
+        &self,
+        db: &RoverDb,
+        ctx: &RsInferenceContext<'db>,
+        lookup: &ImplLookup<'db>,
+    ) -> Ty {
+        ctx.fully_normalize_associated_types_in(lookup, &self.raw_type(db))
     }
 
     fn lifetime_elidable(&self, db: &RoverDb) -> bool {
@@ -172,7 +182,7 @@ pub trait ExtensionsRsPatBindingExt {
 impl ExtensionsRsPatBindingExt for PsiNode<RsPatBinding> {
     fn type_(&self, db: &RoverDb) -> Ty {
         self.inference(db)
-            .map_or_else(Ty::unknown, |it| it.get_binding_type(self))
+            .map_or_else(Ty::unknown, |it| it.get_binding_type(db, self))
     }
 }
 
@@ -294,10 +304,7 @@ impl<T: RsTraitOrImpl + ?Sized> ExtensionsRsTraitOrImplExt for T {
 pub trait ExtensionsRsElementExt {
     fn impl_lookup<'db>(&self, db: &'db RoverDb) -> ImplLookup<'db>;
 
-    fn impl_lookup_and_known_items<'db>(
-        &self,
-        db: &'db RoverDb,
-    ) -> (ImplLookup<'db>, Arc<KnownItems>);
+    fn impl_lookup_and_known_items<'db>(&self, db: &'db RoverDb) -> (ImplLookup<'db>, KnownItems);
 }
 
 impl<T: RsElement> ExtensionsRsElementExt for T {
@@ -305,10 +312,7 @@ impl<T: RsElement> ExtensionsRsElementExt for T {
         ImplLookup::relative_to(db, self)
     }
 
-    fn impl_lookup_and_known_items<'db>(
-        &self,
-        db: &'db RoverDb,
-    ) -> (ImplLookup<'db>, Arc<KnownItems>) {
+    fn impl_lookup_and_known_items<'db>(&self, db: &'db RoverDb) -> (ImplLookup<'db>, KnownItems) {
         (self.impl_lookup(db), self.known_items(db))
     }
 }

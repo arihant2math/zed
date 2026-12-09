@@ -1,7 +1,5 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/types/RsCallable.kt
 
-use std::sync::Arc;
-
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsMetaItem, RsSelfParameter};
 use smol_str::SmolStr;
@@ -60,7 +58,7 @@ impl RsCallable {
         }
     }
 
-    pub fn known_items(&self, db: &RoverDb) -> Arc<KnownItems> {
+    pub fn known_items(&self, db: &RoverDb) -> KnownItems {
         match self {
             RsCallable::Function(fn_) => fn_.known_items(db),
             RsCallable::EnumVariant(enum_variant) => enum_variant.known_items(db),

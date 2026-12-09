@@ -1,16 +1,16 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/framework/GenKillAnalysis.kt
 
-use std::sync::Arc;
+use crate::mir::schemas::impls::{MirBasicBlockImpl, MirBodyImpl};
 
 use crate::mir::dataflow::framework::{Analysis, BitSet, Direction};
-use crate::mir::schemas::{MirBasicBlock, MirBody, MirLocation, MirPlace, MirStatement, MirTerminator};
+use crate::mir::schemas::{MirLocation, MirPlace, MirStatement, MirTerminator};
 
 /// An [`Analysis`] over [`BitSet`] domain joined by union.
 /// Every implementor is an `Analysis<BitSet>` through the blanket implementation below.
 pub trait GenKillAnalysis {
     fn direction(&self) -> Direction;
-    fn bottom_value(&self, body: &dyn MirBody) -> BitSet;
-    fn initialize_start_block(&self, body: &dyn MirBody, state: &mut BitSet);
+    fn bottom_value(&self, body: &MirBodyImpl) -> BitSet;
+    fn initialize_start_block(&self, body: &MirBodyImpl, state: &mut BitSet);
 
     fn apply_before_statement_effect(
         &self,
@@ -30,7 +30,7 @@ pub trait GenKillAnalysis {
     fn apply_before_terminator_effect(
         &self,
         _state: &mut BitSet,
-        _terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        _terminator: &MirTerminator<MirBasicBlockImpl>,
         _location: &MirLocation,
     ) {
     }
@@ -38,14 +38,14 @@ pub trait GenKillAnalysis {
     fn apply_terminator_effect(
         &self,
         state: &mut BitSet,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     );
 
     fn apply_call_return_effect(
         &self,
         _state: &mut BitSet,
-        _block: &Arc<dyn MirBasicBlock>,
+        _block: &MirBasicBlockImpl,
         _return_place: &MirPlace,
     ) {
     }
@@ -56,11 +56,11 @@ impl<T: GenKillAnalysis + ?Sized> Analysis<BitSet> for T {
         GenKillAnalysis::direction(self)
     }
 
-    fn bottom_value(&self, body: &dyn MirBody) -> BitSet {
+    fn bottom_value(&self, body: &MirBodyImpl) -> BitSet {
         GenKillAnalysis::bottom_value(self, body)
     }
 
-    fn initialize_start_block(&self, body: &dyn MirBody, state: &mut BitSet) {
+    fn initialize_start_block(&self, body: &MirBodyImpl, state: &mut BitSet) {
         GenKillAnalysis::initialize_start_block(self, body, state)
     }
 
@@ -95,7 +95,7 @@ impl<T: GenKillAnalysis + ?Sized> Analysis<BitSet> for T {
     fn apply_before_terminator_effect(
         &self,
         state: &mut BitSet,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
         GenKillAnalysis::apply_before_terminator_effect(self, state, terminator, location)
@@ -104,7 +104,7 @@ impl<T: GenKillAnalysis + ?Sized> Analysis<BitSet> for T {
     fn apply_terminator_effect(
         &self,
         state: &mut BitSet,
-        terminator: &MirTerminator<Arc<dyn MirBasicBlock>>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
         GenKillAnalysis::apply_terminator_effect(self, state, terminator, location)
@@ -113,7 +113,7 @@ impl<T: GenKillAnalysis + ?Sized> Analysis<BitSet> for T {
     fn apply_call_return_effect(
         &self,
         state: &mut BitSet,
-        block: &Arc<dyn MirBasicBlock>,
+        block: &MirBasicBlockImpl,
         return_place: &MirPlace,
     ) {
         GenKillAnalysis::apply_call_return_effect(self, state, block, return_place)

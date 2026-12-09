@@ -1,18 +1,19 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/borrowck/MirBorrowCheckVisitor.kt
 
+use crate::mir::schemas::impls::MirBodyImpl;
 use rustc_hash::FxHashSet;
 
 use crate::mir::borrowck::MirBorrowCheckResult;
 use crate::mir::dataflow::framework::{BorrowData, BorrowSet, ResultsVisitor, State};
 use crate::mir::dataflow::move_::{MoveData, MoveOut, MovePath};
+use crate::mir::schemas::impls::MirBasicBlockImpl;
 use crate::mir::schemas::{
-    MirBasicBlock, MirBody, MirBorrowKind, MirLocation, MirOperand, MirPlace, MirRvalue,
-    MirStatement, MirTerminator,
+    MirBorrowKind, MirLocation, MirOperand, MirPlace, MirRvalue, MirStatement, MirTerminator,
 };
 use crate::psi::element::AnyRsElement;
 
 pub struct MirBorrowCheckVisitor<'a> {
-    body: &'a MirBody,
+    body: &'a MirBodyImpl,
     move_data: &'a MoveData,
     /// The set of borrows extracted from the MIR
     borrow_set: &'a BorrowSet,
@@ -26,7 +27,7 @@ pub struct MirBorrowCheckVisitor<'a> {
 
 impl<'a> MirBorrowCheckVisitor<'a> {
     pub fn new(
-        body: &'a MirBody,
+        body: &'a MirBodyImpl,
         move_data: &'a MoveData,
         borrow_set: &'a BorrowSet,
         locals_are_invalidated_at_exit: bool,
@@ -44,9 +45,17 @@ impl<'a> MirBorrowCheckVisitor<'a> {
 
     pub fn result(&self) -> MirBorrowCheckResult {
         MirBorrowCheckResult {
-            uses_of_uninitialized_variable: self.uses_of_uninitialized_variable.iter().cloned().collect(),
+            uses_of_uninitialized_variable: self
+                .uses_of_uninitialized_variable
+                .iter()
+                .cloned()
+                .collect(),
             uses_of_moved_value: self.uses_of_moved_value.iter().cloned().collect(),
-            move_out_while_borrowed_values: self.move_out_while_borrowed_values.iter().cloned().collect(),
+            move_out_while_borrowed_values: self
+                .move_out_while_borrowed_values
+                .iter()
+                .cloned()
+                .collect(),
         }
     }
 
@@ -90,11 +99,21 @@ impl<'a> MirBorrowCheckVisitor<'a> {
         todo!()
     }
 
-    fn check_if_full_path_is_moved(&mut self, location: &MirLocation, place: &MirPlace, state: &State) {
+    fn check_if_full_path_is_moved(
+        &mut self,
+        location: &MirLocation,
+        place: &MirPlace,
+        state: &State,
+    ) {
         todo!()
     }
 
-    fn check_if_path_or_subpath_is_moved(&mut self, location: &MirLocation, place: &MirPlace, state: &State) {
+    fn check_if_path_or_subpath_is_moved(
+        &mut self,
+        location: &MirLocation,
+        place: &MirPlace,
+        state: &State,
+    ) {
         todo!()
     }
 
@@ -136,7 +155,7 @@ impl ResultsVisitor<State> for MirBorrowCheckVisitor<'_> {
     fn visit_terminator_before_primary_effect(
         &mut self,
         state: &State,
-        terminator: &MirTerminator<MirBasicBlock>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
         todo!()
@@ -145,7 +164,7 @@ impl ResultsVisitor<State> for MirBorrowCheckVisitor<'_> {
     fn visit_terminator_after_primary_effect(
         &mut self,
         state: &State,
-        terminator: &MirTerminator<MirBasicBlock>,
+        terminator: &MirTerminator<MirBasicBlockImpl>,
         location: &MirLocation,
     ) {
         todo!()

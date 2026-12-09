@@ -40,13 +40,13 @@ impl<'a, 'db> CheckLoanContext<'a, 'db> {
 }
 
 impl Delegate for CheckLoanContext<'_, '_> {
-    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: &ConsumeMode) {
+    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: ConsumeMode) {
         self.consume_common(element, cmt);
     }
 
     fn matched_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: MatchMode) {}
 
-    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: &ConsumeMode) {
+    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: ConsumeMode) {
         if let Some(element) = AnyRsElement::from_psi_node(pat.upcast()) {
             self.consume_common(&element, cmt);
         }

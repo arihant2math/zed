@@ -4,11 +4,10 @@ use rover_cargo::project::workspace::Target;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsPath;
 use rover_syntax::parser::rust_parser_util::PathParsingMode;
-use rustc_hash::FxHashSet;
 
 use crate::psi::element::{AnyRsElement, AnyRsMod, PsiNode};
 use crate::psi::rs_psi_factory::RsPsiFactory;
-use crate::resolve::namespace::Namespace;
+use crate::resolve::Namespaces;
 
 pub const TMP_MOD_NAME: &str = "__tmp__";
 
@@ -42,7 +41,7 @@ impl<'db> RsCodeFragmentFactory<'db> {
         path: &str,
         context: &AnyRsElement,
         mode: PathParsingMode,
-        ns: &FxHashSet<Namespace>,
+        ns: Namespaces,
     ) -> Option<PsiNode<RsPath>> {
         todo!()
     }
@@ -54,7 +53,7 @@ impl<'db> RsCodeFragmentFactory<'db> {
         importing_path_name: &str,
         context: &AnyRsMod,
         mode: PathParsingMode,
-        ns: &FxHashSet<Namespace>,
+        ns: Namespaces,
         use_path: &str,
         crate_name: Option<&str>,
     ) -> Option<PsiNode<RsPath>> {

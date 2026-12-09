@@ -17,11 +17,11 @@ use rover_cargo::toolchain::impl_::rustc_version::RustcVersion;
 use rover_db::RoverDb;
 use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
-    RsAssocTypeBinding, RsBlockExpr, RsCallExpr, RsCastExpr, RsConstant, RsContExpr, RsEnumVariant,
-    RsExpr, RsFunction, RsImplItem, RsLifetime, RsLitExpr, RsMatchExpr, RsMetaItem, RsModDeclItem,
-    RsPat, RsPatBinding, RsPatField, RsPatTupleStruct, RsPolybound, RsSelfParameter,
-    RsStructLiteralField, RsTraitItem, RsTraitRef, RsTraitType, RsTypeReference,
-    RsValueParameterList, RsVis, RsVisRestriction,
+    RsAssocTypeBinding, RsBlockExpr, RsCallExpr, RsCastExpr, RsContExpr, RsEnumVariant, RsExpr,
+    RsFunction, RsImplItem, RsLifetime, RsLitExpr, RsMatchExpr, RsMetaItem, RsModDeclItem, RsPat,
+    RsPatBinding, RsPatField, RsPatTupleStruct, RsPolybound, RsSelfParameter, RsStructLiteralField,
+    RsTraitItem, RsTraitRef, RsTraitType, RsTypeReference, RsValueParameterList, RsVis,
+    RsVisRestriction,
 };
 use rover_syntax::ptr::NodeKey;
 use rustc_hash::FxBuildHasher;
@@ -360,15 +360,7 @@ impl FunctionType {
     }
 }
 
-/// The kind of constant context an expression is evaluated in.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RsConstContextKind {
-    Constant(PsiNode<RsConstant>),
-    ConstFn(PsiNode<RsFunction>),
-    EnumVariantDiscriminant(PsiNode<RsEnumVariant>),
-    ArraySize,
-    ConstGenericArgument,
-}
+pub use crate::psi::ext::RsConstContextKind;
 
 /// An associated type binding missing from a trait reference, e.g. `Item` in `dyn Iterator`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

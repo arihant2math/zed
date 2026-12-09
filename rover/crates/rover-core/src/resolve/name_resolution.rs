@@ -47,7 +47,7 @@ use crate::psi::element::{
     AnyRsElement, AnyRsMod, AnyRsNamedElement, PsiNode, RsElement, RsNode, StubRef,
 };
 use crate::psi::ext::{
-    AnyRsAbstractable, AnyRsFieldsOwner, AnyRsItemsOwner, OverloadableBinaryOperator,
+    AnyOverloadableBinaryOperator, AnyRsAbstractable, AnyRsFieldsOwner, AnyRsItemsOwner,
 };
 use crate::psi::rs_file::{RsFile, RsFileBase};
 use crate::resolve::impl_lookup::{ImplLookup, TraitImplSource};
@@ -56,7 +56,7 @@ use crate::resolve::processors::{
     AnyScopeEntry, AssocItemScopeEntry, ProcessorsRsResolveProcessorBaseExt,
     RsMethodResolveProcessor, RsResolveProcessor, RsResolveProcessorBase,
 };
-use crate::resolve::ref_::{DotExprResolveVariant, FieldResolveVariant};
+use crate::resolve::ref_::{AnyDotExprResolveVariant, FieldResolveVariant};
 use crate::resolve::rs_cached_impl_item::MembersByName;
 use crate::resolve::scope_entry::{Namespaces, ScopeEntry};
 use crate::resolve2::{ItemProcessingMode, RsModInfo};
@@ -72,7 +72,7 @@ pub fn process_dot_expr_resolve_variants(
     lookup: &ImplLookup<'_>,
     receiver_type: &Ty,
     context: &AnyRsElement,
-    processor: &mut dyn RsResolveProcessorBase<DotExprResolveVariant>,
+    processor: &mut dyn RsResolveProcessorBase<AnyDotExprResolveVariant>,
 ) -> bool {
     todo!()
 }
@@ -478,7 +478,7 @@ pub fn process_derive_trait_resolve_variants(
 pub fn process_binary_op_variants(
     db: &RoverDb,
     element: &PsiNode<RsBinaryOp>,
-    operator: OverloadableBinaryOperator,
+    operator: AnyOverloadableBinaryOperator,
     processor: &mut RsResolveProcessor<'_>,
 ) -> bool {
     todo!()

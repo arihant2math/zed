@@ -45,7 +45,7 @@ impl PlaceBuilder {
     }
 
     pub fn index(self, index: MirLocal) -> PlaceBuilder {
-        self.project(MirProjectionElem::Index { index })
+        self.project(MirProjectionElem::Index(index))
     }
 
     pub fn project(mut self, element: PlaceElem) -> PlaceBuilder {

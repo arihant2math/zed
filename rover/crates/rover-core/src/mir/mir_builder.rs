@@ -72,7 +72,7 @@ impl<'db> MirBuilder<'db> {
         let source_scopes = SourceScopesBuilder::new(span.clone());
         let return_source = MirSourceInfo {
             span: return_span,
-            scope: source_scopes.outermost(),
+            scope: source_scopes.outermost().clone(),
         };
         MirBuilder {
             db,
@@ -82,7 +82,7 @@ impl<'db> MirBuilder<'db> {
             check_overflow,
             span,
             arg_count,
-            basic_blocks: BasicBlocksBuilder::new(),
+            basic_blocks: BasicBlocksBuilder::default(),
             scopes: Scopes::new(),
             source_scopes,
             local_decls: LocalsBuilder::new(return_ty, return_source),
@@ -768,14 +768,14 @@ impl<'db> MirBuilder<'db> {
     fn outermost_source_info(&self, span: &MirSpan) -> MirSourceInfo {
         MirSourceInfo {
             span: span.clone(),
-            scope: self.source_scopes.outermost(),
+            scope: self.source_scopes.outermost().clone(),
         }
     }
 
     pub fn source_info(&self, span: &MirSpan) -> MirSourceInfo {
         MirSourceInfo {
             span: span.clone(),
-            scope: self.source_scopes.source_scope(),
+            scope: self.source_scopes.source_scope.clone(),
         }
     }
 

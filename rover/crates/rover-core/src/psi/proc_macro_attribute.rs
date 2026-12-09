@@ -102,7 +102,7 @@ impl<T: RsMetaItemPsiOrStub> ProcMacroAttribute<T> {
         db: &RoverDb,
         owner: &impl RsAttrProcMacroOwnerPsiOrStub<T>,
         stub: Option<&dyn RsAttributeOwnerStub>,
-        explicit_crate: Option<&Crate>,
+        explicit_crate: Option<&dyn Crate>,
         with_derives: bool,
         explicit_custom_attributes: Option<&CustomAttributes>,
         ignore_proc_macros_disabled: bool,
@@ -114,7 +114,7 @@ impl<T: RsMetaItemPsiOrStub> ProcMacroAttribute<T> {
         db: &RoverDb,
         owner: &impl RsAttrProcMacroOwnerPsiOrStub<T>,
         stub: Option<&dyn RsAttributeOwnerStub>,
-        crate_: &Crate,
+        crate_: &dyn Crate,
     ) -> Vec<ProcMacroAttribute<T>> {
         Self::get_proc_macro_attribute_without_resolve(
             db,
@@ -139,7 +139,7 @@ impl ProcMacroAttribute<PsiNode<RsMetaItem>> {
         db: &RoverDb,
         owner: &impl RsAttrProcMacroOwner,
         stub: Option<&dyn RsAttributeOwnerStub>,
-        explicit_crate: Option<&Crate>,
+        explicit_crate: Option<&dyn Crate>,
         with_derives: bool,
         ignore_proc_macros_disabled: bool,
     ) -> Option<ProcMacroAttribute<PsiNode<RsMetaItem>>> {
@@ -167,7 +167,7 @@ impl ProcMacroAttribute<PsiNode<RsMetaItem>> {
         db: &RoverDb,
         owner: &impl RsAttrProcMacroOwner,
         stub: Option<&dyn RsAttributeOwnerStub>,
-        explicit_crate: Option<&Crate>,
+        explicit_crate: Option<&dyn Crate>,
         with_derives: bool,
         ignore_proc_macros_disabled: bool,
         out_ignored_attributes: Option<&mut Vec<KnownProcMacroKind>>,

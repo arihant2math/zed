@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/util/LocationMap.kt
 
-use crate::mir::schemas::{MirBody, MirLocation};
-use crate::mir::with_index::WithIndex;
+use crate::mir::schemas::MirLocation;
+use crate::mir::schemas::impls::MirBodyImpl;
 
 #[derive(Debug, Clone)]
 pub struct LocationMap<V> {
@@ -9,13 +9,13 @@ pub struct LocationMap<V> {
 }
 
 impl<V> LocationMap<V> {
-    pub fn new(body: &MirBody) -> Self {
+    pub fn new(body: &MirBodyImpl) -> Self {
         let inner = body
             .basic_blocks
             .iter()
             .map(|block| {
                 let mut per_stmt = Vec::new();
-                per_stmt.resize_with(block.statements.len() + 1, || None);
+                per_stmt.resize_with(block.statements().len() + 1, || None);
                 per_stmt
             })
             .collect();

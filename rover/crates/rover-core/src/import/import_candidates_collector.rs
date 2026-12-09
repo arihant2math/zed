@@ -16,8 +16,9 @@ use crate::import::{ImportCandidate, ImportContext, ImportInfo};
 use crate::psi::element::{AnyRsElement, AnyRsNamedElement, PsiNode, RsElement};
 use crate::psi::ext::AnyRsQualifiedNamedElement;
 use crate::psi::rs_file::Attributes;
+use crate::resolve::AnyScopeEntry;
 use crate::resolve::ref_::MethodResolveVariant;
-use crate::resolve::scope_entry::{Namespace, ScopeEntry};
+use crate::resolve::scope_entry::Namespace;
 use crate::resolve::{RsResolveProcessorBase, TraitImplSource};
 use crate::resolve2::{CrateDefMap, ModData, ModPath, PerNs, RsModInfo, VisItem};
 
@@ -104,8 +105,8 @@ impl ImportCandidatesCollector {
     pub fn filter_accessible_traits<'a>(
         db: &'a RoverDb,
         context: &impl RsElement,
-        processor: Box<dyn RsResolveProcessorBase<dyn ScopeEntry> + 'a>,
-    ) -> Box<dyn RsResolveProcessorBase<dyn ScopeEntry> + 'a> {
+        processor: Box<dyn RsResolveProcessorBase<AnyScopeEntry> + 'a>,
+    ) -> Box<dyn RsResolveProcessorBase<AnyScopeEntry> + 'a> {
         todo!()
     }
 
@@ -193,7 +194,7 @@ const ADDITIONAL_STDLIB_DEPENDENCIES: [&str; 2] = ["core", "alloc"];
 fn get_initial_def_maps_to_search(
     db: &RoverDb,
     def_map: &CrateDefMap,
-    crate_graph: &CrateGraphService,
+    crate_graph: &dyn CrateGraphService,
 ) -> InitialDefMaps {
     todo!()
 }

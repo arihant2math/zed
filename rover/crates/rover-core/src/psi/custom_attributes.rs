@@ -35,15 +35,15 @@ impl CustomAttributes {
 
     /// The custom attributes of `crate_`, cached until the next Rust structure change of the
     /// crate.
-    pub fn from_crate(db: &RoverDb, crate_: &Crate) -> Arc<CustomAttributes> {
+    pub fn from_crate(db: &RoverDb, crate_: &dyn Crate) -> Arc<CustomAttributes> {
         todo!()
     }
 
-    fn do_get_from_crate(db: &RoverDb, crate_: &Crate) -> CustomAttributes {
+    fn do_get_from_crate(db: &RoverDb, crate_: &dyn Crate) -> CustomAttributes {
         todo!()
     }
 
-    fn from_root_module(db: &RoverDb, root_mod: &RsFile, crate_: &Crate) -> CustomAttributes {
+    fn from_root_module(db: &RoverDb, root_mod: &RsFile, crate_: &dyn Crate) -> CustomAttributes {
         todo!()
     }
 

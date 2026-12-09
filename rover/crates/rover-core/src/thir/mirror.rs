@@ -9,13 +9,14 @@ use rover_syntax::generated::nodes::{
 };
 
 use crate::mir::schemas::{MirArm, MirSpan};
-use crate::psi::element::{AnyRsElement, AnyRsFieldsOwner, AnyRsInferenceContextOwner, PsiNode};
+use crate::psi::element::{AnyRsElement, AnyRsInferenceContextOwner, PsiNode};
+use crate::psi::ext::AnyRsFieldsOwner;
 use crate::psi::ext::*;
 use crate::thir::{FieldExpr, MirVariantIndex, ThirBlock, ThirError, ThirExpr, ThirStatement};
+use crate::types::RvalueScopes;
 use crate::types::infer::{Adjustment, RsInferenceResult};
 use crate::types::regions::{Scope, ScopeTree};
 use crate::types::ty::{AnyRsStructOrEnumItemElement, Ty};
-use crate::types::RvalueScopes;
 
 pub type MirDiscriminant = i64;
 
@@ -41,7 +42,11 @@ impl<'db> MirrorContext<'db> {
         todo!()
     }
 
-    pub fn mirror_expr(&mut self, expr: &PsiNode<RsExpr>, span: MirSpan) -> Result<ThirExpr, ThirError> {
+    pub fn mirror_expr(
+        &mut self,
+        expr: &PsiNode<RsExpr>,
+        span: MirSpan,
+    ) -> Result<ThirExpr, ThirError> {
         todo!()
     }
 
@@ -189,13 +194,21 @@ fn get_definition_and_variant_index(
 }
 
 pub trait MirrorRsEnumItemExt {
-    fn index_of_variant(&self, db: &RoverDb, variant: &PsiNode<RsEnumVariant>) -> Option<MirVariantIndex>;
+    fn index_of_variant(
+        &self,
+        db: &RoverDb,
+        variant: &PsiNode<RsEnumVariant>,
+    ) -> Option<MirVariantIndex>;
 
     fn discriminants(&self, db: &RoverDb) -> Vec<(MirVariantIndex, MirDiscriminant)>;
 }
 
 impl MirrorRsEnumItemExt for PsiNode<RsEnumItem> {
-    fn index_of_variant(&self, db: &RoverDb, variant: &PsiNode<RsEnumVariant>) -> Option<MirVariantIndex> {
+    fn index_of_variant(
+        &self,
+        db: &RoverDb,
+        variant: &PsiNode<RsEnumVariant>,
+    ) -> Option<MirVariantIndex> {
         self.variants(db).iter().position(|it| it == variant)
     }
 

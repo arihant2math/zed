@@ -4,10 +4,8 @@ use rover_db::RoverDb;
 use rover_syntax::generated::nodes::{RsPat, RsPatBinding};
 
 use crate::dfa::borrowck::gather_loans::gather_moves::GatherMoveContext;
-use crate::dfa::borrowck::{BorrowCheckContext, LoanPath, MoveData};
-use crate::dfa::{
-    Cmt, ConsumeMode, Delegate, ExprUseWalker, MatchMode, MemoryCategorizationContext, MutateMode,
-};
+use crate::dfa::borrowck::{BorrowCheckContext, MoveData};
+use crate::dfa::{Cmt, ConsumeMode, Delegate, MatchMode, MutateMode};
 use crate::psi::element::PsiNode;
 use crate::psi::ext::AnyRsElement;
 
@@ -25,7 +23,12 @@ impl<'a, 'db> GatherLoanContext<'a, 'db> {
     }
 
     /// Guarantees that `cmt` is assignable, or reports an error
-    fn guarantee_assignment_valid(&mut self, assignment: &AnyRsElement, cmt: &Cmt, mode: MutateMode) {
+    fn guarantee_assignment_valid(
+        &mut self,
+        assignment: &AnyRsElement,
+        cmt: &Cmt,
+        mode: MutateMode,
+    ) {
         todo!()
     }
 
@@ -35,16 +38,16 @@ impl<'a, 'db> GatherLoanContext<'a, 'db> {
 }
 
 impl Delegate for GatherLoanContext<'_, '_> {
-    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: &ConsumeMode) {
-        if let ConsumeMode::Move(reason) = mode {
-            self.gmcx.gather_move_from_expr(element, cmt, *reason);
+    fn consume(&mut self, element: &AnyRsElement, cmt: &Cmt, mode: ConsumeMode) {
+        if let ConsumeMode::Move { reason } = mode {
+            self.gmcx.gather_move_from_expr(element, cmt, reason);
         }
     }
 
     fn matched_pat(&mut self, _pat: &PsiNode<RsPat>, _cmt: &Cmt, _mode: MatchMode) {}
 
-    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: &ConsumeMode) {
-        if let ConsumeMode::Move(_) = mode {
+    fn consume_pat(&mut self, pat: &PsiNode<RsPat>, cmt: &Cmt, mode: ConsumeMode) {
+        if let ConsumeMode::Move { .. } = mode {
             self.gmcx.gather_move_from_pat(pat, cmt);
         }
     }

@@ -29,6 +29,7 @@ impl BuiltinMacroExpander {
 impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMacroExpander {
     fn expand_macro_as_text_with_err(
         &self,
+        db: &RoverDb,
         def: &RsBuiltinMacroData,
         call: &RsMacroCallData,
     ) -> Result<(String, RangeMap), BuiltinMacroExpansionError> {
@@ -38,9 +39,8 @@ impl MacroExpander<RsBuiltinMacroData, BuiltinMacroExpansionError> for BuiltinMa
         if !BUILTIN_FORMAT_MACROS.contains(&def.name.as_str()) {
             return Err(BuiltinMacroExpansionError);
         }
-        let db = self.db.upgrade().ok_or(BuiltinMacroExpansionError)?;
         let format_macro =
-            parse_macro_body_as_format(&db, text).ok_or(BuiltinMacroExpansionError)?;
+            parse_macro_body_as_format(db, text).ok_or(BuiltinMacroExpansionError)?;
         let result = handle_format_macro(def.name.as_str(), text, &format_macro)
             .ok_or(BuiltinMacroExpansionError)?;
         Ok((result.text, result.ranges))

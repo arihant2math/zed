@@ -4,6 +4,7 @@ use crate::resolve::Namespace;
 use crate::resolve2::{ModData, ModPath, PerNs, VisItem, Visibility};
 
 use super::t_hash_map_base::{THashMapBase, THashMapValues};
+use std::sync::Weak;
 
 /// A memory-optimized `HashMap<K, PerNs>`.
 ///
@@ -24,8 +25,8 @@ enum PerNsItem {
 
 /// The value storage of a [`PerNsHashMap`].
 pub struct PerNsValues {
-    containing_mod: ModData,
-    root_mod: ModData,
+    containing_mod: Weak<ModData>,
+    root_mod: Weak<ModData>,
     items: Box<[Option<PerNsItem>]>,
     /// The encoded data of the single [`VisItem`] of each [`PerNsItem::Single`] slot:
     /// - the first three bits encode the namespace and [`VisItem::is_mod_or_enum`] /
@@ -95,7 +96,7 @@ fn decode_namespace(mask: u8) -> Namespace {
 }
 
 impl<K> THashMapBase<K, PerNsValues> {
-    pub fn new(containing_mod: ModData, root_mod: ModData) -> Self {
+    pub fn new(containing_mod: Weak<ModData>, root_mod: Weak<ModData>) -> Self {
         THashMapBase::with_values(PerNsValues {
             containing_mod,
             root_mod,

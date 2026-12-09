@@ -7,7 +7,7 @@ use rover_syntax::generated::nodes::RsMetaItem;
 use rover_syntax::ptr::NodeKey;
 use rustc_hash::FxHashMap;
 
-use crate::crate_::Crate;
+use crate::crate_::CrateRef;
 use crate::psi::element::PsiNode;
 use crate::psi::ext::RsAttrProcMacroOwner;
 
@@ -32,12 +32,12 @@ impl AttrCache {
 }
 
 pub struct HashMapCache {
-    crate_: Option<Crate>,
+    crate_: Option<CrateRef>,
     cache: RefCell<FxHashMap<NodeKey, Option<PsiNode<RsMetaItem>>>>,
 }
 
 impl HashMapCache {
-    pub fn new(crate_: Option<Crate>) -> HashMapCache {
+    pub fn new(crate_: Option<CrateRef>) -> HashMapCache {
         HashMapCache {
             crate_,
             cache: RefCell::default(),

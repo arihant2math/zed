@@ -12,6 +12,7 @@ use crate::psi::element::{PsiNode, RsNode};
 use crate::psi::ext::{RsPathReferenceElement, RsReferenceElement, RsReferenceElementBase};
 use crate::resolve::ref_::RsPathReference;
 use crate::resolve::scope_entry::Namespaces;
+use crate::stubs::common::RsPathPsiOrStub;
 pub use crate::stubs::stub_implementations::PathKind;
 
 /// The tokens a path segment can be named by.
@@ -137,5 +138,23 @@ impl RsPathExt for PsiNode<RsPath> {
 
     fn path_kind(&self, db: &RoverDb) -> PathKind {
         todo!()
+    }
+}
+
+impl RsPathPsiOrStub for PsiNode<RsPath> {
+    fn path(&self, db: &RoverDb) -> Option<PsiNode<RsPath>> {
+        PsiNode::<RsPath>::path(self, db)
+    }
+
+    fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
+        RsReferenceElementBase::reference_name(self, db)
+    }
+
+    fn has_colon_colon(&self, db: &RoverDb) -> bool {
+        RsPathExt::has_colon_colon(self, db)
+    }
+
+    fn kind(&self, db: &RoverDb) -> PathKind {
+        self.path_kind(db)
     }
 }

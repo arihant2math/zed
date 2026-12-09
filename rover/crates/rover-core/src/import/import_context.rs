@@ -49,7 +49,7 @@ impl ImportContext {
         path_info: Option<PathInfo>,
     ) -> Option<ImportContext> {
         let root_mod = context.containing_mod(db)?;
-        let root_info = get_mod_info(db, &root_mod)?;
+        let root_info = get_mod_info(db, &root_mod.clone().into())?;
         Some(ImportContext {
             root_info,
             root_mod,

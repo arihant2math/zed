@@ -24,7 +24,7 @@ impl BasicBlocksBuilder {
     }
 
     pub fn new(&mut self, unwind: bool) -> MirBasicBlockImpl {
-        let bb = MirBasicBlockImpl::new(self.basic_blocks.len(), unwind);
+        let bb = MirBasicBlockImpl::new_default(self.basic_blocks.len(), unwind);
         self.basic_blocks.push(bb.clone());
         bb
     }
