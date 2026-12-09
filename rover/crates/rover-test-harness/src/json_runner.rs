@@ -871,7 +871,8 @@ fn copy_paste_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     Ok(())
 }
 
-/// `AutoImportFixTestBase.checkAutoImportFixByText` and `checkAutoImportFixIsUnavailable`.
+/// `AutoImportFixTestBase.checkAutoImportFixByText`, its file tree variants and
+/// `checkAutoImportFixIsUnavailable`.
 fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
     let call = ctx.call;
     let base = AutoImportFixTestBase::new()
@@ -886,6 +887,16 @@ fn auto_import_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
         "checkAutoImportFixIsUnavailable" => {
             base.check_auto_import_fix_is_unavailable(call.string(0)?)
         }
+        "checkAutoImportFixByFileTree" => base.check_auto_import_fix_by_file_tree(
+            call.string(0)?,
+            call.string(1)?,
+            call.named_bool("checkOptimizeImports").unwrap_or(true),
+        ),
+        "checkAutoImportFixByFileTreeWithoutHighlighting" => base
+            .check_auto_import_fix_by_file_tree_without_highlighting(
+                call.string(0)?,
+                call.string(1)?,
+            ),
         other => {
             return Err(Unsupported::new(format!(
                 "no auto-import driver for `{other}`"
@@ -1830,6 +1841,8 @@ impl CorpusRunner {
         for callee in [
             "checkAutoImportFixByText",
             "checkAutoImportFixIsUnavailable",
+            "checkAutoImportFixByFileTree",
+            "checkAutoImportFixByFileTreeWithoutHighlighting",
         ] {
             runner.register("AutoImportFixTestBase", callee, auto_import_driver);
         }

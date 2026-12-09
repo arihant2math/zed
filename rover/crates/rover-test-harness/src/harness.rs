@@ -24,7 +24,7 @@ use rover_syntax::generated::SyntaxKind;
 use smol_str::SmolStr;
 
 use crate::descriptors::ProjectDescriptor;
-use crate::file_tree::{FileTree, file_tree, file_tree_from_text};
+use crate::file_tree::{FileTree, TestProject, file_tree, file_tree_from_text};
 use crate::fixture::{RsTestBase, TestConfig, TestFixture};
 use crate::golden::{
     GoldenCase, GoldenDir, check_lexer_golden, check_parsing_golden, dirs, parse_test_file,
@@ -1644,6 +1644,99 @@ impl RsAnnotationTestBase {
         });
     }
 
+    /// `configureByFileTree(text)`: creates the project of `text` and opens the file with the
+    /// caret. Returns the project and the highlighting markup of the opened file, stripped from
+    /// the file if `strip_markup`.
+    #[track_caller]
+    fn configure_by_file_tree_with_markup(
+        &self,
+        fixture: &mut TestFixture,
+        text: &str,
+        strip_markup: bool,
+    ) -> (TestProject, HighlightMarkup) {
+        let tags = self.tags();
+        let xml = replace_highlighting_comments_with_xml_tags(text, &tags);
+        let project = fixture.configure_by_file_tree(&xml);
+        let markup = parse_highlighting(&fixture.file_text(), &tags);
+        if strip_markup {
+            let relative = fixture
+                .file_path()
+                .relative_to(fixture.project_dir())
+                .expect("invariant: the open file is in the project");
+            let with_carets = fixture.editor_text_with_carets(true, true);
+            fixture.write_file(&relative, &parse_highlighting(&with_carets, &tags).text);
+            fixture.configure_from_temp_project_file(&relative);
+        }
+        (project, markup)
+    }
+
+    /// `checkFixByFileTree(fixName, before, after, checkWarn, checkInfo, checkWeakWarn,
+    /// stubOnly)`: with `stub_only`, highlighting must not access the syntax tree of files
+    /// other than the one with the caret and macro expansions.
+    #[track_caller]
+    pub fn check_fix_by_file_tree(
+        &self,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+        flags: HighlightFlags,
+        stub_only: bool,
+    ) {
+        self.base.run(|fixture| {
+            self.fix_by_file_tree(fixture, fix_name, before, after, flags, stub_only)
+        });
+    }
+
+    #[track_caller]
+    fn fix_by_file_tree(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+        flags: HighlightFlags,
+        stub_only: bool,
+    ) {
+        Self::check_warning_flags(before, flags);
+        let (project, expected) = self.configure_by_file_tree_with_markup(fixture, before, true);
+        if stub_only {
+            let caret_file = project.file_with_caret().to_owned();
+            fixture.check_ast_not_loaded(move |path| {
+                !path.as_str().ends_with(&caret_file) && !path.is_macro()
+            });
+        }
+        self.check_highlighting(fixture, &expected, flags);
+        fixture.allow_ast_loading();
+        Self::apply_fix(fixture, &self.request(fixture), fix_name);
+        fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+    }
+
+    /// `checkFixByFileTreeWithoutHighlighting(fixName, before, after)`.
+    #[track_caller]
+    pub fn check_fix_by_file_tree_without_highlighting(
+        &self,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+    ) {
+        self.base.run(|fixture| {
+            self.fix_by_file_tree_without_highlighting(fixture, fix_name, before, after)
+        });
+    }
+
+    #[track_caller]
+    fn fix_by_file_tree_without_highlighting(
+        &self,
+        fixture: &mut TestFixture,
+        fix_name: &str,
+        before: &str,
+        after: &str,
+    ) {
+        self.configure_by_file_tree_with_markup(fixture, before, false);
+        Self::apply_fix(fixture, &self.request(fixture), fix_name);
+        fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
+    }
+
     #[track_caller]
     fn apply_fix(fixture: &mut TestFixture, request: &HighlightRequest, fix_name: &str) {
         let hooks = fixture.hooks().clone();
@@ -1801,6 +1894,46 @@ impl AutoImportFixTestBase {
             if check_optimize_imports {
                 Self::check_no_change_after_optimize_imports(fixture);
             }
+        });
+    }
+
+    /// `checkAutoImportFixByFileTree(before, after, checkOptimizeImports)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_file_tree(
+        &self,
+        before: &str,
+        after: &str,
+        check_optimize_imports: bool,
+    ) {
+        let annotation = self.annotation_base();
+        let fix_name = Self::fix_name();
+        annotation.run(|fixture| {
+            annotation.fix_by_file_tree(
+                fixture,
+                &fix_name,
+                before,
+                after,
+                HighlightFlags::default(),
+                true,
+            );
+            if check_optimize_imports {
+                Self::check_no_change_after_optimize_imports(fixture);
+            }
+        });
+    }
+
+    /// `checkAutoImportFixByFileTreeWithoutHighlighting(before, after)`.
+    #[track_caller]
+    pub fn check_auto_import_fix_by_file_tree_without_highlighting(
+        &self,
+        before: &str,
+        after: &str,
+    ) {
+        let annotation = self.annotation_base();
+        let fix_name = Self::fix_name();
+        annotation.run(|fixture| {
+            annotation.fix_by_file_tree_without_highlighting(fixture, &fix_name, before, after);
+            Self::check_no_change_after_optimize_imports(fixture);
         });
     }
 }
