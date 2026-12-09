@@ -1,9 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ConvertToStrFix.kt
 
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsExpr;
 
-use crate::fixes::convert_to_ty_fix::ConvertToTyFix;
+use crate::fixes::convert_to_ty_fix::{ConvertToTyFix, replace_node};
 use crate::fixes::rs_quick_fix_base::{RsQuickFixBase, delegate_rs_quick_fix};
 use crate::framework::action::ActionContext;
 
@@ -16,7 +18,11 @@ pub struct ConvertToStrFix {
 }
 
 impl ConvertToStrFix {
-    pub fn new(expr: PsiNode<RsExpr>, str_type_name: &str, str_method_name: &str) -> ConvertToStrFix {
+    pub fn new(
+        expr: PsiNode<RsExpr>,
+        str_type_name: &str,
+        str_method_name: &str,
+    ) -> ConvertToStrFix {
         ConvertToStrFix {
             base: ConvertToTyFix::new(
                 expr,
@@ -44,7 +50,10 @@ impl RsQuickFixBase for ConvertToStrFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExpr>) {
-        todo!()
+        let db = ctx.db;
+        let expr = element.syntax_node(db);
+        let call = RsPsiFactory::new().create_no_args_method_call(&expr, &self.str_method_name);
+        replace_node(ctx, expr.syntax().clone(), call.syntax().clone());
     }
 }
 

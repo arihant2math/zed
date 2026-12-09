@@ -2,9 +2,13 @@
 
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_core::types::ExtensionsRsExprExt;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsCastExpr;
 
+use crate::fixes::convert_to_ty_fix::replace_node;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -24,7 +28,11 @@ impl CompareWithZeroFix {
         db: &RoverDb,
         expression: &PsiNode<RsCastExpr>,
     ) -> Option<CompareWithZeroFix> {
-        todo!()
+        let operand = expression.expr(db)?;
+        operand
+            .type_(db)
+            .is_numeric()
+            .then(|| CompareWithZeroFix::new(expression.clone()))
     }
 }
 
@@ -44,6 +52,11 @@ impl RsQuickFixBase for CompareWithZeroFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsCastExpr>) {
-        todo!()
+        let db = ctx.db;
+        let Some(operand) = element.expr(db) else {
+            return;
+        };
+        let new_expr = RsPsiFactory::new().create_expression(&format!("{} != 0", operand.text(db)));
+        replace_node(ctx, element.syntax(db), new_expr.syntax().clone());
     }
 }

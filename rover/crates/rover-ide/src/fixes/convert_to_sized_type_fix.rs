@@ -3,8 +3,10 @@
 use rover_base::bundle::RsBundle;
 use rover_core::psi::element::{PsiNode, RsNode};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsTypeReference;
 
+use crate::fixes::convert_to_ty_fix::replace_node;
 use crate::fixes::rs_quick_fix_base::{RsQuickFixBase, delegate_rs_quick_fix};
 use crate::framework::action::ActionContext;
 
@@ -34,7 +36,11 @@ impl ConvertToSizedTypeFix {
         factory: &RsPsiFactory,
         type_reference: &RsTypeReference,
     ) -> RsTypeReference {
-        todo!()
+        let text = type_reference.syntax().text();
+        match self.kind {
+            ConvertToSizedTypeKind::Reference => factory.create_type(&format!("&{text}")),
+            ConvertToSizedTypeKind::Box => factory.create_type(&format!("Box<{text}>")),
+        }
     }
 }
 
@@ -59,7 +65,17 @@ impl RsQuickFixBase for ConvertToSizedTypeFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsNode>) {
-        todo!()
+        let db = ctx.db;
+        let Some(type_reference) = element.cast::<RsTypeReference>() else {
+            return;
+        };
+        let type_reference = type_reference.syntax_node(db);
+        let new_type_reference = self.new_type_reference(&RsPsiFactory::new(), &type_reference);
+        replace_node(
+            ctx,
+            type_reference.syntax().clone(),
+            new_type_reference.syntax().clone(),
+        );
     }
 }
 
@@ -84,7 +100,10 @@ pub struct ConvertToBoxFix(ConvertToSizedTypeFix);
 
 impl ConvertToBoxFix {
     pub fn new(element: PsiNode<RsNode>) -> ConvertToBoxFix {
-        ConvertToBoxFix(ConvertToSizedTypeFix::new(element, ConvertToSizedTypeKind::Box))
+        ConvertToBoxFix(ConvertToSizedTypeFix::new(
+            element,
+            ConvertToSizedTypeKind::Box,
+        ))
     }
 }
 

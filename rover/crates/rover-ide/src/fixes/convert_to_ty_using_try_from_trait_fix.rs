@@ -1,11 +1,15 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/ConvertToTyUsingTryFromTraitFix.kt
 
-use rover_core::psi::element::PsiNode;
+use rover_core::psi::element::{FromPsiNode, PsiNode};
+use rover_core::psi::ext::{AnyRsFunctionOrLambda, RsFunctionOrLambda, RsGenericDeclarationExt};
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
-use rover_core::types::ty::Ty;
+use rover_core::types::ty::{Ty, TyKind};
+use rover_core::types::{ExtensionsRsElementExt, ExtensionsRsTypeReferenceExt, TraitRef};
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::{RsExpr, RsRetType};
 
+use crate::fixes::convert_to_ty_fix::{render_ty, replace_node};
 use crate::fixes::convert_to_ty_using_trait_fix::ConvertToTyUsingTraitFix;
 use crate::fixes::rs_quick_fix_base::{RsQuickFixBase, delegate_rs_quick_fix};
 use crate::framework::action::ActionContext;
@@ -19,12 +23,14 @@ const FROM_STR_TRAIT: &str = "FromStr";
 
 /// `ty::try_from(expr)`.
 fn try_from_call_maker(db: &RoverDb, psi_factory: &RsPsiFactory, expr: &RsExpr, ty: &Ty) -> RsExpr {
-    todo!()
+    psi_factory
+        .create_assoc_function_call(&render_ty(db, ty, false), "try_from", [expr])
+        .into()
 }
 
 /// `expr.parse()`.
-fn parse_call_maker(db: &RoverDb, psi_factory: &RsPsiFactory, expr: &RsExpr, ty: &Ty) -> RsExpr {
-    todo!()
+fn parse_call_maker(_: &RoverDb, psi_factory: &RsPsiFactory, expr: &RsExpr, _: &Ty) -> RsExpr {
+    psi_factory.create_no_args_method_call(expr, "parse").into()
 }
 
 /// Converts an expression to `ty` with the conversion `from_call_maker` builds by the fallible
@@ -64,18 +70,18 @@ impl ConvertToTyUsingTryTraitFix {
         psi_factory: &RsPsiFactory,
         element: &PsiNode<RsExpr>,
     ) -> RsExpr {
-        todo!()
+        (self.from_call_maker)(db, psi_factory, &element.syntax_node(db), &self.ty)
     }
 
     /// Replaces `expr` with `from_call`.
     pub fn add_from_call(
         &self,
         ctx: &mut ActionContext<'_>,
-        psi_factory: &RsPsiFactory,
+        _psi_factory: &RsPsiFactory,
         expr: &PsiNode<RsExpr>,
         from_call: RsExpr,
     ) {
-        todo!()
+        replace_node(ctx, expr.syntax(ctx.db), from_call.syntax().clone());
     }
 }
 
@@ -95,7 +101,9 @@ impl RsQuickFixBase for ConvertToTyUsingTryTraitFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExpr>) {
-        todo!()
+        let psi_factory = RsPsiFactory::new();
+        let from_call = self.make_from_call(ctx.db, &psi_factory, element);
+        self.add_from_call(ctx, &psi_factory, element, from_call);
     }
 }
 
@@ -131,11 +139,27 @@ impl ConvertToTyUsingTryTraitAndUnpackFix {
         expr: &PsiNode<RsExpr>,
         from_call: RsExpr,
     ) {
-        todo!()
+        let db = ctx.db;
+        let parent_fn_ret_ty = self.find_parent_fn_or_lambda_ret_ty(db, expr);
+        let new_expr: RsExpr = match parent_fn_ret_ty {
+            Some(ret_ty) if self.is_fn_ret_ty_result_and_match_err_ty(db, expr, &ret_ty) => {
+                psi_factory.create_try_expression(&from_call).into()
+            }
+            _ => psi_factory
+                .create_no_args_method_call(&from_call, "unwrap")
+                .into(),
+        };
+        replace_node(ctx, expr.syntax(db), new_expr.syntax().clone());
     }
 
-    fn find_parent_fn_or_lambda_ret_ty(&self, db: &RoverDb, element: &PsiNode<RsExpr>) -> Option<Ty> {
-        todo!()
+    fn find_parent_fn_or_lambda_ret_ty(
+        &self,
+        db: &RoverDb,
+        element: &PsiNode<RsExpr>,
+    ) -> Option<Ty> {
+        self.find_parent_function_or_lambda_rs_ret_type(db, element)?
+            .type_reference(db)
+            .map(|it| it.norm_type(db))
     }
 
     fn find_parent_function_or_lambda_rs_ret_type(
@@ -143,7 +167,14 @@ impl ConvertToTyUsingTryTraitAndUnpackFix {
         db: &RoverDb,
         element: &PsiNode<RsExpr>,
     ) -> Option<PsiNode<RsRetType>> {
-        todo!()
+        let mut parent = element.parent(db);
+        while let Some(node) = parent {
+            if let Some(function_or_lambda) = AnyRsFunctionOrLambda::from_psi_node(node.clone()) {
+                return function_or_lambda.ret_type(db);
+            }
+            parent = node.parent(db);
+        }
+        None
     }
 
     /// Whether `fn_ret_ty` is a `Result` whose error type implements `From<err_ty>`.
@@ -153,7 +184,21 @@ impl ConvertToTyUsingTryTraitAndUnpackFix {
         element: &PsiNode<RsExpr>,
         fn_ret_ty: &Ty,
     ) -> bool {
-        todo!()
+        let (lookup, items) = element.impl_lookup_and_known_items(db);
+        let TyKind::Adt(adt) = fn_ret_ty.kind() else {
+            return false;
+        };
+        if items.result(db).as_ref() != Some(&adt.item) {
+            return false;
+        }
+        let (Some(error_ty), Some(from_trait)) = (adt.type_arguments.get(1), items.from(db)) else {
+            return false;
+        };
+        let trait_ref = TraitRef::new(
+            error_ty.clone(),
+            from_trait.with_subst(db, std::slice::from_ref(&self.err_ty)),
+        );
+        lookup.select(&trait_ref, 0).ok().is_some()
     }
 }
 
@@ -173,7 +218,9 @@ impl RsQuickFixBase for ConvertToTyUsingTryTraitAndUnpackFix {
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, element: &PsiNode<RsExpr>) {
-        todo!()
+        let psi_factory = RsPsiFactory::new();
+        let from_call = self.base.make_from_call(ctx.db, &psi_factory, element);
+        self.add_from_call(ctx, &psi_factory, element, from_call);
     }
 }
 
