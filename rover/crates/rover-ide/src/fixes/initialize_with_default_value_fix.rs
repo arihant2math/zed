@@ -1,7 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/fixes/InitializeWithDefaultValueFix.kt
 
 use rover_base::bundle::RsBundle;
-use rover_base::text::{TextRange, TextSize};
+use rover_base::text::TextSize;
 use rover_core::psi::element::{AnyRsElement, PsiElement, PsiNode, RsElement};
 use rover_core::psi::ext::RsElementExt;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
@@ -14,6 +14,7 @@ use rover_syntax::generated::nodes::{RsExpr, RsLetDecl, RsPat, RsPatBinding};
 use rover_syntax::red::SyntaxElement;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 use crate::utils::rs_default_value_builder::RsDefaultValueBuilder;
@@ -78,6 +79,7 @@ impl RsQuickFixBase for InitializeWithDefaultValueFix {
         let Some(containing_mod) = declaration.containing_mod(db) else {
             return;
         };
+        let decl_start = let_decl.syntax().text_range().start();
         let factory = RsPsiFactory::new();
         let init_expr = RsDefaultValueBuilder::new(
             db,
@@ -102,30 +104,18 @@ impl RsQuickFixBase for InitializeWithDefaultValueFix {
             new_elements.push(factory.create_eq().into());
             new_elements.push(factory.create_whitespace(" ").into());
         }
-        let prefix_len: TextSize = new_elements
-            .iter()
-            .map(|it| TextSize::of(it.text().as_str()))
-            .sum();
-        let init_range = TextRange::at(
-            semicolon.text_range().start() + prefix_len,
-            init_expr.syntax().text_range().len(),
-        );
         new_elements.push(init_expr.syntax().clone().into());
 
         let mut editor = SyntaxEditor::new(let_decl.syntax().clone());
         editor.insert_all_before(semicolon, new_elements);
-        if let Err(error) = ctx.add_syntax_edit(editor) {
-            tracing::error!("cannot initialize the variable: {error}");
-            return;
-        }
         if ctx.editor.is_none() {
             return;
         }
-        if let Err(error) = ctx.commit() {
+        if let Err(error) = apply_and_reformat(ctx, editor) {
             tracing::error!("cannot initialize the variable: {error}");
             return;
         }
-        let Some((declaration, added_init_expr)) = added_init_expr(db, file_id, init_range) else {
+        let Some((declaration, added_init_expr)) = added_init_expr(db, file_id, decl_start) else {
             return;
         };
         if let Some(editor) = ctx.editor() {
@@ -145,21 +135,17 @@ fn find_declaration(
     Some((pat_binding, declaration))
 }
 
-/// The `let` declaration and the initializer expression found at `range` in the file after
-/// the edit.
+/// The `let` declaration starting at `start` in the file after the edit and its initializer.
 fn added_init_expr(
     db: &RoverDb,
     file_id: rover_base::ids::FileId,
-    range: TextRange,
+    start: TextSize,
 ) -> Option<(PsiNode<RsLetDecl>, PsiNode<RsExpr>)> {
     let root = db.rust_syntax(file_id)?;
-    let element = root.covering_element(range);
-    let node = element.as_node().cloned().or_else(|| element.parent())?;
-    let expr = node
-        .ancestors()
-        .take_while(|it| it.text_range() == range)
-        .filter_map(RsExpr::cast)
-        .last()?;
-    let declaration = expr.syntax().ancestors().find_map(RsLetDecl::cast)?;
+    let declaration = root
+        .descendants()
+        .filter_map(RsLetDecl::cast)
+        .find(|it| it.syntax().text_range().start() == start)?;
+    let expr = declaration.expr()?;
     Some((PsiNode::new(declaration), PsiNode::new(expr)))
 }
