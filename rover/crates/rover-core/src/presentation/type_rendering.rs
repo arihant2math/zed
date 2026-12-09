@@ -1,15 +1,18 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/presentation/TypeRendering.kt
 
+use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::toolchain::RustChannel;
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsTraitItem;
 use rustc_hash::FxHashSet;
 
 use crate::import::import_candidates_collector::ImportCandidatesCollector;
 use crate::import::import_context::{ImportContext, Type};
+use crate::psi::RsStability;
 use crate::psi::element::{AnyRsElement, FromPsiNode, PsiNode};
 use crate::psi::ext::{
-    AnyRsGenericParameter, AnyRsQualifiedNamedElement, RsGenericDeclaration,
-    RsGenericDeclarationExt, RsNamedElement, RsQualifiedNamedElementExt, RsTraitItemExt,
+    AnyRsGenericParameter, AnyRsQualifiedNamedElement, RsDocAndAttributeOwnerExt, RsElementExt,
+    RsGenericDeclaration, RsGenericDeclarationExt, RsNamedElement, RsQualifiedNamedElementExt, RsTraitItemExt,
     RsTraitOrImpl, RsUnsafetyOwner,
 };
 use crate::types::bound_element::BoundElement;
@@ -587,7 +590,10 @@ impl TypeRenderer<'_> {
             .iter()
             .rev()
         {
-            if self.skip_unchanged_default_generic_arguments && !non_default_param_found {
+            if !non_default_param_found
+                && (self.skip_unchanged_default_generic_arguments
+                    || is_hidden_unstable_type_parameter(db, parameter))
+            {
                 let is_unchanged_default = match parameter {
                     AnyRsGenericParameter::TypeParameter(it) => {
                         it.type_reference(db).is_some_and(|default| {
@@ -658,4 +664,22 @@ impl TypeRenderer<'_> {
             None => qualified.qualified_name(self.db),
         }
     }
+}
+
+/// Whether `parameter` is a type parameter of a stdlib item marked `#[unstable]` while the
+/// toolchain is stable, i.e. a parameter users can't name, so its default argument stays implicit.
+fn is_hidden_unstable_type_parameter(db: &RoverDb, parameter: &AnyRsGenericParameter) -> bool {
+    let AnyRsGenericParameter::TypeParameter(parameter) = parameter else {
+        return false;
+    };
+    if parameter.type_reference(db).is_none()
+        || parameter.containing_crate(db).origin() != PackageOrigin::Stdlib
+        || parameter.query_attributes(db).stability(db) != Some(RsStability::Unstable)
+    {
+        return false;
+    }
+    parameter
+        .cargo_project(db)
+        .and_then(|project| Some(project.rustc_info()?.version.as_ref()?.channel))
+        .is_some_and(|channel| matches!(channel, RustChannel::Stable | RustChannel::Beta))
 }
