@@ -3,6 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use crate::framework::completion::CompletionContributor;
+use crate::framework::legacy_completion::LegacyCompletionContributor;
 
 pub mod lint;
 pub mod lookup_elements;
@@ -95,5 +96,6 @@ pub static ALL_COMPLETION_PROVIDERS: LazyLock<Vec<Arc<dyn CompletionContributor>
         vec![
             Arc::new(RsKeywordCompletionContributor::new()),
             Arc::new(RsCompletionContributor::new()),
+            Arc::new(LegacyCompletionContributor),
         ]
     });
