@@ -1,12 +1,18 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/resolve2/util/DollarCrateUtil.kt
 
+use rover_base::openapiext::test_assert;
 use rustc_hash::FxHashMap;
 use smol_str::SmolStr;
 
 use crate::crate_::CratePersistentId;
+use crate::macros::decl::MACRO_DOLLAR_CRATE_IDENTIFIER;
+use crate::macros::macro_call_body::MacroCallBody;
 use crate::macros::range_map::RangeMap;
 use crate::macros::shared_cache::ExpansionResultOk;
+use crate::resolve2::crate_def_map::RESOLVE_LOG;
 use crate::resolve2::{MacroCallInfo, MacroDefInfo};
+
+const DOLLAR_CRATE_LEN: i32 = MACRO_DOLLAR_CRATE_IDENTIFIER.len() as i32;
 
 /// Creates the helper resolving the `MACRO_DOLLAR_CRATE_IDENTIFIER` occurrences of the expansion
 /// of `call`, or `None` if there is nothing to resolve.
@@ -24,7 +30,18 @@ pub fn create_dollar_crate_helper(
     def: &MacroDefInfo,
     expansion: &ExpansionResultOk,
 ) -> Option<DollarCrateHelper> {
-    todo!()
+    let ranges_in_file = find_crate_id_for_each_dollar_crate(expansion, call, def.crate_());
+    let has_local_inner_macros =
+        matches!(def, MacroDefInfo::Decl(def) if def.has_local_inner_macros);
+    if ranges_in_file.is_empty() && !has_local_inner_macros {
+        return None;
+    }
+    Some(DollarCrateHelper::new(
+        expansion.ranges.clone(),
+        ranges_in_file,
+        has_local_inner_macros,
+        def.crate_(),
+    ))
 }
 
 /// Resolves `MACRO_DOLLAR_CRATE_IDENTIFIER` in the paths of a macro expansion. The interesting
@@ -63,7 +80,38 @@ impl DollarCrateHelper {
     /// - `foo!()` expanded from a `#[macro_export(local_inner_macros)]` definition gets the crate
     ///   of the definition.
     pub fn convert_path(&self, path: &[SmolStr], offset_in_expansion: i32) -> Vec<SmolStr> {
-        todo!()
+        let with_crate_id = |crate_id: CratePersistentId, path: &[SmolStr]| {
+            [
+                SmolStr::new(MACRO_DOLLAR_CRATE_IDENTIFIER),
+                SmolStr::new(crate_id.raw().to_string()),
+            ]
+            .into_iter()
+            .chain(path.iter().cloned())
+            .collect()
+        };
+        if path.first().is_some_and(|it| it == MACRO_DOLLAR_CRATE_IDENTIFIER) {
+            match self.ranges_in_expansion.get(&offset_in_expansion) {
+                Some(&crate_id) => with_crate_id(crate_id, &path[1..]),
+                None => {
+                    tracing::error!(
+                        target: RESOLVE_LOG,
+                        "Can't find crate for path starting with $crate"
+                    );
+                    path.to_vec()
+                }
+            }
+        } else if self.def_has_local_inner_macros {
+            let path_offset_in_call = self
+                .ranges
+                .map_offset_from_expansion_to_call_body_bool(offset_in_expansion as u32, false);
+            let is_expanded_from_def = path_offset_in_call.is_none();
+            if !is_expanded_from_def {
+                return path.to_vec();
+            }
+            with_crate_id(self.def_crate, path)
+        } else {
+            path.to_vec()
+        }
     }
 
     /// The map of the `MACRO_DOLLAR_CRATE_IDENTIFIER` occurrences in the body of a macro call of
@@ -73,7 +121,15 @@ impl DollarCrateHelper {
         start_offset_in_expansion: i32,
         end_offset_in_expansion: i32,
     ) -> DollarCrateMap {
-        todo!()
+        let ranges_in_macro = self
+            .filter_ranges_inside(start_offset_in_expansion, end_offset_in_expansion)
+            .into_iter()
+            .map(|(offset_in_expansion, crate_id)| {
+                let offset_in_macro = offset_in_expansion - start_offset_in_expansion;
+                (offset_in_macro, crate_id)
+            })
+            .collect();
+        DollarCrateMap::new(ranges_in_macro)
     }
 
     fn filter_ranges_inside(
@@ -81,7 +137,14 @@ impl DollarCrateHelper {
         macro_start: i32,
         macro_end: i32,
     ) -> FxHashMap<i32, CratePersistentId> {
-        todo!()
+        self.ranges_in_expansion
+            .iter()
+            .filter(|&(&range_start, _)| {
+                let range_end = range_start + DOLLAR_CRATE_LEN;
+                macro_start <= range_start && range_end <= macro_end
+            })
+            .map(|(&range_start, &crate_id)| (range_start, crate_id))
+            .collect()
     }
 }
 
@@ -92,7 +155,44 @@ fn find_crate_id_for_each_dollar_crate(
     call: &MacroCallInfo,
     def_crate: CratePersistentId,
 ) -> FxHashMap<i32, CratePersistentId> {
-    todo!()
+    let ranges = &expansion.ranges;
+    expansion
+        .dollar_crate_occurrences
+        .iter()
+        .filter_map(|&index_in_expanded_text| {
+            let index_in_call_body =
+                ranges.map_offset_from_expansion_to_call_body_bool(index_in_expanded_text, false);
+            let crate_id = match index_in_call_body {
+                Some(index_in_call_body) => {
+                    if let MacroCallBody::FunctionLike { text } = &call.body {
+                        test_assert(|| {
+                            let start = index_in_call_body as usize;
+                            text.get(start..start + MACRO_DOLLAR_CRATE_IDENTIFIER.len())
+                                == Some(MACRO_DOLLAR_CRATE_IDENTIFIER)
+                        });
+                    }
+                    let crate_id = call
+                        .dollar_crate_map
+                        .map_offset_from_expansion_to_call_body(index_in_call_body as i32);
+                    match crate_id {
+                        Some(crate_id) => crate_id,
+                        None => {
+                            tracing::error!(
+                                target: RESOLVE_LOG,
+                                "Unexpected macro expansion. Macro call: '{call}', expansion: '{}'",
+                                expansion.text
+                            );
+                            return None;
+                        }
+                    }
+                }
+                // There can be `MACRO_DOLLAR_CRATE_IDENTIFIER` in the macro body (and not only
+                // `$crate`), which a `RangeMap` between `expansion.text` and the body would find.
+                None => def_crate,
+            };
+            Some((index_in_expanded_text as i32, crate_id))
+        })
+        .collect()
 }
 
 /// The crates of the `$crate` occurrences in the body of a macro call, keyed by their offsets
