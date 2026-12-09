@@ -12,6 +12,7 @@ mod paste;
 mod presentation;
 mod project;
 pub(crate) mod resolve;
+mod run_configurations;
 mod runconfig;
 mod types;
 mod typing;
@@ -34,9 +35,9 @@ use rover_syntax::ptr::NodeKey;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{
     AdjustedElement, AdjustmentInfo, BuildViewEvent, CompletionOutcome, ExecutionOutcome,
-    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, RefactoringRequest,
-    ReferenceElement, ResolveOutcome, RunConfigurationContext, RunConfigurationProducerKind,
-    TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
+    HighlightRequest, HookResult, ItemWithAttrs, MacroExpansionScope, ProducerContext,
+    RefactoringRequest, ReferenceElement, ResolveOutcome, RunConfigurationContext,
+    RunConfigurationProducerKind, TestEngineHooks, TypeReferenceTypes, TypeRenderMode,
 };
 use rover_test_harness::markers::HintMarker;
 
@@ -329,6 +330,15 @@ impl TestEngineHooks for RoverEngine {
 
     fn run_configurations(&self, db: &RoverDb, editor: &Editor) -> HookResult<String> {
         presentation::run_configurations(db, editor)
+    }
+
+    fn run_configurations_for(
+        &self,
+        db: &RoverDb,
+        context: ProducerContext<'_>,
+        template: &serde_json::Value,
+    ) -> HookResult<String> {
+        run_configurations::run_configurations_for(db, context, template)
     }
 
     fn run_configuration_from_context(

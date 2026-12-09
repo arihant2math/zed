@@ -292,8 +292,12 @@ pub enum ProducerContext<'a> {
         offset: TextSize,
         ancestor: Option<&'a str>,
     },
-    /// Selected files and directories, `LangDataKeys.PSI_ELEMENT_ARRAY` (`checkOnFiles`).
-    Files(&'a [VfsPath]),
+    /// Selected files and directories, `LangDataKeys.PSI_ELEMENT_ARRAY` (`checkOnFiles`), with
+    /// the location at the caret of the editor.
+    Files {
+        editor: &'a Editor,
+        files: &'a [VfsPath],
+    },
 }
 
 /// The kind of text a process printed, IntelliJ's `ProcessOutputTypes`.

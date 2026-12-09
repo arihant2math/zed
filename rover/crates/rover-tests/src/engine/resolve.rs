@@ -76,7 +76,7 @@ pub fn element_at_marker(
 }
 
 /// The syntax kind of a PSI class like `RsMethodCall`.
-fn kind_of_psi_class(psi_class: &str) -> Option<SyntaxKind> {
+pub(crate) fn kind_of_psi_class(psi_class: &str) -> Option<SyntaxKind> {
     let name = psi_class.strip_prefix("Rs")?;
     let mut kind_name = String::with_capacity(name.len() + 4);
     for (index, c) in name.chars().enumerate() {

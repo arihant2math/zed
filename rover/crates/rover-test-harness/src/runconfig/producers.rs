@@ -223,7 +223,10 @@ impl ProducerFixture<'_> {
     /// `checkOnFiles(files)`.
     #[track_caller]
     pub fn check_on_files(&self, files: &[VfsPath]) {
-        self.check(ProducerContext::Files(files));
+        self.check(ProducerContext::Files {
+            editor: self.fixture.editor(),
+            files,
+        });
     }
 
     #[track_caller]
