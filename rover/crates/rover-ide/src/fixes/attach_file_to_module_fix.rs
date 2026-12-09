@@ -13,6 +13,7 @@ use rover_core::psi::rs_file::RsFile;
 use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::RsModDeclItem;
 use rover_syntax::syntax_editor::SyntaxEditor;
 
@@ -275,11 +276,18 @@ fn insert_mod_item(
             vec![item.into(), factory.create_whitespace("\n\n").into()],
         );
     } else {
-        let ends_with_line_break = db
-            .file_text(file_id)
-            .is_none_or(|text| text.is_empty() || text.ends_with('\n'));
-        if !ends_with_line_break {
-            editor.append_child(&root, factory.create_newline());
+        let text = db.file_text(file_id);
+        let text = text.as_deref().unwrap_or_default();
+        let ends_with_inner_attr = root
+            .children_with_tokens()
+            .filter(|element| !SyntaxKind::from_raw(element.kind()).is_some_and(SyntaxKind::is_trivia))
+            .last()
+            .is_some_and(|element| element.kind() == SyntaxKind::INNER_ATTR.raw());
+        let needed_line_breaks = if ends_with_inner_attr { 2 } else { 1 };
+        let existing_line_breaks = text.len() - text.trim_end_matches('\n').len();
+        if !text.is_empty() && existing_line_breaks < needed_line_breaks {
+            let missing = "\n".repeat(needed_line_breaks - existing_line_breaks);
+            editor.append_child(&root, factory.create_whitespace(&missing));
         }
         editor.append_child(&root, item);
     }
