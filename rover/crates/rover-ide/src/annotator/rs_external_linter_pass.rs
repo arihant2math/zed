@@ -2,13 +2,24 @@
 
 use std::sync::LazyLock;
 
-use rover_base::cancel::CancellationToken;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
+use rover_base::cancel::{CancellationToken, Cancelled};
 use rover_base::ids::FileId;
 use rover_base::text::TextRange;
+use rover_cargo::project::settings::{
+    RsExternalLinterProjectSettingsService, RustProjectSettingsService, toolchain,
+};
+use rover_cargo::project::workspace::PackageOrigin;
+use rover_cargo::toolchain::impl_::rustc_message::Applicability;
+use rover_cargo::toolchain::tools::cargo::CargoCheckArgs;
+use rover_core::psi::ext::rs_element::RsElementExt;
+use rover_core::psi::rs_file::RsFile;
 use rover_db::RoverDb;
 
 use crate::annotator::rs_external_linter_utils::{
-    RsExternalLinterLazyResult, RsExternalLinterResult,
+    RsExternalLinterLazyResult, RsExternalLinterResult, RsExternalLinterUtils,
+    RsExternalLinterUtilsExt, create_disposable_on_any_psi_change,
 };
 use crate::framework::annotator::Annotation;
 
@@ -38,7 +49,42 @@ impl RsExternalLinterPass {
 
     /// Starts the lazy linter run for the Cargo target of the file.
     pub fn do_collect_information(&mut self, db: &RoverDb) {
-        todo!()
+        self.highlights.clear();
+        let Some(file) = RsFile::from_file_id(db, self.file_id) else {
+            return;
+        };
+        if !is_annotation_pass_enabled(db) {
+            return;
+        }
+
+        let Some(cargo_target) = file.containing_cargo_target(db) else {
+            return;
+        };
+        let package = cargo_target.pkg();
+        if package.origin() != PackageOrigin::Workspace {
+            return;
+        }
+
+        self.disposable = create_disposable_on_any_psi_change(db);
+
+        let settings = db.service::<RsExternalLinterProjectSettingsService>();
+        let args = CargoCheckArgs::for_target(
+            &cargo_target,
+            settings.tool(),
+            &settings.additional_arguments(),
+            settings.channel(),
+            settings.envs(),
+        );
+        let Some(toolchain) = toolchain(&db.service::<RustProjectSettingsService>()) else {
+            return;
+        };
+        self.annotation_info = Some(RsExternalLinterUtils::check_lazily(
+            db,
+            toolchain,
+            self.disposable.clone(),
+            package.workspace().content_root(),
+            args,
+        ));
     }
 
     /// The result of the linter run, running the linter if it has not run yet. Must be called
@@ -52,8 +98,45 @@ impl RsExternalLinterPass {
     /// The highlights replacing the external linter highlights of the whole file, or `None`
     /// when the PSI changed since the linter started and its result is outdated.
     pub fn do_apply_information_to_editor(&mut self, db: &RoverDb) -> Option<Vec<Annotation>> {
-        todo!()
+        let file = RsFile::from_file_id(db, self.file_id)?;
+
+        if self.annotation_info.is_none() || !is_annotation_pass_enabled(db) {
+            self.disposable = CancellationToken::never();
+            return Some(Vec::new());
+        }
+
+        if self.disposable.is_cancelled() {
+            return None;
+        }
+        let annotation_result = self
+            .annotation_info
+            .as_deref()
+            .and_then(|info| LazyLock::force(info).as_ref())?;
+        let highlights = &mut self.highlights;
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            highlights.add_highlights_for_file(
+                db,
+                &file,
+                annotation_result,
+                Applicability::Unspecified,
+            );
+        }));
+        if let Err(payload) = result {
+            if Cancelled::is_cancelled_payload(&*payload) {
+                resume_unwind(payload);
+            }
+            tracing::error!("failed to apply the external linter messages to {file:?}");
+        }
+        if self.disposable.is_cancelled() {
+            return None;
+        }
+        Some(std::mem::take(&mut self.highlights))
     }
+}
+
+fn is_annotation_pass_enabled(db: &RoverDb) -> bool {
+    db.service::<RsExternalLinterProjectSettingsService>()
+        .run_on_the_fly()
 }
 
 /// Creates the external linter passes of files with changes.
