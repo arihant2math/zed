@@ -1319,7 +1319,10 @@ impl<'db> ImplLookup<'db> {
             self.assemble_builtin_bound_candidates(self.sized_conditions(ref_), &mut candidates);
         } else if is_item(items.unsize(db), trait_) {
             self.assemble_candidates_for_unsizing(ref_, &mut candidates);
-        } else if is_item(items.destruct(db), trait_) {
+        } else if is_item(items.destruct(db), trait_)
+            || is_item(items.meta_sized(db), trait_)
+            || is_item(items.pointee_sized(db), trait_)
+        {
             candidates
                 .list
                 .push(SelectionCandidate::ConstDestructCandidate);

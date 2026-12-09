@@ -330,6 +330,14 @@ impl KnownItems {
         self.core_lang_item(db, "destruct")
     }
 
+    pub fn meta_sized(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
+        self.core_lang_item(db, "meta_sized")
+    }
+
+    pub fn pointee_sized(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
+        self.core_lang_item(db, "pointee_sized")
+    }
+
     pub fn fn_(&self, db: &RoverDb) -> Option<PsiNode<RsTraitItem>> {
         self.core_lang_item(db, "fn")
     }
