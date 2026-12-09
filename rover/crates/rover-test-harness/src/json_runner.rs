@@ -1154,6 +1154,18 @@ fn editing_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        "doTestConflictsError" if class_is("RsMoveTopLevelItemsTestBase") => {
+            RsMoveTopLevelItemsTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_conflicts_error(call.string(0)?)
+        }
+        "doTestNoConflicts" if class_is("RsMoveTopLevelItemsTestBase") => {
+            RsMoveTopLevelItemsTestBase::new()
+                .with_config(config)
+                .named(name)
+                .do_test_no_conflicts(call.string(0)?)
+        }
         "doTest" if class_is("ImplementMembersHandlerTest") => {
             let chooser = implement_member_selections(call)?;
             RsImplementMembersTestBase::new()
@@ -1752,7 +1764,9 @@ impl CorpusRunner {
             runner.register("RsAttributeCompletionTestBase", callee, completion_driver);
         }
         runner.register("RsInlineTestBase", "doTest", editing_driver);
-        runner.register("RsMoveTopLevelItemsTestBase", "doTest", editing_driver);
+        for callee in ["doTest", "doTestConflictsError", "doTestNoConflicts"] {
+            runner.register("RsMoveTopLevelItemsTestBase", callee, editing_driver);
+        }
         runner.register("RsExtractFunctionTest", "doTest", editing_driver);
         runner.register("ImplementMembersHandlerTest", "doTest", editing_driver);
         runner.register("RsJoinLinesHandlerTestBase", "doTest", editing_driver);

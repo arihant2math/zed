@@ -28,9 +28,9 @@ use crate::golden::{
 };
 use crate::hooks::{
     AdjustedElement, AdjustmentInfo, AdjustmentKind, CmtInfo, CompletionOutcome, HighlightRequest,
-    InspectionOption, ItemWithAttrs, MacroExpansionScope, ParameterInfoHandlerKind,
-    ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome, ResolvedElement, TypeRenderMode,
-    expect_hook,
+    HookError, HookResult, InspectionOption, ItemWithAttrs, MacroExpansionScope,
+    ParameterInfoHandlerKind, ProcMacroAttributeKind, RefactoringRequest, ResolveOutcome,
+    ResolvedElement, TypeRenderMode, expect_hook,
 };
 use crate::markers::{
     FoldMarker, HighlightCheck, HighlightMarker, HighlightMarkup, extract_carets, extract_folds,
@@ -2043,22 +2043,46 @@ impl RsMoveTopLevelItemsTestBase {
         })
     }
 
+    /// Creates `before`, opens the file with the caret or selection and performs the move.
+    #[track_caller]
+    fn perform_move(fixture: &mut TestFixture, before: &str) -> HookResult<()> {
+        let tree = file_tree_from_text(before);
+        let options = Self::target(fixture, &tree);
+        let project = fixture.create_file_tree(&tree);
+        fixture.configure_from_temp_project_file(project.file_with_caret_or_selection());
+        let hooks = fixture.hooks().clone();
+        let request = RefactoringRequest {
+            kind: SmolStr::new("move_top_level_items"),
+            options,
+        };
+        fixture.with_editor(|db, editor| hooks.refactor(db, editor, &request))
+    }
+
     /// `doTest(before, after)`.
     #[track_caller]
     pub fn do_test(&self, before: &str, after: &str) {
-        let tree = file_tree_from_text(before);
         self.base.run(|fixture| {
-            let options = Self::target(fixture, &tree);
-            let project = fixture.create_file_tree(&tree);
-            fixture.configure_from_temp_project_file(project.file_with_caret_or_selection());
-            let hooks = fixture.hooks().clone();
-            let request = RefactoringRequest {
-                kind: SmolStr::new("move_top_level_items"),
-                options,
-            };
-            fixture.with_editor(|db, editor| expect_hook(hooks.refactor(db, editor, &request)));
+            expect_hook(Self::perform_move(fixture, before));
             fixture.check_file_tree(&file_tree_from_text(&replace_caret_marker(after)));
         });
+    }
+
+    /// `doTestConflictsError(before)`: the move is refused because of conflicts.
+    #[track_caller]
+    pub fn do_test_conflicts_error(&self, before: &str) {
+        self.base
+            .run(|fixture| match Self::perform_move(fixture, before) {
+                Err(HookError::Conflicts(_)) => {}
+                Ok(()) => panic!("Expected exception `ConflictsInTestsException`"),
+                Err(error) => expect_hook(Err(error)),
+            });
+    }
+
+    /// `doTestNoConflicts(before)`: the move is performed without conflicts.
+    #[track_caller]
+    pub fn do_test_no_conflicts(&self, before: &str) {
+        self.base
+            .run(|fixture| expect_hook(Self::perform_move(fixture, before)));
     }
 }
 

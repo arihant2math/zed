@@ -148,7 +148,7 @@ fn perform_refactoring_action(
         .map(|it| it.message.clone())
         .collect();
     if !conflicts.is_empty() {
-        return Err(failed(conflicts.join("\n")));
+        return Err(HookError::Conflicts(conflicts));
     }
     Ok(())
 }
@@ -735,7 +735,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
             .flatten()
             .map(|it| it.message.clone())
             .collect();
-        return Err(failed(conflicts.join("\n")));
+        return Err(HookError::Conflicts(conflicts));
     }
     if let Some(hint) = editor.error_hints().get(hints_before) {
         return Err(failed(hint.text.clone()));

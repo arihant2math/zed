@@ -42,6 +42,8 @@ pub enum HookError {
     Unsupported(String),
     /// The hook ran and failed, e.g. an unknown intention id.
     Failed(String),
+    /// The refactoring found conflicts and was refused, `ConflictsInTestsException`.
+    Conflicts(Vec<String>),
 }
 
 impl fmt::Display for HookError {
@@ -50,6 +52,7 @@ impl fmt::Display for HookError {
             HookError::Unwired(hook) => write!(f, "engine hook `{hook}` is not wired"),
             HookError::Unsupported(message) => f.write_str(message),
             HookError::Failed(message) => f.write_str(message),
+            HookError::Conflicts(conflicts) => f.write_str(&conflicts.join("\n")),
         }
     }
 }
@@ -68,6 +71,7 @@ pub fn expect_hook<T>(result: HookResult<T>) -> T {
             std::panic::panic_any(error)
         }
         Err(HookError::Failed(message)) => panic!("{message}"),
+        Err(error @ HookError::Conflicts(_)) => panic!("{error}"),
     }
 }
 
