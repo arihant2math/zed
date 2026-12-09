@@ -30,11 +30,11 @@ use crate::harness::{
     RsImplementMembersTestBase, RsInlayHintsTestBase, RsInlayParameterHintsTestBase,
     RsInlineTestBase, RsInlineValueTestBase, RsIntentionTestBase, RsJoinLinesHandlerTestBase,
     RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
-    RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase, RsNeedsDropTestBase,
-    RsParameterInfoHandlerTestBase, RsParsingTestBase, RsPostfixTemplateTestBase, RsRenameTestBase,
-    RsResolveLinkTestBase, RsResolveTestBase, RsSmartEnterProcessorTestBase,
-    RsStatementUpDownMoverTestBase, RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase,
-    StructMemberSelection, TestProcMacroAttribute,
+    RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
+    RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
+    RsPostfixTemplateTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
+    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
+    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1165,6 +1165,24 @@ fn control_flow_graph_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported>
     Ok(())
 }
 
+/// `RsMacroGraphWalkerTest.check(code, hashSetOf(FragmentKind.Expr, ...))`.
+fn macro_graph_walker_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
+    let call = ctx.call;
+    let non_literal = || Unsupported::new("`check` has non-literal expected fragment kinds");
+    let expected = match call.positional().get(1) {
+        Some(Arg::Call { callee, args }) if callee == "hashSetOf" || callee == "setOf" => args
+            .iter()
+            .map(|arg| arg.symbol_name().ok_or_else(non_literal))
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => return Err(non_literal()),
+    };
+    RsMacroGraphWalkerTestBase::new()
+        .with_config(ctx.config.clone())
+        .named(&ctx.method.name)
+        .check(call.string(0)?, &expected);
+    Ok(())
+}
+
 /// `RsPostfixTemplateTest(postfixTemplateClass, postfixTemplateName)`: the template class and
 /// name passed to the constructor.
 fn postfix_template_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
@@ -2233,6 +2251,7 @@ impl CorpusRunner {
             "testCFG",
             control_flow_graph_driver,
         );
+        runner.register("RsMacroGraphWalkerTest", "check", macro_graph_walker_driver);
         for callee in [
             "doAvailableTest",
             "doUnavailableTest",

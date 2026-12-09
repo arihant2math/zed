@@ -717,6 +717,18 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("control_flow_graph_dot"))
     }
 
+    /// The kinds (`FragmentKind` names like `Expr`) of the fragments `MacroGraphWalker` finds
+    /// in the argument of the only macro call of a file, walking the graph of the macro it
+    /// resolves to up to the end of the leaf before `caret`.
+    fn macro_graph_walker_fragment_kinds(
+        &self,
+        _db: &RoverDb,
+        _file: FileId,
+        _caret: TextSize,
+    ) -> HookResult<Vec<String>> {
+        Err(HookError::Unwired("macro_graph_walker_fragment_kinds"))
+    }
+
     /// Expressions of a file (including macro expansions) left without an inferred type.
     fn untypified_expressions(&self, _db: &RoverDb, _file: FileId) -> HookResult<Vec<String>> {
         Err(HookError::Unwired("untypified_expressions"))

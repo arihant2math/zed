@@ -12,6 +12,7 @@ use rover_cargo::project::settings::{
 };
 use rover_core::crate_::CrateGraphService;
 use rover_core::crate_::impl_::CrateGraphServiceImpl;
+use rover_core::macros::decl::{FragmentKind, MacroGraphWalker};
 use rover_core::macros::errors::{
     DeclMacroExpansionError, MacroExpansionAndParsingError, MacroExpansionError,
 };
@@ -25,17 +26,18 @@ use rover_core::macros::{
 };
 use rover_core::psi::element::{FromPsiNode, PsiNode, RsNode};
 use rover_core::psi::ext::{
-    AnyRsElement, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt, RsPossibleMacroCall,
-    RsPossibleMacroCallExt,
+    AnyRsElement, AnyRsPossibleMacroCall, RsElementExt, RsMacroCallExt, RsMacroDefinitionBaseExt,
+    RsPossibleMacroCall, RsPossibleMacroCallExt,
 };
 use rover_db::RoverDb;
 use rover_ide::folding::RsCodeFoldingSettings;
 use rover_ide::folding::impl_::RsCodeFoldingSettingsImpl;
 use rover_ide::framework::find_element_at;
 use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::nodes::RsMacroCall;
 use rover_test_harness::fixture::TestFixture;
 use rover_test_harness::hooks::{HookError, HookResult, MacroExpansionScope};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use smol_str::SmolStr;
 
 include!(concat!(env!("OUT_DIR"), "/testmarks.rs"));
@@ -122,6 +124,54 @@ pub fn expand_macro_at(db: &RoverDb, file: FileId, offset: TextSize) -> HookResu
         .expansion(db)
         .ok_or_else(|| HookError::Failed("the macro call is not expanded".to_owned()))?;
     Ok(expansion.file.syntax_node(db).syntax().text().to_string())
+}
+
+/// The kinds of the fragments `MacroGraphWalker` finds in the argument of the only macro call
+/// of `file`, walking up to the end of the leaf before `caret`.
+pub fn macro_graph_walker_fragment_kinds(
+    db: &RoverDb,
+    file: FileId,
+    caret: TextSize,
+) -> HookResult<Vec<String>> {
+    let root = db
+        .rust_syntax(file)
+        .ok_or_else(|| HookError::Failed("not a Rust file".to_owned()))?;
+    let calls: Vec<PsiNode<RsMacroCall>> = root
+        .descendants()
+        .filter_map(|node| PsiNode::new(RsNode::from(node)).cast::<RsMacroCall>())
+        .collect();
+    let [macro_call] = calls.as_slice() else {
+        return Err(HookError::Failed(format!(
+            "expected a single macro call, found {}",
+            calls.len()
+        )));
+    };
+    let graph = macro_call
+        .resolve_to_macro(db)
+        .ok_or_else(|| HookError::Failed("the macro call is unresolved".to_owned()))?
+        .graph(db)
+        .ok_or_else(|| HookError::Failed("the macro has no graph".to_owned()))?;
+    let position = caret
+        .checked_sub(TextSize::new(1))
+        .and_then(|offset| find_element_at(&root, offset))
+        .ok_or_else(|| HookError::Failed("no element before the caret".to_owned()))?;
+    let body_text_range = macro_call
+        .body_text_range(db)
+        .ok_or_else(|| HookError::Failed("the macro call has no body".to_owned()))?;
+    let body = macro_call
+        .macro_body(db)
+        .ok_or_else(|| HookError::Failed("the macro call has no body".to_owned()))?;
+    let offset = position
+        .text_range()
+        .end()
+        .checked_sub(body_text_range.start())
+        .ok_or_else(|| HookError::Failed("the caret is before the macro body".to_owned()))?;
+    let kinds: FxHashSet<FragmentKind> = MacroGraphWalker::new(&graph, &body, u32::from(offset))
+        .run()
+        .into_iter()
+        .map(|it| it.kind)
+        .collect();
+    Ok(kinds.into_iter().map(|it| format!("{it:?}")).collect())
 }
 
 /// The possible macro calls of a file with their ranges, in preorder.

@@ -93,6 +93,15 @@ impl TestEngineHooks for RoverEngine {
         project::expand_macro_at(db, file, offset)
     }
 
+    fn macro_graph_walker_fragment_kinds(
+        &self,
+        db: &RoverDb,
+        file: FileId,
+        caret: TextSize,
+    ) -> HookResult<Vec<String>> {
+        project::macro_graph_walker_fragment_kinds(db, file, caret)
+    }
+
     fn macro_calls(&self, db: &RoverDb, file: FileId) -> HookResult<Vec<TextRange>> {
         project::macro_calls(db, file)
     }

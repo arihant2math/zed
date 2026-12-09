@@ -785,6 +785,45 @@ impl RsControlFlowGraphTestBase {
     }
 }
 
+test_base!(
+    /// `RsMacroGraphWalkerTest`: the fragment kinds `MacroGraphWalker` finds at the caret in the
+    /// argument of a macro call.
+    RsMacroGraphWalkerTestBase {}
+);
+
+impl Default for RsMacroGraphWalkerTestBase {
+    fn default() -> Self {
+        RsMacroGraphWalkerTestBase::new()
+    }
+}
+
+impl RsMacroGraphWalkerTestBase {
+    pub fn new() -> RsMacroGraphWalkerTestBase {
+        RsMacroGraphWalkerTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `check(code, expected)`: the kinds (`FragmentKind` names) of the fragments found for
+    /// the only macro call of `code` up to its caret are exactly `expected`.
+    #[track_caller]
+    pub fn check(&self, code: &str, expected: &[&str]) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let hooks = fixture.hooks();
+            let actual: BTreeSet<String> = expect_hook(hooks.macro_graph_walker_fragment_kinds(
+                fixture.db(),
+                fixture.file_id(),
+                fixture.caret_offset(),
+            ))
+            .into_iter()
+            .collect();
+            let expected: BTreeSet<String> = expected.iter().map(|it| (*it).to_owned()).collect();
+            assert_eq!(expected, actual);
+        });
+    }
+}
+
 #[track_caller]
 fn check_typification(fixture: &TestFixture, description: &str, allow_errors: bool) {
     let marker = fixture.find_marker("^");
