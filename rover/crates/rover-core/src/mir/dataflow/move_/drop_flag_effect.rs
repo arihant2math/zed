@@ -1,10 +1,13 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/move/DropFlagEffect.kt
 
-use crate::mir::schemas::impls::MirBodyImpl;
 use rover_db::RoverDb;
 
+use crate::dfa::borrowck::gather_loans::gather_moves::GatherMovesRsStructOrEnumItemElementExt;
+use crate::mir::schemas::impls::MirBodyImpl;
 use crate::mir::dataflow::move_::move_paths::{InitKind, LookupResult, MoveData, MovePath};
 use crate::mir::schemas::{MirBody, MirLocation, MirPlace};
+use crate::psi::ext::{AnyRsStructOrEnumItemElement, RsStructItemExt, RsStructKind};
+use crate::types::ty::TyKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DropFlagState {
@@ -100,5 +103,17 @@ fn on_lookup_result_bits(
 }
 
 fn is_terminal_path(db: &RoverDb, move_path: &MovePath) -> bool {
-    todo!()
+    let ty = move_path.place().ty(db).ty;
+    match ty.kind() {
+        TyKind::Adt(adt) => {
+            let is_union = matches!(
+                &adt.item,
+                AnyRsStructOrEnumItemElement::StructItem(it)
+                    if it.struct_kind(db) == RsStructKind::Union
+            );
+            (adt.item.has_destructor(db) && !ty.is_box(db)) || is_union
+        }
+        TyKind::Slice(_) | TyKind::Reference(_) | TyKind::Pointer(_) => true,
+        _ => false,
+    }
 }
