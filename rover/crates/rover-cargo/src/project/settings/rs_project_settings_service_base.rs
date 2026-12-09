@@ -214,20 +214,14 @@ impl<T: RsProjectSettingsBase> Drop for SettingsRestoreGuard<T> {
     }
 }
 
-/// Serializes [`crate::toolchain::RustChannel`] by its Kotlin enum constant name.
+/// Serializes [`crate::toolchain::RustChannel`] by its Kotlin `toString`.
 pub(crate) mod rust_channel_serde {
     use serde::{Deserialize, Deserializer, Serializer};
 
     use crate::toolchain::RustChannel;
 
     pub(crate) fn name(channel: RustChannel) -> &'static str {
-        match channel {
-            RustChannel::Default => "DEFAULT",
-            RustChannel::Stable => "STABLE",
-            RustChannel::Beta => "BETA",
-            RustChannel::Nightly => "NIGHTLY",
-            RustChannel::Dev => "DEV",
-        }
+        channel.channel().unwrap_or("[default]")
     }
 
     pub(crate) fn serialize<S: Serializer>(

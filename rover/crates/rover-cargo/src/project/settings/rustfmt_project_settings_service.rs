@@ -16,7 +16,6 @@ pub type RustfmtProjectSettingsService = RsProjectSettingsServiceBase<RustfmtPro
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RustfmtProjectSettings {
-    #[serde(skip_serializing_if = "String::is_empty")]
     pub additional_arguments: String,
     #[serde(with = "rust_channel_serde")]
     pub channel: RustChannel,
@@ -61,7 +60,8 @@ mod tests {
         assert_eq!(
             default,
             serde_json::json!({
-                "channel": "DEFAULT",
+                "additionalArguments": "",
+                "channel": "[default]",
                 "envs": {},
                 "useRustfmt": false,
                 "runRustfmtOnSave": false,
@@ -76,12 +76,12 @@ mod tests {
             run_rustfmt_on_save: true,
         };
         let json = serde_json::to_string(&settings).unwrap();
-        assert!(json.contains(r#""channel":"NIGHTLY""#));
+        assert!(json.contains(r#""channel":"nightly""#));
         let parsed: RustfmtProjectSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, settings);
 
         let unknown_channel: RustfmtProjectSettings =
-            serde_json::from_str(r#"{"channel": "UNKNOWN"}"#).unwrap();
+            serde_json::from_str(r#"{"channel": "unknown"}"#).unwrap();
         assert_eq!(unknown_channel.channel, RustChannel::Default);
     }
 

@@ -20,7 +20,6 @@ pub type RsExternalLinterProjectSettingsService =
 pub struct RsExternalLinterProjectSettings {
     #[serde(with = "external_linter_serde")]
     pub tool: ExternalLinter,
-    #[serde(skip_serializing_if = "String::is_empty")]
     pub additional_arguments: String,
     #[serde(with = "rust_channel_serde")]
     pub channel: RustChannel,
@@ -93,7 +92,7 @@ mod tests {
             serde_json::json!({
                 "tool": "CLIPPY",
                 "additionalArguments": "-- -W clippy::pedantic",
-                "channel": "STABLE",
+                "channel": "stable",
                 "envs": {},
                 "runOnTheFly": true,
             })
