@@ -1,10 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/macros/MacroExpansionTask.kt
 
 use std::sync::{Arc, Weak};
+use std::time::Instant;
 
 use parking_lot::Mutex;
 use rover_base::bundle::RsBundle;
-use rover_base::cancel::CancellationToken;
+use rover_base::cancel::{CancellationToken, check_canceled};
 use rover_base::ids::CratePersistentId;
 use rover_base::mod_tracker::AtomicModificationCounter;
 use rover_base::openapiext::Testmark;
@@ -12,8 +13,22 @@ use rover_base::task_queue::{RsTask, TaskType};
 use rover_db::RoverDb;
 use rustc_hash::FxHashMap;
 
+use crate::macros::errors::MacroExpansionError;
+use crate::macros::macro_expansion_file_system::MacroExpansionFileSystem;
+use crate::macros::macro_expansion_manager::MACRO_LOG;
 use crate::macros::macro_expansion_task_listener::MacroExpansionTaskFinished;
+use crate::macros::shared_cache::{
+    CrateExpansionFiles, ExpansionErrorCachePolicy, MacroExpansionFlushPlan,
+    MacroExpansionSharedCache,
+};
 use crate::resolve2::CrateDefMap;
+use crate::resolve2::def_map_service::DefMapServiceExt;
+
+impl ExpansionErrorCachePolicy for MacroExpansionError {
+    fn can_cache_error(&self) -> bool {
+        MacroExpansionError::can_cache_error(self)
+    }
+}
 
 /// Creates and deletes macro expansion files.
 ///
@@ -60,7 +75,41 @@ impl MacroExpansionTask {
     /// Creates the expansion files required by the `DefMap`s that changed since the last update
     /// and deletes stale ones, including the directories of crates that no longer exist.
     fn update_macros_files(&self, db: &RoverDb, all_def_maps: &[Arc<CrateDefMap>]) {
-        todo!()
+        let expansion_files: Vec<CrateExpansionFiles> = all_def_maps
+            .iter()
+            .map(|def_map| CrateExpansionFiles {
+                crate_id: def_map.crate_,
+                timestamp: def_map.timestamp,
+                expansion_names: def_map
+                    .expansion_name_to_macro_call
+                    .read()
+                    .keys()
+                    .cloned()
+                    .collect(),
+            })
+            .collect();
+
+        let fs = MacroExpansionFileSystem::get_instance(db);
+        let cache = MacroExpansionSharedCache::<MacroExpansionError>::get_instance(db);
+        let mut last_updated_macros_at = self.last_updated_macros_at.lock().clone();
+        let plan = MacroExpansionFlushPlan::new(
+            &fs,
+            &cache,
+            &self.project_directory_name,
+            &expansion_files,
+            &last_updated_macros_at,
+        );
+
+        let mod_count = fs.modification_tracker().get();
+        if let Err(error) = plan.flush_to_db(db, &mut last_updated_macros_at) {
+            tracing::error!(target: MACRO_LOG, "Failed to update macro expansion files: {error}");
+            return;
+        }
+        *self.last_updated_macros_at.lock() = last_updated_macros_at;
+
+        if fs.modification_tracker().get() != mod_count {
+            self.modification_tracker.increment();
+        }
     }
 }
 
@@ -89,7 +138,28 @@ impl RsTask for MacroExpansionTask {
     }
 
     fn run(&mut self, indicator: &CancellationToken) {
-        todo!()
+        check_canceled(indicator);
+        let Some(db) = self.db.upgrade() else {
+            return;
+        };
+
+        let start = Instant::now();
+        let all_def_maps = db
+            .def_map_service()
+            .update_def_map_for_all_crates_with_write_action_priority(&db, true);
+        tracing::debug!(
+            target: MACRO_LOG,
+            "Finished building DefMaps for all crates in {} ms",
+            start.elapsed().as_millis()
+        );
+
+        let start = Instant::now();
+        self.update_macros_files(&db, &all_def_maps);
+        tracing::debug!(
+            target: MACRO_LOG,
+            "Finished macro expansion task in {} ms",
+            start.elapsed().as_millis()
+        );
     }
 
     fn on_finished(&mut self) {
