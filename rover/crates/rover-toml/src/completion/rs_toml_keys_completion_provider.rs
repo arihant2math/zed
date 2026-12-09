@@ -3,11 +3,18 @@
 use std::sync::OnceLock;
 
 use rover_db::RoverDb;
-use rover_ide::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
+use rover_ide::framework::completion::{
+    CompletionParameters, CompletionProvider, CompletionResultSet, LookupElement,
+};
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::pattern::ProcessingContext;
-use rover_syntax::toml_syntax::{AnyTomlHeaderOwner, AnyTomlKeyValueOwner, TomlKeySegment};
+use rover_syntax::toml_syntax::{
+    AnyTomlHeaderOwner, AnyTomlKeyValueOwner, TomlFile, TomlHeaderOwner, TomlKeySegment,
+    TomlKeyValue, TomlTableHeader,
+};
 
 use crate::completion::toml_schema::TomlSchema;
+use crate::toml::util::UtilTomlTableHeaderExt;
 
 /// Completes the table names and keys of `Cargo.toml` from [`EXAMPLE_CARGO_TOML`].
 #[derive(Debug, Default)]
@@ -29,18 +36,66 @@ impl CompletionProvider for CargoTomlKeysCompletionProvider {
         context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        let schema = self
+            .cached_schema
+            .get_or_init(|| TomlSchema::parse(EXAMPLE_CARGO_TOML));
+
+        let Some(key) = parameters.position.parent().and_then(TomlKeySegment::cast) else {
+            return;
+        };
+        let Some(table) = top_level_table(&key) else {
+            return;
+        };
+        let Some(parent) = key.syntax().parent().and_then(|it| it.parent()) else {
+            return;
+        };
+
+        let variants = if let Some(header) = TomlTableHeader::cast(parent.clone()) {
+            if Some(&key) != header.key().and_then(|it| it.segments().next()).as_ref() {
+                return;
+            }
+            let is_array = match table {
+                AnyTomlKeyValueOwner::ArrayTable(_) => true,
+                AnyTomlKeyValueOwner::Table(_) => false,
+                AnyTomlKeyValueOwner::InlineTable(_) => return,
+            };
+            schema.top_level_keys(is_array)
+        } else if TomlKeyValue::can_cast(parent.kind()) {
+            let Some(table) = AnyTomlHeaderOwner::cast(table.syntax().clone()) else {
+                return;
+            };
+            if table
+                .header()
+                .is_some_and(|header| header.is_dependency_list_header())
+            {
+                return;
+            }
+            let Some(name) = name(&table) else {
+                return;
+            };
+            schema.keys_for_table(&name)
+        } else {
+            return;
+        };
+
+        result.add_all_elements(variants.into_iter().map(LookupElement::create));
     }
 }
 
 /// The table containing `key` if it is a top-level table of the file.
 fn top_level_table(key: &TomlKeySegment) -> Option<AnyTomlKeyValueOwner> {
-    todo!()
+    let table = key
+        .syntax()
+        .ancestors()
+        .skip(1)
+        .find_map(AnyTomlKeyValueOwner::cast)?;
+    let parent = table.syntax().parent()?;
+    TomlFile::can_cast(parent.kind()).then_some(table)
 }
 
 /// The first segment of the header key of `table`.
 fn name(table: &AnyTomlHeaderOwner) -> Option<String> {
-    todo!()
+    table.header()?.key()?.segments().next()?.name()
 }
 
 // Example from https://doc.crates.io/manifest.html,
