@@ -12,6 +12,8 @@ use rover_syntax::token_type::RS_COMMENTS;
 use rustc_hash::FxHashSet;
 use smol_str::SmolStr;
 
+use crate::psi::builtin_attributes::RS_BUILTIN_TOOL_ATTRIBUTES;
+
 pub trait RsNamedStub {
     fn name(&self) -> Option<&str>;
 }
@@ -366,9 +368,6 @@ pub(crate) fn set(flags: &mut u32, mask: u32, value: bool) {
         *flags &= !mask;
     }
 }
-
-/// `rustfmt::skip`-like attributes of these tools are not proc macros.
-const RS_BUILTIN_TOOL_ATTRIBUTES: &[&str] = &["rustfmt", "clippy"];
 
 /// The derivable std traits, the `isStd` entries of `KNOWN_DERIVABLE_TRAITS`.
 fn is_std_derivable_trait(name: &str) -> bool {

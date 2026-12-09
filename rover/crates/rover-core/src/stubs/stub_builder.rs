@@ -903,6 +903,29 @@ mod tests {
     }
 
     #[test]
+    fn predefined_tool_attributes_are_not_custom() {
+        let (_, tree) = build(
+            r#"
+            #[diagnostic::on_unimplemented(message = "no")] struct A;
+            #[cfg_attr(unix, diagnostic::do_not_recommend)] struct B;
+            #[miri::foo] #[rust_analyzer::bar] struct C;
+            #[clippy::foo] #[unknown_tool::foo] struct D;
+        "#,
+        );
+        let flags: Vec<bool> = RsStubNode::root(&tree)
+            .unwrap()
+            .children_of_kind(STRUCT_ITEM)
+            .map(|it| {
+                let RsStubPayload::StructItem(stub) = it.payload() else {
+                    panic!()
+                };
+                stub.may_have_custom_attrs()
+            })
+            .collect();
+        assert_eq!(flags, [false, false, false, true]);
+    }
+
+    #[test]
     fn heuristic_keeps_bodies_without_items_unparsed() {
         let code = "
             struct S<'a, T: ?Sized>(&'a T);

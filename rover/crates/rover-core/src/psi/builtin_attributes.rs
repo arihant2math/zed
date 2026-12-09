@@ -14,8 +14,11 @@ pub const RS_BUILTIN_ATTRIBUTES_VERSION: i32 = 1;
 pub static RS_BUILTIN_ATTRIBUTES: LazyLock<FxHashMap<SmolStr, AttributeInfo>> =
     LazyLock::new(load_attributes);
 
-/// <https://github.com/rust-lang/rust/blob/76d18cfb8945f824c8777e04981e930d2037954e/compiler/rustc_resolve/src/macros.rs#L153>
-pub const RS_BUILTIN_TOOL_ATTRIBUTES: &[&str] = &["rustfmt", "clippy"];
+/// The tools whose attributes (`#[rustfmt::skip]`, `#[diagnostic::on_unimplemented]`, ...) are
+/// known to the compiler without `#![register_tool]`, the predefined tools of `registered_tools`
+/// in `compiler/rustc_resolve/src/macros.rs`.
+pub const RS_BUILTIN_TOOL_ATTRIBUTES: &[&str] =
+    &["rustfmt", "clippy", "diagnostic", "miri", "rust_analyzer"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum AttributeInfo {

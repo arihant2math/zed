@@ -5,6 +5,8 @@
 mod cargo;
 mod core;
 #[cfg(test)]
+mod diagnostic_attribute_tests;
+#[cfg(test)]
 mod edition_2024_tests;
 pub mod engine;
 mod ide;
