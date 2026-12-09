@@ -1,8 +1,11 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/ide/intentions/JoinListIntention.kt
 
 use rover_base::bundle::RsBundle;
+use rover_base::text::TextRange;
 use rover_core::psi::element::PsiNode;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
+use rover_syntax::generated::SyntaxKind;
 use rover_syntax::generated::nodes::{
     RsBlockFields, RsEnumBody, RsEnumVariant, RsExpr, RsNamedFieldDecl, RsStructLiteralBody,
     RsStructLiteralField, RsValueArgumentList, RsValueParameter, RsValueParameterList,
@@ -11,7 +14,9 @@ use rover_syntax::red::{SyntaxElement, SyntaxToken};
 
 use crate::framework::action::{ActionContext, InvokeInside};
 use crate::framework::editor::Editor;
+use crate::intentions::list_intention_base::comma_after;
 use crate::intentions::{ListIntentionBase, RsElementBaseIntentionAction};
+use crate::utils::PsiModificationUtil;
 
 /// Puts all elements of a list on one line.
 pub trait JoinListIntentionBase: ListIntentionBase {
@@ -28,21 +33,62 @@ pub trait JoinListIntentionBase: ListIntentionBase {
     fn find_applicable_context(
         &self,
         db: &RoverDb,
-        editor: &Editor,
+        _editor: &Editor,
         element: &SyntaxToken,
     ) -> Option<PsiNode<Self::List>> {
-        todo!()
+        let list = self.list_context(db, element)?;
+        let elements = self.get_elements(db, &list);
+        let first = elements.first()?;
+        let already_joined = !self.has_line_break_before(first)
+            && !elements
+                .iter()
+                .any(|element| self.has_line_break_after(db, &list, element));
+        if already_joined || self.has_eol_comment(&list.syntax(db)) {
+            return None;
+        }
+        if !PsiModificationUtil::can_replace(db, &SyntaxElement::Node(list.syntax(db))) {
+            return None;
+        }
+        Some(list)
     }
 
     fn invoke(&self, ctx: &mut ActionContext<'_>, applicable: PsiNode<Self::List>) {
-        todo!()
+        let db = ctx.db;
+        let elements = self.get_elements(db, &applicable);
+        let (Some(first), Some((last, others))) = (elements.first(), elements.split_last()) else {
+            return;
+        };
+
+        let last = self.get_end_element(db, &applicable, last);
+        if let Some(whitespace) = self.next_break(&last) {
+            replace_whitespace(ctx, &whitespace, self.prefix());
+        }
+        for element in others.iter().rev() {
+            if let Some(whitespace) = self.next_break(element) {
+                replace_whitespace(ctx, &whitespace, " ");
+            }
+        }
+        if let Some(whitespace) = self.prev_break(first) {
+            replace_whitespace(ctx, &whitespace, self.suffix());
+        }
     }
 }
 
 /// Replaces the whitespace `whitespace` with `replace_string`, deleting it if the replacement is
 /// empty.
 fn replace_whitespace(ctx: &mut ActionContext<'_>, whitespace: &SyntaxToken, replace_string: &str) {
-    todo!()
+    let Some(editor) = ctx.editor() else {
+        return;
+    };
+    let range: TextRange = whitespace.text_range();
+    let result = if replace_string.is_empty() {
+        editor.delete_string(range)
+    } else {
+        editor.replace_string(range, replace_string)
+    };
+    if let Err(err) = result {
+        tracing::error!("failed to join the list: {err}");
+    }
 }
 
 macro_rules! impl_join_list_intention {
@@ -153,7 +199,11 @@ impl ListIntentionBase for JoinLiteralFieldListIntention {
         db: &RoverDb,
         context: &PsiNode<RsStructLiteralBody>,
     ) -> Vec<SyntaxElement> {
-        todo!()
+        let body = context.syntax_node(db);
+        body.struct_literal_field_list()
+            .map(|field| SyntaxElement::Node(field.syntax().clone()))
+            .chain(body.dotdot().map(SyntaxElement::Token))
+            .collect()
     }
 
     fn get_end_element(
@@ -162,7 +212,15 @@ impl ListIntentionBase for JoinLiteralFieldListIntention {
         ctx: &PsiNode<RsStructLiteralBody>,
         element: &SyntaxElement,
     ) -> SyntaxElement {
-        todo!()
+        let end_of =
+            |element: &SyntaxElement| comma_after(element).unwrap_or_else(|| element.clone());
+        if element.kind() == SyntaxKind::DOTDOT.raw() {
+            return match ctx.syntax_node(db).expr() {
+                Some(expr) => end_of(&SyntaxElement::Node(expr.syntax().clone())),
+                None => element.clone(),
+            };
+        }
+        end_of(element)
     }
 }
 
