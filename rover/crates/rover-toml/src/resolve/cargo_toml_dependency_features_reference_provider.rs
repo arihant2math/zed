@@ -5,9 +5,15 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::toml_syntax::{TomlKeySegment, TomlLiteral};
+use rover_syntax::toml_syntax::{
+    TomlArray, TomlKeySegment, TomlLiteral, TomlLiteralKind, TomlValue,
+};
 
-use crate::resolve::cargo_toml_feature_dependency_reference_provider::literal_value_range;
+use crate::resolve::cargo_toml_feature_dependency_reference_provider::{
+    handle_content_change, literal_value_range,
+};
+use crate::resolve::cargo_toml_name_resolution::CargoTomlNameResolutionExt;
+use crate::toml::util::{UtilTomlValueExt, find_dependency_toml_file};
 
 /// Consider `Cargo.toml`:
 /// ```text
@@ -57,10 +63,28 @@ impl CargoTomlDependencyFeatureReference {
     }
 
     pub fn multi_resolve(&self, db: &RoverDb) -> Vec<TomlKeySegment> {
-        todo!()
+        let Some(TomlLiteralKind::String(string)) = self.element.kind() else {
+            return Vec::new();
+        };
+        let Some(literal_value) = string.value() else {
+            return Vec::new();
+        };
+        let Some(parent_array) = self.element.syntax().parent().and_then(TomlArray::cast) else {
+            return Vec::new();
+        };
+        let Some(pkg_name) = TomlValue::Array(parent_array)
+            .containing_dependency_key()
+            .map(|key| key.syntax().text())
+        else {
+            return Vec::new();
+        };
+        match find_dependency_toml_file(db, &self.element, &pkg_name) {
+            Some(dep_toml) => dep_toml.resolve_feature(&literal_value, false),
+            None => Vec::new(),
+        }
     }
 
-    pub fn handle_element_rename(&self, db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
-        todo!()
+    pub fn handle_element_rename(&self, _db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
+        handle_content_change(editor, &self.element, self.range_in_element(), new_name);
     }
 }

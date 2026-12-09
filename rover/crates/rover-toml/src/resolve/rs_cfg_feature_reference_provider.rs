@@ -1,12 +1,19 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/toml/resolve/RsCfgFeatureReferenceProvider.kt
 
 use rover_base::text::TextRange;
+use rover_core::injected::ElementManipulator;
+use rover_core::injected::rs_string_literal_manipulator::RsStringLiteralManipulator;
 use rover_core::psi::element::PsiNode;
+use rover_core::psi::ext::RsElementExt;
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::nodes::RsLitExpr;
+use rover_syntax::literal::{RsLitExprExt as _, RsLiteralKindKind};
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::toml_syntax::TomlKeySegment;
+
+use crate::resolve::cargo_toml_name_resolution::CargoTomlNameResolutionExt;
+use crate::toml::util::UtilPackageExt;
 
 /// Consider "main.rs":
 /// ```text
@@ -46,10 +53,26 @@ impl RsCfgFeatureReferenceReference {
     }
 
     pub fn range_in_element(&self, db: &RoverDb) -> TextRange {
-        todo!()
+        RsStringLiteralManipulator.get_range_in_element(db, &self.element)
     }
 
     pub fn multi_resolve(&self, db: &RoverDb) -> Vec<TomlKeySegment> {
-        todo!()
+        let Some(literal) = self.element.syntax_node(db).kind() else {
+            return Vec::new();
+        };
+        if !matches!(literal.kind, RsLiteralKindKind::String { .. }) {
+            return Vec::new();
+        }
+        let Some(literal_value) = literal.text_value() else {
+            return Vec::new();
+        };
+        let Some(toml) = self
+            .element
+            .containing_cargo_package(db)
+            .and_then(|package| package.get_package_cargo_toml_file(db))
+        else {
+            return Vec::new();
+        };
+        toml.resolve_feature(&literal_value, false)
     }
 }

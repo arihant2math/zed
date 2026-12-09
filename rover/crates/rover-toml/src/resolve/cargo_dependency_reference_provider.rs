@@ -40,7 +40,15 @@ impl CargoDependencyReferenceImpl {
     }
 
     pub fn resolve(&self, db: &RoverDb) -> Option<RsFile> {
-        todo!()
+        let file = db.file_path(self.element.syntax().file_id()?)?;
+        let cargo_project = db.cargo_projects()?.find_project_for_file(&file)?;
+        let crate_root = cargo_project
+            .workspace()?
+            .find_package_by_name(&self.element.syntax().text(), None)?
+            .lib_target()?
+            .crate_root();
+        let crate_root = db.vfs().find_file(&crate_root)?;
+        RsFile::from_file_id(db, crate_root.file_id())
     }
 
     pub fn variants(&self) -> Vec<LookupElement> {

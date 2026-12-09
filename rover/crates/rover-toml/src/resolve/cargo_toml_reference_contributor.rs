@@ -2,12 +2,22 @@
 
 use rover_base::text::TextRange;
 use rover_db::RoverDb;
-use rover_syntax::red::SyntaxNode;
+use rover_syntax::red::{SyntaxElement, SyntaxNode};
 
-use crate::resolve::cargo_dependency_reference_provider::CargoDependencyReferenceImpl;
-use crate::resolve::cargo_toml_dependency_features_reference_provider::CargoTomlDependencyFeatureReference;
-use crate::resolve::cargo_toml_feature_dependency_reference_provider::CargoTomlFeatureDependencyReference;
-use crate::resolve::cargo_toml_file_reference_provider::CargoTomlFileReference;
+use crate::resolve::cargo_dependency_reference_provider::{
+    CargoDependencyReferenceImpl, CargoDependencyReferenceProvider,
+};
+use crate::resolve::cargo_toml_dependency_features_reference_provider::{
+    CargoTomlDependencyFeatureReference, CargoTomlDependencyFeaturesReferenceProvider,
+};
+use crate::resolve::cargo_toml_feature_dependency_reference_provider::{
+    CargoTomlFeatureDependencyReference, CargoTomlFeatureDependencyReferenceProvider,
+};
+use crate::resolve::cargo_toml_file_reference_provider::{
+    CargoTomlFileReference, CargoTomlFileReferenceProvider, PathPatternType,
+};
+use crate::toml::cargo_toml_psi_pattern::CargoTomlPsiPattern;
+use crate::toml::util::toml_plugin_is_abi_compatible;
 
 /// Provides references for TOML elements in `Cargo.toml` files.
 #[derive(Debug, Clone, Copy, Default)]
@@ -17,7 +27,48 @@ impl CargoTomlReferenceContributor {
     /// The references of `element` from the providers registered for the patterns matching it:
     /// dependency names, paths, feature dependencies and features of dependencies.
     pub fn get_references(db: &RoverDb, element: &SyntaxNode) -> Vec<CargoTomlReference> {
-        todo!()
+        let mut references = Vec::new();
+        if !toml_plugin_is_abi_compatible() {
+            return references;
+        }
+        let psi = SyntaxElement::Node(element.clone());
+        if CargoTomlPsiPattern::on_dependency_key().accepts(db, &psi)
+            || CargoTomlPsiPattern::on_specific_dependency_header_key().accepts(db, &psi)
+        {
+            references.extend(
+                CargoDependencyReferenceProvider
+                    .get_references_by_element(element)
+                    .into_iter()
+                    .map(CargoTomlReference::Dependency),
+            );
+        }
+        for pattern_type in PathPatternType::VALUES {
+            if pattern_type.pattern().accepts(db, &psi) {
+                references.extend(
+                    CargoTomlFileReferenceProvider::new(pattern_type)
+                        .get_references_by_element(db, element)
+                        .into_iter()
+                        .map(CargoTomlReference::File),
+                );
+            }
+        }
+        if CargoTomlPsiPattern::on_feature_dependency_literal().accepts(db, &psi) {
+            references.extend(
+                CargoTomlFeatureDependencyReferenceProvider
+                    .get_references_by_element(element)
+                    .into_iter()
+                    .map(CargoTomlReference::FeatureDependency),
+            );
+        }
+        if CargoTomlPsiPattern::on_dependency_package_feature().accepts(db, &psi) {
+            references.extend(
+                CargoTomlDependencyFeaturesReferenceProvider
+                    .get_references_by_element(element)
+                    .into_iter()
+                    .map(CargoTomlReference::DependencyFeature),
+            );
+        }
+        references
     }
 }
 

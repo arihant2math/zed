@@ -5,7 +5,12 @@ use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;
 use rover_syntax::red::SyntaxNode;
 use rover_syntax::syntax_editor::SyntaxEditor;
-use rover_syntax::toml_syntax::{TomlKeySegment, TomlLiteral, TomlLiteralKind};
+use rover_syntax::toml_syntax::{
+    TomlElement, TomlKeySegment, TomlLiteral, TomlLiteralKind, TomlPsiFactory,
+};
+
+use crate::resolve::cargo_toml_name_resolution::CargoTomlNameResolutionExt;
+use crate::toml::util::find_dependency_toml_file;
 
 /// Consider `Cargo.toml`:
 /// ```text
@@ -54,11 +59,59 @@ impl CargoTomlFeatureDependencyReference {
     }
 
     pub fn multi_resolve(&self, db: &RoverDb) -> Vec<TomlKeySegment> {
-        todo!()
+        let Some(TomlLiteralKind::String(string)) = self.element.kind() else {
+            return Vec::new();
+        };
+        let Some(literal_value) = string.value() else {
+            return Vec::new();
+        };
+        if let Some((first_segment, feature_name)) = literal_value.split_once('/') {
+            let dep_name = first_segment.strip_suffix('?').unwrap_or(first_segment);
+            match find_dependency_toml_file(db, &self.element, dep_name) {
+                Some(dep_toml) => dep_toml.resolve_feature(feature_name, false),
+                None => Vec::new(),
+            }
+        } else {
+            let dep_only = literal_value.starts_with("dep:");
+            match self.element.containing_file() {
+                Some(toml_file) => toml_file.resolve_feature(
+                    literal_value.strip_prefix("dep:").unwrap_or(&literal_value),
+                    dep_only,
+                ),
+                None => Vec::new(),
+            }
+        }
     }
 
-    pub fn handle_element_rename(&self, db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
-        todo!()
+    pub fn handle_element_rename(&self, _db: &RoverDb, editor: &mut SyntaxEditor, new_name: &str) {
+        let value_range = self.range_in_element();
+        let text = self.element.syntax().text();
+        let range = match text[value_range].find('/') {
+            Some(separator_index) => TextRange::new(
+                value_range.start() + TextSize::of(&text[value_range][..=separator_index]),
+                value_range.end(),
+            ),
+            None => value_range,
+        };
+        handle_content_change(editor, &self.element, range, new_name);
+    }
+}
+
+/// Replaces `range` (relative to the literal) of the text of `literal` with `new_content`.
+pub(crate) fn handle_content_change(
+    editor: &mut SyntaxEditor,
+    literal: &TomlLiteral,
+    range: TextRange,
+    new_content: &str,
+) {
+    let old_text = literal.syntax().text();
+    let new_text = format!(
+        "{}{new_content}{}",
+        &old_text[..range.start().into()],
+        &old_text[range.end().into()..]
+    );
+    if let Some(new_literal) = TomlPsiFactory::create_literal(&new_text) {
+        editor.replace(literal.syntax().clone(), new_literal.syntax().clone());
     }
 }
 
@@ -67,11 +120,9 @@ impl CargoTomlFeatureDependencyReference {
 pub(crate) fn literal_value_range(literal: &TomlLiteral) -> TextRange {
     match literal.kind() {
         Some(TomlLiteralKind::String(string)) => {
-            let start = literal
-                .token()
-                .map_or(TextSize::ZERO, |token| {
-                    token.text_range().start() - literal.syntax().text_range().start()
-                });
+            let start = literal.token().map_or(TextSize::ZERO, |token| {
+                token.text_range().start() - literal.syntax().text_range().start()
+            });
             string.value_range().shift_right(start)
         }
         _ => TextRange::up_to(literal.syntax().text_range().len()),
