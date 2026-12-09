@@ -6,7 +6,9 @@ use rover_syntax::pattern::ProcessingContext;
 
 use super::clippy_lints::CLIPPY_LINTS;
 use super::lint::Lint;
-use super::rs_lint_completion_provider::{RsLintCompletionProvider, lint_element_pattern};
+use super::rs_lint_completion_provider::{
+    RsLintCompletionProvider, lint_element_pattern, position_path,
+};
 use crate::completion::RsCompletionProvider;
 use crate::framework::completion::{CompletionParameters, CompletionProvider, CompletionResultSet};
 
@@ -30,7 +32,14 @@ impl CompletionProvider for RsClippyLintCompletionProvider {
         context: &ProcessingContext,
         result: &mut CompletionResultSet,
     ) {
-        todo!()
+        self.add_completions(db, parameters, context, result);
+
+        let Some(path) = position_path(parameters) else {
+            return;
+        };
+        if self.get_path_prefix(db, &path).is_empty() {
+            self.add_lint_to_completion(result, &Lint::new("clippy", true), Some(self.prefix()));
+        }
     }
 }
 
