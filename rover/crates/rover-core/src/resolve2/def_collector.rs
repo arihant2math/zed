@@ -264,7 +264,9 @@ impl<'a> DefCollector<'a> {
     fn record_resolved_glob_import(&mut self, import: &Import, def: &PerNs) -> bool {
         let mut mods_or_enums = def.types.iter().filter(|it| it.is_mod_or_enum);
         let (Some(types), None) = (mods_or_enums.next(), mods_or_enums.next()) else {
-            if is_unit_test_mode() {
+            // An indeterminate glob import may have only found values so far (the module can be
+            // added to the scope later by another glob import).
+            if is_unit_test_mode() && !def.types.is_empty() {
                 panic!("Glob import from not module or enum: {import}");
             }
             return false;
