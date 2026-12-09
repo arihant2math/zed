@@ -2,15 +2,34 @@
 
 use std::slice;
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
+use parking_lot::RwLock;
+use rover_base::settings::RsCodeInsightSettings;
 use rover_db::RoverDb;
-use rustc_hash::FxBuildHasher;
+use rover_syntax::generated::nodes::RsPath;
+use rustc_hash::{FxBuildHasher, FxHashMap};
+use smol_str::SmolStr;
 
 use crate::import::{ImportCandidate, ImportCandidatesCollector, ImportContext, Type};
-use crate::psi::element::{AnyRsElement, RsElement};
-use crate::psi::ext::AnyRsQualifiedNamedElement;
+use crate::psi::element::{
+    AnyRsElement, AnyRsNamedElement, FromPsiNode, PsiElement, PsiNode, RsElement,
+};
+use crate::psi::ext::{
+    AnyRsQualifiedNamedElement, RsGenericDeclarationExt, RsNamedElement, RsReferenceElement,
+};
+use crate::resolve::name_resolution::{
+    process_nested_scopes_upwards, process_with_shadowing_and_update_scope,
+};
+use crate::resolve::namespace::{NamespaceRsNamedElementExt, TYPES_N_VALUES};
+use crate::resolve::processors::create_stoppable_processor;
+use crate::resolve::scope_entry::{Namespaces, ScopeEntry};
+use crate::types::extensions::ExtensionsRsTypeReferenceExt;
+use crate::types::infer::fold::FoldExt;
 use crate::types::substitution::{EMPTY_SUBSTITUTION, Substitution};
 use crate::types::ty::Ty;
+use crate::types::ty::ty::{
+    AnyRsStructOrEnumItemElement, TyAdt, TyKind, TypeVisitable, TypeVisitor,
+};
 
 /// Imports of items referenced by types and type references.
 ///
@@ -96,7 +115,27 @@ impl RsImportHelper {
         elements: impl IntoIterator<Item = AnyRsQualifiedNamedElement>,
         importer: &mut dyn FnMut(&ImportCandidate),
     ) {
-        todo!()
+        if !RsImportHelper::import_out_of_scope_items(db) {
+            return;
+        }
+        let Some(import_context) = ImportContext::from_rs_element(db, context, Type::Other, None)
+        else {
+            return;
+        };
+        for element in elements {
+            if let Some(candidate) =
+                ImportCandidatesCollector::find_import_candidate(db, &import_context, &element)
+            {
+                importer(&candidate);
+            }
+        }
+    }
+
+    fn import_out_of_scope_items(db: &RoverDb) -> bool {
+        match db.try_service::<RwLock<RsCodeInsightSettings>>() {
+            Some(settings) => settings.read().import_out_of_scope_items,
+            None => RsCodeInsightSettings::default().import_out_of_scope_items,
+        }
     }
 
     /// The path to `element` from the containing mod of `context`, taking into account
@@ -162,7 +201,19 @@ impl RsImportHelper {
         context: &AnyRsElement,
         result: &mut IndexSet<AnyRsQualifiedNamedElement, FxBuildHasher>,
     ) {
-        todo!()
+        let mut paths = Vec::new();
+        paths.extend(context.cast::<PsiNode<RsPath>>());
+        paths.extend(context.descendants_of_type::<PsiNode<RsPath>>(db));
+        for path in paths {
+            if path.path(db).is_some() {
+                continue;
+            }
+            let item = path
+                .reference(db)
+                .and_then(|reference| reference.resolve(db))
+                .and_then(|element| element.cast::<AnyRsQualifiedNamedElement>());
+            result.extend(item);
+        }
     }
 
     fn collect_import_subjects_from_ty(
@@ -173,7 +224,13 @@ impl RsImportHelper {
         use_aliases: bool,
         skip_unchanged_default_generic_arguments: bool,
     ) {
-        todo!()
+        let mut visitor = ImportSubjectsVisitor {
+            db,
+            result,
+            use_aliases,
+            skip_unchanged_default_generic_arguments,
+        };
+        ty.substitute(subst).visit_with(&mut visitor);
     }
 
     /// Keeps the items of `raw_import_subjects` that are unresolved in `context` and splits them
@@ -183,7 +240,128 @@ impl RsImportHelper {
         context: &impl RsElement,
         raw_import_subjects: &IndexSet<AnyRsQualifiedNamedElement, FxBuildHasher>,
     ) -> TypeReferencesInfo {
-        todo!()
+        let mut subjects_with_name: IndexMap<
+            AnyRsQualifiedNamedElement,
+            Option<SmolStr>,
+            FxBuildHasher,
+        > = raw_import_subjects
+            .iter()
+            .map(|subject| (subject.clone(), subject.name(db)))
+            .collect();
+
+        let mut items_in_scope = FxHashMap::<SmolStr, Namespaces>::default();
+        {
+            let mut processor = create_stoppable_processor(|entry| {
+                if let Some(element) = entry.element().cast::<AnyRsQualifiedNamedElement>() {
+                    let same_name = subjects_with_name
+                        .get(&element)
+                        .is_some_and(|name| name.as_deref() == Some(entry.name()));
+                    if same_name {
+                        subjects_with_name.shift_remove(&element);
+                    }
+                }
+                subjects_with_name.is_empty()
+            });
+            process_with_shadowing_and_update_scope(
+                &mut items_in_scope,
+                TYPES_N_VALUES,
+                &mut processor,
+                |it| process_nested_scopes_upwards(db, context, TYPES_N_VALUES, it),
+            );
+        }
+
+        let mut to_import = IndexSet::default();
+        let mut to_qualify = IndexSet::default();
+        for (item, name) in subjects_with_name {
+            let Some(name) = name else { continue };
+            let namespaces = AnyRsNamedElement::from_psi_node(item.psi())
+                .map(|named| named.namespaces(db))
+                .unwrap_or_default();
+            match items_in_scope.get(&name) {
+                Some(existing) if existing.intersects(namespaces) => to_qualify.insert(item),
+                _ => to_import.insert(item),
+            };
+        }
+        TypeReferencesInfo {
+            to_import,
+            to_qualify,
+        }
+    }
+}
+
+struct ImportSubjectsVisitor<'a> {
+    db: &'a RoverDb,
+    result: &'a mut IndexSet<AnyRsQualifiedNamedElement, FxBuildHasher>,
+    use_aliases: bool,
+    skip_unchanged_default_generic_arguments: bool,
+}
+
+impl ImportSubjectsVisitor<'_> {
+    fn adt_without_unchanged_defaults(&self, ty: &Ty, adt: &TyAdt) -> Ty {
+        let db = self.db;
+        let parameters = match &adt.item {
+            AnyRsStructOrEnumItemElement::StructItem(item) => item.type_parameters(db),
+            AnyRsStructOrEnumItemElement::EnumItem(item) => item.type_parameters(db),
+        };
+        let mut arguments: Vec<_> = adt.type_arguments.iter().zip(parameters).collect();
+        while let Some((argument, parameter)) = arguments.last() {
+            let default = parameter
+                .type_reference(db)
+                .map(|type_reference| type_reference.norm_type(db));
+            if !argument.is_equivalent_to(default.as_ref()) {
+                break;
+            }
+            arguments.pop();
+        }
+        if arguments.len() == adt.type_arguments.len() {
+            return ty.clone();
+        }
+        Ty::new(TyKind::Adt(TyAdt {
+            type_arguments: arguments
+                .into_iter()
+                .map(|(argument, _)| argument.clone())
+                .collect(),
+            ..adt.clone()
+        }))
+    }
+}
+
+impl TypeVisitor for ImportSubjectsVisitor<'_> {
+    fn visit_ty(&mut self, ty: &Ty) -> bool {
+        if self.use_aliases
+            && let Some(alias) = ty.aliased_by()
+        {
+            self.result.insert(alias.element.clone().into());
+            return true;
+        }
+
+        match ty.kind() {
+            TyKind::Adt(adt) => {
+                self.result.insert(match &adt.item {
+                    AnyRsStructOrEnumItemElement::StructItem(item) => item.clone().into(),
+                    AnyRsStructOrEnumItemElement::EnumItem(item) => item.clone().into(),
+                });
+                if self.skip_unchanged_default_generic_arguments {
+                    return self
+                        .adt_without_unchanged_defaults(ty, adt)
+                        .super_visit_with(self);
+                }
+            }
+            TyKind::Anon(anon) => {
+                let traits = anon.traits.iter().map(|it| it.element.clone().into());
+                self.result.extend(traits);
+            }
+            TyKind::TraitObject(object) => {
+                let traits = object.traits.iter().map(|it| it.element.clone().into());
+                self.result.extend(traits);
+            }
+            TyKind::Projection(projection) => {
+                self.result.insert(projection.trait_.element.clone().into());
+                self.result.insert(projection.target.element.clone().into());
+            }
+            _ => {}
+        }
+        ty.super_visit_with(self)
     }
 }
 
