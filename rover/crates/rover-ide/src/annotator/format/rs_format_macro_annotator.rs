@@ -8,7 +8,6 @@ use rover_core::injected::rs_doctest_language_injector::RsDoctestLanguageInjecto
 use rover_core::macros::macro_expansion_manager::{MacroExpansionMode, macro_expansion_manager};
 use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{CfgUtilsExt, RsNamedElement, RsReferenceElement};
-use rover_core::resolve::ref_::RsReference;
 use rover_core::utils::rs_diagnostic::{FixDescriptor, IdeFix, RsDiagnostic, Severity};
 use rover_db::RoverDb;
 use rover_syntax::ast_traits::AstNode;

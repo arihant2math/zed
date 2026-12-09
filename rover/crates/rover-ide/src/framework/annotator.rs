@@ -264,9 +264,52 @@ impl AnnotationHolder {
         &self.annotations
     }
 
+    /// The annotations, without the ones covered by errors like the highlighters IntelliJ adds
+    /// to the editor for the results of a highlighting pass.
     pub fn into_annotations(self) -> Vec<Annotation> {
-        self.annotations
+        remove_warnings_covered_by_errors(self.annotations)
     }
+}
+
+/// Removes the annotations that are less severe than errors and lie inside an error, IntelliJ's
+/// `UpdateHighlightersUtil.isWarningCoveredByError` applied while sweeping over the annotations
+/// sorted by `BY_ACTUAL_START_OFFSET_NO_DUPS`. The order of the remaining annotations is kept.
+pub fn remove_warnings_covered_by_errors(annotations: Vec<Annotation>) -> Vec<Annotation> {
+    let is_severe = |it: &Annotation| {
+        matches!(
+            it.severity,
+            HighlightSeverity::Error | HighlightSeverity::TextAttributes
+        )
+    };
+    let mut order: Vec<usize> = (0..annotations.len()).collect();
+    order.sort_by(|&a, &b| {
+        let (a, b) = (&annotations[a], &annotations[b]);
+        a.range
+            .start()
+            .cmp(&b.range.start())
+            .then(a.range.end().cmp(&b.range.end()))
+            .then(b.severity.cmp(&a.severity))
+    });
+
+    let mut covered = vec![false; annotations.len()];
+    let mut open: Vec<usize> = Vec::new();
+    for index in order {
+        let info = &annotations[index];
+        open.retain(|&it| annotations[it].range.end() > info.range.start());
+        covered[index] = !is_severe(info)
+            && open.iter().any(|&it| {
+                let candidate = &annotations[it];
+                candidate.severity == HighlightSeverity::Error
+                    && candidate.range.contains_range(info.range)
+            });
+        open.push(index);
+    }
+
+    annotations
+        .into_iter()
+        .zip(covered)
+        .filter_map(|(annotation, covered)| (!covered).then_some(annotation))
+        .collect()
 }
 
 /// Builds an annotation; the annotation is added to the holder by [`AnnotationBuilder::create`].
