@@ -90,7 +90,7 @@ mod tests {
         assert_eq!(
             json,
             serde_json::json!({
-                "tool": "CLIPPY",
+                "tool": "Clippy",
                 "additionalArguments": "-- -W clippy::pedantic",
                 "channel": "stable",
                 "envs": {},

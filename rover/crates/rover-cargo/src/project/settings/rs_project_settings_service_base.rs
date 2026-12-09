@@ -242,7 +242,7 @@ pub(crate) mod rust_channel_serde {
     }
 }
 
-/// Serializes [`crate::toolchain::ExternalLinter`] by its Kotlin enum constant name.
+/// Serializes [`crate::toolchain::ExternalLinter`] by its `toString`, as the platform does for enums.
 pub(crate) mod external_linter_serde {
     use serde::{Deserialize, Deserializer, Serializer};
 
@@ -250,18 +250,11 @@ pub(crate) mod external_linter_serde {
 
     const ALL: [ExternalLinter; 2] = [ExternalLinter::CargoCheck, ExternalLinter::Clippy];
 
-    pub(crate) fn name(linter: ExternalLinter) -> &'static str {
-        match linter {
-            ExternalLinter::CargoCheck => "CARGO_CHECK",
-            ExternalLinter::Clippy => "CLIPPY",
-        }
-    }
-
     pub(crate) fn serialize<S: Serializer>(
         linter: &ExternalLinter,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(name(*linter))
+        serializer.collect_str(linter)
     }
 
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
@@ -270,7 +263,7 @@ pub(crate) mod external_linter_serde {
         let value = String::deserialize(deserializer)?;
         Ok(ALL
             .into_iter()
-            .find(|linter| name(*linter) == value)
+            .find(|linter| linter.to_string() == value)
             .unwrap_or(ExternalLinter::DEFAULT))
     }
 }
