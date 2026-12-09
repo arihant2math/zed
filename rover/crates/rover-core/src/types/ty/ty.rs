@@ -30,15 +30,18 @@ use rover_syntax::generated::nodes::{
     RsTraitType, RsTypeAlias, RsTypeParameter,
 };
 use rover_syntax::ptr::NodeKey;
-use rustc_hash::FxBuildHasher;
+use rustc_hash::{FxBuildHasher, FxHashSet};
 use triomphe::Arc;
 
 use crate::psi::completion_utils::original_or_self;
 use crate::psi::element::{AnyRsItemElement, FromPsiNode, PsiElement, PsiNode, RsElement, RsNode};
+use crate::psi::ext::{RsFieldDecl, RsFieldsOwnerExt};
 use crate::resolve::impl_lookup::ImplLookup;
-use crate::resolve::known_items::KnownItems;
+use crate::resolve::known_items::{KnownItems, KnownItemsRsElementExt};
 use crate::types::bound_element::BoundElement;
 use crate::types::consts::const_::Const;
+use crate::types::extensions::ExtensionsRsTypeReferenceExt;
+use crate::types::infer::FoldExt;
 use crate::types::regions::region::Region;
 use crate::types::substitution::Substitution;
 
@@ -567,7 +570,9 @@ impl Ty {
     }
 
     pub fn get_type_parameter(&self, db: &RoverDb, name: &str) -> Option<TyTypeParameter> {
-        todo!()
+        self.type_parameter_values(db)
+            .type_parameter_by_name(db, name)
+            .cloned()
     }
 
     /// The type `self` dereferences to without an overloaded `Deref` impl, with the mutability
@@ -578,24 +583,74 @@ impl Ty {
         items: Option<&KnownItems>,
         explicit: bool,
     ) -> Option<(Ty, Mutability)> {
-        todo!()
+        match self.kind() {
+            TyKind::Adt(it) if is_box_item(db, &it.item, items) => Some((
+                it.type_arguments.first().cloned().unwrap_or_else(Ty::unknown),
+                Mutability::Immutable,
+            )),
+            TyKind::Reference(it) => Some((it.referenced.clone(), it.mutability)),
+            TyKind::Pointer(it) if explicit => Some((it.referenced.clone(), it.mutability)),
+            _ => None,
+        }
     }
 
     /// The type of the last field of a struct, recursively, or `self` if it isn't a struct or
     /// tuple. Returns `None` on cycles and unknown field types.
     pub fn struct_tail(&self, db: &RoverDb) -> Option<Ty> {
-        todo!()
+        let mut ancestors = FxHashSet::default();
+        ancestors.insert(self.clone());
+        let mut ty = self.clone();
+        loop {
+            ty = match ty.kind() {
+                TyKind::Adt(adt) => {
+                    let AnyRsStructOrEnumItemElement::StructItem(item) = &adt.item else {
+                        return Some(ty);
+                    };
+                    let type_ref = item.fields(db).last()?.type_reference(db)?;
+                    let field_ty = type_ref
+                        .raw_type(db)
+                        .substitute(&adt.type_parameter_values(db));
+                    if !ancestors.insert(field_ty.clone()) {
+                        return None;
+                    }
+                    field_ty
+                }
+                TyKind::Tuple(tuple) => tuple.types.last()?.clone(),
+                _ => return Some(ty),
+            };
+        }
     }
 
     /// Whether values of this type are moved rather than copied. `Self` is assumed to be
     /// copyable since its inference is not reliable enough.
     pub fn is_moves_by_default(&self, lookup: &ImplLookup<'_>) -> bool {
-        todo!()
+        match self.kind() {
+            TyKind::Unknown | TyKind::Reference(_) | TyKind::Pointer(_) => false,
+            TyKind::Tuple(it) => it.types.iter().any(|it| it.is_moves_by_default(lookup)),
+            TyKind::Array(it) => it.base.is_moves_by_default(lookup),
+            TyKind::Slice(it) => it.element_type.is_moves_by_default(lookup),
+            TyKind::TypeParameter(it) => {
+                it.parameter != TypeParameter::Self_ && lookup.is_copy(self).is_false()
+            }
+            _ => lookup.is_copy(self).is_false(),
+        }
     }
 
     pub fn is_box(&self, db: &RoverDb) -> bool {
-        todo!()
+        matches!(self.kind(), TyKind::Adt(it) if is_box_item(db, &it.item, None))
     }
+}
+
+fn is_box_item(
+    db: &RoverDb,
+    item: &AnyRsStructOrEnumItemElement,
+    items: Option<&KnownItems>,
+) -> bool {
+    let box_ = match items {
+        Some(items) => items.box_(db),
+        None => item.known_items(db).box_(db),
+    };
+    box_.as_ref() == Some(item)
 }
 
 fn all_equivalent(a: &[Ty], b: &[Ty]) -> bool {
@@ -774,7 +829,7 @@ impl TypeFoldable for Ty {
 pub enum TyKind {
     /// `TyUnknown`: a type that couldn't be inferred or resolved.
     Unknown,
-    /// `TyNever`: the `!` type, e.g. of `unimplemented!()`.
+    /// `TyNever`: the `!` type, e.g. of `panic!()`.
     Never,
     /// `TyUnit`: `()`.
     Unit(AliasedBy),
