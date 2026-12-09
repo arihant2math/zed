@@ -252,7 +252,7 @@ impl fmt::Debug for CargoBasedCrate {
 }
 
 fn existing_file(vfs: &Vfs, path: &VfsPath) -> Option<FileId> {
-    vfs.file_id(path).filter(|&file| vfs.exists(file))
+    vfs.find_file(path).map(|file| file.file_id())
 }
 
 // See https://github.com/rust-lang/cargo/blob/5a0c31d81/src/cargo/core/manifest.rs#L775
