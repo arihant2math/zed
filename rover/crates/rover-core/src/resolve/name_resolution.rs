@@ -2910,17 +2910,15 @@ fn process_lexical_declarations(
             let Some(binary_expr) = scope.cast::<PsiNode<nodes::RsBinaryExpr>>() else {
                 return false;
             };
-            let binary_expr = binary_expr.syntax_node(db);
             if !binary_expr
-                .right()
-                .is_some_and(|it| is_came_from(&PsiNode::new(it).upcast()))
+                .right(db)
+                .is_some_and(|it| is_came_from(&it.upcast()))
             {
                 return false;
             }
-            let left = binary_expr.left().map(PsiNode::new);
             return process_let_exprs(
                 db,
-                left.as_ref(),
+                binary_expr.left(db).as_ref(),
                 came_from,
                 ns,
                 hygiene_filter,
@@ -3081,11 +3079,10 @@ fn process_let_exprs(
             );
         }
         if let Some(binary_expr) = expr.cast::<nodes::RsBinaryExpr>() {
-            let binary_expr = binary_expr.syntax_node(db);
-            if let Some(right) = binary_expr.right()
+            if let Some(right) = binary_expr.right(db)
                 && process(
                     db,
-                    &PsiNode::new(right),
+                    &right,
                     came_from,
                     ns,
                     hygiene_filter,
@@ -3094,12 +3091,12 @@ fn process_let_exprs(
             {
                 return true;
             }
-            let Some(left) = binary_expr.left() else {
+            let Some(left) = binary_expr.left(db) else {
                 return false;
             };
             return process(
                 db,
-                &PsiNode::new(left),
+                &left,
                 came_from,
                 ns,
                 hygiene_filter,
