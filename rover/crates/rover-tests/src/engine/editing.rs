@@ -35,6 +35,7 @@ use rover_ide::framework::{
     MoveFilesInput, RefactoringContext, RefactoringHandler, RefactoringPrepareData,
     RefactoringUserInput, SurroundDescriptor, Surrounder, find_element_at,
 };
+use rover_ide::refactoring::convert_struct::RsConvertToNamedFieldsAction;
 use rover_ide::refactoring::extract_enum_variant::RsExtractEnumVariantAction;
 use rover_ide::refactoring::extract_function::RsExtractFunctionHandler;
 use rover_ide::refactoring::extract_struct_fields::RsExtractStructFieldsAction;
@@ -268,6 +269,7 @@ fn move_caret_right(editor: &mut Editor) {
 /// The refactoring handler behind the editor action `action_id`.
 fn refactoring_action(action_id: &str) -> Option<&'static dyn RefactoringHandler> {
     match action_id {
+        "Rust.RsConvertToNamedFields" => Some(&RsConvertToNamedFieldsAction),
         "Rust.RsExtractEnumVariant" => Some(&RsExtractEnumVariantAction),
         "Rust.RsExtractStructFields" => Some(&RsExtractStructFieldsAction),
         "Rust.RsExtractTrait" => Some(&RsExtractTraitHandler),
