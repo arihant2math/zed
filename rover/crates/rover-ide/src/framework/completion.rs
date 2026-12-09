@@ -116,6 +116,16 @@ pub fn find_prefix(position: &SyntaxToken, offset: TextSize) -> String {
     if kind == SyntaxKind::INTEGER_LITERAL.raw() || kind == SyntaxKind::FLOAT_LITERAL.raw() {
         return before.to_owned();
     }
+    if kind == SyntaxKind::QUOTE_IDENTIFIER.raw()
+        && position.parent().is_some_and(|parent| {
+            matches!(
+                SyntaxKind::from_raw(parent.kind()),
+                Some(SyntaxKind::LIFETIME | SyntaxKind::LABEL)
+            )
+        })
+    {
+        return before.to_owned();
+    }
     let start = before
         .char_indices()
         .rev()
