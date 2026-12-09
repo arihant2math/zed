@@ -1,6 +1,7 @@
 //! Ported from intellij-rust: src/main/kotlin/org/rust/lang/core/mir/dataflow/move/MovePaths.kt
 
 use crate::mir::schemas::impls::MirBodyImpl;
+use std::collections::hash_map::Entry;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
@@ -9,13 +10,16 @@ use parking_lot::Mutex;
 use rover_db::RoverDb;
 use rustc_hash::FxHashMap;
 
+use crate::dfa::borrowck::gather_loans::gather_moves::GatherMovesRsStructOrEnumItemElementExt;
 use crate::mir::schemas::{
-    MirAbstractElem, MirLocal, MirLocation, MirOperand, MirPlace, MirProjectionElem, MirRvalue,
-    MirStatement, MirTerminator,
+    MirAbstractElem, MirBasicBlock, MirBody, MirLocal, MirLocation, MirOperand, MirPlace,
+    MirPlaceTy, MirProjectionElem, MirRvalue, MirStatement, MirStatementKind, MirTerminator,
+    MirTerminatorKind,
 };
+use crate::psi::ext::{AnyRsStructOrEnumItemElement, RsStructItemExt, RsStructKind};
 use crate::mir::util::{IndexAlloc, IndexKeyMap, LocationMap};
 use crate::mir::with_index::WithIndex;
-use crate::types::ty::Ty;
+use crate::types::ty::{Ty, TyKind};
 
 /// A canonicalized representation of a path that is moved or assigned to.
 ///
@@ -225,7 +229,18 @@ impl MoveData {
     }
 
     pub fn gather_moves(db: &RoverDb, body: &MirBodyImpl) -> MoveData {
-        todo!()
+        let mut builder = MoveDataBuilder::new(db, body);
+
+        builder.gather_args();
+
+        for bb in body.basic_blocks() {
+            for (i, stmt) in bb.statements().iter().enumerate() {
+                builder.gather_statement(MirLocation::new(bb.clone(), i), stmt);
+            }
+            builder.gather_terminator(bb.terminator_location(), &bb.terminator());
+        }
+
+        builder.finalize()
     }
 }
 
@@ -237,11 +252,25 @@ pub struct MovePathLookup {
 
 impl MovePathLookup {
     pub fn find_mir_place(&self, place: &MirPlace) -> LookupResult {
-        todo!()
+        let mut result = self.find_mir_local(&place.local);
+        for elem in &place.projections {
+            match self.projections.get(&(result.clone(), elem.lift())) {
+                Some(next) => result = next.clone(),
+                None => {
+                    return LookupResult::Parent {
+                        move_path: Some(result),
+                    };
+                }
+            }
+        }
+        LookupResult::Exact { move_path: result }
     }
 
     pub fn find_mir_local(&self, local: &MirLocal) -> MovePath {
-        todo!()
+        self.locals
+            .get(local)
+            .expect("invariant: every local of the body has a move path")
+            .clone()
     }
 }
 
@@ -263,7 +292,42 @@ struct MoveDataBuilder<'db, 'a> {
 
 impl<'db, 'a> MoveDataBuilder<'db, 'a> {
     fn new(db: &'db RoverDb, body: &'a MirBodyImpl) -> MoveDataBuilder<'db, 'a> {
-        todo!()
+        let mut move_paths = IndexAlloc::new();
+        let mut path_map = IndexKeyMap::new();
+        let mut init_path_map = IndexKeyMap::new();
+
+        let locals = body
+            .local_decls()
+            .iter()
+            .map(|local| {
+                Self::new_move_path(
+                    &mut move_paths,
+                    &mut path_map,
+                    &mut init_path_map,
+                    None,
+                    local.clone().into_place(),
+                )
+            })
+            .collect();
+
+        MoveDataBuilder {
+            db,
+            body,
+            data: MoveData {
+                loc_map: LocationMap::new(body),
+                path_map,
+                rev_lookup: MovePathLookup {
+                    locals: IndexKeyMap::from_list_unchecked(locals),
+                    projections: FxHashMap::default(),
+                },
+                init_loc_map: LocationMap::new(body),
+                init_path_map,
+                move_paths,
+                moves: IndexAlloc::new(),
+                inits: IndexAlloc::new(),
+            },
+            loc: None,
+        }
     }
 
     fn new_move_path(
@@ -273,15 +337,59 @@ impl<'db, 'a> MoveDataBuilder<'db, 'a> {
         parent: Option<&MovePath>,
         place: MirPlace,
     ) -> MovePath {
-        todo!()
+        let move_path = move_paths.allocate(|index| MovePath::new(index, place, parent));
+        if let Some(parent) = parent {
+            move_path.set_next_sibling(parent.first_child());
+            parent.set_first_child(Some(move_path.clone()));
+        }
+        path_map.put(&move_path, Vec::new());
+        init_path_map.put(&move_path, Vec::new());
+        move_path
+    }
+
+    fn loc(&self) -> MirLocation {
+        self.loc
+            .clone()
+            .expect("invariant: a location is set while gathering statements and terminators")
     }
 
     fn create_move_path(&mut self, place: &MirPlace) {
         let _ = self.move_path_for(place);
     }
 
+    // https://github.com/rust-lang/rust/blob/f7b831ac8a897273f78b9f47165cf8e54066ce4b/compiler/rustc_mir_dataflow/src/move_paths/builder.rs#L100
     fn move_path_for(&mut self, place: &MirPlace) -> Result<MovePath, MoveError> {
-        todo!()
+        let mut base = self.data.rev_lookup.find_mir_local(&place.local);
+        let mut place_ty = MirPlaceTy::from_ty(place.local.ty.clone());
+        for (i, elem) in place.projections.iter().enumerate() {
+            if !self.is_supported_projection_base(&place_ty.ty) {
+                tracing::warn!(?place, "move paths through this projection are not supported");
+            }
+
+            base = self.add_move_path(&base, elem, || {
+                MirPlace::new(place.local.clone(), place.projections[..=i].to_vec())
+            });
+            place_ty = place_ty.projection_ty(self.db, elem);
+        }
+        Ok(base)
+    }
+
+    /// Whether a place of type `ty` can be projected into when building move paths.
+    fn is_supported_projection_base(&self, ty: &Ty) -> bool {
+        match ty.kind() {
+            TyKind::Reference(_) | TyKind::Pointer(_) | TyKind::Slice(_) | TyKind::Array(_) => {
+                false
+            }
+            TyKind::Adt(adt) => {
+                let is_union = matches!(
+                    &adt.item,
+                    AnyRsStructOrEnumItemElement::StructItem(it)
+                        if it.struct_kind(self.db) == RsStructKind::Union
+                );
+                !is_union && (!adt.item.has_destructor(self.db) || ty.is_box(self.db))
+            }
+            _ => true,
+        }
     }
 
     fn add_move_path(
@@ -290,39 +398,172 @@ impl<'db, 'a> MoveDataBuilder<'db, 'a> {
         element: &MirProjectionElem<Ty>,
         make_place: impl FnOnce() -> MirPlace,
     ) -> MovePath {
-        todo!()
+        let data = &mut self.data;
+        match data
+            .rev_lookup
+            .projections
+            .entry((base.clone(), element.lift()))
+        {
+            Entry::Occupied(entry) => entry.get().clone(),
+            Entry::Vacant(entry) => {
+                let move_path = Self::new_move_path(
+                    &mut data.move_paths,
+                    &mut data.path_map,
+                    &mut data.init_path_map,
+                    Some(base),
+                    make_place(),
+                );
+                entry.insert(move_path.clone());
+                move_path
+            }
+        }
     }
 
     fn gather_statement(&mut self, loc: MirLocation, stmt: &MirStatement) {
-        todo!()
+        self.loc = Some(loc);
+        match &stmt.kind {
+            MirStatementKind::Assign { place, rvalue } => {
+                self.create_move_path(place);
+                self.gather_init(place, InitKind::Deep);
+                self.gather_rvalue(rvalue);
+            }
+            MirStatementKind::FakeRead { place, .. } => self.create_move_path(place),
+            MirStatementKind::StorageLive { .. } => {}
+            MirStatementKind::StorageDead { local } => {
+                self.gather_move(&local.clone().into_place());
+            }
+        }
     }
 
     fn gather_terminator(&mut self, loc: MirLocation, term: &MirTerminator) {
-        todo!()
+        self.loc = Some(loc);
+        match &term.kind {
+            MirTerminatorKind::Goto { .. }
+            | MirTerminatorKind::FalseEdge { .. }
+            | MirTerminatorKind::FalseUnwind { .. }
+            | MirTerminatorKind::Return
+            | MirTerminatorKind::Resume
+            | MirTerminatorKind::Unreachable
+            | MirTerminatorKind::Drop { .. } => {}
+            MirTerminatorKind::Assert { cond, .. } => self.gather_operand(cond),
+            MirTerminatorKind::SwitchInt { discriminant, .. } => self.gather_operand(discriminant),
+            MirTerminatorKind::Call {
+                callee,
+                args,
+                destination,
+                target,
+                ..
+            } => {
+                self.gather_operand(callee);
+                for arg in args {
+                    self.gather_operand(arg);
+                }
+                if target.is_some() {
+                    self.create_move_path(destination);
+                    self.gather_init(destination, InitKind::NonPanicPathOnly);
+                }
+            }
+        }
     }
 
     fn gather_init(&mut self, place: &MirPlace, kind: InitKind) {
-        todo!()
+        let LookupResult::Exact { move_path } = self.data.rev_lookup.find_mir_place(place) else {
+            return;
+        };
+        let loc = self.loc();
+        let init = self.data.inits.allocate(|index| Init {
+            index,
+            path: move_path.clone(),
+            location: InitLocation::Statement {
+                location: loc.clone(),
+            },
+            kind,
+        });
+        self.data
+            .init_path_map
+            .get_mut(&move_path)
+            .expect("invariant: every move path has an init list")
+            .push(init.clone());
+        self.data
+            .init_loc_map
+            .get_or_put_with(&loc, Vec::new)
+            .push(init);
     }
 
     fn gather_rvalue(&mut self, rvalue: &MirRvalue) {
-        todo!()
+        match rvalue {
+            MirRvalue::ThreadLocalRef => {}
+            MirRvalue::Use(operand)
+            | MirRvalue::Repeat { operand, .. }
+            | MirRvalue::UnaryOpUse { operand, .. }
+            | MirRvalue::Cast { operand, .. } => self.gather_operand(operand),
+            MirRvalue::Aggregate { operands, .. } => {
+                for operand in operands {
+                    self.gather_operand(operand);
+                }
+            }
+            MirRvalue::BinaryOpUse { left, right, .. }
+            | MirRvalue::CheckedBinaryOpUse { left, right, .. } => {
+                self.gather_operand(left);
+                self.gather_operand(right);
+            }
+            MirRvalue::CopyForDeref => {
+                tracing::error!("`CopyForDeref` must not occur when gathering moves");
+            }
+            MirRvalue::Ref { .. }
+            | MirRvalue::AddressOf
+            | MirRvalue::Discriminant(_)
+            | MirRvalue::Len(_)
+            | MirRvalue::NullaryOpUse => {}
+        }
     }
 
     fn gather_operand(&mut self, operand: &MirOperand) {
-        todo!()
+        if let MirOperand::Move(place) = operand {
+            self.gather_move(place);
+        }
     }
 
     fn gather_move(&mut self, place: &MirPlace) {
-        todo!()
+        match self.move_path_for(place) {
+            Ok(path) => self.record_move(&path),
+            Err(error) => match error {},
+        }
     }
 
     fn record_move(&mut self, path: &MovePath) {
-        todo!()
+        let loc = self.loc();
+        let move_out = self.data.moves.allocate(|index| MoveOut {
+            index,
+            path: path.clone(),
+            source: loc.clone(),
+        });
+        self.data
+            .path_map
+            .get_mut(path)
+            .expect("invariant: every move path has a move list")
+            .push(move_out.clone());
+        self.data
+            .loc_map
+            .get_or_put_with(&loc, Vec::new)
+            .push(move_out);
     }
 
     fn gather_args(&mut self) {
-        todo!()
+        for arg in self.body.args() {
+            let path = self.data.rev_lookup.find_mir_local(arg);
+            let init = self.data.inits.allocate(|index| Init {
+                index,
+                path: path.clone(),
+                location: InitLocation::Argument { local: arg.clone() },
+                kind: InitKind::Deep,
+            });
+            self.data
+                .init_path_map
+                .get_mut(&path)
+                .expect("invariant: every move path has an init list")
+                .push(init);
+        }
     }
 
     fn finalize(self) -> MoveData {
