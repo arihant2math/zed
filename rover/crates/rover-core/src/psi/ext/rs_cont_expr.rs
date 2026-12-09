@@ -10,10 +10,12 @@ use crate::psi::ext::RsLabelReferenceOwner;
 impl RsLabelReferenceOwner for PsiNode<RsContExpr> {
     /// The `continue` keyword.
     fn operator(&self, db: &RoverDb) -> SyntaxToken {
-        todo!()
+        self.syntax_node(db)
+            .continue_()
+            .expect("invariant: a continue expression has the keyword")
     }
 
     fn label(&self, db: &RoverDb) -> Option<PsiNode<RsLabel>> {
-        todo!()
+        self.syntax_node(db).label().map(PsiNode::new)
     }
 }

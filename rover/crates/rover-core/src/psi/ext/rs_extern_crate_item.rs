@@ -3,26 +3,32 @@
 use rover_base::icons::{RsIcon, RsIcons};
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsExternCrateItem;
+use rover_syntax::literal::unescape_identifier;
 use rover_syntax::red::SyntaxToken;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{
-    RsMandatoryReferenceElement, RsReferenceElement, RsReferenceElementBase,
-    StubbedAttributeProperty,
+    PsiElementPsiNodeExt, RsMandatoryReferenceElement, RsNamedElement, RsReferenceElement,
+    RsReferenceElementBase, StubbedAttributeProperty,
 };
-use crate::resolve::ref_::RsReference;
+use crate::resolve::ref_::{RsExternCrateReferenceImpl, RsReference};
 use crate::stubs::stub_implementations::{RsExternCrateItemStub, RsStubNode};
 
 impl RsReferenceElementBase for PsiNode<RsExternCrateItem> {
     /// The crate name identifier or `self`.
     fn reference_name_element(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        let item = self.syntax_node(db);
+        item.identifier().or_else(|| item.self_())
     }
 
     /// The crate name, from the stub when available.
     fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        if let Some(name) = self.green_stub(db).and_then(|stub| stub.name.clone()) {
+            return Some(name);
+        }
+        let name_element = self.reference_name_element(db)?;
+        Some(SmolStr::new(unescape_identifier(name_element.text())))
     }
 }
 
@@ -30,7 +36,7 @@ impl RsReferenceElement for PsiNode<RsExternCrateItem> {
     type Reference = dyn RsReference;
 
     fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
-        todo!()
+        Some(Box::new(RsExternCrateReferenceImpl::new(self.clone())))
     }
 }
 
@@ -48,7 +54,10 @@ pub trait RsExternCrateItemExt {
 
 impl RsExternCrateItemExt for PsiNode<RsExternCrateItem> {
     fn name_with_alias(&self, db: &RoverDb) -> SmolStr {
-        todo!()
+        self.alias(db)
+            .and_then(|alias| alias.name(db))
+            .or_else(|| RsReferenceElementBase::reference_name(self, db))
+            .unwrap_or_default()
     }
 
     fn has_macro_use(&self, db: &RoverDb) -> bool {

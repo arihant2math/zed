@@ -2,21 +2,24 @@
 
 use rover_db::RoverDb;
 use rover_syntax::generated::nodes::RsFieldLookup;
+use rover_syntax::literal::unescape_identifier;
 use rover_syntax::red::SyntaxToken;
 use smol_str::SmolStr;
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{RsMandatoryReferenceElement, RsReferenceElement, RsReferenceElementBase};
-use crate::resolve::ref_::RsReference;
+use crate::resolve::ref_::{RsFieldLookupReferenceImpl, RsReference};
 
 impl RsReferenceElementBase for PsiNode<RsFieldLookup> {
     /// The field name identifier or integer literal.
     fn reference_name_element(&self, db: &RoverDb) -> Option<SyntaxToken> {
-        todo!()
+        let lookup = self.syntax_node(db);
+        lookup.identifier().or_else(|| lookup.integer_literal())
     }
 
     fn reference_name(&self, db: &RoverDb) -> Option<SmolStr> {
-        todo!()
+        let name_element = self.reference_name_element(db)?;
+        Some(SmolStr::new(unescape_identifier(name_element.text())))
     }
 }
 
@@ -24,7 +27,7 @@ impl RsReferenceElement for PsiNode<RsFieldLookup> {
     type Reference = dyn RsReference;
 
     fn reference(&self, db: &RoverDb) -> Option<Box<dyn RsReference>> {
-        todo!()
+        Some(Box::new(RsFieldLookupReferenceImpl::new(self.clone())))
     }
 }
 

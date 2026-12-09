@@ -5,8 +5,8 @@ use rover_syntax::generated::nodes::{RsNamedFieldDecl, RsTupleFieldDecl, RsTypeR
 
 use crate::psi::element::PsiNode;
 use crate::psi::ext::{
-    AnyRsFieldsOwner, PsiElementExt, RsDocAndAttributeOwner, RsOuterAttributeOwner, RsVisibility,
-    RsVisibilityOwner, RsVisible,
+    AnyRsFieldsOwner, PsiElementExt, RsDocAndAttributeOwner, RsNamedElementExt,
+    RsOuterAttributeOwner, RsTupleFieldDeclExt, RsVisibility, RsVisibilityOwner, RsVisible,
 };
 
 /// A named or a tuple field. The visibility of the fields of an enum variant is that of the
@@ -42,10 +42,16 @@ impl RsOuterAttributeOwner for AnyRsFieldDecl {}
 
 impl RsVisible for AnyRsFieldDecl {
     fn visibility(&self, db: &RoverDb) -> RsVisibility {
+        if let Some(AnyRsFieldsOwner::EnumVariant(variant)) = self.owner(db) {
+            return variant.visibility(db);
+        }
         dispatch_field_decl!(self, |it| it.visibility(db))
     }
 
     fn is_public(&self, db: &RoverDb) -> bool {
+        if let Some(AnyRsFieldsOwner::EnumVariant(variant)) = self.owner(db) {
+            return variant.is_public(db);
+        }
         dispatch_field_decl!(self, |it| it.is_public(db))
     }
 }
@@ -77,12 +83,15 @@ pub trait RsFieldDeclEscapedNameExt {
 
 impl RsFieldDeclEscapedNameExt for AnyRsFieldDecl {
     fn escaped_name(&self, db: &RoverDb) -> Option<String> {
-        todo!()
+        match self {
+            AnyRsFieldDecl::NamedFieldDecl(it) => RsNamedElementExt::escaped_name(it, db),
+            AnyRsFieldDecl::TupleFieldDecl(it) => RsFieldDeclEscapedNameExt::escaped_name(it, db),
+        }
     }
 }
 
 impl RsFieldDeclEscapedNameExt for PsiNode<RsTupleFieldDecl> {
     fn escaped_name(&self, db: &RoverDb) -> Option<String> {
-        todo!()
+        RsTupleFieldDeclExt::name(self, db).map(String::from)
     }
 }
