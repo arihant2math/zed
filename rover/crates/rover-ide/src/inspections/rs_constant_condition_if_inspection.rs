@@ -184,7 +184,13 @@ impl LocalQuickFix for SimplifyFix {
         {
             let mut editor = SyntaxEditor::new(if_node.syntax().clone());
             editor.replace(if_node.syntax().clone(), else_if_expr.syntax().clone());
-            apply_edit(ctx, editor, affected_range(if_node.syntax()), None);
+            let range = if_node.syntax().text_range();
+            let caret_offset = ctx
+                .editor()
+                .map(|editor| editor.caret_offset())
+                .filter(|&caret| range.start() < caret && caret < range.end())
+                .map(|_| range.start());
+            apply_edit(ctx, editor, affected_range(if_node.syntax()), caret_offset);
             return;
         }
 
