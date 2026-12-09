@@ -5,10 +5,14 @@ use std::any::TypeId;
 use rover_base::bundle::RsBundle;
 use rover_base::constants::{RsFileType, RsLanguage};
 use rover_base::experiments::{Experiments, RsExperiments};
+use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_core::psi::rs_recursive_visitor::RsRecursiveVisitor;
 use rover_db::RoverDb;
+use rover_syntax::ast_traits::AstNode;
 use rover_syntax::generated::SyntaxKind;
-use rover_syntax::red::{SyntaxElement, SyntaxNode};
+use rover_syntax::generated::nodes::{RsExpr, RsPat, RsStmt};
+use rover_syntax::parser::parse_file_with_origin;
+use rover_syntax::red::{SyntaxElement, SyntaxNode, TreeOrigin};
 use thiserror::Error;
 
 use crate::ssr::rs_compiling_visitor::{GlobalCompilingVisitor, RsCompilingVisitor};
@@ -134,8 +138,10 @@ pub trait StructuralSearchProfile {
         physical: bool,
     ) -> Vec<SyntaxNode>;
 
-    fn check_search_pattern(&self, pattern: &dyn CompiledPattern)
-    -> Result<(), MalformedPatternException>;
+    fn check_search_pattern(
+        &self,
+        pattern: &dyn CompiledPattern,
+    ) -> Result<(), MalformedPatternException>;
 
     fn check_replacement_pattern(
         &self,
@@ -151,15 +157,18 @@ impl RsStructuralSearchProfile {
 
     /// The pattern tree the platform's default parser builds for `text`.
     fn parse_pattern_tree(
-        db: &RoverDb,
+        _db: &RoverDb,
         text: &str,
-        context: PatternTreeContext,
-        file_type: &str,
-        language: &str,
-        context_id: Option<&str>,
-        physical: bool,
-    ) -> Vec<SyntaxNode> {
-        todo!()
+        _context: PatternTreeContext,
+        _file_type: &str,
+        _language: &str,
+        _context_id: Option<&str>,
+        _physical: bool,
+    ) -> Vec<SyntaxElement> {
+        let file = parse_file_with_origin(text, TreeOrigin::synthetic()).syntax_node();
+        file.children_with_tokens()
+            .filter(|child| child.kind() != SyntaxKind::WHITE_SPACE.raw())
+            .collect()
     }
 }
 
@@ -218,14 +227,42 @@ impl StructuralSearchProfile for RsStructuralSearchProfile {
         context_id: Option<&str>,
         physical: bool,
     ) -> Vec<SyntaxNode> {
-        todo!()
+        let mut pattern_tree =
+            Self::parse_pattern_tree(db, text, context, file_type, language, context_id, physical);
+        let starts_with_error = |tree: &[SyntaxElement]| {
+            tree.first()
+                .is_some_and(|element| element.kind() == SyntaxKind::ERROR.raw())
+        };
+        let is_leaf_before_error = pattern_tree.len() > 1
+            && matches!(pattern_tree[0], SyntaxElement::Token(_))
+            && pattern_tree[1].kind() == SyntaxKind::ERROR.raw();
+        let starts_with_dummy_block = pattern_tree
+            .first()
+            .is_some_and(|element| element.kind() == SyntaxKind::DUMMY_BLOCK.raw());
+        if starts_with_error(&pattern_tree) || is_leaf_before_error || starts_with_dummy_block {
+            pattern_tree = RsPsiFactory::new()
+                .create_block_expr(text)
+                .syntax()
+                .first_child_or_token()
+                .and_then(SyntaxElement::into_node)
+                .map(|block| block.children().map(SyntaxElement::Node).collect())
+                .unwrap_or_default();
+        }
+        pattern_tree
+            .into_iter()
+            .filter_map(SyntaxElement::into_node)
+            .collect()
     }
 
     fn check_search_pattern(
         &self,
         pattern: &dyn CompiledPattern,
     ) -> Result<(), MalformedPatternException> {
-        todo!()
+        let mut visitor = RustValidator::new();
+        for node in pattern.nodes() {
+            visitor.visit_element(&SyntaxElement::Node(node.clone()));
+        }
+        visitor.into_result()
     }
 
     fn check_replacement_pattern(
@@ -260,7 +297,26 @@ impl RustValidator {
     }
 
     fn is_invalid(element: &SyntaxElement) -> bool {
-        todo!()
+        use SyntaxKind::*;
+
+        let kind = element.kind();
+        let is_generic_declaration = [
+            FUNCTION,
+            ENUM_ITEM,
+            TRAIT_ITEM,
+            IMPL_ITEM,
+            TRAIT_ALIAS,
+            TYPE_ALIAS,
+        ]
+        .iter()
+        .any(|declaration| kind == declaration.raw());
+        is_generic_declaration
+            || kind == MACRO.raw()
+            || kind == ALIAS.raw()
+            || RsStmt::can_cast(kind)
+            || (RsExpr::can_cast(kind) && kind != LIT_EXPR.raw())
+            || kind == BLOCK.raw()
+            || RsPat::can_cast(kind)
     }
 }
 
@@ -272,7 +328,17 @@ impl Default for RustValidator {
 
 impl RsRecursiveVisitor for RustValidator {
     fn visit_element(&mut self, element: &SyntaxElement) {
-        todo!()
+        if self.error.is_some() {
+            return;
+        }
+        if self.invalid.accepts(element) {
+            self.error = Some(MalformedPatternException(RsBundle::message(
+                "ssr.unsupported.search.template",
+                &[],
+            )));
+            return;
+        }
+        self.visit_children(element);
     }
 }
 
@@ -286,7 +352,7 @@ struct RsMatchingStrategy;
 
 impl MatchingStrategy for RsMatchingStrategy {
     fn continue_matching(&self, start: Option<&SyntaxElement>) -> bool {
-        todo!()
+        start.is_some_and(|start| SyntaxKind::from_raw(start.kind()).is_some())
     }
 
     fn should_skip(
@@ -324,11 +390,14 @@ impl CompiledPattern for RsCompiledPattern {
     }
 
     fn handler(&self, element: &SyntaxElement) -> MatchingHandler {
-        todo!()
+        self.handlers
+            .get(element)
+            .cloned()
+            .unwrap_or(MatchingHandler::Simple)
     }
 
     fn set_handler(&mut self, element: &SyntaxElement, handler: MatchingHandler) {
-        todo!()
+        self.handlers.insert(element.clone(), handler);
     }
 
     fn typed_var_prefixes(&self) -> &'static [&'static str] {
@@ -344,6 +413,13 @@ impl CompiledPattern for RsCompiledPattern {
     }
 
     fn typed_var_string(&self, element: &SyntaxElement) -> String {
-        todo!()
+        let text = element.text();
+        let text = if element.kind() == SyntaxKind::LIFETIME.raw() {
+            text.chars().skip(1).collect()
+        } else {
+            text
+        };
+        text.strip_prefix('@')
+            .map_or_else(|| text.clone(), str::to_owned)
     }
 }
