@@ -45,6 +45,7 @@ use rover_ide::refactoring::inline_type_alias::RsInlineTypeAliasHandler;
 use rover_ide::refactoring::inline_value::{
     InlineValueMode, RsInlineValueHandler, with_mock_inline_value_mode,
 };
+use rover_ide::refactoring::introduce_parameter::RsIntroduceParameterHandler;
 use rover_ide::refactoring::introduce_variable::RsIntroduceVariableHandler;
 use rover_ide::refactoring::move_::{
     FileOrDirectory, MOVE_TARGET_MOD_KEY, RsMoveFilesOrDirectoriesHandler,
@@ -963,7 +964,9 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         _ => None,
     };
     let expression_chooser = match request.kind.as_str() {
-        "introduce_variable" => Some(MockExpressionChooser::from_options(&request.options)?),
+        "introduce_variable" | "introduce_parameter" => {
+            Some(MockExpressionChooser::from_options(&request.options)?)
+        }
         _ => None,
     };
     let mut ui = match (request.kind.as_str(), &chooser, &expression_chooser) {
@@ -991,6 +994,7 @@ pub fn refactor(db: &RoverDb, editor: &mut Editor, request: &RefactoringRequest)
         }
         "implement_members" => implement_members(&mut ctx),
         "introduce_variable" => RsIntroduceVariableHandler.invoke(&mut ctx),
+        "introduce_parameter" => RsIntroduceParameterHandler.invoke(&mut ctx),
         "extract_struct_fields" => extract_struct_fields(&mut ctx),
         "rename" => super::rename::rename(&mut ctx, &request.options)?,
         other => {
@@ -1235,15 +1239,18 @@ impl MockTraitMemberChooser {
     }
 }
 
-/// `withMockTargetExpressionChooser` of `RsIntroduceVariableHandlerTest.doTest`, with the
-/// options `{"expressions": ["10", "5 + 10"], "target": 1, "replaceAll": true}`: the target
+/// `withMockTargetExpressionChooser` of `RsIntroduceVariableHandlerTest.doTest` and
+/// `RsIntroduceParameterTest.doTest`, with the options
+/// `{"expressions": ["10", "5 + 10"], "target": 1, "replaceAll": true, "method": 0}`: the target
 /// chooser must offer exactly `expressions` and answers with the `target`-th one; the
 /// occurrences chooser replaces all occurrences if `replaceAll` is set and only the chosen
-/// expression otherwise. The target chooser must be shown unless `expressions` is empty.
+/// expression otherwise; the enclosing function chooser answers with the `method`-th function,
+/// the first one by default. The target chooser must be shown unless `expressions` is empty.
 struct MockExpressionChooser {
     expressions: Rc<Vec<String>>,
     target: usize,
     replace_all: bool,
+    method: usize,
     /// The first assertion of the mock that failed.
     error: Rc<RefCell<Option<String>>>,
     shown_target_chooser: Rc<Cell<bool>>,
@@ -1265,10 +1272,12 @@ impl MockExpressionChooser {
             .get("replaceAll")
             .and_then(|it| it.as_bool())
             .unwrap_or(false);
+        let method = options.get("method").and_then(|it| it.as_u64()).unwrap_or(0) as usize;
         Ok(MockExpressionChooser {
             expressions: Rc::new(expressions),
             target,
             replace_all,
+            method,
             error: Rc::default(),
             shown_target_chooser: Rc::default(),
         })
@@ -1278,6 +1287,7 @@ impl MockExpressionChooser {
         let expressions = self.expressions.clone();
         let target = self.target;
         let replace_all = self.replace_all;
+        let method = self.method;
         let error = self.error.clone();
         let shown_target_chooser = self.shown_target_chooser.clone();
         MockRefactoringUi::new().with_responder(move |data| {
@@ -1314,6 +1324,10 @@ impl MockExpressionChooser {
                         None => return fail("malformed occurrences chooser".to_owned()),
                     }
                 }
+                ExpressionChooserStep::EnclosingFunction => match data.candidates.get(method) {
+                    Some(candidate) => candidate.id,
+                    None => return fail(format!("no enclosing function #{method}")),
+                },
                 step => return fail(format!("unexpected expression chooser step {step:?}")),
             };
             Some(RefactoringUserInput::ExpressionChooser(
