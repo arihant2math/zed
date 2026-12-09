@@ -4,8 +4,10 @@ use rover_db::RoverDb;
 use rover_ide::framework::annotator::RsProblemsHolder;
 use rover_syntax::toml_syntax::TomlValue;
 
-use crate::crates::local::CargoRegistryCrate;
-use crate::inspections::cargo_dependency_crate_visitor::{CargoDependencyCrateVisitor, DependencyCrate};
+use crate::crates::local::{CargoRegistryCrate, CratesLocalIndexService};
+use crate::inspections::cargo_dependency_crate_visitor::{
+    CargoDependencyCrateVisitor, DependencyCrate,
+};
 use crate::inspections::cargo_toml_inspection_tool_base::CargoTomlInspectionToolBase;
 use crate::inspections::toml_local_inspection_tool_base::TomlVisitor;
 
@@ -43,6 +45,25 @@ struct Visitor<'a, 'h, I: ?Sized> {
 
 impl<I: CrateVersionInspection + ?Sized> CargoDependencyCrateVisitor for Visitor<'_, '_, I> {
     fn visit_dependency(&mut self, db: &RoverDb, dependency: DependencyCrate) {
-        todo!()
+        if dependency.is_foreign() {
+            return;
+        }
+
+        let Ok(Some(crate_)) =
+            <dyn CratesLocalIndexService>::get_instance(db).get_crate(&dependency.crate_name)
+        else {
+            return;
+        };
+
+        let Some(version_element) = dependency.properties.get("version") else {
+            return;
+        };
+        self.inspection.handle_crate_version(
+            db,
+            &dependency,
+            &crate_,
+            version_element,
+            self.holder,
+        );
     }
 }
