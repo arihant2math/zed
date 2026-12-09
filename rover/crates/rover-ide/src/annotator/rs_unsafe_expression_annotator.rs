@@ -3,7 +3,7 @@
 use rover_base::bundle::RsBundle;
 use rover_base::colors::RsColor;
 use rover_base::text::TextRange;
-use rover_core::psi::element::{PsiElement, PsiNode};
+use rover_core::psi::element::PsiNode;
 use rover_core::psi::ext::{
     CfgUtilsExt, RsConstantExt, RsConstantKind, RsExprExt, RsExprRsBinaryExprExt, RsFunctionExt,
     RsMacroCallExt, RsMacroDefinitionBase, RsMethodCallExt, RsPathExt, RsReferenceElement,
@@ -23,6 +23,9 @@ use rover_syntax::generated::nodes::{
 use rover_syntax::red::SyntaxElement;
 
 use crate::annotator::annotator_base::AnnotatorBase;
+use crate::fixes::add_unsafe_fix::AddUnsafeFix;
+use crate::fixes::surround_with_unsafe_fix::SurroundWithUnsafeFix;
+use crate::framework::action::LocalQuickFix;
 use crate::framework::annotator::{
     AnnotationHolder, HighlightSeverity, ProblemHighlightType, RsAnnotationHolder,
 };
@@ -387,8 +390,13 @@ fn add_unsafe_error(
             ProblemHighlightType::LikeUnknownSymbol,
         ),
     };
+    let mut fixes: Vec<Box<dyn LocalQuickFix>> =
+        vec![Box::new(SurroundWithUnsafeFix::new(expr.clone()))];
+    if let Some(fix) = AddUnsafeFix::create(db, &expr.upcast()) {
+        fixes.push(Box::new(fix));
+    }
     let Some(builder) =
-        holder.new_annotation(db, expr, severity, Some(prepared.message()), Vec::new())
+        holder.new_annotation(db, expr, severity, Some(prepared.message()), fixes)
     else {
         return;
     };

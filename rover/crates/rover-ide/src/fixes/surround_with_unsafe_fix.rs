@@ -6,6 +6,7 @@ use rover_core::psi::rs_psi_factory::RsPsiFactory;
 use rover_syntax::generated::nodes::{RsExpr, RsExprStmt};
 use rover_syntax::syntax_editor::SyntaxEditor;
 
+use crate::fixes::add_remaining_arms_fix::apply_and_reformat;
 use crate::fixes::rs_quick_fix_base::RsQuickFixBase;
 use crate::framework::action::ActionContext;
 
@@ -44,7 +45,7 @@ impl RsQuickFixBase for SurroundWithUnsafeFix {
         let unsafe_block_expr = RsPsiFactory::new().create_unsafe_block_expr_or_stmt(&target);
         let mut editor = SyntaxEditor::new(target.root());
         editor.replace(target, unsafe_block_expr);
-        if let Err(error) = ctx.add_syntax_edit(editor) {
+        if let Err(error) = apply_and_reformat(ctx, editor) {
             tracing::error!("cannot surround with an unsafe block: {error}");
         }
     }
