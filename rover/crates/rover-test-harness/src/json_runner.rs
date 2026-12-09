@@ -34,9 +34,10 @@ use crate::harness::{
     RsLexerTestBase, RsLineMarkerProviderTestBase, RsMacroExpansionTestBase,
     RsMacroGraphWalkerTestBase, RsMemoryCategorizationTestBase, RsMoveTopLevelItemsTestBase,
     RsNeedsDropTestBase, RsParameterInfoHandlerTestBase, RsParsingTestBase,
-    RsPostfixTemplateTestBase, RsRenameTestBase, RsResolveLinkTestBase, RsResolveTestBase,
-    RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase, RsSurrounderTestBase,
-    RsTypificationTestBase, RsTypingTestBase, StructMemberSelection, TestProcMacroAttribute,
+    RsPostfixTemplateTestBase, RsQuickDefinitionTestBase, RsRenameTestBase, RsResolveLinkTestBase,
+    RsResolveTestBase, RsSmartEnterProcessorTestBase, RsStatementUpDownMoverTestBase,
+    RsSurrounderTestBase, RsTypificationTestBase, RsTypingTestBase, StructMemberSelection,
+    TestProcMacroAttribute,
 };
 use crate::hooks::{
     HookError, MacroExpansionScope, ParameterInfoHandlerKind, TestEngineHooks, TypeRenderMode,
@@ -1844,6 +1845,10 @@ fn presentation_driver(ctx: &DriverContext<'_>) -> Result<(), Unsupported> {
             .with_config(config)
             .named(name)
             .do_test(call.string(0)?, call.string(1)?),
+        ("RsQuickDefinitionTest", "doTest") => RsQuickDefinitionTestBase::new()
+            .with_config(config)
+            .named(name)
+            .do_test(call.string(0)?, call.string(1)?),
         ("RsQuickNavigationInfoTest", "doTest") => RsDocumentationTestBase::new()
             .with_config(config)
             .named(name)
@@ -2401,6 +2406,7 @@ impl CorpusRunner {
         runner.register("RsFormatterTestBase", "checkNotChanged", editing_driver);
         runner.register("RsQuickDocumentationTest", "doTest", presentation_driver);
         runner.register("RsQuickNavigationInfoTest", "doTest", presentation_driver);
+        runner.register("RsQuickDefinitionTest", "doTest", presentation_driver);
         runner.register("RsResolveLinkTest", "doTest", presentation_driver);
         for callee in ["doUrlTestByText", "doUrlTestByFileTree"] {
             runner.register("RsDocumentationProviderTest", callee, presentation_driver);

@@ -508,6 +508,14 @@ impl TestEngineHooks for RoverEngine {
         presentation::quick_navigation_info(db, editor)
     }
 
+    fn implementation_view_text(
+        &self,
+        db: &RoverDb,
+        editor: &Editor,
+    ) -> HookResult<Option<String>> {
+        presentation::implementation_view_text(db, editor)
+    }
+
     fn documentation_urls(&self, db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
         presentation::documentation_urls(db, editor)
     }

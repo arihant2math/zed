@@ -4413,6 +4413,53 @@ impl RsResolveLinkTestBase {
 }
 
 test_base!(
+    /// `RsQuickDefinitionTest`: the definition shown by `ShowImplementationsAction` at the
+    /// caret.
+    RsQuickDefinitionTestBase {}
+);
+
+impl Default for RsQuickDefinitionTestBase {
+    fn default() -> Self {
+        RsQuickDefinitionTestBase::new()
+    }
+}
+
+impl RsQuickDefinitionTestBase {
+    pub fn new() -> RsQuickDefinitionTestBase {
+        RsQuickDefinitionTestBase {
+            base: RsTestBase::new(),
+        }
+    }
+
+    /// `doTest(code, expectedRaw)`: the text of the first element of the implementation view
+    /// is `expectedRaw` without its leading and trailing blank lines.
+    #[track_caller]
+    pub fn do_test(&self, code: &str, expected_raw: &str) {
+        self.base.run(|fixture| {
+            fixture.inline_main(code);
+            let actual = expect_hook(
+                fixture
+                    .hooks()
+                    .implementation_view_text(fixture.db(), fixture.editor()),
+            )
+            .expect("The implementation view shows no elements");
+            let lines = kotlin_lines(expected_raw);
+            let is_blank = |line: &&str| line.trim().is_empty();
+            let first = lines
+                .iter()
+                .position(|it| !is_blank(it))
+                .unwrap_or(lines.len());
+            let last = lines
+                .iter()
+                .rposition(|it| !is_blank(it))
+                .map_or(first, |it| it + 1);
+            let expected = lines[first..last].join("\n");
+            assert_eq!(expected, actual);
+        });
+    }
+}
+
+test_base!(
     /// `RsParameterInfoHandlerTestBase`: the parameter info shown at the caret.
     RsParameterInfoHandlerTestBase {
         handler: ParameterInfoHandlerKind

@@ -1123,6 +1123,16 @@ pub trait TestEngineHooks: Send + Sync {
         Err(HookError::Unwired("quick_navigation_info"))
     }
 
+    /// `ShowImplementationsAction` at the caret: the text the implementation view shows for its
+    /// first element, `None` if it shows no elements.
+    fn implementation_view_text(
+        &self,
+        _db: &RoverDb,
+        _editor: &Editor,
+    ) -> HookResult<Option<String>> {
+        Err(HookError::Unwired("implementation_view_text"))
+    }
+
     /// `RsDocumentationProvider.getUrlFor` of the documentation target at the caret: the URLs
     /// of its external documentation.
     fn documentation_urls(&self, _db: &RoverDb, _editor: &Editor) -> HookResult<Vec<String>> {

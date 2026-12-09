@@ -4,6 +4,7 @@
 use rover_base::ids::FileId;
 use rover_base::text::TextSize;
 use rover_core::psi::element::{AnyRsNamedElement, PsiElement, PsiNode, RsNode};
+use rover_core::psi::ext::RsReferenceElement;
 use rover_core::psi::rs_file::{RsFile, RsFileBase};
 use rover_db::RoverDb;
 use rover_ide::docs::rs_documentation_provider::RsDocumentationProvider;
@@ -15,6 +16,9 @@ use rover_ide::framework::{
 use rover_ide::hints::parameter::{
     InlayParameterHintsProvider, RsAsyncParameterInfoHandler, RsGenericParameterInfoHandler,
     RsInlayParameterHintsProvider, RsParameterInfoHandler, RsStructLiteralParameterInfoHandler,
+};
+use rover_ide::hints::rs_implementation_text_selectioner::{
+    ImplementationTextSelectioner, RsImplementationTextSelectioner,
 };
 use rover_ide::hints::type_::rs_chain_method_type_hints_provider::RsChainMethodTypeHintsProvider;
 use rover_ide::hints::type_::rs_inlay_type_hints_provider::RsInlayTypeHintsProvider;
@@ -30,7 +34,8 @@ use rover_test_harness::hooks::{HookError, HookResult, ParameterInfoHandlerKind}
 use rover_test_harness::markers::HintMarker;
 
 use super::resolve::{
-    adjust_offset, element_at_marker, find_target_element, reference_element_at_caret,
+    adjust_offset, element_at_caret, element_at_marker, find_target_element,
+    reference_element_at_caret,
 };
 
 fn rs_file(db: &RoverDb, file: FileId) -> HookResult<RsFile> {
@@ -247,6 +252,33 @@ pub fn quick_navigation_info(db: &RoverDb, editor: &Editor) -> HookResult<Option
             RsDocumentationProvider.get_quick_navigate_info(db, &element, Some(&original))
         }),
     )
+}
+
+/// `ShowImplementationsAction` at the caret, the way `PsiImplementationViewSession` collects the
+/// target element, or else the first variant of the reference at the caret, and
+/// `ImplementationViewComponent.getNewText` renders it.
+pub fn implementation_view_text(db: &RoverDb, editor: &Editor) -> HookResult<Option<String>> {
+    let element = element_at_caret(db, editor)
+        .or_else(|| {
+            let element = PsiNode::new(RsNode::from(reference_element_at_caret(db, editor)?));
+            element.reference(db)?.multi_resolve(db).into_iter().next()
+        })
+        .map(|it| it.psi());
+    Ok(element.map(|element| implementation_text(db, &element)))
+}
+
+/// The whole lines spanned by the text `RsImplementationTextSelectioner` selects for `element`,
+/// without trailing line breaks of the selection.
+fn implementation_text(db: &RoverDb, element: &PsiNode<RsNode>) -> String {
+    let text = element.syntax(db).root().text();
+    let start = usize::from(RsImplementationTextSelectioner.text_start_offset(db, element));
+    let mut end = usize::from(RsImplementationTextSelectioner.text_end_offset(db, element));
+    while end > start && matches!(text.as_bytes()[end - 1], b'\n' | b'\r') {
+        end -= 1;
+    }
+    let line_start = text[..start].rfind('\n').map_or(0, |it| it + 1);
+    let line_end = text[end..].find('\n').map_or(text.len(), |it| end + it);
+    text[line_start..line_end].to_owned()
 }
 
 pub fn documentation_urls(db: &RoverDb, editor: &Editor) -> HookResult<Vec<String>> {
